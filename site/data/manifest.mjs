@@ -643,13 +643,12 @@ export const facts = {
  * the workspace's internal crate name never appears on a page.
  *
  * `repository` is the URL behind every "Source" and "View on GitHub" link,
- * `sponsor` the GitHub Sponsors page behind every "Sponsor" link and
  * `license` the license name the pages and JSON-LD print. Crater is open
  * source under MIT; the install command is `cargo add <crate>` from crates.io.
  *
  * `published` is the launch switch. While it is false, the repository is private
  * and the crate is not on crates.io, so no page prints the install command or a
- * repository, crates.io, docs.rs or Sponsor link (the build checks this). At
+ * repository, crates.io or docs.rs link (the build checks this). At
  * launch: set it to true, run `npm run data`, build and deploy.
  *
  * `support` lists the ways to donate, the preferred one first: `{ name, url,

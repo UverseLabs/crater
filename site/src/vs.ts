@@ -9,7 +9,7 @@ import { rowBrief } from './lib/compact-table';
 import { COMPETITORS, HARDWARE, featureById, features, leadBasis, ms, times, type Cell, type LaneRow } from './data/bench';
 import data from './data/crater.json';
 
-const project = (data as unknown as { project: { published: boolean; site: string; repository: string; install: string; crates: string; sponsor: string; license: string } }).project;
+const project = (data as unknown as { project: { published: boolean; site: string; repository: string; install: string; crates: string; license: string } }).project;
 
 const gpu = (data as unknown as { gpu: string }).gpu;
 

@@ -185,6 +185,11 @@ Crater is free to use. Your support helps pay for:
 **[Donate](https://bunq.me/crater)** by credit card, iDEAL, Wero or
 Bancontact. You need no account.
 
+**Become a sponsor:** sponsors support Crater every month, and we thank them
+here and on the [website](https://crater.uverse.dev/support/) with their name
+or logo. There are none yet, so you would be the first. Write to
+<hello@uverse.dev>. Sponsors have no influence on the benchmarks.
+
 Without money you can help too:
 
 - Star the repository, so other people find it
