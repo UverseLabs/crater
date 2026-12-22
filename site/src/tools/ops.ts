@@ -186,13 +186,13 @@ export const ops: Record<string, Op> = {
       return [
         { kind: 'choice', key: 'from', label: 'Drawn in', hint: 'The unit the model was made in. STL and OBJ files do not say; this is a guess from its size.', value: from, options: units },
         { kind: 'choice', key: 'to', label: 'Change to', hint: 'The unit your next program expects. Slicers and most CAD programs read millimetres.', value: 'mm', options: units },
-        { kind: 'numbers', key: 'size', label: 'Size', hint: 'Width, depth and height afterwards, in the new unit. Type one and the others follow.', marks: ['X', 'Y', 'Z'], value: box.max.map((v, k) => (v - box.min[k]) * factor) },
-        { kind: 'numbers', key: 'scale', label: 'Scale', hint: 'Makes the model larger or smaller, on top of the change of unit. 1 leaves it.', marks: ['×'], value: [1] },
+        { kind: 'numbers', key: 'size', label: 'Size', hint: 'Width, depth and height afterwards, in the new unit. Type one and the others follow.', marks: ['X', 'Y', 'Z'], signed: true, value: box.max.map((v, k) => (v - box.min[k]) * factor) },
+        { kind: 'numbers', key: 'scale', label: 'Scale', hint: 'Makes the model larger or smaller, on top of the change of unit. 1 leaves it.', marks: ['×'], signed: true, value: [1] },
         {
           kind: 'choice', key: 'origin', label: 'Origin', hint: 'Where zero is afterwards: as in the file, in the middle of the model, in the middle of its underside, so that it stands on the ground, or anywhere. Drag the arrows in the view.', value: 'bottom',
           options: [{ value: 'keep', label: 'Keep' }, { value: 'middle', label: 'Middle' }, { value: 'bottom', label: 'Bottom' }, { value: 'custom', label: 'Custom' }],
         },
-        { kind: 'numbers', key: 'point', label: 'Origin at', hint: 'The place of the new origin, measured from the old one, in the new unit.', marks: ['X', 'Y', 'Z'], value: zeroOf(box, 'bottom').map((v) => v * factor) },
+        { kind: 'numbers', key: 'point', label: 'Origin at', hint: 'The place of the new origin, measured from the old one, in the new unit.', marks: ['X', 'Y', 'Z'], like: 'size', value: zeroOf(box, 'bottom').map((v) => v * factor) },
       ];
     },
     link: (input) => {

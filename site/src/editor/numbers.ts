@@ -1,6 +1,7 @@
 // Position, rotation, scale and size of the active object as fields. They
 // stay the same elements while the object changes, so Tab walks through them.
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { scrub } from '../live/scrub';
 import type { Box } from '../tools/mesh';
 import { $, element, folding, iconButton, showMenu, type MenuEntry } from '../tools/ui';
 
@@ -19,11 +20,15 @@ export class Numbers {
   readonly el = element('div', 'numbers');
   private inputs = {} as Record<Row, HTMLInputElement[]>;
   private values: Record<Row, number[]> = { Position: [0, 0, 0], Rotation: [0, 0, 0], Scale: [1, 1, 1], Size: [0, 0, 0] };
+  /** While a field is dragged: the numbers before. */
+  private before?: Record<Row, number[]>;
   /** Scale and size keep the proportions. */
   private linked = localStorage.getItem('crater-linked') !== 'no';
 
   constructor(
     private change: (label: string, matrix: number[], merge?: string) => void,
+    /** A matrix to look at only; none when that is over. */
+    private preview: (matrix?: number[]) => void,
     menu: () => (MenuEntry | 'line')[],
   ) {
     const head = element('header', 'numbers-head', '<h2></h2>');
@@ -52,6 +57,31 @@ export class Numbers {
         input.setAttribute('aria-label', `${row} ${'XYZ'[k]}`);
         input.addEventListener('focus', () => input.select());
         input.addEventListener('blur', () => this.write());
+        let last: number[] | undefined;
+        scrub(input, {
+          value: () => this.values[row][k],
+          speed: () => ({ Position: Math.max(...this.values.Size) || 1, Rotation: 100, Scale: Math.abs(this.values.Scale[k]), Size: this.values.Size[k] })[row] / 200,
+          step: row === 'Rotation' ? 1 : undefined,
+          signed: row === 'Scale' || row === 'Size',
+          put: (v) => {
+            // Always from the numbers before, so nothing adds up on the way.
+            this.before ??= structuredClone(this.values);
+            this.values = structuredClone(this.before);
+            const matrix = this.matrix(row, k, v);
+            if (!matrix) return;
+            this.preview((last = matrix));
+            if (row === 'Scale' || row === 'Size') this.values.Size = this.before.Size.map((s, i) => s * Math.abs(this.values.Scale[i] / this.before!.Scale[i]));
+            this.write();
+          },
+          done: (keep) => {
+            if (!keep && this.before) this.values = this.before;
+            this.before = undefined;
+            this.values.Rotation = this.values.Rotation.map((a) => a - 360 * Math.round(a / 360));
+            if (keep && last) this.change(LABELS[row], last);
+            last = undefined;
+            this.preview();
+          },
+        });
         input.addEventListener('keydown', (e) => {
           e.stopPropagation();
           if (e.key === 'Enter') input.blur();
@@ -82,27 +112,36 @@ export class Numbers {
   }
 
   private set(row: Row, k: number, v: number, merge?: string) {
+    const matrix = this.matrix(row, k, v);
+    if (matrix) this.change(LABELS[row], matrix, merge);
+    else this.write();
+  }
+
+  /** The object's matrix with one number changed; none where that cannot be. */
+  private matrix(row: Row, k: number, v: number): number[] | undefined {
     const { Position, Rotation, Scale, Size } = this.values;
     if (row === 'Position') Position[k] = v;
     else if (row === 'Rotation') Rotation[k] = v;
     else {
       const old = (row === 'Scale' ? Scale : Size)[k];
       // A size has no sign, a scale of zero no way back, and a flat side no size to change.
-      if (!v || (row === 'Size' && (v < 0 || !old))) return this.write();
+      if (!v || (row === 'Size' && (v < 0 || !old))) return;
       const factor = v / old;
       if (this.linked && factor > 0) for (let i = 0; i < 3; i++) Scale[i] *= factor;
       else Scale[k] *= factor;
     }
-    this.change(LABELS[row], new Matrix4().compose(new Vector3(...Position), turnOf(Rotation), new Vector3(...Scale)).toArray(), merge);
+    return new Matrix4().compose(new Vector3(...Position), turnOf(Rotation), new Vector3(...Scale)).toArray();
   }
 
   /** The object's numbers; also during a drag, with the matrix of the moment. */
   show(matrix: number[], box: Box) {
+    if (this.before) return;
     const [position, turn, scale] = [new Vector3(), new Quaternion(), new Vector3()];
     new Matrix4().fromArray(matrix).decompose(position, turn, scale);
     this.values = {
       Position: position.toArray(),
-      Rotation: eulerOf(turn),
+      // The same turn has several names: 100° stays 100° instead of 180°, 80°, 180°.
+      Rotation: Math.abs(turnOf(this.values.Rotation).dot(turn)) > 1 - 1e-12 ? this.values.Rotation : eulerOf(turn),
       Scale: scale.toArray(),
       Size: [0, 1, 2].map((k) => (box.max[k] - box.min[k]) * Math.abs(scale.getComponent(k))),
     };

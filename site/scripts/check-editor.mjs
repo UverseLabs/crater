@@ -454,6 +454,68 @@ await step('transform fields follow a drag', async () => {
   const after = await page.inputValue('[aria-label="Position Y"]');
   return expect(during !== after && Math.abs(Number(during) - Number(after) - 7) < 0.01, `${during} ${after}`);
 });
+await step('number fields: dragged by the mouse, one step back, Escape, a click types', async () => {
+  await pick(1);
+  // Playwright's artificial mouse jumps in Firefox while it is locked, a real one does not.
+  if (kind === 'firefox') await page.evaluate(() => (Element.prototype.requestPointerLock = undefined));
+  const field = (label) => page.locator(`[aria-label="${label}"]`);
+  const value = async (label) => Number(await page.inputValue(`[aria-label="${label}"]`));
+  const history = () => page.evaluate(() => window.editor.scene.history.length);
+  const drag = async (label, dx, { end = true, hold } = {}) => {
+    const r = await field(label).boundingBox();
+    const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    if (hold) await page.keyboard.down(hold);
+    await page.mouse.move(x + 4 * Math.sign(dx), y);
+    await page.waitForTimeout(150);
+    await page.mouse.move(x + 4 * Math.sign(dx) + dx, y, { steps: 10 });
+    await page.waitForTimeout(80);
+    if (end) await page.mouse.up();
+    if (hold) await page.keyboard.up(hold);
+  };
+  const at = await value('Rotation Z');
+  const near = (a, b) => Math.abs(a - b) <= 3;
+  await drag('Rotation Z', -60, { end: false });
+  const during = { value: await value('Rotation Z'), cursor: await page.evaluate(() => getComputedStyle(document.body).cursor), locked: await page.evaluate(() => !!document.pointerLockElement) };
+  await page.mouse.up();
+  const turned = await value('Rotation Z');
+  const after = await page.evaluate(() => [getComputedStyle(document.body).cursor, !!document.pointerLockElement, document.activeElement.tagName]);
+  await key('Control+z');
+  const undone = await value('Rotation Z');
+  // Past 90 degrees around Y the other two stay as they are.
+  await drag('Rotation Y', -240);
+  const over = [await value('Rotation X'), await value('Rotation Y'), await value('Rotation Z')];
+  await key('Control+z');
+  // Let go at once: the mouse comes back all the same.
+  const r = await field('Rotation X').boundingBox();
+  await page.mouse.move(r.x + 20, r.y + 9);
+  await page.mouse.down();
+  await page.mouse.move(r.x + 40, r.y + 9, { steps: 2 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const free = await page.evaluate(() => !document.pointerLockElement && getComputedStyle(document.body).cursor !== 'none');
+  await page.evaluate((x) => { const e = window.editor; if (Number(document.querySelector('[aria-label="Rotation X"]').value) !== x) e.scene.undo(); }, over[0]);
+  // Far to the left a scale stops before zero.
+  const scale = await value('Scale X');
+  await drag('Scale X', -700);
+  const least = await value('Scale X');
+  await key('Control+z');
+  // Escape takes it back.
+  const x = await value('Position X');
+  const kept = await history();
+  await drag('Position X', 50, { end: false });
+  const moved = await value('Position X');
+  await key('Escape');
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const escaped = [await value('Position X'), (await history()) - kept, (await state()).selected];
+  await field('Position X').click();
+  await page.waitForTimeout(50);
+  const typing = await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), getSelection().toString().length > 0 || document.activeElement.selectionEnd > document.activeElement.selectionStart]);
+  await key('Escape');
+  return expect(near(during.value, at - 30) && during.cursor === 'none' && turned === during.value && after[0] !== 'none' && !after[1] && undone === at && near(over[1], -120) && over[0] === 0 && over[2] === at && least > 0 && least < scale && moved !== x && escaped[0] === x && !escaped[1] && escaped[2] === 1 && free && typing[0] === 'Position X' && typing[1], JSON.stringify({ at, during, turned, after, undone, over, scale, least, x, moved, escaped, free, typing }));
+});
 await step('origin to the middle: the numbers change, the model stays', async () => {
   const before = await page.evaluate(() => { const e = window.editor; e.scene.update('Move', new Map([[e.scene.objects[1].id, { mesh: { positions: e.scene.objects[1].mesh.positions.map((v) => v + 100), indices: e.scene.objects[1].mesh.indices } }]])); return e.boxAround([e.scene.objects[1]]); });
   await page.click('.numbers [aria-label="Origin and reset"]');

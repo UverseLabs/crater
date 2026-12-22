@@ -892,3 +892,33 @@ html:has(.viewer-dialog[open]) {
 .simplified-view {
   pointer-events: none;
 }
+
+/* Number fields: a drag changes them, a click types. */
+.can-scrub,
+.can-scrub input:not(:focus) {
+  cursor: ew-resize;
+}
+
+.can-scrub:focus-within {
+  cursor: text;
+}
+
+@media (hover: hover) {
+  .can-scrub:hover {
+    background: rgb(var(--shade) / 0.06);
+  }
+}
+
+.numbers-row .is-scrubbed,
+.fields .is-scrubbed {
+  position: relative;
+  border-color: var(--ink);
+  background: var(--inverse);
+}
+
+.is-scrubbing,
+.is-scrubbing * {
+  cursor: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}

@@ -47,17 +47,18 @@ export function supportPages(): ArticlePage[] {
     },
     // Where PayPal sends people afterwards. The addresses are in the settings of
     // its donation page, so keep them.
-    after('/support/thank-you/', 'Thank you', 'Your donation helps keep Crater free and open source.', `
-        <p>Your donation helps keep Crater free and open source, and it means a lot to us.</p>
-        <p>The payment service sends you the receipt by email.</p>
-        <p>If you’d like to see your name in the README, or want to tell us what you use Crater for, write to <a href="mailto:${contact}?subject=Donation%20to%20Crater">${contact}</a>. We read everything.</p>
-        <p class="support-ways"><a class="button button--dark" href="./editor/">Open the editor</a>
-        <a class="button button--line" href="${repository}" target="_blank" rel="noopener">Star on GitHub</a></p>`),
-    after('/support/cancelled/', 'No problem', 'The donation was cancelled. Thank you for considering it.', `
-        <p>The donation was cancelled. Thank you for considering it.</p>
-        <p>Crater stays free, whether you donate or not. A star on GitHub helps too, because other people find it that way.</p>
+    after('/support/thank-you/', 'Thank you, really!', 'Your donation helps keep Crater free.', `
+        <p>You just made my day. Crater is free, so nobody has to do this, and you did it anyway.</p>
+        <p>It goes into test hardware, tools and, honestly, a lot of coffee.</p>
+        <p>Want your name in the README, or want to show me what you’re making? Write to <a href="mailto:${contact}?subject=Donation%20to%20Crater">${contact}</a>. I’d love to see it.</p>
+        <p class="support-ways"><a class="button button--dark" href="./editor/">Back to the editor</a>
+        <a class="button button--line" href="${repository}" target="_blank" rel="noopener">Crater on GitHub</a></p>`),
+    after('/support/cancelled/', 'No worries!', 'The donation was cancelled, and that is fine.', `
+        <p>Changed your mind? That’s completely fine. Thanks for even thinking about it.</p>
+        <p>Crater stays free for you either way. If you like it, a star on GitHub makes me happy too.</p>
+        <p>Did something go wrong with the payment? Tell me: <a href="mailto:${contact}?subject=Donation%20to%20Crater">${contact}</a>.</p>
         <p class="support-ways"><a class="button button--dark" href="${repository}" target="_blank" rel="noopener">Star on GitHub</a>
-        <a class="button button--line" href="./support/">Other ways to help</a></p>`),
+        <a class="button button--line" href="./editor/">Back to the editor</a></p>`),
   ];
 }
 

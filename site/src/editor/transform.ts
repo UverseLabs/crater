@@ -30,6 +30,7 @@ export class Transformer {
   private kind?: Kind;
   private modal?: { kind: Kind; from: { x: number; y: number }; at: { x: number; y: number }; axis: number; plane: boolean; typed: string; snap: boolean; label?: string; along?: Vector3 };
   dragging = false;
+  private away = false;
   /** The axes a transform runs along, right through the view. */
   private guides: InkLines[];
 
@@ -71,9 +72,16 @@ export class Transformer {
     this.refresh();
   }
 
+  /** Out of the way while something else moves the selection. */
+  set hidden(on: boolean) {
+    if (this.away === on) return;
+    this.away = on;
+    this.refresh();
+  }
+
   refresh() {
     if (this.dragging) return;
-    const target = this.kind && !this.modal ? this.target() : undefined;
+    const target = this.kind && !this.modal && !this.away ? this.target() : undefined;
     if (!target) {
       this.gizmo.detach();
       this.view.invalidate();

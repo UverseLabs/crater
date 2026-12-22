@@ -5,6 +5,8 @@
 // stop and the controls are the visitor's, and it resumes from the values
 // they left. Home cards run the same animation without the panel.
 
+import { scrub } from './scrub';
+
 interface Base {
   key: string;
   label: string;
@@ -54,6 +56,10 @@ export interface NumbersSpec extends Base {
   /** In front of each field; axis letters wear the axis colours. */
   marks: string[];
   value: number[];
+  /** Cannot be zero or change its sign. */
+  signed?: boolean;
+  /** The option whose numbers say how fast a drag goes (default: its own). */
+  like?: string;
 }
 
 export type ParamSpec = RangeSpec | StepperSpec | ToggleSpec | ChoiceSpec | NumbersSpec;
@@ -271,6 +277,14 @@ export class ParamPanel {
           const v = Number(input.value.replace(',', '.'));
           if (input.value.trim() && Number.isFinite(v) && input.value !== shown(k)) put(k, v);
           write(true);
+        });
+        scrub(input, {
+          value: () => (this.model.values[s.key] as number[])[k],
+          // As far as the largest number in 200 pixels.
+          speed: () => (Math.max(...(this.model.values[s.like ?? s.key] as number[]).map(Math.abs)) || 1) / 200,
+          signed: s.signed,
+          put: (v) => put(k, v),
+          done: (keep, start) => keep || put(k, start),
         });
         input.addEventListener('keydown', (e) => {
           e.stopPropagation();

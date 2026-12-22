@@ -127,6 +127,14 @@ class Editor {
     this.numbers = new Numbers((label, matrix, merge) => {
       const o = this.scene.active;
       if (o) this.scene.update(label, new Map([[o.id, { matrix }]]), merge && `${o.id} ${merge}`);
+    }, (matrix) => {
+      const o = this.scene.active;
+      const item = o && this.items.get(o.id);
+      if (!o || !item) return;
+      item.matrix = matrix ?? o.matrix;
+      this.stack.drag(matrix && new Map([[o.id, matrix]]));
+      this.transformer.hidden = !!matrix;
+      if (!matrix) this.showNumbers(o);
     }, () => this.originMenu());
     this.modifiers = new Modifiers({
       stack: this.stack,
@@ -1651,7 +1659,7 @@ class Editor {
     const rows: [string, [string, string][]][] = [
       ['View', [['Drag', 'Turn'], ['Right drag', 'Move the view'], ['Wheel or pinch', 'Zoom'], ['F', 'Fit to view'], ['Alt 1, 3, 7', 'Front, right, top'], ['5', 'Without perspective'], ['Alt Z', 'See through']]],
       ['Select', [['Click', 'Select'], ['Shift click', 'Add or remove'], ['B, or Shift drag', 'Frame'], ['A', 'All'], ['Alt A', 'Nothing'], ['Tab', 'Edit the mesh'], ['1, 2, 3', 'Vertices, edges, faces'], ['L', 'Everything linked']]],
-      ['Change', [['G', 'Move'], ['R', 'Rotate'], ['S', 'Scale'], ['then X, Y, Z', 'Along one axis'], ['then Shift X, Y, Z', 'On the other two axes'], ['then a number', 'By an exact amount'], ['Ctrl', 'Snap'], ['E', 'Extrude'], ['I', 'Inset'], ['Shift D', 'Duplicate'], ['X', 'Delete']]],
+      ['Change', [['G', 'Move'], ['R', 'Rotate'], ['S', 'Scale'], ['then X, Y, Z', 'Along one axis'], ['then Shift X, Y, Z', 'On the other two axes'], ['then a number', 'By an exact amount'], ['Drag a number field', 'Change it; Shift faster, Alt finer'], ['Ctrl', 'Snap'], ['E', 'Extrude'], ['I', 'Inset'], ['Shift D', 'Duplicate'], ['X', 'Delete']]],
       ['Project', [[key('Ctrl Z'), 'Undo'], [key('Ctrl Shift Z'), 'Redo'], [key('Ctrl O'), 'Open'], [key('Ctrl S'), 'Save project file'], [key('Ctrl E'), 'Export']]],
     ];
     dialog('Keyboard and mouse', `<div class="keys">${rows.map(([title, list]) => `<section><h3>${title}</h3><dl>${list.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl></section>`).join('')}</div>`).el.classList.add('box--wide');
