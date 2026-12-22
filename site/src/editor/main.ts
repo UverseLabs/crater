@@ -57,6 +57,15 @@ interface Running {
   closed: boolean;
 }
 
+/** Every key as a cap of its own; what the mouse does stays text. */
+const caps = (keys: string) =>
+  keys
+    .split(/(\b(?:Shift|Ctrl|Alt|Tab)\b|[⌘⇧⌥]|\b[A-Z0-9]\b)/)
+    .map((part, i) => (i % 2 ? `<kbd>${part}</kbd>` : part.replace(/^[,\s]+$/, '').replace(/,/g, '').trim()))
+    .filter(Boolean)
+    .map((part) => (part.startsWith('<') ? part : `<span>${part}</span>`))
+    .join('');
+
 class Editor {
   private scene = new Scene();
   private view: Viewport;
@@ -293,7 +302,7 @@ class Editor {
     ortho.setAttribute('aria-pressed', 'false');
     ortho.id = 'ortho';
     ortho.addEventListener('click', () => this.toggleOrtho());
-    const frame = iconButton('frame', 'Fit to view', { tip: 'Shows the selection, or everything', key: 'F' });
+    const frame = iconButton('frame', 'Focus', { tip: 'Brings the selection close. With nothing selected, shows everything.', key: 'F' });
     frame.addEventListener('click', () => this.frame());
     top.append(this.modes, this.elements, element('span', 'tool-spacer'), this.shadings, ortho, frame);
     this.stage.append(top, compass(this.view));
@@ -424,7 +433,8 @@ class Editor {
   private viewMenu(): (MenuEntry | 'line')[] {
     const look = (label: string, side: Side, k: string) => ({ label, key: k, run: () => this.view.look(side) });
     return [
-      { label: 'Fit to view', icon: 'frame', key: 'F', run: () => this.frame() },
+      { label: 'Focus on the selection', icon: 'frame', key: 'F', disabled: !this.scene.selection.length, run: () => this.frame() },
+      { label: 'Show everything', key: 'Shift F', disabled: !this.scene.objects.length, run: () => this.view.look('keep') },
       look('From an angle', 'home', 'Home'),
       'line',
       look('Front', 'front', 'Alt 1'),
@@ -451,12 +461,13 @@ class Editor {
 
   private context(at: { x: number; y: number }) {
     const run = (action: (typeof this.edits)[number]) => ({ label: action.label, icon: action.icon, key: action.key, disabled: !this.edit!.chosen.size && !action.free, run: action.run });
-    if (this.edit) return showMenu(at, this.edits.map(run));
+    if (this.edit) return showMenu(at, [{ label: 'Focus', icon: 'frame', key: 'F', run: () => this.frame() }, 'line', ...this.edits.map(run)]);
     const any = this.scene.selection.length > 0;
     showMenu(
       at,
       any
         ? [
+            { label: 'Focus', icon: 'frame', key: 'F', run: () => this.frame() },
             { label: 'Edit the mesh', key: 'Tab', run: () => this.toggleEdit() },
             { label: 'Duplicate', icon: 'duplicate', key: 'Shift D', run: () => this.duplicate() },
             { label: 'Place on the grid', run: () => this.place('Place on the grid', (_o, box) => new Matrix4().makeTranslation(0, 0, -box.min[2])) },
@@ -600,7 +611,11 @@ class Editor {
         });
         const eye = iconButton(o.visible ? 'eye' : 'eye-off', o.visible ? 'Hide' : 'Show');
         eye.addEventListener('click', () => this.scene.update(o.visible ? 'Hide' : 'Show', new Map([[o.id, { visible: !o.visible }]])));
-        row.append(pick, eye);
+        const focus = iconButton('frame', `Focus on ${o.name}`, { tip: 'Focus' });
+        focus.classList.add('outliner-focus');
+        focus.disabled = !o.visible;
+        focus.addEventListener('click', () => this.frame([o]));
+        row.append(pick, focus, eye);
         row.addEventListener('dblclick', (e) => {
           if ((e.target as HTMLElement).closest('.tool-icon')) return;
           const current = [...this.outliner.children][objects.indexOf(o)];
@@ -1686,12 +1701,12 @@ class Editor {
 
   private shortcuts() {
     const rows: [string, [string, string][]][] = [
-      ['View', [['Drag', 'Turn'], ['Right drag', 'Move the view'], ['Wheel or pinch', 'Zoom'], ['F', 'Fit to view'], ['Alt 1, 3, 7', 'Front, right, top'], ['5', 'Without perspective'], ['Alt Z', 'See through']]],
+      ['View', [['Drag', 'Turn'], ['Right drag', 'Move the view'], ['Wheel or pinch', 'Zoom'], ['F', 'Focus'], ['Shift F', 'Show everything'], ['Alt 1, 3, 7', 'Front, right, top'], ['5', 'Without perspective'], ['Alt Z', 'See through']]],
       ['Select', [['Click', 'Select'], ['Shift click', 'Add or remove'], ['B, or Shift drag', 'Frame'], ['A', 'All'], ['Alt A', 'Nothing'], ['Tab', 'Edit the mesh'], ['1, 2, 3', 'Vertices, edges, faces'], ['L', 'Everything linked']]],
       ['Change', [['G', 'Move'], ['R', 'Rotate'], ['S', 'Scale'], ['then X, Y, Z', 'Along one axis'], ['then Shift X, Y, Z', 'On the other two axes'], ['then a number', 'By an exact amount'], ['Drag a number field', 'Change it; Shift faster, Alt finer'], ['Ctrl', 'Snap'], ['E', 'Extrude'], ['I', 'Inset'], ['Shift D', 'Duplicate'], ['X', 'Delete']]],
       ['Project', [[key('Ctrl Z'), 'Undo'], [key('Ctrl Shift Z'), 'Redo'], [key('Ctrl O'), 'Open'], [key('Ctrl S'), 'Save project file'], [key('Ctrl E'), 'Export']]],
     ];
-    dialog('Keyboard and mouse', `<div class="keys">${rows.map(([title, list]) => `<section><h3>${title}</h3><dl>${list.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl></section>`).join('')}</div>`).el.classList.add('box--wide');
+    dialog('Keyboard and mouse', `<div class="keys">${rows.map(([title, list]) => `<section><h3>${title}</h3><dl>${list.map(([k, v]) => `<dt>${caps(k)}</dt><dd>${v}</dd>`).join('')}</dl></section>`).join('')}</div>`).el.classList.add('box--wide');
   }
 
   // ==================================================================== view
@@ -1714,8 +1729,9 @@ class Editor {
     $('#ortho', this.stage).setAttribute('aria-pressed', String(this.view.orthographic));
   }
 
-  private frame() {
-    if (this.edit?.chosen.size) {
+  /** Brings these objects close: the selection, or everything when there is none. */
+  private frame(objects?: SceneObject[]) {
+    if (!objects && this.edit?.chosen.size) {
       const m = new Matrix4().fromArray(this.edit.object.matrix);
       const p = this.edit.topology.mesh.positions;
       const middle = this.edit.middle();
@@ -1724,7 +1740,7 @@ class Editor {
       const all = this.view.sphere([this.edit.item]);
       return this.view.look('keep', all.set(middle, Math.max(r * 1.5, all.radius * 0.12)));
     }
-    const list = this.scene.selection.filter((o) => o.visible).map((o) => this.items.get(o.id)!);
+    const list = (objects ?? this.scene.selection).filter((o) => o.visible).map((o) => this.items.get(o.id)!);
     this.view.look('keep', this.view.sphere(list.length ? list : undefined));
   }
 
@@ -1881,6 +1897,8 @@ class Editor {
       if (actions[k] && !e.altKey) run(actions[k]);
       return;
     }
+    // F or the point of the number pad, as in Blender; Shift F shows everything.
+    if (!e.altKey && (e.code === 'NumpadDecimal' || (k === 'f' && !(e.shiftKey && this.edit)))) return run(() => (e.shiftKey ? this.view.look('keep') : this.frame()));
     if (this.op) {
       if (k === 'Escape') run(() => this.closeOp(true));
       else if (k === 'Enter' && !on.closest('button, a')) run(() => void this.applyOp());
@@ -1912,7 +1930,6 @@ class Editor {
       q: () => this.setTool('select'),
       b: () => this.setTool('box'),
       a: () => this.selectAll(),
-      f: () => this.frame(),
       h: () => this.hide(),
       x: () => this.remove(),
       Delete: () => this.remove(),

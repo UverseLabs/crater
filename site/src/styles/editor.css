@@ -437,6 +437,21 @@ html:has(.page-editor) {
   color: var(--inverse);
 }
 
+.outliner .outliner-focus {
+  display: none;
+}
+
+.outliner li.is-on .outliner-focus,
+.outliner li:focus-within .outliner-focus {
+  display: grid;
+}
+
+@media (hover: hover) {
+  .outliner li:hover .outliner-focus {
+    display: grid;
+  }
+}
+
 @media (hover: hover) {
   .outliner li.is-on .tool-icon:hover {
     background: transparent;
@@ -995,8 +1010,30 @@ html:has(.page-editor) {
   color: var(--muted);
 }
 
+.keys dt {
+  display: flex;
+  align-self: start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.keys dd {
+  padding-top: 2px;
+}
+
 .keys kbd {
-  font: 400 0.75rem/1.5 var(--font-mono);
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid rgb(var(--shade) / 0.28);
+  border-bottom-width: 2px;
+  background: rgb(var(--shade) / 0.04);
+  font: 500 0.75rem/1 var(--font-mono);
 }
 
 .export-box .tool-settings .live-controls {

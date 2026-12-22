@@ -2,6 +2,7 @@
 // checks the scene after each step. Needs a running `npm run dev`.
 //
 //   CHROMIUM_PATH=/path/to/chrome [SHOTS=dir] node scripts/check-editor.mjs [url]
+//   ONLY='shading' runs just the steps with that in their name
 //   BROWSER=firefox (or webkit, which is Safari's engine) with Playwright's own browsers
 import * as playwright from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -36,6 +37,7 @@ const state = () => page.evaluate(() => {
   };
 });
 const step = async (name, run) => {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   try {
     const wrong = await run();
     await page.waitForTimeout(60);
@@ -952,6 +954,45 @@ await step('frame selection, hide, show, join', async () => {
   const joined = (await state()).objects.length;
   await key('Control+z');
   return expect(two === 2 && hidden === 2 && joined === 1, `${two} ${hidden} ${joined}`);
+});
+await step('F focuses on the selection, Shift F shows everything, also from the list and with a tool open', async () => {
+  await page.locator('.editor-stage canvas').focus();
+  const away = () => page.evaluate(() => { const e = window.editor; return { target: e.view.controls.target.toArray(), distance: e.view.camera.position.distanceTo(e.view.controls.target), radius: e.view.sphere([e.items.get(e.scene.objects[0].id)]).radius, center: e.view.sphere([e.items.get(e.scene.objects[0].id)]).center.toArray() }; });
+  const saved = await page.evaluate(() => { const e = window.editor; const state = e.scene.objects; const o = state[0]; const far = [...o.matrix]; far[12] += 500; e.scene.reset([o, { ...o, name: 'Far', matrix: far }], 2); e.scene.select([e.scene.objects[0].id]); return o.name; });
+  const near = (v) => Math.hypot(...v.target.map((x, k) => x - v.center[k])) < v.radius * 0.01 && v.distance < v.radius * 6;
+  const results = {};
+  const tryIt = async (name, action, close) => {
+    await page.evaluate(() => window.editor.view.look('home', undefined, false));
+    await page.waitForTimeout(60);
+    const before = near(await away());
+    await action();
+    await page.waitForTimeout(450);
+    results[name] = !before && near(await away()) === close;
+  };
+  await tryIt('F', () => key('f'), true);
+  await tryIt('number pad', () => key('NumpadDecimal'), true);
+  await tryIt('button', () => page.click('.editor-over [aria-label="Focus"]'), true);
+  await tryIt('list', async () => { await page.hover('.outliner li'); await page.click('.outliner li .outliner-focus'); }, true);
+  await tryIt('menu', () => menu('View', 'Focus on the selection'), true);
+  await page.evaluate(() => window.editor.openOp('split'));
+  await page.waitForFunction(() => window.editor.op);
+  await page.locator('.editor-stage canvas').focus();
+  await tryIt('open tool', () => key('f'), true);
+  results.stillOpen = (await state()).op === 'split';
+  await page.evaluate(() => window.editor.closeOp(true));
+  await page.locator('.editor-stage canvas').focus();
+  await key('f'), await page.waitForTimeout(450);
+  await key('Shift+F'), await page.waitForTimeout(450);
+  results.everything = !near(await away());
+  await page.evaluate(() => { const e = window.editor; e.scene.reset([e.scene.objects[0]], 1); e.setTool('select'); e.view.look('home', undefined, false); });
+  await page.locator('.editor-stage canvas').focus();
+  await key('?');
+  await shot('keys');
+  const caps = await page.$$eval('.keys kbd', (l) => l.map((k) => k.textContent));
+  await key('Escape');
+  results.caps = caps.length > 30 && caps.every((k) => /^(.|Shift|Ctrl|Alt|Tab)$/.test(k));
+  const wrong = Object.keys(results).filter((k) => !results[k]);
+  return expect(!wrong.length && saved, `not right: ${wrong.join(', ')} ${JSON.stringify(caps)}`);
 });
 await step('shading modes and side views', async () => {
   for (const s of ['edges', 'wire', 'xray', 'solid']) {
