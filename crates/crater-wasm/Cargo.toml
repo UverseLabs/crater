@@ -1,0 +1,36 @@
+[package]
+name = "crater-wasm"
+description = "Crater mesh geometry engine for the browser: exact mesh Booleans, repair, simplification and queries in WebAssembly and WebGPU"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+publish = false
+
+[package.metadata.npm]
+name = "@uverse/crater"
+
+[features]
+wasm-threads = ["crater/wasm-threads", "dep:wasm-bindgen-rayon"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+crater = { package = "crater-mesh", path = "../crater" }
+bytemuck.workspace = true
+console_error_panic_hook.workspace = true
+futures-channel.workspace = true
+glam.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-time.workspace = true
+wgpu.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-rayon = { version = "1.3.0", optional = true }
+web-sys = { version = "0.3.104", features = ["OffscreenCanvas"] }

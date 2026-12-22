@@ -1,0 +1,260 @@
+/* "Crater vs …" pages: an intro, the comparison table (home.css), facts. */
+.page-vs .site-header {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.vs-intro {
+  padding-top: clamp(64px, 9vw, 128px);
+  padding-bottom: clamp(40px, 5vw, 72px);
+}
+
+.vs-intro h1 {
+  font-size: var(--t-h1);
+}
+
+.vs-kicker {
+  margin: 0 0 16px;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.vs-kicker a {
+  color: inherit;
+}
+
+.vs-lead {
+  max-width: 38em;
+  margin: 28px 0 0;
+  font-size: var(--t-lead);
+  line-height: 1.45;
+}
+
+.vs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 36px 0 0;
+}
+
+.vs-install {
+  padding: 10px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  font-size: var(--t-caption);
+}
+
+.vs-section {
+  padding-top: clamp(40px, 5vw, 72px);
+  padding-bottom: clamp(40px, 5vw, 72px);
+  border-top: 1px solid var(--hairline);
+}
+
+.vs-section h2 {
+  margin: 0 0 24px;
+}
+
+.vs-section > p {
+  max-width: 42em;
+}
+
+.vs-table caption {
+  caption-side: bottom;
+  padding-top: 14px;
+  text-align: left;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.vs-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 12px 32px;
+  margin: 0;
+  max-width: 48em;
+}
+
+.vs-facts dt {
+  font-weight: 620;
+}
+
+.vs-facts dd {
+  margin: 0;
+}
+
+.vs-list {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vs-list li {
+  display: grid;
+  gap: 4px;
+}
+
+.vs-list span {
+  color: var(--muted);
+}
+
+.vs-note {
+  margin-top: 6px;
+  font-size: var(--t-caption);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.vs-note summary {
+  cursor: pointer;
+}
+
+.vs-note p {
+  max-width: 44em;
+  margin: 6px 0 0;
+}
+
+.vs-table a.row-feature {
+  color: inherit;
+}
+
+/* Guides: one readable column; code and tables may run wider. */
+.guide {
+  padding-top: clamp(56px, 7vw, 104px);
+  padding-bottom: clamp(56px, 7vw, 104px);
+}
+
+.guide h1 {
+  max-width: 14em;
+  font-size: clamp(2.5rem, 1.6rem + 3vw, 4.25rem);
+}
+
+.guide-body {
+  max-width: 56em;
+  margin-top: 36px;
+}
+
+.guide-body > p,
+.guide-body > ul,
+.guide-body > ol {
+  max-width: 42em;
+}
+
+.guide-body > p:first-child {
+  max-width: 34em;
+}
+
+.guide-body > p:first-child {
+  font-size: var(--t-lead);
+  line-height: 1.5;
+}
+
+.guide-body h2 {
+  margin: 64px 0 18px;
+  font-size: var(--t-h3);
+}
+
+.guide-body ul,
+.guide-body ol {
+  margin: 0 0 1em;
+  padding-left: 1.2em;
+}
+
+.guide-body li + li {
+  margin-top: 8px;
+}
+
+.guide-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+
+.guide-body th,
+.guide-body td {
+  padding: 12px 20px 12px 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-body th {
+  font-weight: 560;
+}
+
+.guide-body .code-wrap {
+  position: relative;
+  margin: 24px 0 28px;
+}
+
+.guide-body .code {
+  margin: 0;
+  padding: 20px 22px;
+  overflow-x: auto;
+  background: var(--void);
+  color: #d9d9d9;
+  font-size: 0.84375rem;
+  line-height: 1.65;
+}
+
+.guide-body .code code {
+  font-size: inherit;
+}
+
+.guide-body .code .k {
+  color: var(--light);
+}
+
+.guide-body .code .c {
+  color: #8a8a8a;
+}
+
+.guide-body .code-copy {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 6px 10px;
+  border: 0;
+  background: var(--basalt-line);
+  color: var(--paper);
+  font: inherit;
+  font-size: var(--t-caption);
+  cursor: pointer;
+}
+
+.guide-next {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px 32px;
+  margin-top: 88px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline);
+}
+
+.guide-next a {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  text-decoration: none;
+  font-weight: 460;
+}
+
+@media (hover: hover) {
+  .guide-next a:hover {
+    text-decoration: underline;
+  }
+}
+
+.guide-next span {
+  font-size: var(--t-caption);
+  font-weight: 340;
+  color: var(--muted);
+}
+
+/* Long names in the text break instead of widening the page on a phone. */
+.guide-body :not(pre) > code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

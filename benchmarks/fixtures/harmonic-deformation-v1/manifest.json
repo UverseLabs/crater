@@ -1,0 +1,146 @@
+{
+  "schema": "photonmesh-harmonic-corpus-1",
+  "timing": false,
+  "entries": [
+    {
+      "id": "grid-8-plain-interior",
+      "kind": "grid",
+      "hdf_sha256": "506ceeeb491bac5cc1ac2d443a9ce0896484112fc850f95453995b83f3d24084"
+    },
+    {
+      "id": "grid-8-plain-fixed-row",
+      "kind": "grid",
+      "hdf_sha256": "4721d5acecde977099dc802177b6b0e0a8f9f818543cfdaaa675ad7db58f704b"
+    },
+    {
+      "id": "grid-8-payload-interior",
+      "kind": "grid",
+      "hdf_sha256": "279e2734f3d9006dbac6752559f1309c215c0455754805abefbe110905b4c7ac"
+    },
+    {
+      "id": "grid-8-payload-fixed-row",
+      "kind": "grid",
+      "hdf_sha256": "52c5c875490f1c0ebd0260221a9c36925366130b90393a1d9cd86b31037b58dd"
+    },
+    {
+      "id": "grid-32-plain-interior",
+      "kind": "grid",
+      "hdf_sha256": "8ba0a4bbcd149b7bfea08a066353233a6b8148d88a9a861851da180c50c82b9c"
+    },
+    {
+      "id": "grid-32-plain-fixed-row",
+      "kind": "grid",
+      "hdf_sha256": "08aa3ccaa51fcd0190ec3c82e552fc87a7604baf7c3136fb99f5d28ad2e57719"
+    },
+    {
+      "id": "grid-32-payload-interior",
+      "kind": "grid",
+      "hdf_sha256": "6b0ab507c84ed013977a05131c0fe43a97317ceda78edb723c92a8e83d7d756a"
+    },
+    {
+      "id": "grid-32-payload-fixed-row",
+      "kind": "grid",
+      "hdf_sha256": "6f38d08f65ed5358f94ee08880ab9da8d25d46505f62aa6f7d831208e99bca77"
+    },
+    {
+      "id": "grid-8-signed-zero-handle",
+      "kind": "grid",
+      "hdf_sha256": "1c6d3dab9029d53f5add3ead5922d9debb1ee432b25e6787be0223b313ed1d4c"
+    },
+    {
+      "id": "grid-8-unanchored-copy",
+      "kind": "grid",
+      "hdf_sha256": "4cf39facb8ae501c2489f4087b93924ca8eb5730884456d5df6df63b4b9644bc"
+    },
+    {
+      "id": "grid-8-no-free",
+      "kind": "grid",
+      "hdf_sha256": "b18fd4e008dd66a818165b29da21ea0ad4fd1fa54c25851361ed77e7a03cac35"
+    },
+    {
+      "id": "grid-8-all-handles",
+      "kind": "grid",
+      "hdf_sha256": "31fc7bbbd016a7eaf5e6aa25a73ca9cea3075df6eef50ea900349b0b3032abb0"
+    },
+    {
+      "id": "grid-8-isolated-vertex",
+      "kind": "grid",
+      "hdf_sha256": "89e6b55179d85e24d921257cf4f281c51151b1cf936eb897dbc547e52b9514b5"
+    },
+    {
+      "id": "grid-8-isolated-handle",
+      "kind": "grid",
+      "hdf_sha256": "50bab9b9471beef8c65e05d27e4e43613931cb8b6d849b6bc36321703661e370"
+    },
+    {
+      "id": "nonmanifold-edge",
+      "kind": "translation",
+      "hdf_sha256": "bcfc9a6ff1af5faecc6a8d111822989211d79d9b7a74b2f05c78033634baff91"
+    },
+    {
+      "id": "orientation-conflict",
+      "kind": "translation",
+      "hdf_sha256": "dac92090ac7f4929947f109b99f8b68a7ddf096ba8105da0da71b20a0d4c1ec3"
+    },
+    {
+      "id": "duplicate-facet",
+      "kind": "translation",
+      "hdf_sha256": "210a70696a64c53a4319dd5a6ff162cb398d00ee267ce0acf5ec46e326a4d6cd"
+    },
+    {
+      "id": "repeated-index-facet",
+      "kind": "translation",
+      "hdf_sha256": "8badb73d67aba8ce1e28bd418c202498a4e44549ecac4aed22a346c6882c5340"
+    },
+    {
+      "id": "collinear-facet",
+      "kind": "translation",
+      "hdf_sha256": "1c0d6242dd3613bd4eff494d2dce714d8c3edcd60ee4ae9dd3dca2b9975c4102"
+    },
+    {
+      "id": "disconnected-vertex-fans",
+      "kind": "translation",
+      "hdf_sha256": "57ecd3a4197e5d6ad47b35d24388c8b9d5e96aceab2e65fdd17752df5802948b"
+    },
+    {
+      "id": "invalid-duplicate-handle",
+      "kind": "invalid",
+      "hdf_sha256": "3e3e1716a936aa16e974bc5147faabdbd37948063f6a3aa3f165d30c6fa6d8b9"
+    },
+    {
+      "id": "invalid-handle-id",
+      "kind": "invalid",
+      "hdf_sha256": "80d77cebef3c2f357d191978f1d5e4affd92ab19894486bfff9560748653f26f"
+    },
+    {
+      "id": "invalid-overlapping-free",
+      "kind": "invalid",
+      "hdf_sha256": "5ff4b387f8123365ac617b910b571e0e21263aebd1f4d1005688d3dccd4ff68d"
+    },
+    {
+      "id": "invalid-duplicate-free",
+      "kind": "invalid",
+      "hdf_sha256": "36f4f13cdcdd37257e42abe26914652ef00c5f47d13bc804fefe4e67193e4379"
+    },
+    {
+      "id": "invalid-nonfinite-source",
+      "kind": "invalid",
+      "hdf_sha256": "b98eef23bf44f3d2355f64a2d959fc8631e5fb855e7a8cdbaf4458c278a57e0c"
+    },
+    {
+      "id": "invalid-nonfinite-target",
+      "kind": "invalid",
+      "hdf_sha256": "4ee9ff81832e1f732d6ffbc4b5a8d2000c7e34ada3e96d023fda92f4598aafc1"
+    },
+    {
+      "id": "invalid-nonfinite-payload",
+      "kind": "invalid",
+      "hdf_sha256": "3f62bbb41711d2dbfccb441dd9f15afe9f7e95e319df26377e5373c9ffcef86b"
+    },
+    {
+      "id": "invalid-no-handles",
+      "kind": "invalid",
+      "hdf_sha256": "b99220ebfdf16b02a90876b016a9506a95560e3e3b8d5431a591ed67c7bf495d"
+    }
+  ]
+}

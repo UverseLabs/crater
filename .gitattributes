@@ -1,0 +1,14 @@
+benchmarks/fixtures/oriented-bounds/*.obp binary
+benchmarks/fixtures/proximity/*.sfp binary
+benchmarks/cube-construction-workloads-v1.json text eol=lf
+benchmarks/radius-outlier-workloads-v1.json text eol=lf
+benchmarks/fixtures/concave-hole-v1.c2p text eol=lf
+benchmarks/scripts/remesh-closed-expansion-fixtures.mjs text eol=lf
+benchmarks/fixtures/remesh-closed-expansion-v1/manifest.json text eol=lf
+benchmarks/fixtures/remesh-closed-expansion-v1/*.rmp binary
+benchmarks/surface-sampling-position-only-v1.json text eol=lf
+benchmarks/custom-fixtures.json text eol=lf
+# POSIX scripts run under sh on every platform.
+scripts/*.sh text eol=lf
+# The site verifies this generated JSON against LF-delimited output.
+site/src/data/crater.json text eol=lf

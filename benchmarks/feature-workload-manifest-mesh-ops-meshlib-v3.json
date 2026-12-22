@@ -1,0 +1,709 @@
+{
+  "schema": "boolcompute-feature-workload-manifest-2",
+  "identity_protocol": "boolcompute-cross-library-equivalence-1",
+  "canonical_quantum": 0.000001,
+  "input_exact_hash_algorithm": "sha256-indexed-f32le-u32le-v1",
+  "input_canonical_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+  "input_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+  "input_scale_algorithm": "aabb-diagonal-f64-v1",
+  "numeric_sample_hash_algorithm": "sha256-ordered-f64le-v1",
+  "input_scale_definition": "Scan finite source-order f32 positions into per-axis f32 minima/maxima, convert extrema exactly to f64, then compute sqrt(dx*dx + dy*dy + dz*dz) in f64 without fast-math contraction.",
+  "hash_algorithms": {
+    "sha256-indexed-f32le-u32le-v1": "SHA-256 directly over u64le vertex count, u64le triangle count, source-order xyz raw IEEE-754 f32 bits little-endian, then source-order triangle indices u32le. There is no tag or padding, and signed-zero bits are not canonicalized.",
+    "sha256-oriented-face-soup-exact-f32-v1": "For each oriented triangle, form three cyclic rotations of its nine source f32 bit-pattern u32 values, choose the lexicographically smallest unsigned-u32 rotation without reversing winding, sort all chosen nine-u32 records lexicographically, then SHA-256 u64le face count followed by every u32le record. Inputs must be finite; signed-zero bits remain distinct.",
+    "sha256-face-partition-first-occurrence-u32le-v1": "Normalize component labels to consecutive u32 IDs by first occurrence in source-face order, then SHA-256 u64le label count followed by every normalized u32le label.",
+    "sha256-ordered-f32xyz-v1": "SHA-256 of u64le vector count followed by source-order xyz IEEE-754 f32 bits little-endian.",
+    "sha256-ordered-f32-distance2-xyz-v1": "SHA-256 of u64le result count followed by query-order squared-distance then closest xyz IEEE-754 f32 bits little-endian; implementation-specific triangle IDs are excluded.",
+    "sha256-ordered-hit-distance-xyz-f32-v1": "SHA-256 of u64le result count followed by query-order u32le hit flag, linear hit distance, and hit xyz IEEE-754 f32 bits little-endian. Miss records use a zero flag and four positive-zero f32 values; implementation-specific triangle IDs are excluded.",
+    "sha256-ordered-f64le-v1": "SHA-256 of u64le scalar count followed by ordered IEEE-754 f64 bits little-endian. A competitor f32 result is promoted exactly to f64 before hashing.",
+    "sha256-point-set-exact-f32-v1": "Sort and deduplicate finite xyz records lexicographically by their unsigned IEEE-754 f32 bit patterns, then SHA-256 u64le point count followed by every xyz u32le record. Signed-zero bits remain distinct.",
+    "sha256-ordered-mesh-copy-digest-v1": "SHA-256 of u64le output element count followed by a compact exact commitment containing u64le vertex count, u64le triangle count, u64le input count, u32le channel-layout flags, and SHA-256 over all counts, offsets, ordered raw f32 mesh channels, ordered u32 indices/materials, and ordered u32 input/element provenance.",
+    "sha256-ordered-midpoint-subdivision-digest-v1": "SHA-256 of u64le output element count followed by a compact exact commitment containing u64le vertex count, u64le triangle count, u32le channel-layout flags, and SHA-256 over ordered raw f32 mesh channels, ordered u32 indices/materials, ordered source-vertex/source-edge origins, and ordered source-triangle/child provenance.",
+    "sha256-ordered-mesh-subset-digest-v1": "SHA-256 of u64le output element count followed by source/output vertex and triangle counts, compact-indexing and geometry-only layout tags, and a SHA-256 commitment domain-separated by bc-ordered-mesh-subset-v1 NUL over those metadata, ordered raw f32 positions, ordered u32 triangle indices, and vertex then triangle bidirectional reindex maps."
+  },
+  "diagnostic_hash_algorithms": {
+    "fnv1a64-oriented-face-soup-q1e-6-le-v1": "FNV-1a-64 (offset 14695981039346656037, prime 1099511628211) over u64le face count followed by sorted oriented face records. Each finite coordinate is round-half-away-from-zero(coordinate/1e-6) encoded i64le; each record uses the lexicographically smallest cyclic rotation and never reverses winding.",
+    "fnv1a64-face-partition-first-occurrence-u32le-v1": "Normalize source-face-order labels to consecutive u32 IDs by first occurrence and FNV-1a-64 their ordered u32le values.",
+    "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1": "In query-sidecar order FNV-1a-64 each finite nonnegative squared distance followed by closest xyz, each round-half-away-from-zero(value/1e-6) i64le; encode one u64le all-ones sentinel for an invalid record.",
+    "fnv1a64-ordered-hit-distance-xyz-q1e-6-le-v1": "In ray-sidecar order FNV-1a-64 a u32le hit flag followed, for hits, by finite nonnegative linear distance and xyz each round-half-away-from-zero(value/1e-6) i64le. Misses contribute only a zero flag.",
+    "fnv1a64-ordered-xyz-q1e-6-le-v1": "In declared vector order FNV-1a-64 xyz components as round-half-away-from-zero(value/1e-6) i64le, using u64le all-ones for each invalid component.",
+    "fnv1a64-scalar-q1e-6-le-v1": "FNV-1a-64 one finite scalar as round-half-away-from-zero(value/1e-6) i64le, or u64le all-ones when invalid.",
+    "fnv1a64-scalar-pair-q1e-6-le-v1": "FNV-1a-64 the ordered area then signed-volume values, each finite value round-half-away-from-zero(value/1e-6) i64le or u64le all-ones when invalid.",
+    "fnv1a64-point-set-q1e-6-le-v1": "Sort and deduplicate finite xyz points after round-half-away-from-zero(component/1e-6), then FNV-1a-64 u64le point count followed by every xyz i64le record.",
+    "fnv1a64-ordered-mesh-copy-q1e-6-u32-v1": "FNV-1a-64 over output counts and offsets, channel-layout flags, source-order positions/normals/tangents/UVs/colors quantized at 1e-6, source-order triangle indices/materials, and source-order input/element provenance.",
+    "fnv1a64-ordered-mesh-subset-q1e-6-u32-v1": "FNV-1a-64 over source/output counts, source-order output positions quantized at 1e-6, source-order output triangle indices, then vertex and triangle output-to-source IDs, source-to-output u64 offsets, and source-to-output IDs."
+  },
+  "oracle_algorithms": {
+    "triangle-area-f64-neumaier-source-order-v1": "Convert every source f32 coordinate exactly to f64. In source triangle order compute e1=b-a and e2=c-a in f64, compute the three cross-product components with the written multiply/subtract order and no contraction or fast math, compute 0.5*sqrt(cx*cx+cy*cy+cz*cz), and accumulate triangle areas with a f64 Neumaier sum.",
+    "oriented-volume-f64-neumaier-first-source-vertex-v1": "Convert every source f32 coordinate exactly to f64 and use the first source vertex r as the common reference. In source triangle order compute a-r, b-r, c-r, compute dot(a-r,cross(b-r,c-r))/6 with the written f64 operation order and no contraction or fast math, and accumulate signed tetrahedron volumes with a f64 Neumaier sum."
+  },
+  "query_sidecar": {
+    "format": "raw-ordered-xyz-f32le-v1",
+    "count": 4096,
+    "record": "three IEEE-754 f32 little-endian coordinates",
+    "hash_algorithm": "sha256-tag-count-payload-v1",
+    "hash_payload": "ASCII bytes bc-query-grid-v1 followed by one NUL byte, then u32 little-endian count, then exact f32le payload",
+    "generator": {
+      "id": "bc-query-grid-v1",
+      "source_index": "wrapping_u32(i * 104729 + 17) modulo input vertex count",
+      "axis_salts_u32_hex": [
+        "243f6a88",
+        "85a308d3",
+        "13198a2e"
+      ],
+      "mix": "x = seed XOR wrapping_u32(i * 0x9e3779b9) XOR salt; x ^= x >> 16; x *= 0x7feb352d; x ^= x >> 15; x *= 0x846ca68b; x ^= x >> 16; every multiply wraps u32",
+      "offset": "j = signed_i32(x & 0xffff) - 32768; units = base + j for bases [73400,-41943,52429]; offset_f32 = exact_f32(units) * 2^-20; query_f32 = one correctly-rounded f32 addition source_f32 + offset_f32",
+      "seed": 0
+    },
+    "policy": "BoolCompute generates each fixture sidecar once before timing and persists it as tracked run evidence. Every process reads the same exact sidecar. Adapters may verify but must not independently regenerate it; libm query generation is forbidden."
+  },
+  "ray_query_sidecar": {
+    "format": "raw-ordered-origin-direction-max-f32le-v1",
+    "count": 4096,
+    "record": "origin xyz, exactly preserved normalized direction xyz, and positive maximum distance as seven IEEE-754 f32 little-endian values",
+    "hash_algorithm": "sha256-tag-count-payload-v1",
+    "hash_payload": "ASCII bytes bc-ray-grid-v1 followed by one NUL byte, then u32 little-endian count, then exact f32le payload",
+    "generator": {
+      "id": "bc-ray-grid-v1",
+      "schedule": "Generate deterministic hashed unit radial and jitter vectors; origin is bounds center plus 0.8 AABB diagonals along radial. Every fourth ray points outward for a deliberate miss; all others target center plus 0.08 diagonals along jitter. Maximum distance is 2 AABB diagonals.",
+      "seed": 0
+    },
+    "policy": "BoolCompute generates each fixture sidecar once before timing and persists it as tracked run evidence. Every process reads the same exact seven-f32 records; adapters must not regenerate or renormalize directions."
+  },
+  "fixture_family": {
+    "id": "deformed-sphere-v1",
+    "definition": "BoolCompute primitives::deformed_sphere(1.0, segments, rings), exported as indexed f32 triangles without attributes",
+    "requirements": [
+      "closed",
+      "edge-manifold",
+      "consistently-oriented",
+      "positive-signed-volume",
+      "zero-degenerate-triangles"
+    ],
+    "scales": {
+      "small": {
+        "segments": 32,
+        "rings": 16
+      },
+      "medium": {
+        "segments": 160,
+        "rings": 96
+      },
+      "huge": {
+        "segments": 512,
+        "rings": 512
+      },
+      "giant": {
+        "segments": 1152,
+        "rings": 1152
+      }
+    }
+  },
+  "timing_protocol": {
+    "seed": 0,
+    "one_shot_samples": 1,
+    "warm_samples": 10000,
+    "warmup_minimum": 1,
+    "outlier_removal": "none",
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "unique_operations": false,
+    "exact_result_cache_allowed": false,
+    "note": "Warm calls repeat the same deterministic operation, but no library may memoize or reuse its exact result. Every one-shot, discarded warmup, and measured result is validated outside the operation clock. Immutable prepared inputs are allowed only where the operation contract explicitly excludes preparation.",
+    "warmup_samples": 20,
+    "quantile_algorithm": "nearest-rank-v1"
+  },
+  "operations": {
+    "bvh_build": {
+      "feature_id": "spatial.mesh-query",
+      "case_prefix": "bvh_build",
+      "boolcompute_operation": "bvh_build",
+      "trueform_operation": "bvh_build",
+      "equivalence_contract": "aabb-build-certified-by-ordered-nearest-4096-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32-distance2-xyz-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "nearest-point-certificate",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance2_absolute_diagonal2_factor": 4e-8,
+        "distance2_relative_factor": 0.00002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "alternate_minimizer_policy": "Allow position disagreement above the L-infinity threshold only when both returned points independently lie on the source surface, each reported squared distance matches its query-to-point squared distance, and the two squared distances agree within the declared normalized tolerance."
+      },
+      "timed_scope": "Allocate and build an AABB acceleration structure over every indexed input triangle; exclude query generation; certify the most recently built tree with the shared ordered 4096-query set after timing.",
+      "operations_per_sample": 1
+    },
+    "closest_point_scalar_4096": {
+      "feature_id": "spatial.mesh-query",
+      "case_prefix": "closest_point_scalar_4096",
+      "boolcompute_operation": "closest_point_scalar_4096",
+      "trueform_operation": "closest_point_scalar_4096",
+      "meshlib_operation": "closest_point_scalar_4096",
+      "equivalence_contract": "prepared-scalar-closest-point-ordered-4096-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32-distance2-xyz-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "nearest-point-certificate",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance2_absolute_diagonal2_factor": 4e-8,
+        "distance2_relative_factor": 0.00002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "alternate_minimizer_policy": "Allow position disagreement above the L-infinity threshold only when both returned points independently lie on the source surface, each reported squared distance matches its query-to-point squared distance, and the two squared distances agree within the declared normalized tolerance."
+      },
+      "timed_scope": "Execute 4096 ordered scalar closest-point queries against a prepared native tree and materialize ordered squared-distance and closest-position results; exclude tree construction and query generation.",
+      "operations_per_sample": 4096
+    },
+    "closest_point_parallel_4096": {
+      "feature_id": "spatial.mesh-query",
+      "case_prefix": "closest_point_parallel_4096",
+      "boolcompute_operation": "closest_point_parallel_4096",
+      "trueform_operation": "closest_point_parallel_4096",
+      "meshlib_operation": "closest_point_parallel_4096",
+      "equivalence_contract": "prepared-parallel-closest-point-ordered-4096-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32-distance2-xyz-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "nearest-point-certificate",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance2_absolute_diagonal2_factor": 4e-8,
+        "distance2_relative_factor": 0.00002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "alternate_minimizer_policy": "Allow position disagreement above the L-infinity threshold only when both returned points independently lie on the source surface, each reported squared distance matches its query-to-point squared distance, and the two squared distances agree within the declared normalized tolerance."
+      },
+      "timed_scope": "Execute and materialize the ordered 4096-query closest-point batch with the declared thread budget; BoolCompute uses its native batch API and Trueform uses the documented adapter-parallel scalar API.",
+      "operations_per_sample": 4096
+    },
+    "closest_point_parallel_4096_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "closest_point_parallel_4096_resident",
+      "boolcompute_operation": "closest_point_parallel_4096_resident",
+      "equivalence_contract": "gpu-resident-prepared-parallel-closest-point-ordered-4096-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-closest-position-distance2-f32-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32-distance2-xyz-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "nearest-point-certificate",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance2_absolute_diagonal2_factor": 4e-8,
+        "distance2_relative_factor": 0.00002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "alternate_minimizer_policy": "Allow position disagreement above the L-infinity threshold only when both returned points independently lie on the source surface, each reported squared distance matches its query-to-point squared distance, and the two squared distances agree within the declared normalized tolerance."
+      },
+      "timed_scope": "Against one immutable query-optimized BVH and one immutable ordered 4096-point buffer, recompute every closest position and squared distance and wait until the ordered vec4-f32 results are available in a reusable GPU-resident destination. Mesh/BVH preparation, query upload, and validation readback are excluded. The CPU control executes the public prepared parallel batch and uploads its complete ordered output to that same resident destination before waiting.",
+      "operations_per_sample": 4096
+    },
+    "raycast_first_parallel_4096": {
+      "feature_id": "spatial.mesh-query",
+      "case_prefix": "raycast_first_parallel_4096",
+      "boolcompute_operation": "raycast_first_parallel_4096",
+      "trueform_operation": "raycast_first_parallel_4096",
+      "meshlib_operation": "raycast_first_parallel_4096",
+      "equivalence_contract": "prepared-parallel-first-ray-hit-ordered-4096-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-hit-distance-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-hit-distance-xyz-f32-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "query_sidecar": "ray_query_sidecar",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "ray-first-hit-certificate",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance_absolute_diagonal_factor": 0.000002,
+        "distance_relative_factor": 0.00002,
+        "ray_residual_diagonal_factor": 0.000002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "hit_miss_policy": "Hit or miss must agree exactly for every ray; hit triangle identifiers and barycentric representations are excluded."
+      },
+      "timed_scope": "Execute and materialize the ordered 4096-ray bounded first-hit batch against a prepared native tree with the declared thread budget; exclude tree construction and sidecar loading.",
+      "operations_per_sample": 4096
+    },
+    "raycast_first_parallel_4096_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "raycast_first_parallel_4096_resident",
+      "boolcompute_operation": "raycast_first_parallel_4096_resident",
+      "equivalence_contract": "gpu-resident-prepared-parallel-first-ray-hit-ordered-4096-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-first-hit-position-distance-f32-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-hit-distance-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-hit-distance-xyz-f32-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "query_sidecar": "ray_query_sidecar",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "ray-first-hit-certificate",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance_absolute_diagonal_factor": 0.000002,
+        "distance_relative_factor": 0.00002,
+        "ray_residual_diagonal_factor": 0.000002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "hit_miss_policy": "Hit or miss must agree exactly for every ray; hit triangle identifiers and barycentric representations are excluded."
+      },
+      "timed_scope": "Against one immutable query-optimized indexed BVH and one immutable ordered 4096-ray buffer, recompute the bounded first-hit position and distance for every ray and wait until the compact ordered vec4-f32 field is available in a reusable GPU-resident destination. Mesh/BVH preparation, ray upload, and validation readback are excluded. The CPU control executes the public prepared parallel first-hit batch and uploads the compact ordered field to that same resident destination before waiting.",
+      "operations_per_sample": 4096
+    },
+    "components_manifold_edge": {
+      "feature_id": "topology.connected-components",
+      "case_prefix": "components_manifold_edge",
+      "boolcompute_operation": "components_edge",
+      "trueform_operation": "components_manifold",
+      "equivalence_contract": "face-components-exactly-two-use-edge-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-face-partition-first-occurrence-u32le-v1",
+      "output_exact_hash_algorithm": "sha256-face-partition-first-occurrence-u32le-v1",
+      "output_count": {
+        "per_input_triangle": 1,
+        "order": "source-face-order"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "Label every face component joined only across an edge with exactly two incident faces and materialize one normalized label per source face.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "The shared deformed-sphere fixtures are manifold; the adapters separately certify their different policy on a three-face non-manifold probe."
+    },
+    "components_vertex": {
+      "feature_id": "topology.connected-components",
+      "case_prefix": "components_vertex",
+      "boolcompute_operation": "components_vertex",
+      "trueform_operation": "components_edge",
+      "meshlib_operation": "components_vertex",
+      "equivalence_contract": "face-components-shared-vertex-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-face-partition-first-occurrence-u32le-v1",
+      "output_exact_hash_algorithm": "sha256-face-partition-first-occurrence-u32le-v1",
+      "output_count": {
+        "per_input_triangle": 1,
+        "order": "source-face-order"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "Label every face component joined through any shared vertex and materialize one normalized label per source face.",
+      "operations_per_sample": 1,
+      "adapter_note": "Trueform 0.9.17 names this native operation make_edge_connected_component_labels even though its observable contract is shared-vertex connectivity."
+    },
+    "face_normals": {
+      "feature_id": "analysis.measurements-normals",
+      "case_prefix": "face_normals",
+      "boolcompute_operation": "face_normals",
+      "trueform_operation": "face_normals",
+      "meshlib_operation": "face_normals",
+      "equivalence_contract": "ordered-oriented-unit-face-normals-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_triangle": 1,
+        "order": "source-face-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00002,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "Compute and materialize one oriented unit normal for each source triangle in source order.",
+      "operations_per_sample": 1
+    },
+    "face_normals_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "face_normals_resident",
+      "boolcompute_operation": "face_normals_resident",
+      "equivalence_contract": "gpu-resident-ordered-oriented-unit-face-normals-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-f32xyz-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_triangle": 1,
+        "order": "source-face-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00002,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "From one immutable prepared mesh asset, recompute one oriented unit face normal per source triangle and wait until the ordered result is available in a reusable GPU-resident vec4-f32 buffer. Degenerate triangles produce zero; open, non-manifold, duplicate, and orientation-conflicting triangles remain in source order. The CPU baseline includes robust CPU computation and upload to the matching resident destination; validation readback is outside the timed operation.",
+      "operations_per_sample": 1
+    },
+    "vertex_normals_uniform": {
+      "feature_id": "analysis.measurements-normals",
+      "case_prefix": "vertex_normals_uniform",
+      "boolcompute_operation": "vertex_normals_uniform",
+      "trueform_operation": "vertex_normals_uniform",
+      "equivalence_contract": "ordered-uniform-adjacent-face-unit-vertex-normals-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_vertex": 1,
+        "order": "source-vertex-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00005,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "Compute and materialize one unit normal per source vertex using uniform adjacent-face-normal averaging in source vertex order.",
+      "operations_per_sample": 1
+    },
+    "vertex_normals_uniform_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "vertex_normals_uniform_resident",
+      "boolcompute_operation": "vertex_normals_uniform_resident",
+      "equivalence_contract": "gpu-resident-ordered-uniform-adjacent-face-unit-vertex-normals-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-f32xyz-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_vertex": 1,
+        "order": "source-vertex-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00005,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "From one immutable prepared mesh asset, recompute ordered uniformly weighted adjacent-face unit vertex normals and wait until the result is available in the reusable GPU-resident vec4-f32 buffer. Degenerate faces contribute nothing; open, non-manifold, duplicate, and orientation-conflicting incident faces retain source-triangle order. The CPU baseline includes robust CPU computation and upload to that same resident destination; validation readback is outside the timed operation.",
+      "operations_per_sample": 1
+    },
+    "vertex_normals_angle_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "vertex_normals_angle_resident",
+      "boolcompute_operation": "vertex_normals_angle_resident",
+      "equivalence_contract": "gpu-resident-ordered-corner-angle-weighted-unit-vertex-normals-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-f32xyz-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_vertex": 1,
+        "order": "source-vertex-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00005,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "From one immutable prepared mesh asset, recompute ordered corner-angle-weighted adjacent-face unit vertex normals and wait until the result is available in the reusable GPU-resident vec4-f32 buffer. Degenerate faces contribute nothing; open, non-manifold, duplicate, and orientation-conflicting incident faces retain source-triangle order. The CPU baseline includes robust f64 CPU computation and upload to that same resident destination; validation readback is outside the timed operation.",
+      "operations_per_sample": 1
+    },
+    "vertex_normals_area": {
+      "feature_id": "analysis.measurements-normals",
+      "case_prefix": "vertex_normals_area",
+      "boolcompute_operation": "vertex_normals_area",
+      "meshlib_operation": "vertex_normals_area",
+      "equivalence_contract": "ordered-area-weighted-adjacent-face-unit-vertex-normals-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_vertex": 1,
+        "order": "source-vertex-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00005,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "Compute and materialize one unit normal per source vertex using area-weighted adjacent-face normals in source vertex order.",
+      "operations_per_sample": 1
+    },
+    "vertex_normals_area_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "vertex_normals_area_resident",
+      "boolcompute_operation": "vertex_normals_area_resident",
+      "equivalence_contract": "gpu-resident-ordered-area-weighted-unit-vertex-normals-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-f32xyz-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32xyz-v1",
+      "output_count": {
+        "per_input_vertex": 1,
+        "order": "source-vertex-order"
+      },
+      "output_validation": {
+        "mode": "normal-vector-certificate",
+        "maximum_angle_radians": 0.00005,
+        "maximum_unit_residual": 0.0001
+      },
+      "timed_scope": "From one immutable prepared mesh asset, recompute ordered area-weighted unit vertex normals and wait until the result is available in the reusable GPU-resident vec4-f32 buffer. The CPU baseline includes CPU computation and upload to that same resident destination; validation readback is outside the timed operation.",
+      "operations_per_sample": 1
+    },
+    "mesh_copy_affine2_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "mesh_copy_affine2_resident",
+      "boolcompute_operation": "mesh_copy_affine2_resident",
+      "equivalence_contract": "gpu-resident-preserve-index-two-affine-instance-mesh-provenance-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-preserve-index-mesh-and-provenance-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-mesh-copy-q1e-6-u32-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-mesh-copy-digest-v1",
+      "output_count": {
+        "dynamic": true,
+        "order": "vertices-then-triangles-with-input-element-provenance"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "From one immutable prepared mesh asset, create two preserve-index instances using fixed dyadic non-uniform scale/reflection transforms, concatenate their ordered rich vertex channels, triangle materials, indices, and input/element provenance, and wait until every result channel is available in reusable GPU-resident buffers. The source normals/tangents are axis-aligned unit vectors; UVs/colors are deterministic dyadic values; materials are deterministic integers derived from the exact geometry-bound element order. The CPU baseline performs the identical CPU concatenation and uploads every channel to the same resident destination; validation readback is outside the timed operation.",
+      "operations_per_sample": 1
+    },
+    "subdivision_midpoint_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "subdivision_midpoint_resident",
+      "boolcompute_operation": "subdivision_midpoint_resident",
+      "equivalence_contract": "gpu-resident-midpoint-refine2-oriented-face-soup-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-midpoint-subdivision-mesh-and-provenance-v1",
+      "output_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-midpoint-subdivision-digest-v1",
+      "output_count": {
+        "dynamic": true,
+        "order": "source-ordered-mesh-with-vertex-origin-and-triangle-child-provenance"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "From one immutable prepared mesh asset and its first-occurrence edge plan, retain every source vertex, create one shared arithmetic midpoint per undirected indexed edge, emit four source-ordered children per source triangle, and wait until the refined mesh plus compact vertex-origin and triangle-child provenance are available in reusable GPU-resident buffers. Open, non-manifold, duplicate, orientation-conflicting, and degenerate indexed soups retain their incidence without repair or facet removal. The CPU baseline performs the complete topology-explicit CPU subdivision and uploads geometry and provenance to the same resident destination; validation readback is outside the timed operation.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "The formal cross-lane certificate uses closed attribute-free indexed meshes so the exact canonical oriented face soup is portable. The public GPU path also retains optional attributes and materials; normalized normal/tangent channels are validated separately with bounded numeric tolerance."
+    },
+    "surface_area": {
+      "feature_id": "analysis.measurements-normals",
+      "case_prefix": "surface_area",
+      "boolcompute_operation": "surface_area",
+      "trueform_operation": "surface_area",
+      "manifold_operation": "surface_area",
+      "equivalence_contract": "triangle-surface-area-sum-f32-input-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-scalar-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f64le-v1",
+      "output_count": {
+        "fixed": 1,
+        "order": "single-scalar"
+      },
+      "output_validation": {
+        "mode": "scalar-neumaier-oracle",
+        "oracle": "triangle-area-f64-neumaier-source-order-v1",
+        "absolute_diagonal_power": 2,
+        "absolute_diagonal_factor": 2e-9,
+        "relative_factor": 0.000005
+      },
+      "timed_scope": "Compute the triangle surface-area sum from identical f32 input positions and materialize one scalar.",
+      "operations_per_sample": 1
+    },
+    "signed_volume": {
+      "feature_id": "analysis.measurements-normals",
+      "case_prefix": "signed_volume",
+      "boolcompute_operation": "signed_volume",
+      "trueform_operation": "signed_volume",
+      "manifold_operation": "signed_volume",
+      "equivalence_contract": "oriented-signed-volume-sum-f32-input-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-scalar-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f64le-v1",
+      "output_count": {
+        "fixed": 1,
+        "order": "single-scalar"
+      },
+      "output_validation": {
+        "mode": "scalar-neumaier-oracle",
+        "oracle": "oriented-volume-f64-neumaier-first-source-vertex-v1",
+        "absolute_diagonal_power": 3,
+        "absolute_diagonal_factor": 2e-9,
+        "relative_factor": 0.000005
+      },
+      "timed_scope": "Compute oriented signed volume from an identical clean, closed, consistently oriented f32 triangle mesh and materialize one scalar.",
+      "operations_per_sample": 1
+    },
+    "area_and_volume": {
+      "feature_id": "analysis.measurements-normals",
+      "case_prefix": "area_and_volume",
+      "boolcompute_operation": "area_and_volume",
+      "meshlib_operation": "area_and_volume",
+      "manifold_operation": "area_and_volume",
+      "equivalence_contract": "surface-area-and-oriented-volume-f32-input-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-scalar-pair-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f64le-v1",
+      "output_count": {
+        "fixed": 2,
+        "order": "surface-area-then-signed-volume"
+      },
+      "output_validation": {
+        "mode": "scalar-vector-neumaier-oracle",
+        "oracles": [
+          {
+            "id": "triangle-area-f64-neumaier-source-order-v1",
+            "absolute_diagonal_power": 2,
+            "absolute_diagonal_factor": 2e-9,
+            "relative_factor": 0.000005
+          },
+          {
+            "id": "oriented-volume-f64-neumaier-first-source-vertex-v1",
+            "absolute_diagonal_power": 3,
+            "absolute_diagonal_factor": 2e-9,
+            "relative_factor": 0.000005
+          }
+        ]
+      },
+      "timed_scope": "Compute and materialize surface area followed by oriented signed volume from the same clean, closed, consistently oriented f32 triangle mesh.",
+      "operations_per_sample": 1
+    },
+    "clean_exact": {
+      "feature_id": "cleanup.mesh-cleanup",
+      "case_prefix": "clean_exact",
+      "boolcompute_operation": "clean_exact",
+      "trueform_operation": "clean_exact",
+      "equivalence_contract": "clean-attribute-free-indexed-triangles-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+      "output_count": {
+        "per_input_triangle": 1,
+        "order": "canonical-oriented-face-order"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256",
+        "must_equal_input_canonical_soup": true
+      },
+      "timed_scope": "Clean and materialize identical clean attribute-free indexed triangle geometry while preserving its canonical oriented face soup.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "This comparison does not cover attributes, materials, provenance, duplicate winding, or adversarial triangle soups."
+    },
+    "subdivision_midpoint_refine2": {
+      "feature_id": "subdivision.mesh-subdivision",
+      "case_prefix": "subdivision_midpoint_refine2",
+      "boolcompute_operation": "subdivision_midpoint_refine2",
+      "manifold_operation": "subdivision_midpoint_refine2",
+      "equivalence_contract": "midpoint-refine2-oriented-face-soup-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+      "output_count": {
+        "per_input_triangle": 4,
+        "order": "canonical-oriented-face-order"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "Refine every indexed source triangle into four consistently oriented child triangles by retaining source vertices and inserting one shared arithmetic midpoint per source edge; materialize the CPU mesh.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "Closed attribute-free indexed meshes only; this common subset excludes Loop masks, attribute interpolation, provenance, and open/non-manifold policy."
+    },
+    "convex_hull": {
+      "feature_id": "convex.hull",
+      "case_prefix": "convex_hull",
+      "boolcompute_operation": "convex_hull",
+      "manifold_operation": "convex_hull",
+      "meshlib_operation": "convex_hull",
+      "equivalence_contract": "closed-convex-hull-oriented-face-soup-v1",
+      "exactness_class": "exact-predicate",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-point-set-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-point-set-exact-f32-v1",
+      "output_count": {
+        "dynamic": true,
+        "order": "canonical-point-bit-order"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "Construct the closed outward 3D convex hull of every identical finite source vertex and materialize its indexed mesh; compare the exact triangulation-independent hull-vertex set.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "Volumetric closed attribute-free indexed meshes only; comparison is over the point-set hull and excludes provenance, facet grouping, lower-dimensional hulls, and non-finite policy."
+    },
+    "mesh_subset_compact_mask_25pct": {
+      "feature_id": "mesh-ops.subset-reindex-concatenate",
+      "case_prefix": "mesh_subset_compact_mask_25pct",
+      "boolcompute_operation": "mesh_subset_compact_mask_25pct",
+      "trueform_operation": "mesh_subset_compact_mask_25pct",
+      "meshlib_operation": "mesh_subset_compact_mask_25pct",
+      "equivalence_contract": "compact-every-fourth-face-subset-with-bidirectional-maps-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-mesh-subset-q1e-6-u32-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-mesh-subset-digest-v1",
+      "output_count": {
+        "dynamic": true,
+        "order": "vertices-triangles-then-bidirectional-reindex-maps"
+      },
+      "output_validation": {
+        "mode": "exact-output-sha256"
+      },
+      "timed_scope": "Select every fourth source triangle from a geometry-only indexed mesh, compact referenced vertices in ascending source-ID order, retain selected triangles in ascending source order, and materialize exact bidirectional vertex and triangle reindex maps. Mask preparation and validation serialization are excluded.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "Input triangle count is positive and divisible by four; the deterministic mask selects source triangle IDs where id modulo four is zero. The common contract excludes optional vertex attributes, materials, repeated triangle IDs, and preserve-index output."
+    }
+  }
+}

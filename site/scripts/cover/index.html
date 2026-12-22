@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The sharing card's composition: 1200 x 630, rendered by scripts/make-cover.mjs
+         (`npm run cover`) into public/og.jpg. Not a page of the site: it is served by the
+         dev server only and is not a build input. The moon is the home page's own hero
+         (src/hero/scene.ts), carved by Crater in the browser; the proof lines are
+         `cover.lines` of crater.json, filled from the data like every other figure. -->
+    <base href="/" />
+    <meta name="robots" content="noindex" />
+    <title>Crater sharing card</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      .cover {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #000;
+        color: #fff;
+      }
+      /* Taller than the card, so the body fills more of it; centred on the card. */
+      .cover canvas {
+        position: absolute;
+        left: 0;
+        top: -135px;
+        width: 1200px;
+        height: 900px;
+      }
+      .cover-copy {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 60px 64px 58px;
+        pointer-events: none;
+      }
+      .cover .logo {
+        display: block;
+        height: 40px;
+        color: #fff;
+      }
+      .cover .logo svg {
+        display: block;
+        height: 100%;
+        width: auto;
+      }
+      .cover h1 {
+        max-width: 8.2em;
+        margin: 0;
+        font-size: 76px;
+        font-weight: 460;
+        letter-spacing: -0.04em;
+        line-height: 0.98;
+      }
+      .cover-proof {
+        margin: 30px 0 0;
+        font-size: 29px;
+        line-height: 1.32;
+        font-weight: 340;
+        letter-spacing: -0.01em;
+        color: #fff;
+      }
+      /* Light distance: always quieter than the time. */
+      .cover-proof span {
+        display: block;
+        color: #9a9a9a;
+      }
+      [data-cover-readout] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cover" data-cover>
+      <canvas data-cover-canvas aria-hidden="true"></canvas>
+      <div class="cover-copy">
+        <span class="logo" data-logo></span>
+        <div>
+          <h1>Geometry at the speed of light.</h1>
+          <p class="cover-proof" data-cover-proof>
+            <span style="color: inherit" data-cover-line>{{ text:cover.lines.0 }}</span>
+            <span data-cover-line>{{ text:cover.lines.1 }}</span>
+          </p>
+        </div>
+      </div>
+      <!-- The hero scene writes its live figures here; the card does not show them. -->
+      <span data-cover-readout>
+        <span data-hero-figures></span>
+        <span data-hero-context></span>
+        <span data-hero-lanes hidden></span>
+      </span>
+    </div>
+    <script type="module" src="/src/cover.ts"></script>
+  </body>
+</html>

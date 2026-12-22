@@ -1,0 +1,606 @@
+[
+  {
+    "size": "giant",
+    "copies": 1,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 867.2617,
+    "n_warm": 2,
+    "median_ms": 844.06975,
+    "p95_nearest_rank_ms": 848.1973,
+    "p99_nearest_rank_ms": 848.1973,
+    "block_warm_medians_ms": [
+      844.06975
+    ],
+    "faces_per_cloud": 134732,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "giant",
+    "copies": 1,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 1,
+    "first_ms": null,
+    "n_warm": 0,
+    "median_ms": null,
+    "p95_nearest_rank_ms": null,
+    "p99_nearest_rank_ms": null,
+    "block_warm_medians_ms": [],
+    "faces_per_cloud": null,
+    "node_visits_per_cloud": null,
+    "outcome": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+    "entry_cpu_percent": [
+      100.0
+    ]
+  },
+  {
+    "size": "giant",
+    "copies": 10,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 8237.8848,
+    "n_warm": 2,
+    "median_ms": 7854.26705,
+    "p95_nearest_rank_ms": 7880.8701,
+    "p99_nearest_rank_ms": 7880.8701,
+    "block_warm_medians_ms": [
+      7854.26705
+    ],
+    "faces_per_cloud": 134732,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "giant",
+    "copies": 10,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 1,
+    "first_ms": null,
+    "n_warm": 0,
+    "median_ms": null,
+    "p95_nearest_rank_ms": null,
+    "p99_nearest_rank_ms": null,
+    "block_warm_medians_ms": [],
+    "faces_per_cloud": null,
+    "node_visits_per_cloud": null,
+    "outcome": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+    "entry_cpu_percent": [
+      85.71428571428572
+    ]
+  },
+  {
+    "size": "huge",
+    "copies": 1,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 251.42199999999997,
+    "n_warm": 2,
+    "median_ms": 265.57445000000007,
+    "p95_nearest_rank_ms": 269.63300000000004,
+    "p99_nearest_rank_ms": 269.63300000000004,
+    "block_warm_medians_ms": [
+      265.57445000000007
+    ],
+    "faces_per_cloud": 73856,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "huge",
+    "copies": 1,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 1,
+    "first_ms": null,
+    "n_warm": 0,
+    "median_ms": null,
+    "p95_nearest_rank_ms": null,
+    "p99_nearest_rank_ms": null,
+    "block_warm_medians_ms": [],
+    "faces_per_cloud": null,
+    "node_visits_per_cloud": null,
+    "outcome": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+    "entry_cpu_percent": [
+      100.0
+    ]
+  },
+  {
+    "size": "huge",
+    "copies": 10,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 2530.1434999999997,
+    "n_warm": 2,
+    "median_ms": 2855.02285,
+    "p95_nearest_rank_ms": 2901.4588999999996,
+    "p99_nearest_rank_ms": 2901.4588999999996,
+    "block_warm_medians_ms": [
+      2855.02285
+    ],
+    "faces_per_cloud": 73856,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "huge",
+    "copies": 10,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 1,
+    "first_ms": null,
+    "n_warm": 0,
+    "median_ms": null,
+    "p95_nearest_rank_ms": null,
+    "p99_nearest_rank_ms": null,
+    "block_warm_medians_ms": [],
+    "faces_per_cloud": null,
+    "node_visits_per_cloud": null,
+    "outcome": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+    "entry_cpu_percent": [
+      94.07894736842105
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 68.9338,
+    "n_warm": 9,
+    "median_ms": 43.437000000000005,
+    "p95_nearest_rank_ms": 49.384299999999996,
+    "p99_nearest_rank_ms": 49.384299999999996,
+    "block_warm_medians_ms": [
+      43.437000000000005
+    ],
+    "faces_per_cloud": 31392,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "mode": "local",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 31.0664,
+    "n_warm": 9,
+    "median_ms": 19.6569,
+    "p95_nearest_rank_ms": 20.490000000000002,
+    "p99_nearest_rank_ms": 20.490000000000002,
+    "block_warm_medians_ms": [
+      19.6569
+    ],
+    "faces_per_cloud": 29892,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "mode": "one-shot",
+    "library": "base",
+    "blocks": 2,
+    "first_ms": 2347.2790999999997,
+    "n_warm": 6,
+    "median_ms": 2518.1736499999997,
+    "p95_nearest_rank_ms": 2771.7202,
+    "p99_nearest_rank_ms": 2771.7202,
+    "block_warm_medians_ms": [
+      2650.2051,
+      2373.0636
+    ],
+    "faces_per_cloud": 94464,
+    "node_visits_per_cloud": 148726951,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 2,
+    "first_ms": 2189.29125,
+    "n_warm": 6,
+    "median_ms": 2093.2738,
+    "p95_nearest_rank_ms": 2151.1787,
+    "p99_nearest_rank_ms": 2151.1787,
+    "block_warm_medians_ms": [
+      2107.9264,
+      2078.6212
+    ],
+    "faces_per_cloud": 94464,
+    "node_visits_per_cloud": 148726951,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "mode": "prepared",
+    "library": "base",
+    "blocks": 2,
+    "first_ms": 2373.7461999999996,
+    "n_warm": 4,
+    "median_ms": 2310.7905,
+    "p95_nearest_rank_ms": 2391.1,
+    "p99_nearest_rank_ms": 2391.1,
+    "block_warm_medians_ms": [
+      2282.40545,
+      2364.5645
+    ],
+    "faces_per_cloud": 94464,
+    "node_visits_per_cloud": 148726951,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "mode": "prepared",
+    "library": "fixed",
+    "blocks": 2,
+    "first_ms": 2045.4675499999998,
+    "n_warm": 4,
+    "median_ms": 2150.8231,
+    "p95_nearest_rank_ms": 2217.0234,
+    "p99_nearest_rank_ms": 2217.0234,
+    "block_warm_medians_ms": [
+      2212.70875,
+      2069.22345
+    ],
+    "faces_per_cloud": 94464,
+    "node_visits_per_cloud": 148726951,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 10,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 372.7017,
+    "n_warm": 5,
+    "median_ms": 400.4092,
+    "p95_nearest_rank_ms": 423.60360000000003,
+    "p99_nearest_rank_ms": 423.60360000000003,
+    "block_warm_medians_ms": [
+      400.4092
+    ],
+    "faces_per_cloud": 31392,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 10,
+    "mode": "local",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 197.8016,
+    "n_warm": 5,
+    "median_ms": 200.7928,
+    "p95_nearest_rank_ms": 202.99980000000002,
+    "p99_nearest_rank_ms": 202.99980000000002,
+    "block_warm_medians_ms": [
+      200.7928
+    ],
+    "faces_per_cloud": 29892,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 10,
+    "mode": "one-shot",
+    "library": "base",
+    "blocks": 2,
+    "first_ms": 22873.91645,
+    "n_warm": 2,
+    "median_ms": 22628.71115,
+    "p95_nearest_rank_ms": 22884.4999,
+    "p99_nearest_rank_ms": 22884.4999,
+    "block_warm_medians_ms": [
+      22884.4999,
+      22372.9224
+    ],
+    "faces_per_cloud": 94464,
+    "node_visits_per_cloud": 148726951,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      86.5079365079365
+    ]
+  },
+  {
+    "size": "medium",
+    "copies": 10,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 2,
+    "first_ms": 19300.856,
+    "n_warm": 2,
+    "median_ms": 19476.567049999998,
+    "p95_nearest_rank_ms": 19593.4961,
+    "p99_nearest_rank_ms": 19593.4961,
+    "block_warm_medians_ms": [
+      19359.638,
+      19593.4961
+    ],
+    "faces_per_cloud": 94464,
+    "node_visits_per_cloud": 148726951,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      86.5079365079365,
+      86.5079365079365
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 1,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 7.844500000000001,
+    "n_warm": 9,
+    "median_ms": 5.007000000000001,
+    "p95_nearest_rank_ms": 17.082900000000002,
+    "p99_nearest_rank_ms": 17.082900000000002,
+    "block_warm_medians_ms": [
+      5.007000000000001
+    ],
+    "faces_per_cloud": 6332,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 1,
+    "mode": "local",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 12.4414,
+    "n_warm": 9,
+    "median_ms": 1.4262000000000001,
+    "p95_nearest_rank_ms": 1.6676,
+    "p99_nearest_rank_ms": 1.6676,
+    "block_warm_medians_ms": [
+      1.4262000000000001
+    ],
+    "faces_per_cloud": 960,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 1,
+    "mode": "one-shot",
+    "library": "base",
+    "blocks": 2,
+    "first_ms": 91.96164999999999,
+    "n_warm": 12,
+    "median_ms": 92.37375,
+    "p95_nearest_rank_ms": 101.1016,
+    "p99_nearest_rank_ms": 101.1016,
+    "block_warm_medians_ms": [
+      92.45875000000001,
+      91.59764999999999
+    ],
+    "faces_per_cloud": 19808,
+    "node_visits_per_cloud": 3180297,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 1,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 2,
+    "first_ms": 84.6777,
+    "n_warm": 12,
+    "median_ms": 85.12765,
+    "p95_nearest_rank_ms": 90.3733,
+    "p99_nearest_rank_ms": 90.3733,
+    "block_warm_medians_ms": [
+      84.80095,
+      86.2894
+    ],
+    "faces_per_cloud": 19808,
+    "node_visits_per_cloud": 3180297,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 1,
+    "mode": "prepared",
+    "library": "base",
+    "blocks": 2,
+    "first_ms": 100.92575,
+    "n_warm": 4,
+    "median_ms": 93.3176,
+    "p95_nearest_rank_ms": 94.7017,
+    "p99_nearest_rank_ms": 94.7017,
+    "block_warm_medians_ms": [
+      93.33255,
+      93.3176
+    ],
+    "faces_per_cloud": 19808,
+    "node_visits_per_cloud": 3180297,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 1,
+    "mode": "prepared",
+    "library": "fixed",
+    "blocks": 2,
+    "first_ms": 88.30225,
+    "n_warm": 4,
+    "median_ms": 86.70325,
+    "p95_nearest_rank_ms": 95.8606,
+    "p99_nearest_rank_ms": 95.8606,
+    "block_warm_medians_ms": [
+      86.70325,
+      90.75
+    ],
+    "faces_per_cloud": 19808,
+    "node_visits_per_cloud": 3180297,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 10,
+    "mode": "fusion",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 49.016200000000005,
+    "n_warm": 5,
+    "median_ms": 45.3666,
+    "p95_nearest_rank_ms": 46.707499999999996,
+    "p99_nearest_rank_ms": 46.707499999999996,
+    "block_warm_medians_ms": [
+      45.3666
+    ],
+    "faces_per_cloud": 6332,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 10,
+    "mode": "local",
+    "library": "meshlib",
+    "blocks": 1,
+    "first_ms": 13.4725,
+    "n_warm": 5,
+    "median_ms": 8.201699999999999,
+    "p95_nearest_rank_ms": 8.464899999999998,
+    "p99_nearest_rank_ms": 8.464899999999998,
+    "block_warm_medians_ms": [
+      8.201699999999999
+    ],
+    "faces_per_cloud": 960,
+    "node_visits_per_cloud": null,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      78.28947368421053
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 10,
+    "mode": "one-shot",
+    "library": "base",
+    "blocks": 2,
+    "first_ms": 925.03815,
+    "n_warm": 6,
+    "median_ms": 889.3478,
+    "p95_nearest_rank_ms": 961.8241,
+    "p99_nearest_rank_ms": 961.8241,
+    "block_warm_medians_ms": [
+      879.4027,
+      899.2929
+    ],
+    "faces_per_cloud": 19808,
+    "node_visits_per_cloud": 3180297,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  },
+  {
+    "size": "small",
+    "copies": 10,
+    "mode": "one-shot",
+    "library": "fixed",
+    "blocks": 2,
+    "first_ms": 790.18955,
+    "n_warm": 6,
+    "median_ms": 825.8672,
+    "p95_nearest_rank_ms": 886.5023,
+    "p99_nearest_rank_ms": 886.5023,
+    "block_warm_medians_ms": [
+      846.2531,
+      792.8149
+    ],
+    "faces_per_cloud": 19808,
+    "node_visits_per_cloud": 3180297,
+    "outcome": "mesh",
+    "entry_cpu_percent": [
+      91.54929577464789,
+      91.54929577464789
+    ]
+  }
+]

@@ -1,0 +1,27 @@
+[package]
+name = "crater-bench"
+description = "Reproducible BoolCompute CPU/GPU A/B benchmark runner"
+default-run = "crater-bench"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+experimental-simplify-midpoint = ["crater/experimental-simplify-midpoint"]
+
+[dependencies]
+crater = { package = "crater-mesh", path = "../crater", features = ["screen"] }
+gltf.workspace = true
+pollster.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10.9"
+xxhash-rust.workspace = true
+wgpu.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+mimalloc = { version = "0.1.52", default-features = false }

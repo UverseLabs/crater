@@ -1,0 +1,267 @@
+{
+  "source": {
+    "source": "0515eec02cbfbee4b8e948475ae6cd0d25b1a10c",
+    "site_source": "0a58f8e1950e72e9e041f0dda1fb95fb4cc6fd94",
+    "base": "d39d70805b083e90e9e28c2ba077711c32178f10",
+    "previous_source": "d39d70805b083e90e9e28c2ba077711c32178f10",
+    "previous_facade": "8bad1f77e50a4457811f2406975e4ed22b1a8ca9",
+    "file": "crates/crater/src/pointcloud_reconstruction.rs",
+    "blob": "3f36ba48a703ae6ae3124e1ad54e5224df2a400e",
+    "previous_blob": "eb22b677d181a47d68c491929dbbc72fb1df9a7c",
+    "current_public": "3a3c2b6572664ae2d2a890d1a66c6be0e5692659",
+    "crates": "4bd858cdbb03e8af343de7fabb81c998cd64cc5d",
+    "core_tree": "131ccb957baec1653f1b24b93b0f0be5690691ce",
+    "registered_crates": "b6c14a1bdc680c136f7b1b87450727be48623a2f",
+    "facade_tree": "f6539d8efb9bc359209fc0a15e3542ee00919aef"
+  },
+  "baseline": "d39d70805b083e90e9e28c2ba077711c32178f10",
+  "library": {
+    "original": "ee559519487af6f9f8cdd146efd0834cb21311d77b452629d042d8508d8fae5d",
+    "candidate": "486ad1ec757ffbf3e470f5faa7ca42ab2b82102116775a4246867924042a6b6f"
+  },
+  "roles": {
+    "original": {
+      "median_ms": 1266.54745,
+      "each_ms": [
+        1260.774,
+        1272.3209
+      ],
+      "counts": [
+        3,
+        3
+      ]
+    },
+    "fusion": {
+      "median_ms": 18.389499999999998,
+      "each_ms": [
+        18.9383,
+        17.841800000000003
+      ],
+      "counts": [
+        9,
+        9
+      ]
+    },
+    "local": {
+      "median_ms": 11.881499999999999,
+      "each_ms": [
+        12.2231,
+        11.816
+      ],
+      "counts": [
+        9,
+        9
+      ]
+    },
+    "candidate": {
+      "median_ms": 1121.01505,
+      "each_ms": [
+        1134.776,
+        1107.2541
+      ],
+      "counts": [
+        3,
+        3
+      ]
+    }
+  },
+  "returned": "6c263c878e03fc37744ef1675a29abbafee7c3e7942209f7ac6ee70e57b3bc5d",
+  "functional": 29,
+  "suite": "ae29b1b5ae3a8084744054f77a71e573efc9362ca83770d91381b87d8cf5761e",
+  "measurement_date": "2026-12-09",
+  "measured_row": {
+    "case": "Reconstruction Medium \u00d71",
+    "public_api": "reconstruct_oriented_point_cloud",
+    "published_ms": 1266.54745,
+    "candidate_ms": 1121.01505,
+    "peer": "MeshLib pointsToMeshFusion",
+    "peer_ms": 18.389499999999998,
+    "peer_over_candidate": 0.016404329272831794,
+    "per_order_candidate": [
+      1134.776,
+      1107.2541
+    ],
+    "per_order_published": [
+      1260.774,
+      1272.3209
+    ]
+  },
+  "separate_control": {
+    "peer": "MeshLib triangulatePointCloud",
+    "ms": 11.881499999999999,
+    "boundary_edges": 452
+  },
+  "default_large_refusals": {
+    "limit-giant-1-candidate": {
+      "source": "0515eec02cbfbee4b8e948475ae6cd0d25b1a10c",
+      "actor": "8a45c095570c052ad28d339635cc2df6ea38d61f8ddf0e3b64f77925852f6273",
+      "fixture": "2d90798c2b5d7d5ee96fa935dd4c364d7f18864d09b6bfa920f8b09ddbfb61d0",
+      "driver": null,
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 1,
+      "completed": 0
+    },
+    "limit-giant-1-original": {
+      "source": "d39d70805b083e90e9e28c2ba077711c32178f10",
+      "actor": "5011b6c405c7676d63df5b0b1a10f82a8c901030ecfa865eb97e2bfc9d230671",
+      "fixture": "2d90798c2b5d7d5ee96fa935dd4c364d7f18864d09b6bfa920f8b09ddbfb61d0",
+      "driver": null,
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 1,
+      "completed": 0
+    },
+    "limit-giant-10-candidate": {
+      "source": "0515eec02cbfbee4b8e948475ae6cd0d25b1a10c",
+      "actor": "8a45c095570c052ad28d339635cc2df6ea38d61f8ddf0e3b64f77925852f6273",
+      "fixture": "2d90798c2b5d7d5ee96fa935dd4c364d7f18864d09b6bfa920f8b09ddbfb61d0",
+      "driver": "giant-public-batch.py",
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 10,
+      "completed": 0
+    },
+    "limit-giant-10-original": {
+      "source": "d39d70805b083e90e9e28c2ba077711c32178f10",
+      "actor": "5011b6c405c7676d63df5b0b1a10f82a8c901030ecfa865eb97e2bfc9d230671",
+      "fixture": "2d90798c2b5d7d5ee96fa935dd4c364d7f18864d09b6bfa920f8b09ddbfb61d0",
+      "driver": "giant-public-batch.py",
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 10,
+      "completed": 0
+    },
+    "limit-huge-1-candidate": {
+      "source": "0515eec02cbfbee4b8e948475ae6cd0d25b1a10c",
+      "actor": "8a45c095570c052ad28d339635cc2df6ea38d61f8ddf0e3b64f77925852f6273",
+      "fixture": "d0283e26018beda0502ba92a6f9b8cd113a2cf36f38ec5574cde5738bfb5200c",
+      "driver": null,
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 1,
+      "completed": 0
+    },
+    "limit-huge-1-original": {
+      "source": "d39d70805b083e90e9e28c2ba077711c32178f10",
+      "actor": "5011b6c405c7676d63df5b0b1a10f82a8c901030ecfa865eb97e2bfc9d230671",
+      "fixture": "d0283e26018beda0502ba92a6f9b8cd113a2cf36f38ec5574cde5738bfb5200c",
+      "driver": null,
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 1,
+      "completed": 0
+    },
+    "limit-huge-10-candidate": {
+      "source": "0515eec02cbfbee4b8e948475ae6cd0d25b1a10c",
+      "actor": "8a45c095570c052ad28d339635cc2df6ea38d61f8ddf0e3b64f77925852f6273",
+      "fixture": "d0283e26018beda0502ba92a6f9b8cd113a2cf36f38ec5574cde5738bfb5200c",
+      "driver": null,
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 10,
+      "completed": 0
+    },
+    "limit-huge-10-original": {
+      "source": "d39d70805b083e90e9e28c2ba077711c32178f10",
+      "actor": "5011b6c405c7676d63df5b0b1a10f82a8c901030ecfa865eb97e2bfc9d230671",
+      "fixture": "d0283e26018beda0502ba92a6f9b8cd113a2cf36f38ec5574cde5738bfb5200c",
+      "driver": null,
+      "output": "error WorkLimitExceeded { consumed: 2000000001, limit: 2000000000 }",
+      "requested": 10,
+      "completed": 0
+    }
+  },
+  "full_bytes": 16608725,
+  "exact_visit_count": 148726951,
+  "standalone_evidence": "96649b48d78047766332caf1e73c5e465c753004",
+  "registered": {
+    "site": "0a58f8e1950e72e9e041f0dda1fb95fb4cc6fd94",
+    "wasm": "83dacd2871df5452c67d0424da5e6e7bbf9e963a036cdf774976c0b9e42bb924",
+    "exact": {
+      "small": {
+        "samples": 482,
+        "grid": 32768,
+        "boundaries": 0,
+        "positions": 9906,
+        "triangles": 19808,
+        "xyz": "e97ad70ded41256221645f4bd448bab4045fb6d550fc797338d66e2a88456925",
+        "tri": "800a87e09e458285a7c74a0d88dbeff93750bda0f343361e3773626982e01b05"
+      },
+      "medium": {
+        "samples": 15202,
+        "grid": 262144,
+        "boundaries": 0,
+        "positions": 47234,
+        "triangles": 94464,
+        "xyz": "a9a1c824512d4fba97703f435a76b33f44b77f0a7bc8d235e7e59ee96d4dc8ba",
+        "tri": "7ce274be8f17b903b750493be297a09eac60692b96d60ff15cddec093740983a"
+      }
+    },
+    "errors": {
+      "huge": {
+        "count": 261634,
+        "grid": 96,
+        "error": "Error: neighbor work exceeded the configured limit 2000000000 after 2000000001 node visits",
+        "type": "Error"
+      },
+      "giant": {
+        "count": 1325954,
+        "grid": 128,
+        "error": "Error: neighbor work exceeded the configured limit 2000000000 after 2000000001 node visits",
+        "type": "Error"
+      }
+    }
+  },
+  "dependency_comparison": {
+    "actual_sources": [
+      "d39d70805b083e90e9e28c2ba077711c32178f10",
+      "0515eec02cbfbee4b8e948475ae6cd0d25b1a10c"
+    ],
+    "common_dependencies": 82,
+    "identical": 71,
+    "different": [
+      "gl_generator",
+      "glutin_wgl_sys",
+      "gpu_allocator",
+      "khronos_api",
+      "log",
+      "naga",
+      "thiserror",
+      "wgpu",
+      "wgpu_core",
+      "wgpu_hal",
+      "wgpu_naga_bridge"
+    ],
+    "normal_release_features": [
+      [
+        "default",
+        "gpu"
+      ],
+      [
+        "default",
+        "gpu"
+      ]
+    ],
+    "preceding_source_control_matched_dependencies": 81
+  },
+  "scope": {
+    "fixture": "medium.pn32",
+    "oriented_samples": 15202,
+    "resolution": [
+      64,
+      64,
+      64
+    ],
+    "complete_api": "reconstruct_oriented_point_cloud(pts, default options with resolution 64 cubed)",
+    "input_sha256": "df068f9a2a73233bbec3d0cc0c688f7729a793e6862317ad43044c4b4799fd8c",
+    "timing": "Every Crater call prepares its cloud and materializes the complete reconstruction. The actor keeps a separately prepared cloud outside the measured block. Decoding input and hashing or serializing the result are outside the clock.",
+    "estimator": "One first call excluded and three warm Crater calls retained from each chronological order. Nine warm calls per order for each MeshLib method. The pooled median uses the midpoint for even sample counts.",
+    "comparable_peer": "MeshLib 3.2.0.29 pointsToMeshFusion at float voxel size 0.037167296, sigma 0.055750944 and minWeight 1; reconstructs an implicit surface and returned 31,392 triangles.",
+    "additional_control": "MeshLib default triangulatePointCloud operates on the sample points; 29,892 triangles with 452 boundary edges.",
+    "fields": "47,234 vertices, 94,464 triangles, 148,726,951 charged visits, complete fidelity and source provenance."
+  },
+  "full_return": {
+    "archived": "medium-return-candidate.bin",
+    "sha256": "6c263c878e03fc37744ef1675a29abbafee7c3e7942209f7ac6ee70e57b3bc5d",
+    "bytes": 16608725,
+    "past_released_sha256": "6c263c878e03fc37744ef1675a29abbafee7c3e7942209f7ac6ee70e57b3bc5d",
+    "complete_native_source_weights": 566808,
+    "complete_triangle_source_ids": 1510272,
+    "native_and_registered_coordinate_sha256": "a9a1c824512d4fba97703f435a76b33f44b77f0a7bc8d235e7e59ee96d4dc8ba",
+    "native_and_registered_index_sha256": "7ce274be8f17b903b750493be297a09eac60692b96d60ff15cddec093740983a"
+  }
+}

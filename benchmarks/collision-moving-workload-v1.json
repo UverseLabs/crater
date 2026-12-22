@@ -1,0 +1,30 @@
+{
+  "schema": "photonmesh-collision-moving-workload-1",
+  "status": "frozen-input-and-independent-oracle-not-yet-certified-native-comparison",
+  "generator": "benchmarks/scripts/collision-workloads.mjs",
+  "input_format": "CQP1-f32-indexed-meshes-and-moving-poses-v1",
+  "input_sha256": "68de181564bd92b1e71959b7706be6b6e3735e2b8bf84a86f96ba90c78a171a7",
+  "input_bytes": 120756,
+  "output_format": "CQT1-complete-sorted-source-face-pairs-v1",
+  "oracle_sha256": "7e607c3e2c417fd7957b16b5c3e14f8cffc4850ff361fec7905ae50ca422a285",
+  "oracle_bytes": 641372,
+  "case": "closed-rotated-indexed-cubes-proper-transverse-and-separated-moving-poses",
+  "operand_a_vertices": 8,
+  "operand_a_faces": 12,
+  "operand_b_vertices": 8,
+  "operand_b_faces": 12,
+  "pose_count": 10021,
+  "cold_pose_index": 0,
+  "warmup_pose_indices": [1, 20],
+  "measured_pose_indices": [21, 10020],
+  "all_poses_distinct": true,
+  "exact_result_cache_hits": 0,
+  "pair_set_patterns": 4,
+  "total_oracle_face_pair_hits": 75160,
+  "admitted_policy": "complete-source-face-pair-set-coplanar-ignore",
+  "limitations": [
+    "This case alone does not certify whole-feature collision parity.",
+    "The first native MeshLib and PhotonMesh traces must match this oracle on every pose before timing can be published.",
+    "Additional open, non-manifold, mirrored, boundary and near-degenerate cases remain separate gates."
+  ]
+}

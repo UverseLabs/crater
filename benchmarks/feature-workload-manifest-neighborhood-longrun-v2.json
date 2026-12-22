@@ -1,0 +1,125 @@
+{
+  "schema": "boolcompute-feature-workload-manifest-2",
+  "identity_protocol": "boolcompute-cross-library-equivalence-1",
+  "canonical_quantum": 0.000001,
+  "input_exact_hash_algorithm": "sha256-indexed-f32le-u32le-v1",
+  "input_canonical_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+  "input_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+  "input_scale_algorithm": "aabb-diagonal-f64-v1",
+  "numeric_sample_hash_algorithm": "sha256-ordered-f64le-v1",
+  "input_scale_definition": "Scan finite source-order f32 positions into per-axis f32 minima/maxima, convert extrema exactly to f64, then compute sqrt(dx*dx + dy*dy + dz*dz) in f64 without fast-math contraction.",
+  "hash_algorithms": {
+    "sha256-indexed-f32le-u32le-v1": "SHA-256 of source vertex count u64le, triangle count u64le, source-order xyz f32 bits, then source-order triangle u32 indices; no tag or signed-zero normalization.",
+    "sha256-oriented-face-soup-exact-f32-v1": "SHA-256 of count u64le and sorted orientation-preserving cyclic triangle coordinate-bit records.",
+    "sha256-vertex-neighborhood-csr-u64-u32le-v1": "SHA-256 of source vertex count u64le, then n+1 source-order u64le CSR offsets starting at zero, then ascending-within-block u32le source neighbor IDs; header kind is excluded."
+  },
+  "diagnostic_hash_algorithms": {
+    "fnv1a64-oriented-face-soup-q1e-6-le-v1": "FNV-1a-64 of count and canonical orientation-preserving faces quantized to 1e-6.",
+    "fnv1a64-vertex-neighborhood-csr-u64-u32le-v1": "FNV-1a-64 of exactly the counted CSR byte stream used by sha256-vertex-neighborhood-csr-u64-u32le-v1."
+  },
+  "oracle_algorithms": {
+    "independent-undirected-edge-two-hop-v1": "Build deduplicated undirected adjacency from source triangle edges. For every center independently union its direct neighbors and their direct neighbors, remove center, sort and compare complete source-ID sets for both lanes."
+  },
+  "query_sidecar": {
+    "format": "raw-ordered-xyz-f32le-v1",
+    "count": 4096,
+    "record": "three IEEE-754 f32 little-endian coordinates",
+    "hash_algorithm": "sha256-tag-count-payload-v1",
+    "hash_payload": "ASCII bytes bc-query-grid-v1 followed by one NUL byte, then u32 little-endian count, then exact f32le payload",
+    "generator": {
+      "id": "bc-query-grid-v1",
+      "source_index": "wrapping_u32(i * 104729 + 17) modulo input vertex count",
+      "axis_salts_u32_hex": [
+        "243f6a88",
+        "85a308d3",
+        "13198a2e"
+      ],
+      "mix": "x = seed XOR wrapping_u32(i * 0x9e3779b9) XOR salt; x ^= x >> 16; x *= 0x7feb352d; x ^= x >> 15; x *= 0x846ca68b; x ^= x >> 16; every multiply wraps u32",
+      "offset": "j = signed_i32(x & 0xffff) - 32768; units = base + j for bases [73400,-41943,52429]; offset_f32 = exact_f32(units) * 2^-20; query_f32 = one correctly-rounded f32 addition source_f32 + offset_f32",
+      "seed": 0
+    },
+    "policy": "BoolCompute generates each fixture sidecar once before timing and persists it as tracked run evidence. Every process reads the same exact sidecar. Adapters may verify but must not independently regenerate it; libm query generation is forbidden."
+  },
+  "ray_query_sidecar": {
+    "format": "raw-ordered-origin-direction-max-f32le-v1",
+    "count": 4096,
+    "record": "origin xyz, exactly preserved normalized direction xyz, and positive maximum distance as seven IEEE-754 f32 little-endian values",
+    "hash_algorithm": "sha256-tag-count-payload-v1",
+    "hash_payload": "ASCII bytes bc-ray-grid-v1 followed by one NUL byte, then u32 little-endian count, then exact f32le payload",
+    "generator": {
+      "id": "bc-ray-grid-v1",
+      "schedule": "Generate deterministic hashed unit radial and jitter vectors; origin is bounds center plus 0.8 AABB diagonals along radial. Every fourth ray points outward for a deliberate miss; all others target center plus 0.08 diagonals along jitter. Maximum distance is 2 AABB diagonals.",
+      "seed": 0
+    },
+    "policy": "BoolCompute generates each fixture sidecar once before timing and persists it as tracked run evidence. Every process reads the same exact seven-f32 records; adapters must not regenerate or renormalize directions."
+  },
+  "fixture_family": {
+    "id": "deformed-sphere-v1",
+    "definition": "BoolCompute primitives::deformed_sphere(1.0, segments, rings), exported as indexed f32 triangles without attributes",
+    "requirements": [
+      "closed",
+      "edge-manifold",
+      "consistently-oriented",
+      "positive-signed-volume",
+      "zero-degenerate-triangles"
+    ],
+    "scales": {
+      "small": {
+        "segments": 32,
+        "rings": 16
+      },
+      "medium": {
+        "segments": 160,
+        "rings": 96
+      },
+      "huge": {
+        "segments": 512,
+        "rings": 512
+      },
+      "giant": {
+        "segments": 1152,
+        "rings": 1152
+      }
+    }
+  },
+  "timing_protocol": {
+    "seed": 0,
+    "one_shot_samples": 1,
+    "warm_samples": 10000,
+    "warmup_minimum": 1,
+    "outlier_removal": "none",
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "unique_operations": false,
+    "exact_result_cache_allowed": false,
+    "note": "Warm calls repeat the same deterministic operation, but no library may memoize or reuse its exact result. Immutable prepared inputs are allowed only where the operation contract explicitly excludes preparation.",
+    "warmup_samples": 20,
+    "quantile_algorithm": "nearest-rank-v1"
+  },
+  "operations": {
+    "neighborhoods_within2": {
+      "feature_id": "neighborhood.vertex-rings-radius",
+      "case_prefix": "neighborhoods_within2",
+      "boolcompute_operation": "neighborhoods_within2",
+      "trueform_operation": "neighborhoods_within2",
+      "equivalence_contract": "prepared-all-vertex-within2-neighbor-ids-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-vertex-neighborhood-csr-u64-u32le-v1",
+      "output_exact_hash_algorithm": "sha256-vertex-neighborhood-csr-u64-u32le-v1",
+      "output_count": {
+        "per_input_vertex": 1,
+        "order": "source-vertex-then-neighbor-id"
+      },
+      "output_validation": {
+        "mode": "vertex-neighborhood-certificate",
+        "oracle_algorithm": "independent-undirected-edge-two-hop-v1"
+      },
+      "timed_scope": "Against a prepared immutable vertex connectivity index, compute and materialize owned within-two-hop neighbor ID sets for every source vertex, excluding the center and sorted ascending within each source-ordered block. Native output allocation, traversal, sorting and completion are timed; input/index preparation, output validation and sidecar serialization are excluded. BoolCompute's existing additional hop-distance output and diagnostics are charged to its timer; common parity is ID sets only.",
+      "operations_per_sample": 1,
+      "fixture_restriction": "Finite non-empty indexed triangle meshes; preserve all source IDs, isolated vertices, duplicates, repeated indices, open sheets and non-manifold fans. Undirected edges ignore self-edges and multiplicity. This does not compare Euclidean radius, exact-ring selection, hop-distance output or arbitrary invalid-input policy."
+    }
+  }
+}

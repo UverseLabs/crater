@@ -1,0 +1,36 @@
+{
+  "name": "crater-workbench",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "wasm": "node scripts/build-threaded-wasm.mjs",
+    "wasm:single": "wasm-pack build ../crates/crater-wasm --target web --out-dir ../../web/src/wasm/pkg --release",
+    "wasm:threaded": "node scripts/build-threaded-wasm.mjs",
+    "dev": "npm run wasm && vite",
+    "dev:single": "npm run wasm:single && vite",
+    "dev:threaded": "npm run wasm:threaded && vite",
+    "build": "npm run wasm && tsc -b && vite build",
+    "build:single": "npm run wasm:single && tsc -b && vite build",
+    "build:threaded": "npm run wasm:threaded && tsc -b && vite build",
+    "test:mesh-query-budget": "node scripts/test-mesh-query-budget.mjs",
+    "test:mesh-resource-budget": "node scripts/test-mesh-resource-budget.mjs",
+    "smoke:mesh-query-worker": "node scripts/smoke-mesh-query-worker.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.37.1",
+    "@openai/sites-vite-plugin": "0.2.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
+    "@vitejs/plugin-react": "6.1.0",
+    "typescript": "7.0.2",
+    "vite": "8.2.2",
+    "wrangler": "4.92.0"
+  }
+}

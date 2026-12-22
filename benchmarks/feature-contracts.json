@@ -1,0 +1,637 @@
+{
+  "schema": "boolcompute-feature-contracts-1",
+  "frozen_feature_count": 44,
+  "competitors": ["trueform", "meshlib", "manifold"],
+  "status_taxonomy": [
+    "measured-valid",
+    "measured-invalid",
+    "unsupported-by-library",
+    "adapter-missing",
+    "unavailable-on-platform",
+    "unavailable-license",
+    "build-failed",
+    "runtime-failed",
+    "timed-out",
+    "not-equivalent",
+    "not-run",
+    "not-applicable"
+  ],
+  "features": [
+    {
+      "id": "spatial.mesh-query",
+      "title": "Spatial mesh queries",
+      "category": "Spatial queries",
+      "module": "query",
+      "public_api": ["MeshQuery", "MeshQueryInstance"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-run", "reason": "The prepared first-hit adapter and certified case rows exist where shown; this fallback covers other query cases with no matched run. It is not a feature-wide performance result."},
+        "meshlib": {"status": "not-run", "reason": "The native multi-ray first-hit adapter and certified case rows exist where shown; this fallback covers other query cases with no matched run. It is not a feature-wide performance result."},
+        "manifold": {"status": "not-run", "reason": "A native bounded all-hit RayCast plus first-hit selection adapter has a certified closed-manifold Small case. Medium, Huge, Giant and closest-point cases have no publishable matched run here; the inward boundary-origin mismatch and unrestricted-soup limitation remain. This fallback does not erase the measured Small row."}
+      }
+    },
+    {
+      "id": "spatial.refittable-mesh-query",
+      "title": "Refittable mesh queries",
+      "category": "Spatial queries",
+      "module": "query",
+      "public_api": ["RefittableMeshQuery", "RefittableMeshQuerySnapshot"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-run", "reason": "A schema-1 bridge now covers Trueform's native aabb_mod_tree main/delta maintenance and qualified f64 first-hit queries. A clean order-balanced 10,000-frame campaign is still required."},
+        "meshlib": {"status": "not-run", "reason": "A schema-1 bridge now covers MeshLib's native updateCaches maintenance and qualified f64-query/f32-mesh first-hit lane. A clean order-balanced 10,000-frame campaign is still required."},
+        "manifold": {"status": "not-equivalent", "reason": "The development WarpBatch adapter rebuilds its collider and cannot match the required zero-distance inward face-origin hit semantics or unrestricted indexed triangle-soup retention, so it is excluded from equivalent performance rows."}
+      }
+    },
+    {
+      "id": "topology.adjacency",
+      "title": "Compact topology adjacency",
+      "category": "Topology",
+      "module": "adjacency",
+      "public_api": ["MeshAdjacency"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent adjacency adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent adjacency adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent adjacency adapter is committed."}
+      }
+    },
+    {
+      "id": "construction.primitives-generators",
+      "title": "Procedural mesh construction",
+      "category": "Construction",
+      "module": "primitives, generators",
+      "public_api": ["primitives", "generators"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-run", "reason": "The centered indexed cube constructor has a matched native campaign; other construction primitives and generators remain unmeasured."},
+        "meshlib": {"status": "not-run", "reason": "The centered indexed cube constructor has a matched native campaign; other construction primitives and generators remain unmeasured."},
+        "manifold": {"status": "not-run", "reason": "The centered indexed cube constructor has a matched native campaign; other construction primitives and generators remain unmeasured."}
+      }
+    },
+    {
+      "id": "topology.connected-components",
+      "title": "Connected components",
+      "category": "Topology",
+      "module": "components",
+      "public_api": ["MeshComponents"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent component adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent component adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent component adapter is committed."}
+      }
+    },
+    {
+      "id": "analysis.measurements-normals",
+      "title": "Measurements and normals",
+      "category": "Analysis",
+      "module": "measure",
+      "public_api": ["measure_mesh", "volume_properties", "vertex_normals"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent measurement adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent measurement adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent measurement adapter is committed."}
+      }
+    },
+    {
+      "id": "resources.gpu-mesh-assets",
+      "title": "Reusable GPU-resident mesh assets",
+      "category": "Resources",
+      "module": "gpu_asset",
+      "public_api": ["gpu_asset", "GpuMeshDevice::prepare_mesh_query", "GpuPreparedMeshQuery::prepare_closest_points", "GpuPreparedClosestPointBatch::project_resident", "GpuMeshDevice::prepare_point_cloud_query", "GpuPreparedPointCloudQuery::prepare_nearest_points", "GpuPreparedPointCloudClosestBatch::project_resident", "GpuPreparedMeshQuery::prepare_first_hit_rays", "GpuPreparedFirstHitRayBatch::raycast_first_resident", "GpuMeshCopyEngine::prepare_midpoint_subdivision", "GpuPreparedMidpointSubdivision::subdivide_resident"],
+      "required_exactness": "resource-semantics",
+      "required_output_residency": "gpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-equivalent", "reason": "No agreed cross-library GPU-residency contract has been established."},
+        "meshlib": {"status": "not-equivalent", "reason": "No agreed cross-library GPU-residency contract has been established."},
+        "manifold": {"status": "not-equivalent", "reason": "No agreed cross-library GPU-residency contract has been established."}
+      }
+    },
+    {
+      "id": "cleanup.mesh-cleanup",
+      "title": "Auditable mesh cleanup",
+      "category": "Mesh processing",
+      "module": "cleanup",
+      "public_api": ["cleanup_mesh"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent cleanup adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent cleanup adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent cleanup adapter is committed."}
+      }
+    },
+    {
+      "id": "topology.orientation",
+      "title": "Topology-preserving orientation",
+      "category": "Topology",
+      "module": "orientation",
+      "public_api": ["orient_mesh", "orient_consistently"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-equivalent", "reason": "The pinned native positive-orientation API fails 18 of 72 admitted single-shell orientation cases: partially flipped cubes retain inconsistent directed edges. No equivalent performance row is publishable for that proposed contract; this does not claim all Trueform orientation inputs fail. See ORIENTATION_COMPARISON_CONTRACT_DRAFT.md."},
+        "meshlib": {"status": "not-equivalent", "reason": "For the proposed source-preserving mixed-winding shell contract, the pinned native MeshLib triangle builder skips faces in 15 of 72 tetrahedron/cube variants and yields exact outward winding in only 18. Its face detector does not repair winding, and the exposed topology flip acts on full components. No performance row is publishable for this proposed path; this does not claim every MeshLib orientation use case is unsupported. See ORIENTATION_COMPARISON_CONTRACT_DRAFT.md."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent orientation adapter is committed."}
+      }
+    },
+    {
+      "id": "smoothing.mesh-smoothing",
+      "title": "Topology-explicit smoothing",
+      "category": "Mesh processing",
+      "module": "smoothing",
+      "public_api": ["smooth_mesh"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent smoothing adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent smoothing adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent smoothing adapter is committed."}
+      }
+    },
+    {
+      "id": "subdivision.mesh-subdivision",
+      "title": "Midpoint and Loop subdivision",
+      "category": "Mesh processing",
+      "module": "subdivision",
+      "public_api": ["subdivide_mesh"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent subdivision adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent subdivision adapter is committed."},
+        "manifold": {"status": "not-run", "reason": "A schema-1 exact midpoint-refine2 lane is committed; current-hardware certification is required before publication."}
+      }
+    },
+    {
+      "id": "simplification.mesh-simplification",
+      "title": "Topology-explicit mesh simplification",
+      "category": "Mesh processing",
+      "module": "simplify",
+      "public_api": ["simplify_mesh"],
+      "required_exactness": "bounded-approximation",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent simplification adapter is committed."},
+          "meshlib": {"status": "adapter-missing", "reason": "A schema-1 native comparison covers only two quality-gated closed-manifold simplification cases. Full-feature parity remains unmeasured: the open-sheet outputs differ in sampled fidelity and the dense non-manifold native builder skips source faces. See SIMPLIFICATION_COMPARISON_CONTRACT_DRAFT.md."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent simplification adapter is committed."}
+      }
+    },
+    {
+      "id": "remeshing.isotropic",
+      "title": "Topology-explicit isotropic remeshing",
+      "category": "Mesh processing",
+      "module": "remesh",
+      "public_api": ["isotropic_remesh", "isotropic_remesh_with_constraints"],
+      "required_exactness": "bounded-approximation",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent remeshing adapter is committed."},
+        "meshlib": {"status": "not-equivalent", "reason": "An actual native MR::remesh capture adapter is committed. All three frozen closed-expansion outputs violate the common continuous surface-distance limit, proved by exact replayable witnesses in both directions (REMESH_EXACT_DISTANCE_COUNTEREXAMPLES.md). These settings/cases admit no equivalent timing row; other native configurations and broader coverage remain unverified."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent remeshing adapter is committed."}
+      }
+    },
+    {
+      "id": "collision.triangle-mesh",
+      "title": "Topology-agnostic triangle collision",
+      "category": "Intersection",
+      "module": "collision",
+      "public_api": ["MeshCollider", "MeshColliderInstance::colliding_pairs", "collide_meshes"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent collision adapter is committed."},
+        "meshlib": {"status": "not-equivalent", "reason": "A native complete source-face-pair lane is measured for one narrow case; MeshLib does not return PhotonMesh's richer contact witnesses, and open/non-manifold coverage remains unproven."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent collision adapter is committed."}
+      }
+    },
+    {
+      "id": "intersection.binary-self-graphs",
+      "title": "Connected binary and self-intersection graphs",
+      "category": "Intersection",
+      "module": "intersection",
+      "public_api": ["MeshIntersection", "trace_mesh_intersection"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent intersection-graph adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent intersection-graph adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent intersection-graph adapter is committed."}
+      }
+    },
+    {
+      "id": "intersection.nary-graphs",
+      "title": "Connected N-mesh intersection graphs",
+      "category": "Intersection",
+      "module": "nary_intersection",
+      "public_api": ["NaryMeshIntersection", "trace_nary_mesh_intersection"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent N-mesh intersection adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent N-mesh intersection adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent N-mesh intersection adapter is committed."}
+      }
+    },
+    {
+      "id": "arrangement.embedded",
+      "title": "Embedded mesh arrangements",
+      "category": "Arrangement",
+      "module": "arrangement",
+      "public_api": ["BinaryMeshArrangement", "SelfMeshArrangement", "arrange_mesh_intersection"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent arrangement adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent arrangement adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent arrangement adapter is committed."}
+      }
+    },
+    {
+      "id": "outer-shell.certified",
+      "title": "Certified regularized outer shells",
+      "category": "Arrangement",
+      "module": "outer_shell",
+      "public_api": ["extract_outer_shell"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent outer-shell adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent outer-shell adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent outer-shell adapter is committed."}
+      }
+    },
+    {
+      "id": "domains.per-side",
+      "title": "Non-manifold per-side mesh domains",
+      "category": "Topology",
+      "module": "domains",
+      "public_api": ["decompose_mesh_domains", "split_into_domain_shells"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent domain-decomposition adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent domain-decomposition adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent domain-decomposition adapter is committed."}
+      }
+    },
+    {
+      "id": "geodesic.surface",
+      "title": "Topology-explicit surface geodesics",
+      "category": "Analysis",
+      "module": "geodesic",
+      "public_api": ["geodesic"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent geodesic adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "A pinned native buildShortestPath adapter and replayed schema-1 CPU comparison cover fresh source-to-target edge paths on two closed indexed fixtures. Open and non-manifold paths pass capability audits but have no published timing rows; this is not unrestricted geodesic equivalence."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent geodesic adapter is committed."}
+      }
+    },
+    {
+      "id": "io.mesh-interchange",
+      "title": "Bounded deterministic mesh interchange",
+      "category": "Interchange",
+      "module": "mesh_io",
+      "public_api": ["mesh_io"],
+      "required_exactness": "lossless",
+      "required_output_residency": "serialized",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent interchange adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "Pinned native MeshSave::toPly(TriMesh) and PhotonMesh binary-PLY exports preserve all indexed position bits and ordered faces on closed fixtures. The schema-1 CPU comparison covers only prepared position-only export, not full-channel interchange or import."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent interchange adapter is committed."}
+      }
+    },
+    {
+      "id": "mesh-ops.subset-reindex-concatenate",
+      "title": "Subset, reindex, transform, and concatenate",
+      "category": "Mesh processing",
+      "module": "mesh_ops",
+      "public_api": ["extract_mesh_subset", "extract_mesh_triangles", "concatenate_mesh_instances"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent mesh-operations adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent mesh-operations adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent mesh-operations adapter is committed."}
+      }
+    },
+    {
+      "id": "pointcloud.queries",
+      "title": "Deterministic point-cloud queries",
+      "category": "Point cloud",
+      "module": "pointcloud",
+      "public_api": ["pointcloud"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent point-query adapter is committed."},
+        "meshlib": {"status": "not-run", "reason": "A native PointsProjector 4096-query adapter, append-only workload manifest, and exact output sidecar are committed; serialized benchmark and cross-library certification have not run yet."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent point-query adapter is committed."}
+      }
+    },
+    {
+      "id": "pointcloud.filters",
+      "title": "Topology-neutral point-cloud filtering",
+      "category": "Point cloud",
+      "module": "pointcloud_filters",
+      "public_api": ["pointcloud_filters"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent point-filter adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent point-filter adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent point-filter adapter is committed."}
+      }
+    },
+    {
+      "id": "pointcloud.reconstruction",
+      "title": "Oriented point-cloud reconstruction",
+      "category": "Point cloud",
+      "module": "pointcloud_reconstruction",
+      "public_api": ["pointcloud_reconstruction"],
+      "required_exactness": "bounded-approximation",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent reconstruction adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent reconstruction adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent reconstruction adapter is committed."}
+      }
+    },
+    {
+      "id": "level-set.meshing",
+      "title": "Arbitrary level-set meshing",
+      "category": "Reconstruction",
+      "module": "level_set",
+      "public_api": ["level_set"],
+      "required_exactness": "bounded-approximation",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent level-set adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent level-set adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent level-set adapter is committed."}
+      }
+    },
+    {
+      "id": "distance.mesh-maps",
+      "title": "Dense mesh distance maps",
+      "category": "Distance",
+      "module": "distance_map",
+      "public_api": ["distance_map"],
+      "required_exactness": "bounded-approximation",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent distance-map adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "A pinned native findProjection adapter and independent f64 triangle oracle certify only prepared-source unsigned 9x9x9 Euclidean grids on two closed indexed sources. MeshLib's named 2D depth-map API is not equivalent; signed maps, provenance, broader domains, and GPU output remain unmeasured."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent distance-map adapter is committed."}
+      }
+    },
+    {
+      "id": "registration.rigid-icp",
+      "title": "Prepared f64 rigid registration and ICP",
+      "category": "Registration",
+      "module": "registration",
+      "public_api": ["registration"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-run", "reason": "A native paired rigid-fit adapter is committed; full iterative ICP equivalence remains unmeasured."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent rigid-registration adapter is committed."},
+        "manifold": {"status": "unsupported-by-library", "reason": "Pinned Manifold exposes mesh solid operations but no equivalent paired rigid-fit or ICP API."}
+      }
+    },
+    {
+      "id": "registration.similarity",
+      "title": "Proper similarity registration",
+      "category": "Registration",
+      "module": "similarity_registration",
+      "public_api": ["similarity_registration"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "not-run", "reason": "A native paired proper-similarity-fit adapter is committed; weighted fitting and iterative similarity ICP remain unmeasured."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent similarity-registration adapter is committed."},
+        "manifold": {"status": "unsupported-by-library", "reason": "Pinned Manifold exposes mesh solid operations but no equivalent paired proper-similarity-fit or similarity ICP API."}
+      }
+    },
+    {
+      "id": "convex.hull",
+      "title": "Exact-sign convex hulls",
+      "category": "Convex geometry",
+      "module": "convex",
+      "public_api": ["convex"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "unsupported-by-library", "reason": "Audited Trueform 0.9.17 (2c2c6b09) exposes 2D CDT hull filling, not a native volumetric 3D convex hull; adapter-owned construction would not measure Trueform's equivalent feature. See TRUEFORM_CONVEX_HULL_CAPABILITY.md."},
+        "meshlib": {"status": "not-run", "reason": "The exact hull-point-set adapter is mapped by feature-workload-manifest-hull-v1.json; no matching certified run was supplied for this case."},
+        "manifold": {"status": "not-run", "reason": "A schema-1 exact triangulation-independent hull-point-set adapter is committed; current-hardware certification is pending."}
+      }
+    },
+    {
+      "id": "convex.minkowski",
+      "title": "Convex Minkowski construction",
+      "category": "Convex geometry",
+      "module": "minkowski",
+      "public_api": ["minkowski"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent Minkowski adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent Minkowski adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent Minkowski adapter is committed."}
+      }
+    },
+    {
+      "id": "sampling.surface",
+      "title": "Deterministic surface sampling",
+      "category": "Sampling",
+      "module": "sampling",
+      "public_api": ["sampling"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent surface-sampling adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent surface-sampling adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent surface-sampling adapter is committed."}
+      }
+    },
+    {
+      "id": "curvature.analysis",
+      "title": "Topology-audited mesh curvature",
+      "category": "Analysis",
+      "module": "curvature",
+      "public_api": ["curvature"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent curvature adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "Two source-clean, two-order native 10k comparisons cover closed oriented interior-manifold per-vertex angle defects only. Every source-indexed result passes an independent angle and topology oracle. Mean/principal curvature, open or invalid meshes, and GPU remain unmeasured."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent curvature adapter is committed."}
+      }
+    },
+    {
+      "id": "triangulation.constrained-delaunay",
+      "title": "Constrained, point-set, and quality-refined Delaunay triangulation",
+      "category": "Triangulation",
+      "module": "triangulation",
+      "public_api": ["triangulation"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent triangulation adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "A native contour-triangulation adapter has one certified concave polygon-with-hole 10k case, with BigInt source-exact orientation, area, and legal-diagonal audits. Output vertices match within 1e-8, not bitwise. Explicit interior constraints, refinement, point sets and the rest of the feature group remain unmeasured."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent triangulation adapter is committed."}
+      }
+    },
+    {
+      "id": "proximity.fidelity",
+      "title": "Exhaustive mesh proximity and sampled fidelity",
+      "category": "Distance",
+      "module": "proximity",
+      "public_api": ["proximity"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent proximity adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "A native prepared-source unsigned minimum mesh-to-mesh distance scalar adapter has two certified closed-manifold 10k cases. This does not cover witnesses, signed separation, sampled fidelity, moving poses, or the whole feature group."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent proximity adapter is committed."}
+      }
+    },
+    {
+      "id": "repair.mesh",
+      "title": "Conservative topology-explicit mesh repair",
+      "category": "Mesh processing",
+      "module": "repair",
+      "public_api": ["repair"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent repair adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent repair adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent repair adapter is committed."}
+      }
+    },
+    {
+      "id": "bounds.oriented",
+      "title": "Deterministic oriented bounds",
+      "category": "Bounds",
+      "module": "oriented_bounds",
+      "public_api": ["oriented_bounds"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent oriented-bounds adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent oriented-bounds adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent oriented-bounds adapter is committed."}
+      }
+    },
+    {
+      "id": "deformation.harmonic",
+      "title": "Handle-constrained harmonic deformation",
+      "category": "Deformation",
+      "module": "deformation",
+      "public_api": ["deformation"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent deformation adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "A native uniform grounded harmonic displacement adapter has eight certified non-affine plain/payload 8x8/32x32 grid cases in both 10k orders. Fresh owned CPU mesh, retained attributes/materials/provenance and common reports pass exact payload and independent residual/barrier/rational checks. This does not cover all weights, moving constraints, production scales or the complete deformation group; four irregular inputs remain path-specific non-equivalent imports."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent deformation adapter is committed."}
+      }
+    },
+    {
+      "id": "offset.surface-thickening",
+      "title": "Topology-explicit surface offset and sheet thickening",
+      "category": "Mesh processing",
+      "module": "offset",
+      "public_api": ["offset"],
+      "required_exactness": "bounded-approximation",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent offset adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent offset adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent offset adapter is committed."}
+      }
+    },
+    {
+      "id": "features.extraction",
+      "title": "Source-preserving mesh feature extraction",
+      "category": "Analysis",
+      "module": "features",
+      "public_api": ["features"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent feature-extraction adapter is committed."},
+          "meshlib": {"status": "adapter-missing", "reason": "A schema-1 adapter covers only the restricted crease-edge case; no adapter matches the full seam, polyline, patch and provenance output."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent feature-extraction adapter is committed."}
+      }
+    },
+    {
+      "id": "segmentation.mesh",
+      "title": "Deterministic mesh segmentation",
+      "category": "Analysis",
+      "module": "segmentation",
+      "public_api": ["segmentation"],
+      "required_exactness": "topology-exact",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent segmentation adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent segmentation adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent segmentation adapter is committed."}
+      }
+    },
+    {
+      "id": "slicing.contours-isobands",
+      "title": "Plane slicing, scalar contours, and isobands",
+      "category": "Slicing",
+      "module": "slice",
+      "public_api": ["slice_plane", "split_mesh_by_plane", "scalar_isocontours", "scalar_multilevel_isocontours", "scalar_isobands"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent slicing/contour adapter is committed."},
+        "meshlib": {"status": "measured-valid", "reason": "A native XY-plane-section adapter has two source-edge-audited 10k closed-mesh cases at one generic plane, with 2e-6 output coordinate tolerance. Rich provenance, coplanar/vertex degeneracies, open/non-manifold sections, scalar contours and isobands remain unmeasured."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent slicing/contour adapter is committed."}
+      }
+    },
+    {
+      "id": "geometry.f64-curves-ngons",
+      "title": "f64 geometry conditioning, n-gons, and curve networks",
+      "category": "Geometry representation",
+      "module": "geometry64",
+      "public_api": ["PolygonSoup64", "TriangleSoup64", "CurveNetwork64"],
+      "required_exactness": "exact-predicate",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent f64 representation adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent f64 representation adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent f64 representation adapter is committed."}
+      }
+    },
+    {
+      "id": "neighborhood.vertex-rings-radius",
+      "title": "K-ring and Euclidean vertex neighborhoods",
+      "category": "Topology",
+      "module": "neighborhood",
+      "public_api": ["VertexNeighborhoodIndex", "all_vertex_k_ring_neighborhoods", "all_vertex_euclidean_neighborhoods"],
+      "required_exactness": "deterministic-numeric",
+      "required_output_residency": "cpu",
+      "competitor_capability": {
+        "trueform": {"status": "adapter-missing", "reason": "No schema-1 equivalent neighborhood adapter is committed."},
+        "meshlib": {"status": "adapter-missing", "reason": "No schema-1 equivalent neighborhood adapter is committed."},
+        "manifold": {"status": "adapter-missing", "reason": "No schema-1 equivalent neighborhood adapter is committed."}
+      }
+    }
+  ]
+}

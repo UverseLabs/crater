@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>WebGPU batched readback</title></head>
+<body><pre id="out">running…</pre>
+<script type="module">
+import init, { GpuQueryDevice } from './pkg/crater_wasm.js';
+const out = document.getElementById('out');
+const log = (l) => { out.textContent += '\n' + l; };
+function sphere(segments, rings) {
+  const positions = [];
+  for (let r = 0; r <= rings; r++) { const th = Math.PI * r / rings;
+    for (let s = 0; s < segments; s++) { const ph = 2 * Math.PI * s / segments;
+      const k = 1 + 0.08 * Math.sin(5 * th) * Math.cos(4 * ph);
+      positions.push(k * Math.sin(th) * Math.cos(ph), k * Math.cos(th), k * Math.sin(th) * Math.sin(ph)); } }
+  const indices = [];
+  for (let r = 0; r < rings; r++) for (let s = 0; s < segments; s++) {
+    const a = r * segments + s, b = r * segments + (s + 1) % segments, c = a + segments, d = b + segments;
+    if (r > 0) indices.push(a, b, c); if (r < rings - 1) indices.push(b, d, c); }
+  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
+}
+let seed = 12345;
+const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) / (1 << 24) - 0.5; };
+const queries = () => Float32Array.from({ length: 4096 * 3 }, () => rand() * 2.4);
+async function time(fn) {
+  for (let i = 0; i < 5; i++) await fn();
+  const s = []; for (let i = 0; i < 30; i++) { const t = performance.now(); await fn(); s.push(performance.now() - t); }
+  s.sort((a, b) => a - b); return { median: s[15], p95: s[28] };
+}
+await init();
+const device = await GpuQueryDevice.create();
+for (const [name, seg, ring] of [['medium', 160, 96], ['giant', 1152, 1152]]) {
+  const mesh = sphere(seg, ring);
+  const gpu = device.prepareMesh(mesh.positions, mesh.indices);
+  const batches = Array.from({ length: 10 }, queries);
+  const many = await gpu.closestPointsMany(batches);
+  let bad = 0;
+  for (let b = 0; b < 10; b++) { const single = await gpu.closestPoints(batches[b]); for (let i = 0; i < single.length; i++) if (single[i] !== many[b][i]) bad++; }
+  const seq = await time(async () => { for (const b of batches) await gpu.closestPoints(b); });
+  const par = await time(async () => { await Promise.all(batches.map((b) => gpu.closestPoints(b))); });
+  const one = await time(() => gpu.closestPointsMany(batches));
+  log(`${name} x10 closest: mismatches ${bad} | 10 awaited calls ${seq.median.toFixed(1)} ms | 10 concurrent calls ${par.median.toFixed(1)} ms | closestPointsMany ${one.median.toFixed(1)} ms (p95 ${one.p95.toFixed(1)})`);
+  gpu.free();
+}
+log('DONE');
+</script></body></html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WebGPU geometry check</title></head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+// Browser check of GPU collision pairs and rigid ICP. Collision pairs must
+// equal the wasm CPU `collidingPairs` exactly; ICP must match the wasm CPU
+// run's termination and iteration count, with the transform within 1e-4.
+// GPU and CPU calls are timed (one-hit, 3 warmups, SAMPLES).
+import init, { GpuQueryDevice } from './pkg/crater_wasm.js';
+
+const out = document.getElementById('out');
+const log = (line) => { out.textContent += '\n' + line; };
+const params = new URLSearchParams(location.search);
+const SAMPLES = Number(params.get('samples') ?? 20);
+
+function sphere(segments, rings, scale = [1, 1, 1]) {
+  const positions = [];
+  for (let r = 0; r <= rings; r++) {
+    const theta = Math.PI * r / rings;
+    for (let s = 0; s < segments; s++) {
+      const phi = 2 * Math.PI * s / segments;
+      const k = 1 + 0.08 * Math.sin(5 * theta) * Math.cos(4 * phi) + 0.03 * Math.sin(11 * phi + 3 * theta);
+      positions.push(scale[0] * k * Math.sin(theta) * Math.cos(phi), scale[1] * k * Math.cos(theta),
+        scale[2] * k * Math.sin(theta) * Math.sin(phi));
+    }
+  }
+  const indices = [];
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const a = r * segments + s, b = r * segments + (s + 1) % segments;
+      const c = a + segments, d = b + segments;
+      if (r > 0) indices.push(a, b, c);
+      if (r < rings - 1) indices.push(b, d, c);
+    }
+  }
+  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
+}
+
+// Column-major rotation about a unit axis plus a translation.
+function rigid(axis, degrees, t) {
+  const n = Math.hypot(...axis), [x, y, z] = axis.map((v) => v / n);
+  const a = degrees * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), k = 1 - c;
+  return new Float32Array([
+    c + x * x * k, y * x * k + z * s, z * x * k - y * s, 0,
+    x * y * k - z * s, c + y * y * k, z * y * k + x * s, 0,
+    x * z * k + y * s, y * z * k - x * s, c + z * z * k, 0,
+    t[0], t[1], t[2], 1,
+  ]);
+}
+
+function apply(m, positions) {
+  const result = new Float32Array(positions.length);
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]];
+    for (let r = 0; r < 3; r++) result[i + r] = m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r];
+  }
+  return result;
+}
+
+async function timeIt(fn, samples = SAMPLES) {
+  const t0 = performance.now(); await fn(); const oneHit = performance.now() - t0;
+  for (let i = 0; i < 3; i++) await fn();
+  const times = [];
+  for (let i = 0; i < samples; i++) { const t = performance.now(); await fn(); times.push(performance.now() - t); }
+  times.sort((a, b) => a - b);
+  const q = (p) => times[Math.min(times.length - 1, Math.ceil(times.length * p) - 1)];
+  return { oneHit, median: q(0.5), p95: q(0.95), p99: q(0.99) };
+}
+const fmt = (t) => `${t.oneHit.toFixed(1)} / ${t.median.toFixed(2)} / ${t.p95.toFixed(2)} / ${t.p99.toFixed(2)}`;
+
+await init();
+const device = await GpuQueryDevice.create();
+log(`adapter: ${device.adapterName}`);
+const sizes = [['Small', 32, 16], ['Medium', 160, 96], ['Huge', 512, 512]];
+const place = rigid([0.2, 0.3, 1], 23, [0.8, 0.15, 0.05]);
+for (const [name, segments, rings] of sizes) {
+  const a = sphere(segments, rings);
+  const b = sphere(segments, rings, [0.9, 1.1, 1]);
+  const collision = device.prepareCollision(a.positions, a.indices, b.positions, b.indices);
+  const gpu = await collision.collidingPairs(null, place, 0);
+  const cpu = collision.collidingPairsCpu(null, place, 0);
+  const same = gpu.length === cpu.length && gpu.every((v, i) => v === cpu[i]);
+  const gt = await timeIt(() => collision.collidingPairs(null, place, 0));
+  const ct = await timeIt(async () => collision.collidingPairsCpu(null, place, 0), Math.min(SAMPLES, 10));
+  log(`${name} collision: ${gpu.length / 2} pairs, ${same ? 'identical' : 'MISMATCH'}; GPU ${fmt(gt)}; CPU ${fmt(ct)}; CPU/GPU ${(ct.median / gt.median).toFixed(1)}x`);
+
+  const target = device.prepareMesh(a.positions, a.indices);
+  const source = apply(rigid([0.3, 1, 0.2], 6, [0.04, -0.03, 0.02]), a.positions);
+  const icp = target.prepareRigidIcp(source, null, 50, 4096, 0.9, 0.05, Infinity);
+  icp.prepareCpu(a.positions, a.indices);
+  const g = await icp.run();
+  const c = icp.runCpu();
+  const offset = Math.max(...[12, 13, 14].map((i) => Math.abs(g.transform[i] - c.transform[i])));
+  const rotation = Math.max(...[0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => Math.abs(g.transform[i] - c.transform[i])));
+  const agree = g.termination === c.termination && g.iterations === c.iterations && offset < 1e-4 && rotation < 1e-4;
+  const it = await timeIt(() => icp.run());
+  const ict = await timeIt(async () => icp.runCpu(), 3);
+  log(`${name} ICP: ${g.termination} ${g.iterations} it, rms ${g.finalRms.toExponential(3)} vs ${c.finalRms.toExponential(3)}, ` +
+      `offset ${offset.toExponential(1)} rotation ${rotation.toExponential(1)} ${agree ? 'agree' : 'MISMATCH'}; ` +
+      `GPU ${fmt(it)}; CPU ${fmt(ict)}; CPU/GPU ${(ict.median / it.median).toFixed(1)}x`);
+}
+log('done');
+</script>
+</body>
+</html>

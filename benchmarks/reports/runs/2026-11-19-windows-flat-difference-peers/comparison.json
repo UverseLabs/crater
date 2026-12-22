@@ -1,0 +1,1285 @@
+{
+  "base": "f4a9299e2f077f39e35026f289266ea29e4199e3",
+  "cases": {
+    "small-dense": {
+      "input_faces": [
+        960,
+        960
+      ],
+      "ambient_cpu_percent": [
+        76.8,
+        79.7
+      ],
+      "utc_starts": [
+        "2026-11-19T00:15:25.847207+00:00",
+        "2026-11-19T00:22:50.849741+00:00"
+      ],
+      "full_runs": 2,
+      "poses_per_run": 12,
+      "moving_observations_per_engine": 16,
+      "roles": {
+        "crater": {
+          "first_ms": 3.2981499999999997,
+          "moving_ms": 1.52535,
+          "individual_first_ms": [
+            3.258,
+            3.3383
+          ],
+          "per_process_moving_medians_ms": [
+            1.37165,
+            1.65405
+          ],
+          "face_count_ranges": [
+            [
+              1650,
+              1664
+            ],
+            [
+              1650,
+              1664
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 0.0,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "small-dense",
+            "role": "crater",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 2.776574209341565e-10,
+            "max_peer_to_crater": 2.776574209341565e-10,
+            "max_posewise_rms": 7.084577095303138e-12
+          }
+        },
+        "meshlib": {
+          "first_ms": 3.1824500000000002,
+          "moving_ms": 0.85545,
+          "individual_first_ms": [
+            3.7455,
+            2.6194
+          ],
+          "per_process_moving_medians_ms": [
+            0.798,
+            1.2912
+          ],
+          "face_count_ranges": [
+            [
+              1650,
+              1664
+            ],
+            [
+              1650,
+              1664
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 8.56158699491516e-10,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "small-dense",
+            "role": "meshlib",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 7.906264598030673e-08,
+            "max_peer_to_crater": 6.648851949787635e-08,
+            "max_posewise_rms": 9.76645007304863e-09
+          }
+        },
+        "manifold": {
+          "first_ms": 8.888,
+          "moving_ms": 2.476,
+          "individual_first_ms": [
+            12.1855,
+            5.5905
+          ],
+          "per_process_moving_medians_ms": [
+            2.5392,
+            2.43905
+          ],
+          "face_count_ranges": [
+            [
+              1650,
+              1664
+            ],
+            [
+              1650,
+              1664
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 1.0348411016991577e-08,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "small-dense",
+            "role": "manifold",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 9.272365256685561e-08,
+            "max_peer_to_crater": 7.88013679707912e-08,
+            "max_posewise_rms": 1.4678749011540508e-08
+          }
+        },
+        "trueform": {
+          "first_ms": 26.741799999999998,
+          "moving_ms": 9.62905,
+          "individual_first_ms": [
+            22.4525,
+            31.0311
+          ],
+          "per_process_moving_medians_ms": [
+            10.30435,
+            8.37065
+          ],
+          "face_count_ranges": [
+            [
+              1650,
+              1664
+            ],
+            [
+              1650,
+              1664
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 3.8279335257129787e-10,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "small-dense",
+            "role": "trueform",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 7.921745362065502e-08,
+            "max_peer_to_crater": 5.867522888017183e-08,
+            "max_posewise_rms": 3.067216858466308e-09
+          }
+        }
+      },
+      "cold_order": [
+        "meshlib",
+        "crater",
+        "manifold",
+        "trueform"
+      ],
+      "moving_order": [
+        "meshlib",
+        "crater",
+        "manifold",
+        "trueform"
+      ]
+    },
+    "medium-fixed": {
+      "input_faces": [
+        30400,
+        30400
+      ],
+      "ambient_cpu_percent": [
+        87.7,
+        78.0
+      ],
+      "utc_starts": [
+        "2026-11-19T00:15:27.162501+00:00",
+        "2026-11-19T00:22:52.142776+00:00"
+      ],
+      "full_runs": 2,
+      "poses_per_run": 12,
+      "moving_observations_per_engine": 16,
+      "roles": {
+        "crater": {
+          "first_ms": 34.60645,
+          "moving_ms": 7.43795,
+          "individual_first_ms": [
+            15.3886,
+            53.8243
+          ],
+          "per_process_moving_medians_ms": [
+            6.2687,
+            9.66465
+          ],
+          "face_count_ranges": [
+            [
+              42492,
+              42716
+            ],
+            [
+              42492,
+              42716
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 0.0,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "medium-fixed",
+            "role": "crater",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 9.922071219717011e-12,
+            "max_peer_to_crater": 9.922071219717011e-12,
+            "max_posewise_rms": 2.531668137077604e-13
+          }
+        },
+        "meshlib": {
+          "first_ms": 30.49295,
+          "moving_ms": 7.1829,
+          "individual_first_ms": [
+            18.6636,
+            42.3223
+          ],
+          "per_process_moving_medians_ms": [
+            4.38145,
+            10.92305
+          ],
+          "face_count_ranges": [
+            [
+              42492,
+              42716
+            ],
+            [
+              42492,
+              42716
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 4.113021034868325e-11,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "medium-fixed",
+            "role": "meshlib",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 5.9603071232125204e-08,
+            "max_peer_to_crater": 5.8317180069157524e-08,
+            "max_posewise_rms": 5.23309077109494e-09
+          }
+        },
+        "manifold": {
+          "first_ms": 61.8465,
+          "moving_ms": 31.105249999999998,
+          "individual_first_ms": [
+            64.7409,
+            58.9521
+          ],
+          "per_process_moving_medians_ms": [
+            50.605599999999995,
+            29.73065
+          ],
+          "face_count_ranges": [
+            [
+              42492,
+              42714
+            ],
+            [
+              42492,
+              42714
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 2,
+            "max_abs_signed_volume_delta": 4.0806109602442575e-09,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "medium-fixed",
+            "role": "manifold",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 1.1378895555877111e-07,
+            "max_peer_to_crater": 6.75892827543278e-08,
+            "max_posewise_rms": 1.2037299989019886e-08
+          }
+        },
+        "trueform": {
+          "first_ms": 92.74105,
+          "moving_ms": 21.98215,
+          "individual_first_ms": [
+            165.9429,
+            19.5392
+          ],
+          "per_process_moving_medians_ms": [
+            38.74195,
+            12.4814
+          ],
+          "face_count_ranges": [
+            [
+              42492,
+              42716
+            ],
+            [
+              42492,
+              42716
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 4.2094772112477585e-11,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true,
+          "exhaustive_face_multiplicity_and_sampled_distance": {
+            "case": "medium-fixed",
+            "role": "trueform",
+            "max_extra_geometrically_duplicate_faces": 0,
+            "max_multiplicity": 1,
+            "poses": 12,
+            "total_samples": 36864,
+            "max_crater_to_peer": 5.250864426710488e-08,
+            "max_peer_to_crater": 5.945302100352192e-08,
+            "max_posewise_rms": 2.446327217781697e-09
+          }
+        }
+      },
+      "cold_order": [
+        "meshlib",
+        "crater",
+        "manifold",
+        "trueform"
+      ],
+      "moving_order": [
+        "meshlib",
+        "crater",
+        "trueform",
+        "manifold"
+      ]
+    },
+    "huge-dense": {
+      "input_faces": [
+        523264,
+        523264
+      ],
+      "ambient_cpu_percent": [
+        93.1,
+        82.6
+      ],
+      "utc_starts": [
+        "2026-11-19T00:34:58.521062+00:00",
+        "2026-11-19T01:32:58.303416+00:00"
+      ],
+      "full_runs": 2,
+      "poses_per_run": 12,
+      "moving_observations_per_engine": 16,
+      "roles": {
+        "crater": {
+          "first_ms": 137.8243,
+          "moving_ms": 36.281549999999996,
+          "individual_first_ms": [
+            138.9728,
+            136.6758
+          ],
+          "per_process_moving_medians_ms": [
+            43.6768,
+            25.36025
+          ],
+          "face_count_ranges": [
+            [
+              701500,
+              705818
+            ],
+            [
+              701500,
+              705818
+            ]
+          ],
+          "zero_area_faces": [
+            {
+              "4": 2,
+              "10": 2
+            },
+            {
+              "4": 2,
+              "10": 2
+            }
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 0.0,
+            "zero_face_rows": {
+              "4": 2,
+              "10": 2
+            },
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "meshlib": {
+          "first_ms": 138.7549,
+          "moving_ms": 37.30415,
+          "individual_first_ms": [
+            177.7163,
+            99.7935
+          ],
+          "per_process_moving_medians_ms": [
+            38.1948,
+            37.30415
+          ],
+          "face_count_ranges": [
+            [
+              701500,
+              705818
+            ],
+            [
+              701500,
+              705818
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 10,
+            "max_abs_signed_volume_delta": 1.0192735544478637e-11,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "manifold": {
+          "first_ms": 518.58915,
+          "moving_ms": 226.72715,
+          "individual_first_ms": [
+            529.9209,
+            507.2574
+          ],
+          "per_process_moving_medians_ms": [
+            235.79579999999999,
+            204.70845
+          ],
+          "face_count_ranges": [
+            [
+              701500,
+              705818
+            ],
+            [
+              701500,
+              705818
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 4.8356172399621755e-09,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "trueform": {
+          "first_ms": 152.54755,
+          "moving_ms": 55.54145,
+          "individual_first_ms": [
+            148.0633,
+            157.0318
+          ],
+          "per_process_moving_medians_ms": [
+            63.960350000000005,
+            49.478899999999996
+          ],
+          "face_count_ranges": [
+            [
+              701500,
+              705818
+            ],
+            [
+              701500,
+              705818
+            ]
+          ],
+          "zero_area_faces": [
+            {
+              "4": 2,
+              "10": 2
+            },
+            {
+              "4": 2,
+              "10": 2
+            }
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 5.199396468924533e-12,
+            "zero_face_rows": {
+              "4": 2,
+              "10": 2
+            },
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        }
+      },
+      "cold_order": [
+        "crater",
+        "meshlib",
+        "trueform",
+        "manifold"
+      ],
+      "moving_order": [
+        "crater",
+        "meshlib",
+        "trueform",
+        "manifold"
+      ]
+    },
+    "giant-fixed": {
+      "input_faces": [
+        2651904,
+        30400
+      ],
+      "ambient_cpu_percent": [
+        83.1,
+        76.6
+      ],
+      "utc_starts": [
+        "2026-11-19T01:13:42.199974+00:00",
+        "2026-11-19T01:33:07.607074+00:00"
+      ],
+      "full_runs": 2,
+      "poses_per_run": 12,
+      "moving_observations_per_engine": 16,
+      "roles": {
+        "crater": {
+          "first_ms": 289.64705,
+          "moving_ms": 45.33815,
+          "individual_first_ms": [
+            305.0089,
+            274.2852
+          ],
+          "per_process_moving_medians_ms": [
+            49.8917,
+            41.0245
+          ],
+          "face_count_ranges": [
+            [
+              2247976,
+              2248156
+            ],
+            [
+              2247976,
+              2248156
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 0.0,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "meshlib": {
+          "first_ms": 263.62915,
+          "moving_ms": 75.7927,
+          "individual_first_ms": [
+            262.2509,
+            265.0074
+          ],
+          "per_process_moving_medians_ms": [
+            78.65915,
+            68.20439999999999
+          ],
+          "face_count_ranges": [
+            [
+              2247976,
+              2248156
+            ],
+            [
+              2247976,
+              2248156
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 4.716671497817515e-11,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "manifold": {
+          "first_ms": 1232.56475,
+          "moving_ms": 551.5937,
+          "individual_first_ms": [
+            1298.4674,
+            1166.6621
+          ],
+          "per_process_moving_medians_ms": [
+            610.29165,
+            522.1619000000001
+          ],
+          "face_count_ranges": [
+            [
+              2247974,
+              2248154
+            ],
+            [
+              2247974,
+              2248154
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 3,
+            "max_abs_signed_volume_delta": 4.1185157506618e-09,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "trueform": {
+          "first_ms": 250.50095,
+          "moving_ms": 78.29325,
+          "individual_first_ms": [
+            300.7776,
+            200.2243
+          ],
+          "per_process_moving_medians_ms": [
+            75.49825,
+            81.46805
+          ],
+          "face_count_ranges": [
+            [
+              2247976,
+              2248156
+            ],
+            [
+              2247976,
+              2248156
+            ]
+          ],
+          "zero_area_faces": [
+            {
+              "9": 1
+            },
+            {
+              "9": 1
+            }
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 2.4880986160269458e-11,
+            "zero_face_rows": {
+              "9": 1
+            },
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        }
+      },
+      "cold_order": [
+        "trueform",
+        "meshlib",
+        "crater",
+        "manifold"
+      ],
+      "moving_order": [
+        "crater",
+        "meshlib",
+        "trueform",
+        "manifold"
+      ]
+    },
+    "giant-dense": {
+      "input_faces": [
+        2651904,
+        2651904
+      ],
+      "ambient_cpu_percent": [
+        88.5,
+        78.9
+      ],
+      "utc_starts": [
+        "2026-11-19T01:14:08.102397+00:00",
+        "2026-11-19T01:46:41.691867+00:00"
+      ],
+      "full_runs": 2,
+      "poses_per_run": 12,
+      "moving_observations_per_engine": 16,
+      "roles": {
+        "crater": {
+          "first_ms": 621.27215,
+          "moving_ms": 111.9288,
+          "individual_first_ms": [
+            643.6699,
+            598.8744
+          ],
+          "per_process_moving_medians_ms": [
+            114.588,
+            110.28139999999999
+          ],
+          "face_count_ranges": [
+            [
+              3527932,
+              3549478
+            ],
+            [
+              3527932,
+              3549478
+            ]
+          ],
+          "zero_area_faces": [
+            {
+              "1": 2,
+              "9": 2,
+              "11": 4
+            },
+            {
+              "1": 2,
+              "9": 2,
+              "11": 4
+            }
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 12,
+            "max_abs_signed_volume_delta": 0.0,
+            "zero_face_rows": {
+              "1": 2,
+              "9": 2,
+              "11": 4
+            },
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "meshlib": {
+          "first_ms": 427.35605,
+          "moving_ms": 148.0152,
+          "individual_first_ms": [
+            428.7674,
+            425.9447
+          ],
+          "per_process_moving_medians_ms": [
+            152.7615,
+            141.21485
+          ],
+          "face_count_ranges": [
+            [
+              3527932,
+              3549476
+            ],
+            [
+              3527932,
+              3549476
+            ]
+          ],
+          "zero_area_faces": [
+            {
+              "5": 1
+            },
+            {
+              "5": 1
+            }
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 8,
+            "max_abs_signed_volume_delta": 2.8070878954622458e-12,
+            "zero_face_rows": {
+              "5": 1
+            },
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "manifold": {
+          "first_ms": 2169.2317000000003,
+          "moving_ms": 893.96715,
+          "individual_first_ms": [
+            2127.2575,
+            2211.2059
+          ],
+          "per_process_moving_medians_ms": [
+            842.49305,
+            917.8168000000001
+          ],
+          "face_count_ranges": [
+            [
+              3527932,
+              3549470
+            ],
+            [
+              3527932,
+              3549470
+            ]
+          ],
+          "zero_area_faces": [
+            {},
+            {}
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 3,
+            "max_abs_signed_volume_delta": 4.7029895533512445e-09,
+            "zero_face_rows": {},
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        },
+        "trueform": {
+          "first_ms": 395.38374999999996,
+          "moving_ms": 127.5465,
+          "individual_first_ms": [
+            396.7475,
+            394.02
+          ],
+          "per_process_moving_medians_ms": [
+            126.33775,
+            130.52395
+          ],
+          "face_count_ranges": [
+            [
+              3527932,
+              3549478
+            ],
+            [
+              3527932,
+              3549478
+            ]
+          ],
+          "zero_area_faces": [
+            {
+              "1": 2,
+              "5": 1,
+              "11": 4
+            },
+            {
+              "1": 2,
+              "5": 1,
+              "11": 4
+            }
+          ],
+          "max_boundary_nonmanifold_orientation": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "geometry_vs_crater": {
+            "matching_face_count": 11,
+            "max_abs_signed_volume_delta": 1.0804690475652023e-12,
+            "zero_face_rows": {
+              "1": 2,
+              "5": 1,
+              "11": 4
+            },
+            "maximum_boundary_nonmanifold_orientation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "reciprocal_output_repeat": true
+        }
+      },
+      "cold_order": [
+        "trueform",
+        "meshlib",
+        "crater",
+        "manifold"
+      ],
+      "moving_order": [
+        "crater",
+        "trueform",
+        "meshlib",
+        "manifold"
+      ]
+    }
+  },
+  "completed_groups": 10,
+  "matched_historical_control_rows": 240,
+  "matched_companion_geometry_rows": 192
+}

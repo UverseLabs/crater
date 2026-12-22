@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crater: geometry at the speed of light | Rust mesh library</title>
+    <meta name="description" content="Crater is a mesh geometry engine for games and game engines, CAD, 3D printing and simulation. Exact-predicate Booleans on the CPU, supported GPUs and the web." />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href="{{ text:project.site }}/" />
+    <meta name="theme-color" content="#000000" />
+    <!--theme:boot-->
+    <!-- The text face, fetched with the page: text is prerendered, so it paints before the styles ask for it. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/geologica/files/geologica-latin-full-normal.woff2" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <!-- Sharing: the card is public/og.jpg (`npm run cover`); its URL must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crater" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="{{ text:project.site }}/" />
+    <meta property="og:title" content="Crater: geometry at the speed of light" />
+    <meta property="og:description" content="A repeated Boolean on {{ millions:boolean.sizes.Giant }} triangles in {{ ms:boolean.modes.Giant.resident }} ms ({{ fps:boolean.modes.Giant.fps.resident }}): light travels {{ km:boolean.modes.Giant.resident }} km meanwhile. Ahead of the fastest measured competitor on {{ int:scoreboard.ahead }} of {{ int:scoreboard.measured }} operations. The geometry engine behind Uverse. No CUDA required." />
+    <meta property="og:image" content="{{ text:project.site }}/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crater: geometry at the speed of light. The Crater wordmark beside a cratered moon carved by Crater’s own mesh Booleans." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Crater: geometry at the speed of light" />
+    <meta name="twitter:description" content="A repeated Boolean on {{ millions:boolean.sizes.Giant }} triangles in {{ ms:boolean.modes.Giant.resident }} ms ({{ fps:boolean.modes.Giant.fps.resident }}): light travels {{ km:boolean.modes.Giant.resident }} km meanwhile. Ahead of the fastest measured competitor on {{ int:scoreboard.ahead }} of {{ int:scoreboard.measured }} operations. The geometry engine behind Uverse. No CUDA required." />
+    <meta name="twitter:image" content="{{ text:project.site }}/og.jpg" />
+    <meta name="twitter:image:alt" content="Crater: geometry at the speed of light. The Crater wordmark beside a cratered moon carved by Crater’s own mesh Booleans." />
+    <!-- Structured data: what Crater is and who makes it. No price, rating or download figures. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Crater",
+        "description": "Crater is a mesh geometry engine for games and game engines, CAD, 3D printing and simulation: exact-predicate Booleans and {{ count:inventory.groups }} groups of mesh operations on the CPU, on supported GPUs (no CUDA required) and in the browser.",
+        "url": "{{ text:project.site }}/",
+        "image": "{{ text:project.site }}/og.jpg",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "Mesh processing library",
+        "operatingSystem": "Windows, macOS, Linux, iOS, Android, and browsers with WebGPU and WebAssembly",
+        "creator": { "@type": "Organization", "name": "{{ text:project.organization.name }}", "url": "{{ text:project.organization.url }}", "description": "{{ text:project.organization.name }} is {{ text:project.organization.description }}." },
+        "publisher": { "@type": "Organization", "name": "{{ text:project.organization.name }}", "url": "{{ text:project.organization.url }}" },
+        "license": "https://opensource.org/licenses/{{ text:project.license }}",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }<!-- if:project.published -->,
+        "downloadUrl": "{{ text:project.crates }}",
+        "installUrl": "{{ text:project.crates }}",
+        "sameAs": ["{{ text:project.repository }}", "{{ text:project.crates }}"]<!-- endif -->
+      }
+    </script>
+    <!-- if:project.published -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "Crater",
+        "description": "Open-source Rust mesh geometry engine: exact-predicate Booleans and mesh processing on the CPU, GPU and web.",
+        "codeRepository": "{{ text:project.repository }}",
+        "programmingLanguage": "Rust",
+        "runtimePlatform": "Rust, wgpu, WebGPU, WebAssembly",
+        "license": "https://opensource.org/licenses/{{ text:project.license }}",
+        "url": "{{ text:project.site }}/",
+        "author": { "@type": "Organization", "name": "{{ text:project.organization.name }}", "url": "{{ text:project.organization.url }}" }
+      }
+    </script>
+    <!-- endif -->
+  </head>
+  <body class="page-home">
+    <a class="skip" href="#main">Skip to content</a>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
+      <header class="site-header site-header--night">
+        <a class="logo" href="./" aria-label="Crater home" data-logo></a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="./docs/">Docs</a>
+        <a href="./guides/">Guides</a>
+        <a href="./tools/">Tools</a>
+        <a class="nav-wide" href="#compare">Benchmarks</a>
+        <a class="nav-wide" href="./vs/">Compare</a>
+          <!--theme:button-->
+        </nav>
+      </header>
+      <p class="hero-hint" aria-hidden="true">Tap the moon</p>
+      <div class="hero-copy">
+        <h1 id="hero-title" class="hero-title">Geometry at the speed of light.</h1>
+        <!-- Shown while the hero computes in the browser (scene.ts marks a still body `is-still`). -->
+        <p class="hero-proof">The moon is being cut by real mesh Booleans, live in your browser.</p>
+        <!-- Every figure is a token: the Boolean's GPU median and its light distance, then the
+             `scoreboard` of crater.json (scripts/build-data.mjs), so the copy cannot outrun the data. -->
+        <!-- Two short sentences: the strongest proof with its light distance, then the scoreboard.
+             Mode and hardware are the footnote under the table (#fn-hero), not headline text. -->
+        <p class="hero-lead">
+          A repeated Boolean on {{ millions:boolean.sizes.Giant }} triangles in {{ ms:boolean.modes.Giant.resident }}&nbsp;ms<small class="rate">{{ fps:boolean.modes.Giant.fps.resident }}</small><a class="fn" href="#fn-hero" aria-label="Measurement note">*</a>:
+          light travels {{ km:boolean.modes.Giant.resident }}&nbsp;km meanwhile. Ahead of the fastest measured competitor on
+          {{ int:scoreboard.ahead }}&nbsp;of&nbsp;{{ int:scoreboard.measured }} operations.
+        </p>
+        <p class="hero-for">
+          The geometry engine behind <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a>, {{ text:project.organization.description }}.
+          For games, CAD, 3D printing and simulation. No CUDA required.
+        </p>
+        <div class="hero-actions">
+          <a class="button button--light" href="./docs/">Read the docs</a>
+          <a class="button button--line" href="./editor/">Try your mesh</a>
+          <!-- if:project.published -->
+          <a class="button button--line" href="{{ text:project.repository }}" target="_blank" rel="noopener">View on GitHub</a>
+          <button class="install" type="button" data-copy="{{ text:project.install }}">
+            <code><span aria-hidden="true">$ </span>{{ text:project.install }}</code>
+            <span class="install-hint" data-copy-label>Copy</span>
+          </button>
+          <!-- else -->
+          <span class="hero-soon">Rust package and source code: coming soon</span>
+          <!-- endif -->
+        </div>
+      </div>
+      <figure class="hero-figure">
+        <table class="hero-lanes">
+          <caption>Segmenting {{ text:fixtures.Giant }}<a class="fn" href="#fn-hero" aria-label="Measurement note">*</a>, and how far light travels meanwhile</caption>
+          <tbody>
+            <tr><th scope="row">CPU</th><td>{{ ms:segmentation.Giant.cpu }} ms<small class="rate" title="Results per second on the CPU: 1000 ÷ median ms">{{ fps:segmentation.Giant.fps.cpu }}</small></td><td class="light">{{ km:segmentation.Giant.cpu }} km</td></tr>
+            <tr><th scope="row">GPU → CPU</th><td>{{ ms:segmentation.Giant.emit }} ms<small class="rate" title="Results delivered to host memory per second: 1000 ÷ median ms">{{ fps:segmentation.Giant.fps.emit }}</small></td><td class="light">{{ km:segmentation.Giant.emit }} km</td></tr>
+            <tr><th scope="row">GPU</th><td>{{ ms:segmentation.Giant.resident }} ms<small class="rate" title="Render-ready frames per second: 1000 ÷ median ms">{{ fps:segmentation.Giant.fps.resident }}</small></td><td class="light">{{ km:segmentation.Giant.resident }} km</td></tr>
+          </tbody>
+          <!-- The hero's one footnote: how the starred figures were measured. The machine is the footer's line. -->
+          <tfoot>
+            <tr><td colspan="3" id="fn-hero" class="hero-note"><span aria-hidden="true">* </span>Measured natively on an {{ text:gpu }} (<a href="#fn-hardware">test machine</a>). The Boolean time is GPU mode, repeated on a prepared mesh.</td></tr>
+          </tfoot>
+        </table>
+        <figcaption class="hero-credit">
+          <span class="hero-live" data-hero-readout title="Live in your browser. Each cut is timed until its first displayed frame.">
+            <span class="hero-live-figures" data-hero-figures>&nbsp;</span>
+            <span class="hero-live-context" data-hero-context>&nbsp;</span>
+            <span class="hero-live-lanes" role="group" aria-label="Where the Boolean runs" data-hero-lanes hidden></span>
+          </span>
+          <span class="hero-credit-text"><span class="for-mouse">Move over the moon to carve, click to leave a crater, hold to grow and reshape</span><span class="for-touch">Tap the moon to leave a crater, slide sideways to carve, hold to grow and reshape</span>: every update is a real mesh Boolean. <span class="for-mouse">Right-drag turns it.</span><span class="for-touch">Two fingers turn it.</span></span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <main id="main">
+      <section class="section compare" id="compare" aria-labelledby="compare-title">
+        <div class="wrap">
+          <header class="section-head">
+            <h2 id="compare-title">Where Crater leads.</h2>
+            <p class="section-lead">
+              Fastest CPU or GPU → CPU result against the fastest measured competitor.
+              Median ms on the largest inputs. Bold marks the winner.
+            </p>
+          </header>
+          <!-- One calm line; every figure is a field of `scoreboard` in crater.json. The rest
+               (awaiting, only Crater, the range) is a sentence in the notes disclosure. -->
+          <p class="scoreboard">
+            <b>{{ int:scoreboard.ahead }} of {{ int:scoreboard.measured }}</b> ahead · <b>{{ times:scoreboard.medianLead }}</b> median lead among wins ·
+            <b>{{ times:scoreboard.boolean.lead }}</b> on the {{ text:scoreboard.boolean.name }}
+          </p>
+          <div class="table-scroll" data-compare></div>
+          <p class="compare-platform">
+            Crater supports Vulkan, Metal, Direct3D 12 and WebGPU. Available modes depend on the operation and device.
+          </p>
+          <div class="compare-notes" data-compare-notes></div>
+        </div>
+      </section>
+
+      <section class="section modes" id="modes" aria-labelledby="modes-title">
+        <div class="wrap">
+          <header class="section-head">
+            <h2 id="modes-title">Choose where the answer lives.</h2>
+            <p class="section-lead">
+              Take an exact mesh Boolean: a Difference of the Giant mesh ({{ text:boolean.sizes.Giant }}) and a fixed cutter.
+              All three entry points produce the same oriented triangles and f32 position bits. The GPU preview can number vertices differently. Other operations offer the modes and output scopes described in their docs; pick per call, not per project.
+            </p>
+          </header>
+          <ol class="mode-list">
+            <li class="mode">
+              <svg class="mode-diagram" viewBox="0 0 240 96" aria-hidden="true">
+                <rect class="unit unit--on" x="1" y="18" width="92" height="60" />
+                <text class="on" x="47" y="53">CPU</text>
+                <rect class="unit" x="147" y="18" width="92" height="60" />
+                <text x="193" y="53">GPU</text>
+                <circle class="result result--inv" cx="47" cy="68" r="4.5" />
+              </svg>
+              <h3>CPU</h3>
+              <p>Compute the cut on the CPU and return the mesh with diagnostics and face provenance. No GPU is required.</p>
+              <p class="mode-figure">
+                <span>{{ ms:boolean.modes.Giant.cpu }} ms<small class="rate" title="Results per second on the CPU: 1000 ÷ median ms">{{ fps:boolean.modes.Giant.fps.cpu }}</small></span> {{ times:boolean.modes.derived.giantLeads.cpu }} faster than {{ text:boolean.modes.derived.giantRival.name }}
+                <small class="light">light travels {{ km:boolean.modes.Giant.cpu }} km</small>
+              </p>
+              <code class="mode-call">engine.boolean(&amp;body, &amp;tool, request)</code>
+            </li>
+            <li class="mode">
+              <svg class="mode-diagram" viewBox="0 0 240 96" aria-hidden="true">
+                <rect class="unit" x="1" y="18" width="92" height="60" />
+                <text x="47" y="53">CPU</text>
+                <rect class="unit unit--on" x="147" y="18" width="92" height="60" />
+                <text class="on" x="193" y="53">GPU</text>
+                <path class="flow" d="M145 48 H97" />
+                <path class="flow-head" d="M103 43 L96 48 L103 53" />
+                <circle class="result" cx="47" cy="68" r="4.5" />
+              </svg>
+              <h3>GPU → CPU</h3>
+              <p>Run the same cut as GPU mode, then download the vertices and triangles for export or physics.</p>
+              <p class="mode-figure">
+                <span>{{ ms:boolean.modes.Giant.emit }} ms<small class="rate" title="Results delivered to host memory per second: 1000 ÷ median ms">{{ fps:boolean.modes.Giant.fps.emit }}</small></span> {{ times:boolean.modes.derived.giantLeads.emit }} faster than {{ text:boolean.modes.derived.giantRival.name }}, mesh in host memory
+                <small class="light">light travels {{ km:boolean.modes.Giant.emit }} km</small>
+              </p>
+              <code class="mode-call">gpu.readback_surface_preview(preview).await</code>
+            </li>
+            <li class="mode">
+              <svg class="mode-diagram" viewBox="0 0 240 96" aria-hidden="true">
+                <rect class="unit" x="1" y="18" width="92" height="60" />
+                <text x="47" y="53">CPU</text>
+                <rect class="unit unit--on" x="147" y="18" width="92" height="60" />
+                <text class="on" x="193" y="53">GPU</text>
+                <circle class="result result--inv" cx="193" cy="68" r="4.5" />
+              </svg>
+              <h3>GPU</h3>
+              <p>The CPU plans the cut and the GPU assembles the mesh. Timing ends when the buffers are ready to draw.</p>
+              <p class="mode-figure">
+                <span>{{ ms:boolean.modes.Giant.resident }} ms<small class="rate" title="Results ready on the GPU per second: 1000 ÷ median ms">{{ fps:boolean.modes.Giant.fps.resident }}</small></span> Mesh ready to draw
+                <small class="light">light travels {{ km:boolean.modes.Giant.resident }} km</small>
+              </p>
+              <code class="mode-call">gpu.prepare_surface_preview(&amp;body, &amp;tool, request).await</code>
+            </li>
+          </ol>
+          <p class="aside">
+            {{ text:boolean.modes.derived.giantRival.name }} takes {{ ms:boolean.modes.derived.giantRival.ms }} ms ({{ fpsFromMs:boolean.modes.derived.giantRival.ms }}) for the same Difference. Only CPU and GPU → CPU return the mesh to host memory.
+          </p>
+        </div>
+      </section>
+
+      <section class="section anywhere" aria-labelledby="anywhere-title">
+        <div class="wrap anywhere-grid">
+          <h2 id="anywhere-title">A workstation result in a browser tab.</h2>
+          <div>
+            <p class="section-lead">Crater runs natively and in the browser, where it uses WebAssembly and WebGPU.</p>
+            <a href="/docs/segmentation/">Try mesh segmentation</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section plates" id="plates" aria-labelledby="plates-title">
+        <div class="wrap">
+          <header class="section-head">
+            <h2 id="plates-title">Plates.</h2>
+            <p class="section-lead">
+              Every model on this page was computed by Crater: the Boolean craters, the remeshing and
+              smoothing, the occlusion baked from its ray queries. The black lines are the output of the
+              operation named in each caption.
+            </p>
+          </header>
+          <div class="plate-grid">
+            <figure class="tile tile--boolean" data-live="boolean" aria-labelledby="plate-1">
+              <div class="plate-frame"><canvas data-plate="csg" aria-label="Mesh Boolean: (cube ∩ sphere) − three cylinders"></canvas></div>
+              <span class="tile-no" aria-hidden="true">1</span>
+            </figure>
+            <figure class="tile tile--slice" data-live="slice" aria-labelledby="plate-2">
+              <div class="plate-frame"><canvas data-plate="slice" aria-label="Plane slice contours on the carved body"></canvas></div>
+              <span class="tile-no" aria-hidden="true">2</span>
+            </figure>
+            <figure class="tile tile--geodesic" data-live="geodesic" aria-labelledby="plate-3">
+              <div class="plate-frame"><canvas data-plate="geodesic" aria-label="Edge-graph geodesic isolines on the carved body"></canvas></div>
+              <span class="tile-no" aria-hidden="true">3</span>
+            </figure>
+            <figure class="tile tile--segmentation" data-live="segmentation" aria-labelledby="plate-4">
+              <div class="plate-frame"><canvas data-plate="segmentation" aria-label="Segmented regions of the carved body"></canvas></div>
+              <span class="tile-no" aria-hidden="true">4</span>
+            </figure>
+            <figure class="tile tile--levelset" data-live="levelset" aria-labelledby="plate-5">
+              <div class="plate-frame"><canvas data-plate="levelset" aria-label="Gyroid shell extracted as a level set"></canvas></div>
+              <span class="tile-no" aria-hidden="true">5</span>
+            </figure>
+            <figure class="tile tile--remesh" data-live="remesh" aria-labelledby="plate-6">
+              <div class="plate-frame"><canvas data-plate="remesh" aria-label="Isotropic remesh of the carved body, edges in ink"></canvas></div>
+              <span class="tile-no" aria-hidden="true">6</span>
+            </figure>
+            <figure class="tile tile--minkowski" data-live="minkowski" aria-labelledby="plate-7">
+              <div class="plate-frame"><canvas data-plate="minkowski" aria-label="Convex Minkowski sum"></canvas></div>
+              <span class="tile-no" aria-hidden="true">7</span>
+            </figure>
+            <figure class="tile tile--distance" data-live="distance" aria-labelledby="plate-8">
+              <div class="plate-frame"><canvas data-plate="distance" aria-label="Signed distance field on a plane"></canvas></div>
+              <span class="tile-no" aria-hidden="true">8</span>
+            </figure>
+          </div>
+          <ol class="plate-key">
+            <li id="plate-1"><b>Plate 1.</b> A surface Boolean chain: (cube ∩ sphere) − three cylinders, with its {{ int:renders.csg.crease_angle }}° crease edges.</li>
+            <li id="plate-2"><b>Plate 2.</b> {{ int:renders.slice.planes }} parallel plane slices, {{ int:renders.slice.segments }} contour segments.</li>
+            <li id="plate-3"><b>Plate 3.</b> Edge-graph geodesic distance from {{ int:renders.geodesic.sources }} sources, one isoline per 1/{{ int:renders.geodesic.isolines }} of the longest path, on {{ int:renders.geodesic.triangles }} triangles.</li>
+            <li id="plate-4"><b>Plate 4.</b> Segmentation at a 35° dihedral limit: {{ int:renders.segmentation.regions }} regions, boundaries in ink.</li>
+            <li id="plate-5"><b>Plate 5.</b> A gyroid shell clipped to a ball, extracted as a level set on a {{ int:renders.levelset.grid }}³ grid ({{ int:renders.levelset.extracted_triangles }} triangles), then simplified to {{ int:renders.levelset.triangles }}.</li>
+            <li id="plate-6"><b>Plate 6.</b> Isotropic remesh at a target edge of {{ text:renders.remesh.target_edge }}: {{ int:renders.remesh.triangles }} triangles.</li>
+            <li id="plate-7"><b>Plate 7.</b> The convex Minkowski sum of a tetrahedron and {{ int:renders.minkowski.ball_points }} points on a sphere: {{ int:renders.minkowski.hull_vertices }} hull vertices.</li>
+            <li id="plate-8"><b>Plate 8.</b> Signed distance on a {{ text:renders.distance.grid }} plane through the part: the surface in ink, one contour per band.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section sizes" aria-labelledby="sizes-title">
+        <div class="wrap sizes-grid">
+          <header class="section-head">
+            <h2 id="sizes-title">Fast at every size.</h2>
+            <p class="section-lead">
+              Small meshes finish in microseconds on the CPU; large meshes fly on the GPU. You choose per call, and
+              the docs give the recommended mode for every operation and size.
+            </p>
+          </header>
+          <div class="sizes-body">
+            <ul class="pick-list" aria-label="Recommended mode">
+              <li><span class="pick-when">A few thousand triangles</span><span class="pick-mode">CPU</span><span class="pick-why">Answers in microseconds, no device needed.</span></li>
+              <li><span class="pick-when">Tens of thousands and up, result for CPU code</span><span class="pick-mode">GPU → CPU</span><span class="pick-why">Export, physics, the next operation.</span></li>
+              <li><span class="pick-when">An operation with drawable resident output</span><span class="pick-mode">GPU</span><span class="pick-why">Previews, editors, interactive tools.</span></li>
+            </ul>
+            <div class="table-scroll" data-small></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section questions" id="questions" aria-labelledby="questions-title">
+        <div class="wrap">
+          <header class="section-head"><h2 id="questions-title">Questions.</h2></header>
+          <!-- src/faq.ts; the same text is in llms.txt. -->
+          <div class="faq" data-faq></div>
+        </div>
+      </section>
+
+      <section class="section cta" aria-labelledby="cta-title">
+        <div class="wrap">
+          <h2 id="cta-title">Measure it on your meshes.</h2>
+          <p class="section-lead">Open an STL, OBJ or PLY in the browser and repair, cut or simplify it. The file stays on your device.</p>
+          <div class="cta-actions">
+            <a class="button button--dark" href="./editor/">Try your mesh</a>
+            <!-- if:project.published -->
+            <a class="button button--line" href="{{ text:project.repository }}" target="_blank" rel="noopener">View on GitHub</a>
+            <!-- else -->
+            <a class="button button--line" href="./docs/">Read the docs</a>
+            <!-- endif -->
+            <!-- if:project.sponsoring -->
+            <a class="button button--line" href="{{ text:project.sponsor }}" target="_blank" rel="noopener">Sponsor</a>
+            <!-- endif -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <a class="logo logo--small" href="./" aria-label="Crater home" data-logo></a>
+        <p id="fn-hardware" class="footnote">
+          <span aria-hidden="true">* </span><span data-hardware></span>
+          <span class="footer-contact">Crater is a <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a> library. Contact: <a href="{{ text:project.contactHref }}">{{ text:project.contact }}</a></span>
+        </p>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="./docs/">Docs</a>
+          <a href="./guides/">Guides</a>
+          <a href="./tools/">Tools</a>
+          <a href="./brand/">Brand</a>
+          <a href="./docs/#credits">Models</a>
+          <a href="./licenses.txt">Licenses</a>
+          <a href="./privacy/">Privacy</a>
+          <a href="./vs/">Compare</a>
+          <!-- if:project.published -->
+          <a href="{{ text:project.repository }}">Source</a>
+          <!-- endif -->
+          <!-- if:project.sponsoring -->
+          <a href="{{ text:project.sponsor }}">Sponsor</a>
+          <!-- endif -->
+        </nav>
+      </div>
+    </footer>
+    <script type="module" src="./src/home.ts"></script>
+  </body>
+</html>

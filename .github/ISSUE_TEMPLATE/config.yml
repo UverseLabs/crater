@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Docs and guides
+    url: https://crater.uverse.dev/docs/
+    about: Every operation, with code, guarantees and measured times.
+  - name: Email
+    url: mailto:hello@uverse.dev?subject=Crater
+    about: Commercial questions, or anything you would rather not post in public.

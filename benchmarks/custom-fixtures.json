@@ -1,0 +1,24 @@
+{
+  "schema": "photonmesh-custom-fixture-registry-1",
+  "fixtures": [
+    {
+      "id": "lion-static",
+      "input_obj": "benchmarks/fixtures/custom-lion-static/input.obj",
+      "obj_sha256": "eafa70fa956d5806211b03064f16e44ad20e7665b70ed917d26600610ed9071e",
+      "input_vertices": 176331,
+      "input_triangles": 300000,
+      "input_exact_hash": "69848d81ea5b13d809000e361302e7e6192e626e04014d029b3c098d8eb38770",
+      "input_canonical_exact_hash": "5e2f200a5667eed34c2b080411d0c69b29295224cb84fc9e505f0e8cc76f8eef",
+      "input_scale_bits": "400404263eb446ee",
+      "conversion_id": "static-default-scene-node-baked-center-longest-extent-2-no-weld-position-only-v1",
+      "conversion_source_revision": "4dc7124068c2d5d678ae2ec9d6afa98c1aa8e269",
+      "conversion_notes": "Existing glTF loader, default scene, source primitive order, node transforms baked, negative-determinant winding reversed. Positions/triangle indices only; payload channels are outside this fixture contract. Center and longest extent normalized to 2.0. No welding, repair or animation. Actual source has zero repeated-index faces, so the loader's repeated-index skip removes none. Export-only route returned before Engine/Boolean execution. Auxiliary cutter OBJ/fixtures.json are not feature evidence.",
+      "indexed_topology": {"closed": false, "boundary_edges": 52458, "non_manifold_edges": 0},
+      "source_files": [
+        {"path": "benchmarks/assets/sketchfab/lion_sculpture/scene.gltf", "checkout_sha256": "3e991dfab80c6f905f9346bb1d90b777bdd4b6b5af22ea4a649bcad6d7056368", "pinned_sha256": "7500114f3a0cf294af270dadbdba6d889fc2245257620c5116b2765e7882c3ac", "pinned_encoding": "lf-text"},
+        {"path": "benchmarks/assets/sketchfab/lion_sculpture/scene.bin", "checkout_sha256": "619830941e4f920b30f588fe65af999c8dfba328890418e58ec41499da6818ca", "pinned_sha256": "619830941e4f920b30f588fe65af999c8dfba328890418e58ec41499da6818ca", "pinned_encoding": "raw"},
+        {"path": "benchmarks/assets/sketchfab/lion_sculpture/license.txt", "checkout_sha256": "8f21c50c6282ecd21b7dbbc765c0bee55a1ed4b39a933eb4fe163549c9731dca", "pinned_sha256": "59a950062dc9b7f3eb73a7a31254344bf671c6dd0bc03663d893db1b38b708bd", "pinned_encoding": "lf-text"}
+      ]
+    }
+  ]
+}

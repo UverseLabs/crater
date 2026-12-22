@@ -1,0 +1,54 @@
+[workspace]
+members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-doc-samples"]
+resolver = "3"
+
+[workspace.package]
+version = "0.9.0"
+edition = "2024"
+rust-version = "1.93"
+license = "MIT"
+repository = "https://github.com/UverseLabs/crater"
+homepage = "https://crater.uverse.dev"
+documentation = "https://docs.rs/crater-mesh"
+keywords = ["mesh", "csg", "boolean", "geometry", "wgpu"]
+categories = ["graphics", "mathematics", "game-development", "algorithms", "wasm"]
+
+[workspace.dependencies]
+bytemuck = { version = "1.25.2", features = ["derive"] }
+console_error_panic_hook = "0.1.7"
+futures-channel = "0.3.31"
+glam = { version = "0.33.5", features = ["bytemuck"] }
+gltf = { version = "1.4.1", default-features = false, features = ["names", "utils"] }
+js-sys = "0.3.104"
+parking_lot = "0.12.5"
+pollster = "0.4.0"
+rayon = "1.12.0"
+robust = "1.2.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.145", features = ["float_roundtrip"] }
+smallvec = "1.15.1"
+spade = "2.15.1"
+thiserror = "2.0.16"
+wasm-bindgen = "0.2.127"
+wasm-bindgen-futures = "0.4.77"
+web-time = "1.1.0"
+wgpu = "30.0.1"
+xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+
+[profile.bench]
+inherits = "release"
+debug = "line-tables-only"
+
+# Fast optimized builds for heavyweight correctness fixtures. Release and
+# benchmark artifacts retain the single-codegen-unit ThinLTO configuration
+# above; this profile shortens edit/verify cycles without changing runtime
+# assertions or compiling the Boolean kernel without optimization.
+[profile.correctness]
+inherits = "release"
+codegen-units = 16
+lto = false

@@ -1,0 +1,1 @@
+{"kind": "development-screen-not-certified", "competitor": "trueform 0.9.17 fit_icp_alignment", "fixture": "fixtures/rigid-small.ticp", "copies": 1, "samples": 20, "n_samples": 4096, "iterations": 50, "outlier_proportion": 0.1, "point_to_plane": false, "first_ms": 6.0463, "median_ms": 5.4281, "p95_ms": 6.5077, "p99_ms": 6.5348, "final_chamfer": 2.07304e-06}

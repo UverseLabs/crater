@@ -1,0 +1,2162 @@
+[
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "giant",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "giant",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "huge",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "huge",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "medium",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "medium",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "small",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "binary",
+    "size": "small",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "giant",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 25972,
+        "path_vertices": [
+          12987,
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "giant",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 25972,
+        "path_vertices": [
+          12987,
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "huge",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 11544,
+        "path_vertices": [
+          5773,
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "huge",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 11544,
+        "path_vertices": [
+          5773,
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "medium",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 2756,
+        "path_vertices": [
+          1379,
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "medium",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 2756,
+        "path_vertices": [
+          1379,
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "small",
+    "batch": 1,
+    "counts": {
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 6,
+        "closed": 6,
+        "segments": 452,
+        "path_vertices": [
+          213,
+          213,
+          9,
+          9,
+          7,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          2,
+          4
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 0,
+    "operation": "self",
+    "size": "small",
+    "batch": 10,
+    "counts": {
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 6,
+        "closed": 6,
+        "segments": 452,
+        "path_vertices": [
+          213,
+          213,
+          9,
+          9,
+          7,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          2,
+          4
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "giant",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "giant",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "huge",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "huge",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "medium",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "medium",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "small",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "binary",
+    "size": "small",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "giant",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 25972,
+        "path_vertices": [
+          12987,
+          12987
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "giant",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 25972,
+        "path_vertices": [
+          12987,
+          12987
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 12986,
+        "path_vertices": [
+          12987
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 1.2013700229374393e-07,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "huge",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 11544,
+        "path_vertices": [
+          5773,
+          5773
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "huge",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 11544,
+        "path_vertices": [
+          5773,
+          5773
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 5772,
+        "path_vertices": [
+          5773
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 1.1920928955078125e-07,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 8.462232866585662e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "medium",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 2756,
+        "path_vertices": [
+          1379,
+          1379
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "medium",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "head": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      },
+      "meshlib": {
+        "paths": 2,
+        "closed": 2,
+        "segments": 2756,
+        "path_vertices": [
+          1379,
+          1379
+        ]
+      },
+      "base": {
+        "paths": 1,
+        "closed": 1,
+        "segments": 1378,
+        "path_vertices": [
+          1379
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0,
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 6.006850114687196e-08,
+        "other_to_reference": [
+          0
+        ],
+        "reference_to_other": [
+          0
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "small",
+    "batch": 1,
+    "counts": {
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 6,
+        "closed": 6,
+        "segments": 452,
+        "path_vertices": [
+          213,
+          213,
+          9,
+          9,
+          7,
+          7
+        ]
+      },
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          2,
+          4
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "round": 1,
+    "operation": "self",
+    "size": "small",
+    "batch": 10,
+    "counts": {
+      "trueform": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "head": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      },
+      "meshlib": {
+        "paths": 6,
+        "closed": 6,
+        "segments": 452,
+        "path_vertices": [
+          213,
+          213,
+          9,
+          9,
+          7,
+          7
+        ]
+      },
+      "base": {
+        "paths": 3,
+        "closed": 3,
+        "segments": 226,
+        "path_vertices": [
+          213,
+          9,
+          7
+        ]
+      }
+    },
+    "head_to_competitors": {
+      "meshlib": {
+        "matched": true,
+        "max_aligned_distance": 5.961062014028324e-08,
+        "other_to_reference": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          2,
+          4
+        ]
+      },
+      "trueform": {
+        "matched": true,
+        "max_aligned_distance": 5.960613867277145e-08,
+        "other_to_reference": [
+          0,
+          1,
+          2
+        ],
+        "reference_to_other": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  }
+]

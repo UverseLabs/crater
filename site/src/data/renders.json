@@ -1,0 +1,76 @@
+{
+  "cleanup": {
+    "vertices": 50448,
+    "triangles": 16816,
+    "segments": 0,
+    "soup_vertices": 50448,
+    "welded_vertices": 8400
+  },
+  "csg": {
+    "vertices": 14122,
+    "triangles": 16816,
+    "segments": 5717,
+    "operation": "(cube ∩ sphere) − 3 cylinders",
+    "crease_angle": 30
+  },
+  "distance": {
+    "vertices": 65536,
+    "triangles": 0,
+    "segments": 0,
+    "grid": "256x256"
+  },
+  "geodesic": {
+    "vertices": 69760,
+    "triangles": 139516,
+    "segments": 0,
+    "sources": 4,
+    "isolines": 34
+  },
+  "hero": {
+    "vertices": 114120,
+    "triangles": 228236,
+    "segments": 0,
+    "operation": "Boolean difference chain, isotropic remesh, Taubin smoothing",
+    "craters": 44
+  },
+  "levelset": {
+    "vertices": 93134,
+    "triangles": 150000,
+    "segments": 0,
+    "grid": 168,
+    "extracted_triangles": 2025960
+  },
+  "minkowski": {
+    "vertices": 500,
+    "triangles": 996,
+    "segments": 798,
+    "pairs": 1680,
+    "ball_points": 420,
+    "crease_angle": 6,
+    "hull_vertices": 500
+  },
+  "orientation": {
+    "vertices": 27072,
+    "triangles": 9024,
+    "segments": 0,
+    "flipped": 3004
+  },
+  "remesh": {
+    "vertices": 65155,
+    "triangles": 130306,
+    "segments": 195459,
+    "target_edge": 0.055
+  },
+  "segmentation": {
+    "vertices": 76783,
+    "triangles": 139516,
+    "segments": 7009,
+    "regions": 193
+  },
+  "slice": {
+    "vertices": 69760,
+    "triangles": 139516,
+    "segments": 36574,
+    "planes": 56
+  }
+}

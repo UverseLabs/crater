@@ -1,0 +1,197 @@
+{
+  "size": "small",
+  "source": "b4a4a62f3f26984d050533e9868a42c825a7eece",
+  "baseline": "b95527caa83df6b61728c6dbee62d8c2fd0bc5d9",
+  "archive_sha256": "6d0a8836767bfe99b6fcafd530ee21cb805051d046a286619db866848be431b1",
+  "values_ms": {
+    "cpu": 2.6637000000000004,
+    "gpu_host": 1.9931249999999998,
+    "gpu_resident": 1.9914999999999998,
+    "meshlib": 0.286875,
+    "trueform_historical": 3.3194
+  },
+  "visits": [
+    {
+      "raw_prefix": "visit-0/",
+      "order": [
+        "ml29-r1",
+        "baseline",
+        "trial",
+        "ml29-r2"
+      ],
+      "hold_sha256": "60409d151dd397ac0466e5334cc58d2600ca50345e736d33782cd8f5cfcd3fe3",
+      "crater": {
+        "baseline": {
+          "raw": "visit-0/baseline.out",
+          "selector_ms": {
+            "cpu": 2.64115,
+            "gpu_host": 2.05015,
+            "gpu_resident": 2.03795
+          },
+          "round_medians_ms": {
+            "0/cpu": 2.6475,
+            "0/gpu": 2.058,
+            "0/gpu-resident": 2.0506,
+            "1/gpu-resident": 2.0252999999999997,
+            "1/gpu": 2.0423,
+            "1/cpu": 2.6348000000000003
+          },
+          "achieved_warmups": {
+            "0/cpu": 186,
+            "0/gpu": 242,
+            "0/gpu-resident": 234,
+            "1/gpu-resident": 235,
+            "1/gpu": 244,
+            "1/cpu": 185
+          }
+        },
+        "trial": {
+          "raw": "visit-0/trial.out",
+          "selector_ms": {
+            "cpu": 2.7356000000000003,
+            "gpu_host": 2.00155,
+            "gpu_resident": 1.9814
+          },
+          "round_medians_ms": {
+            "0/cpu": 2.8015000000000003,
+            "0/gpu": 2.0108,
+            "0/gpu-resident": 1.984,
+            "1/gpu-resident": 1.9788000000000001,
+            "1/gpu": 1.9922999999999997,
+            "1/cpu": 2.6697
+          },
+          "achieved_warmups": {
+            "0/cpu": 192,
+            "0/gpu": 237,
+            "0/gpu-resident": 241,
+            "1/gpu-resident": 243,
+            "1/gpu": 251,
+            "1/cpu": 192
+          }
+        }
+      },
+      "meshlib": {
+        "ml29-r1": {
+          "raw": "visit-0/ml29-r1.out",
+          "median_ms": 0.29,
+          "warmups": 1742,
+          "returned_hash": "e941da2d0633505a",
+          "matrix_sha256": "bee21bf531c6a5dd0e1307475fa061792c3d33011d0cd50428c398fbc8e788b5",
+          "accuracy": {
+            "known_points": 482,
+            "euclidean_rms": 6.928439077536672e-08,
+            "maximum": 1.9955988496799274e-07
+          },
+          "native_status": "copy=0; samples=482; active=482; point_rms=0.00000005951132; plane_rms=0.000000053074043; status=Performed 3 iterations.\nRequired mean square deviation reached."
+        },
+        "ml29-r2": {
+          "raw": "visit-0/ml29-r2.out",
+          "median_ms": 0.2844,
+          "warmups": 1748,
+          "returned_hash": "e941da2d0633505a",
+          "matrix_sha256": "bee21bf531c6a5dd0e1307475fa061792c3d33011d0cd50428c398fbc8e788b5",
+          "accuracy": {
+            "known_points": 482,
+            "euclidean_rms": 6.928439077536672e-08,
+            "maximum": 1.9955988496799274e-07
+          },
+          "native_status": "copy=0; samples=482; active=482; point_rms=0.00000005951132; plane_rms=0.000000053074043; status=Performed 3 iterations.\nRequired mean square deviation reached."
+        }
+      }
+    },
+    {
+      "raw_prefix": "visit-1/",
+      "order": [
+        "ml29-r2",
+        "trial",
+        "baseline",
+        "ml29-r1"
+      ],
+      "hold_sha256": "d01640b1b315f9f87b94c38df7807aac2b9b967d15c66fbbee063536a81a9950",
+      "crater": {
+        "trial": {
+          "raw": "visit-1/trial.out",
+          "selector_ms": {
+            "cpu": 2.5918,
+            "gpu_host": 1.9846999999999997,
+            "gpu_resident": 2.0016
+          },
+          "round_medians_ms": {
+            "0/cpu": 2.5673,
+            "0/gpu": 1.9792999999999998,
+            "0/gpu-resident": 2.0098999999999996,
+            "1/gpu-resident": 1.9932999999999998,
+            "1/gpu": 1.9900999999999998,
+            "1/cpu": 2.6163
+          },
+          "achieved_warmups": {
+            "0/cpu": 190,
+            "0/gpu": 243,
+            "0/gpu-resident": 244,
+            "1/gpu-resident": 239,
+            "1/gpu": 249,
+            "1/cpu": 190
+          }
+        },
+        "baseline": {
+          "raw": "visit-1/baseline.out",
+          "selector_ms": {
+            "cpu": 2.695,
+            "gpu_host": 2.01415,
+            "gpu_resident": 2.0046999999999997
+          },
+          "round_medians_ms": {
+            "0/cpu": 2.6346999999999996,
+            "0/gpu": 2.0231,
+            "0/gpu-resident": 2.0109,
+            "1/gpu-resident": 1.9985,
+            "1/gpu": 2.0052,
+            "1/cpu": 2.7553
+          },
+          "achieved_warmups": {
+            "0/cpu": 185,
+            "0/gpu": 239,
+            "0/gpu-resident": 238,
+            "1/gpu-resident": 238,
+            "1/gpu": 247,
+            "1/cpu": 185
+          }
+        }
+      },
+      "meshlib": {
+        "ml29-r2": {
+          "raw": "visit-1/ml29-r2.out",
+          "median_ms": 0.2874,
+          "warmups": 1731,
+          "returned_hash": "e941da2d0633505a",
+          "matrix_sha256": "bee21bf531c6a5dd0e1307475fa061792c3d33011d0cd50428c398fbc8e788b5",
+          "accuracy": {
+            "known_points": 482,
+            "euclidean_rms": 6.928439077536672e-08,
+            "maximum": 1.9955988496799274e-07
+          },
+          "native_status": "copy=0; samples=482; active=482; point_rms=0.00000005951132; plane_rms=0.000000053074043; status=Performed 3 iterations.\nRequired mean square deviation reached."
+        },
+        "ml29-r1": {
+          "raw": "visit-1/ml29-r1.out",
+          "median_ms": 0.2857,
+          "warmups": 1737,
+          "returned_hash": "e941da2d0633505a",
+          "matrix_sha256": "bee21bf531c6a5dd0e1307475fa061792c3d33011d0cd50428c398fbc8e788b5",
+          "accuracy": {
+            "known_points": 482,
+            "euclidean_rms": 6.928439077536672e-08,
+            "maximum": 1.9955988496799274e-07
+          },
+          "native_status": "copy=0; samples=482; active=482; point_rms=0.00000005951132; plane_rms=0.000000053074043; status=Performed 3 iterations.\nRequired mean square deviation reached."
+        }
+      }
+    }
+  ],
+  "historical_trueform": {
+    "git_revision": "b95527caa83df6b61728c6dbee62d8c2fd0bc5d9",
+    "git_path": "benchmarks/results/2026-11-07-windows-icp/tf-plane-small-x1.json",
+    "sha256": "088c4af049bc6377a689164d3e63940e12b63dfaf36b98599a92cff2de5e678e",
+    "key": "median_ms"
+  }
+}

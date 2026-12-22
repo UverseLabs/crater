@@ -1,0 +1,18 @@
+{
+  "schema": "photonmesh-radius-outlier-workloads-1",
+  "contract": "fresh-radius-outlier-counts-and-classification",
+  "radius_f32": 1.25,
+  "minimum_neighbors": 5,
+  "near_radius_exclusion_squared": 0.25,
+  "maximum_admitted_neighbor_count": 254,
+  "fixtures": {
+    "cloud-256": {
+      "count": 256,
+      "input_sha256": "c598305b51639e6543e5d0b7a3dbe754170c09623e92069c4d3e4233f054c219"
+    },
+    "cloud-4096": {
+      "count": 4096,
+      "input_sha256": "c68c14adcb8e35523ba5746cd28acb2718706e5dd27039a47e41bd48302aa715"
+    }
+  }
+}

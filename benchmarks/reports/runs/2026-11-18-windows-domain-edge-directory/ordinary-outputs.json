@@ -1,0 +1,484 @@
+{
+  "native": {
+    "base": [
+      {
+        "kind": "small",
+        "workers": 1,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 1,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 1,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "small",
+        "workers": 2,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 2,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 2,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "small",
+        "workers": 7,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 7,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 7,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "small",
+        "workers": 32,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 32,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 32,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "boxes",
+        "fixture": "28711c9b4e156e3940331bf73bbed61ec4562eb521992594c3612647c17da7b2",
+        "sha256": "8b68ad54d52b9cca3a00dbfb8dd66fc4001b4e523c8e07b173a9a72769807fea",
+        "summary": "faces=2645376 domains=4 outer=0",
+        "analytic_check": "{\"file\":\"boxes.dlb\",\"faces\":2645376,\"domain_count\":4,\"outer\":0,\"same_domain_faces\":0,\"invalid_sides\":0,\"label_rows_by_expected_region\":[[2111520, 0, 0, 0], [0, 1322688, 0, 0], [0, 0, 1322688, 0], [0, 0, 0, 533856]],\"passed\":true}\n{\"file\":\"trueform.labels\",\"faces\":2645376,\"domain_count\":4,\"outer\":0,\"same_domain_faces\":0,\"invalid_sides\":0,\"label_rows_by_expected_region\":[[2111520, 0, 0, 0], [0, 0, 1322688, 0], [0, 1322688, 0, 0], [0, 0, 0, 533856]],\"passed\":true}"
+      },
+      {
+        "kind": "sphere",
+        "fixture": "ffe6dc4ec074cf18a6a42962a757f9d13249f9ab59d0d61d2f42ef4dc2f5ae14",
+        "sha256": "63f78e67489a0fa8c86a51025ddda8fe3f807144787a9b1c252acbfe750f8eab",
+        "summary": "faces=2644200 domains=4 outer=0",
+        "ordered_peer_partition": {
+          "files": [
+            "sphere.dlb",
+            "sphere-trueform.labels"
+          ],
+          "sha256": [
+            "63f78e67489a0fa8c86a51025ddda8fe3f807144787a9b1c252acbfe750f8eab",
+            "5469ce0df54c8db7812bbef7888184aad63cffed5a724799d62f44598e8f4829"
+          ],
+          "faces": 2644200,
+          "sides": 5288400,
+          "domains": 4,
+          "outer": [
+            0,
+            2
+          ],
+          "joint_counts": [
+            [
+              0,
+              0,
+              1627378,
+              0
+            ],
+            [
+              1324238,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1319962
+            ],
+            [
+              0,
+              1016822,
+              0,
+              0
+            ]
+          ],
+          "first_to_second_id": [
+            2,
+            0,
+            3,
+            1
+          ],
+          "passed": true
+        }
+      },
+      {
+        "kind": "late",
+        "fixture": "e65f7948f815b9f7e3b082b1978bb7b78e5a91acd9b850f2ccd35d4bc1e8eaa3",
+        "sha256": "1fcdec19738e78c42272e69274ef1f445d9095f7b5fdb142495c446c7b6894a0",
+        "summary": "faces=2644200 domains=4 outer=0"
+      },
+      {
+        "kind": "shift",
+        "fixture": "38dc856e873bdd04cca099b8b705209b68e683dc30b447af53927fb414a3de66",
+        "sha256": "d195f053d0a4290bc3e2a6d263a7655313d2718ae597df69fd8eb1e35b964b7d",
+        "summary": "faces=2644196 domains=1 outer=0"
+      },
+      {
+        "kind": "original-cr",
+        "fixture": "63819308d14b569ef98cba32add07714cd7948ff4d3f8fa3f9fb2c9e7b4f7069",
+        "sha256": "c0ad01106e80b0d869e2cfd3864fa32461f89a5885801ef53b1ca9c20de679d8",
+        "summary": "faces=2644204 domains=2 outer=0"
+      },
+      {
+        "kind": "original-tf",
+        "fixture": "544cce59bd45eb02ea7fd46b36b99766fbbaeac0526a20357859574f72efcea4",
+        "sha256": "42e70483680fdd3e473d1211ee3e8caa2f604effc24e252c00f04b1e10a7cbe8",
+        "summary": "faces=2644200 domains=2 outer=0"
+      }
+    ],
+    "candidate": [
+      {
+        "kind": "small",
+        "workers": 1,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 1,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 1,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "small",
+        "workers": 2,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 2,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 2,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "small",
+        "workers": 7,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 7,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 7,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "small",
+        "workers": 32,
+        "lines": 5184,
+        "sha256": "5a2e6e3920a6026959770f6029b46f51224e86d8976195adfa738fe914fbee91"
+      },
+      {
+        "kind": "parity",
+        "workers": 32,
+        "lines": 576,
+        "sha256": "de94b5e92c8e4f74536a3300e88743a98e007ab73d0cb906b2b3ef54875c2f77"
+      },
+      {
+        "kind": "joined",
+        "workers": 32,
+        "lines": 384,
+        "sha256": "c66b837107308c09724ea9f15c0dd65d3ed1a8c93e7ff0b888cd2c9f06c6aa41"
+      },
+      {
+        "kind": "boxes",
+        "fixture": "28711c9b4e156e3940331bf73bbed61ec4562eb521992594c3612647c17da7b2",
+        "sha256": "8b68ad54d52b9cca3a00dbfb8dd66fc4001b4e523c8e07b173a9a72769807fea",
+        "summary": "faces=2645376 domains=4 outer=0",
+        "analytic_check": "{\"file\":\"boxes.dlb\",\"faces\":2645376,\"domain_count\":4,\"outer\":0,\"same_domain_faces\":0,\"invalid_sides\":0,\"label_rows_by_expected_region\":[[2111520, 0, 0, 0], [0, 1322688, 0, 0], [0, 0, 1322688, 0], [0, 0, 0, 533856]],\"passed\":true}\n{\"file\":\"trueform.labels\",\"faces\":2645376,\"domain_count\":4,\"outer\":0,\"same_domain_faces\":0,\"invalid_sides\":0,\"label_rows_by_expected_region\":[[2111520, 0, 0, 0], [0, 0, 1322688, 0], [0, 1322688, 0, 0], [0, 0, 0, 533856]],\"passed\":true}"
+      },
+      {
+        "kind": "sphere",
+        "fixture": "ffe6dc4ec074cf18a6a42962a757f9d13249f9ab59d0d61d2f42ef4dc2f5ae14",
+        "sha256": "63f78e67489a0fa8c86a51025ddda8fe3f807144787a9b1c252acbfe750f8eab",
+        "summary": "faces=2644200 domains=4 outer=0",
+        "ordered_peer_partition": {
+          "files": [
+            "sphere.dlb",
+            "sphere-trueform.labels"
+          ],
+          "sha256": [
+            "63f78e67489a0fa8c86a51025ddda8fe3f807144787a9b1c252acbfe750f8eab",
+            "5469ce0df54c8db7812bbef7888184aad63cffed5a724799d62f44598e8f4829"
+          ],
+          "faces": 2644200,
+          "sides": 5288400,
+          "domains": 4,
+          "outer": [
+            0,
+            2
+          ],
+          "joint_counts": [
+            [
+              0,
+              0,
+              1627378,
+              0
+            ],
+            [
+              1324238,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1319962
+            ],
+            [
+              0,
+              1016822,
+              0,
+              0
+            ]
+          ],
+          "first_to_second_id": [
+            2,
+            0,
+            3,
+            1
+          ],
+          "passed": true
+        }
+      },
+      {
+        "kind": "late",
+        "fixture": "e65f7948f815b9f7e3b082b1978bb7b78e5a91acd9b850f2ccd35d4bc1e8eaa3",
+        "sha256": "1fcdec19738e78c42272e69274ef1f445d9095f7b5fdb142495c446c7b6894a0",
+        "summary": "faces=2644200 domains=4 outer=0"
+      },
+      {
+        "kind": "shift",
+        "fixture": "38dc856e873bdd04cca099b8b705209b68e683dc30b447af53927fb414a3de66",
+        "sha256": "d195f053d0a4290bc3e2a6d263a7655313d2718ae597df69fd8eb1e35b964b7d",
+        "summary": "faces=2644196 domains=1 outer=0"
+      },
+      {
+        "kind": "original-cr",
+        "fixture": "63819308d14b569ef98cba32add07714cd7948ff4d3f8fa3f9fb2c9e7b4f7069",
+        "sha256": "c0ad01106e80b0d869e2cfd3864fa32461f89a5885801ef53b1ca9c20de679d8",
+        "summary": "faces=2644204 domains=2 outer=0"
+      },
+      {
+        "kind": "original-tf",
+        "fixture": "544cce59bd45eb02ea7fd46b36b99766fbbaeac0526a20357859574f72efcea4",
+        "sha256": "42e70483680fdd3e473d1211ee3e8caa2f604effc24e252c00f04b1e10a7cbe8",
+        "summary": "faces=2644200 domains=2 outer=0"
+      }
+    ]
+  },
+  "wasm": {
+    "wasm": {
+      "published": "5db2b28cae6761b18b4381386d56d789717793cc0c03e859b91294f7b018ec33",
+      "candidate": "ec52f29f33f425bcb2bf2b313dab1715992261cdd2968e77b473d9791f0c83ef"
+    },
+    "rows": [
+      {
+        "fixture": "small",
+        "fixture_sha256": "889b13c11fa1408ec58cceeb74654866bb56b4412e0787ed49c257904efdac12",
+        "flags": 0,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "fb7be196ea67a7c12459da54c6bf9c199e8abd3739729e26d6c565c45a4dc2a7",
+          "bytes": 26160,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 4725, boundary_edges: 0, non_manifold_edges: 177, orientation_conflicts: 0, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      },
+      {
+        "fixture": "small",
+        "fixture_sha256": "889b13c11fa1408ec58cceeb74654866bb56b4412e0787ed49c257904efdac12",
+        "flags": 1,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "b45e608478636fab2c3343283ce8d52f118ed4a4c306c47463a62199177c274e",
+          "bytes": 26160,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 4725, boundary_edges: 0, non_manifold_edges: 177, orientation_conflicts: 0, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      },
+      {
+        "fixture": "small",
+        "fixture_sha256": "889b13c11fa1408ec58cceeb74654866bb56b4412e0787ed49c257904efdac12",
+        "flags": 2,
+        "observed": {
+          "magic": "ERR1",
+          "sha256": "34fe14fe61c08578f8c8260e961f6c6595c6d23e1fa4e205ab2235421f1d898c",
+          "bytes": 65,
+          "details": "ERR1ResourceLimit { resource: \"domains\", requested: 2, limit: 1 }"
+        }
+      },
+      {
+        "fixture": "medium",
+        "fixture_sha256": "eceb781be20b8bfd17a9db8d5ce22277608bac622d3173a299d7725f105cd508",
+        "flags": 0,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "5035fbc904215048b24c5a01d24934f2f0c8ae75c1cf6da9fdb964f5eb2fdfd2",
+          "bytes": 350448,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 64995, boundary_edges: 0, non_manifold_edges: 711, orientation_conflicts: 0, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      },
+      {
+        "fixture": "huge",
+        "fixture_sha256": "4bcb4d56c585fab9a9841e99bc39d838db07387bd86df18da8bed4388cd26cb0",
+        "flags": 0,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "5afa6d7584c558aee90a9abc1b18a096b13666ed8f0ef1b25eddbc07103948e7",
+          "bytes": 5333936,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 997265, boundary_edges: 0, non_manifold_edges: 2845, orientation_conflicts: 0, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      },
+      {
+        "fixture": "giant",
+        "fixture_sha256": "ffe6dc4ec074cf18a6a42962a757f9d13249f9ab59d0d61d2f42ef4dc2f5ae14",
+        "flags": 0,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "63f78e67489a0fa8c86a51025ddda8fe3f807144787a9b1c252acbfe750f8eab",
+          "bytes": 21153616,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 3960610, boundary_edges: 0, non_manifold_edges: 5690, orientation_conflicts: 0, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      },
+      {
+        "fixture": "late",
+        "fixture_sha256": "e65f7948f815b9f7e3b082b1978bb7b78e5a91acd9b850f2ccd35d4bc1e8eaa3",
+        "flags": 0,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "1fcdec19738e78c42272e69274ef1f445d9095f7b5fdb142495c446c7b6894a0",
+          "bytes": 21153616,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 3960610, boundary_edges: 0, non_manifold_edges: 5690, orientation_conflicts: 1, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      },
+      {
+        "fixture": "shift",
+        "fixture_sha256": "38dc856e873bdd04cca099b8b705209b68e683dc30b447af53927fb414a3de66",
+        "flags": 0,
+        "observed": {
+          "magic": "DLB1",
+          "sha256": "d195f053d0a4290bc3e2a6d263a7655313d2718ae597df69fd8eb1e35b964b7d",
+          "bytes": 21153584,
+          "details": "MeshDomainDiagnostics { unique_indexed_edges: 3960605, boundary_edges: 0, non_manifold_edges: 5689, orientation_conflicts: 0, exact_face_stacks: 0, stacked_triangles_ignored: 0, degenerate_edge_uses: 0, ambiguous_radial_edges: 0, manifold_edge_fragments: 4, open_fragments: 0, connected_bundles: 1, nesting_candidate_pairs: 0, nesting_merges: 0, ignored_triangles: 0 }"
+        }
+      }
+    ]
+  },
+  "source_codes": {
+    "base": {
+      "source": "66490df70973d336a191e9dc227987fcb28135c7",
+      "rlib": "d99103f2508e2efee467b6345ac042330c85d6fb2c3829aa6a1687b43a6a9911",
+      "runner": "9a0bf381cc67a306ae8867fc274b293262749a5b1794232a73358351fb2376ed",
+      "cmd": [
+        "rustc",
+        "+1.93.0",
+        "--edition=2024",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "panic=abort",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "lto=thin",
+        "-L",
+        "dependency=C:\\BoolComputeTrueformRunners\\target-w17-domain-order\\release\\deps",
+        "--extern",
+        "crater=C:\\BoolComputeTrueformRunners\\scratch-w18-ordered-domains-next\\66490df7\\libcrater-6f0c891f23c70234.rlib",
+        "C:\\BoolComputeTrueformRunners\\scratch-w19-domains-compact-stream\\ordinary-verification\\66490df7\\main.rs",
+        "-o",
+        "C:\\BoolComputeTrueformRunners\\scratch-w19-domains-compact-stream\\ordinary-verification\\66490df7\\oracle.exe"
+      ]
+    },
+    "candidate": {
+      "source": "96440d518accd92dfbde285f43c5a698ea2ca28e",
+      "rlib": "16a1fc0ec1a5143435c89b149f4c511bae230f027b5af171ea54a37ef0e61b03",
+      "runner": "68e3bc3ff37c80479b56a0fcd4ab566c5d9c6a9116979b97f264bc00fc3946c7",
+      "cmd": [
+        "rustc",
+        "+1.93.0",
+        "--edition=2024",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "panic=abort",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "lto=thin",
+        "-L",
+        "dependency=C:\\BoolComputeTrueformRunners\\target-w17-construction\\release\\deps",
+        "--extern",
+        "crater=C:\\BoolComputeTrueformRunners\\scratch-w19-domains-compact-stream\\96440d51\\libcrater-6f0c891f23c70234.rlib",
+        "C:\\BoolComputeTrueformRunners\\scratch-w19-domains-compact-stream\\ordinary-verification\\96440d51\\main.rs",
+        "-o",
+        "C:\\BoolComputeTrueformRunners\\scratch-w19-domains-compact-stream\\ordinary-verification\\96440d51\\oracle.exe"
+      ]
+    }
+  },
+  "native_suites": {
+    "native": [
+      "test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      ""
+    ],
+    "webgpu-default": [
+      "test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      ""
+    ]
+  }
+}

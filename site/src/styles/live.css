@@ -1,0 +1,894 @@
+/* Live plates: Crater recomputes the operation every frame. Shared by the
+   home mosaic and the docs preview. The UI sits above the shared WebGL
+   surface (z-index 1) and stays quiet: a readout and the mode selector. */
+.live-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.live-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+
+/* A swipe up or down scrolls past a plate; a sideways one steers it. The docs
+   preview takes every direction (docs.css). */
+.is-live {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+/* The browser's own numbers: monospaced and low contrast, so they never read
+   as the benchmark figures set in the page face. */
+.live-readout {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  letter-spacing: 0;
+  color: var(--muted);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-readout span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-context {
+  opacity: 0.8;
+}
+
+[data-operation="construction"] .live-readout .live-context {
+  white-space: normal;
+}
+
+[data-operation="construction"] .live-play {
+  top: 10px;
+  bottom: auto;
+}
+
+.live-lanes {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  pointer-events: auto;
+}
+
+.live-lanes button,
+.live-play {
+  font: inherit;
+  font-size: var(--t-caption);
+  line-height: 1;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.live-lanes button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+@media (hover: hover) {
+  .live-lanes button:hover {
+    color: var(--ink);
+  }
+}
+
+.live-play {
+  position: absolute;
+  left: 10px;
+  /* Clear of the two-line readout below it. */
+  bottom: 52px;
+  pointer-events: auto;
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.live-lanes button:focus-visible,
+.live-play:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tile-no {
+  z-index: 2;
+}
+
+/* A drag on a live plate or the hero turns or steers it; it must not start a
+   text selection. Selecting text elsewhere stays as it was. */
+.is-live,
+.live-canvas,
+.live-ui {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.is-dragging-plate,
+.is-dragging-plate * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+/* A home card at rest: the figures say how to start it, quietly. */
+.live-readout.is-idle {
+  opacity: 0.85;
+}
+
+:root[data-theme='dark'] .live-ui {
+  --muted: #c8c8c8;
+}
+
+:root[data-theme='dark'] .live-readout,
+:root[data-theme='dark'] .live-context {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ options
+   The operation's options under the docs preview: the same plaster panel
+   continues below the canvas, parted by one hairline. Values are set in the
+   mono face like the readout; the controls are ink on plaster. */
+.preview-controls {
+  background: var(--plate);
+  border-top: 1px solid rgb(var(--shade) / 0.14);
+}
+
+:root[data-theme='dark'] .preview-controls {
+  --plate: #242424;
+}
+
+.preview-controls[hidden] {
+  display: none;
+}
+
+.live-controls {
+  padding: 12px 16px 14px;
+  color: var(--ink);
+}
+
+.controls-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 4px 22px;
+}
+
+.control {
+  min-width: 0;
+  padding: 8px 0 4px;
+}
+
+.control--wide {
+  grid-column: 1 / -1;
+}
+
+.control-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.control-label {
+  font-size: var(--t-caption);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.control-value {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.control-hint {
+  margin: 3px 0 0;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.control-input {
+  margin-top: 6px;
+}
+
+/* Range: a hairline track, an ink fill to the value and a round thumb; the
+   native input sits on top, invisible, so dragging and keys work everywhere. */
+.range {
+  --u: 0.5;
+  position: relative;
+  height: 24px;
+}
+
+.range-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: 2px;
+  background: rgb(var(--shade) / 0.16);
+}
+
+.range-fill {
+  height: 100%;
+  width: calc(var(--u) * 100%);
+  background: var(--ink);
+}
+
+.range-thumb {
+  position: absolute;
+  top: 5px;
+  left: calc(var(--u) * (100% - 14px));
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--plate);
+  transition: transform 160ms ease;
+  pointer-events: none;
+}
+
+.range input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.range:has(input:disabled) {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.range:active .range-thumb {
+  transform: scale(1.18);
+}
+
+@media (hover: hover) {
+  .range:hover .range-thumb {
+    transform: scale(1.18);
+  }
+}
+
+.range input:focus-visible + .range-thumb,
+.range:has(input:focus-visible) .range-thumb {
+  box-shadow: 0 0 0 3px var(--plate), 0 0 0 5px var(--ink);
+}
+
+/* Toggle: an outlined pill whose knob slides; filled when on. */
+.toggle {
+  position: relative;
+  width: 38px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 220ms cubic-bezier(0.3, 0.7, 0.2, 1), background-color 200ms ease;
+}
+
+.toggle[aria-checked='true'] {
+  background: var(--ink);
+}
+
+.toggle[aria-checked='true'] .toggle-knob {
+  transform: translateX(18px);
+  background: var(--surface);
+}
+
+/* Segmented: one hairline frame, the chosen option filled. */
+.segmented {
+  display: flex;
+  border: 1px solid var(--ink);
+}
+
+.segmented button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-left: 1px solid rgb(var(--shade) / 0.18);
+  background: transparent;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.segmented button:first-child {
+  border-left: 0;
+}
+
+.control--wide .segmented button {
+  padding-block: 4px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* Many options: two rows, a hairline between them. */
+.segmented--rows {
+  flex-wrap: wrap;
+}
+
+.segmented--rows button {
+  flex: 1 1 calc(100% / var(--per-row, 4) - 1px);
+  box-shadow: 0 -1px 0 rgb(var(--shade) / 0.18);
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* Stepper: minus, a row of pips (one per level), plus. */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepper-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .stepper-btn:hover {
+    background: var(--ink);
+    color: var(--surface);
+  }
+}
+
+.stepper-pips {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  height: 28px;
+  align-items: center;
+}
+
+.pip {
+  flex: 1;
+  height: 8px;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+
+.pip.is-on {
+  background: var(--ink);
+}
+
+.toggle:focus-visible,
+.segmented button:focus-visible,
+.stepper-btn:focus-visible,
+.stepper-pips:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  .segmented button,
+  .stepper-btn {
+    min-height: 36px;
+  }
+
+  .stepper-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .range {
+    height: 32px;
+  }
+
+  .range-track {
+    top: 15px;
+  }
+
+  .range-thumb {
+    top: 8px;
+    width: 16px;
+    height: 16px;
+    left: calc(var(--u) * (100% - 16px));
+  }
+}
+
+/* The model picker: one hairline dropdown per role, above the options. */
+.live-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0 22px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgb(var(--shade) / 0.12);
+}
+
+.live-models .control[hidden] {
+  display: none;
+}
+
+.select {
+  position: relative;
+}
+
+.select::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border-right: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.select select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 30px 0 8px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--ink);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .select select:hover {
+    background: rgb(var(--shade) / 0.04);
+  }
+}
+
+.select select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.select option,
+.select optgroup {
+  color: var(--ink);
+  background: var(--inverse);
+}
+
+@media (hover: none) {
+  .select select {
+    min-height: 36px;
+    font-size: 1rem;
+  }
+}
+
+/* One compact toolbar above the mesh. Keep the canvas clear for picking and orbit. */
+.viewer {
+  --viewer-line: rgb(var(--shade) / 0.16);
+  background: var(--plate);
+  color: var(--ink);
+  container-type: inline-size;
+}
+
+:root[data-theme='dark'] .viewer {
+  --plate: #242424;
+  --muted: #bcbcbc;
+}
+
+.viewer-tools,
+.viewer-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+}
+
+.viewer-tools {
+  position: relative;
+  z-index: 3;
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+[data-viewer-modes] {
+  margin-right: auto;
+}
+
+.live-lanes[hidden],
+.viewer-status:empty,
+.viewer [hidden],
+.preview-caption:empty {
+  display: none !important;
+}
+
+.viewer .live-lanes {
+  position: relative;
+  inset: auto;
+  opacity: 1;
+  gap: 0;
+}
+
+.viewer .live-lanes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  white-space: nowrap;
+  min-height: 32px;
+  margin-right: -1px;
+  border-color: rgb(var(--shade) / 0.32);
+  color: var(--ink);
+}
+
+.viewer-tools > button,
+.viewer-status .live-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.viewer-tools > button {
+  width: 34px;
+  height: 34px;
+}
+
+.viewer-tools svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+}
+
+.viewer-tools [data-expand-view] path + path,
+.viewer-dialog[open] [data-expand-view] path:first-child {
+  display: none;
+}
+
+.viewer-dialog[open] [data-expand-view] path + path {
+  display: inline;
+}
+
+.viewer button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+@media (hover: hover) {
+  .viewer-tools > button:hover,
+  .viewer .live-lanes button[aria-disabled='false']:hover {
+    background: rgb(var(--shade) / 0.08);
+  }
+}
+
+.viewer .live-lanes button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--inverse);
+  border-color: var(--ink);
+}
+
+@media (hover: hover) {
+  .viewer .live-lanes button[aria-pressed='true']:hover {
+    background: var(--ink);
+    color: var(--inverse);
+    border-color: var(--ink);
+  }
+}
+
+.live-lanes button[aria-disabled='true'],
+.viewer .live-lanes button[aria-disabled='true'] {
+  color: rgb(var(--shade) / 0.43);
+  cursor: help;
+}
+
+.live-readout {
+  pointer-events: auto;
+  cursor: help;
+}
+
+@media (hover: hover) {
+  .live-readout[aria-description]:not(.tip-dismissed):where(:hover, :focus)::after {
+    content: attr(aria-description);
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    width: min(230px, 70vw);
+    padding: 9px 12px;
+    color: var(--inverse);
+    background: var(--ink);
+    text-align: left;
+    font: 400 0.75rem/1.45 var(--font-sans, sans-serif);
+    z-index: 4;
+  }
+}
+
+.viewer .live-readout[aria-description]::after {
+  left: auto;
+  right: 0;
+}
+
+.lane-tip {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 7px);
+  right: 0;
+  width: min(228px, 75vw);
+  padding: 9px 12px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  font-weight: 400;
+  white-space: normal;
+  text-align: start;
+  background: var(--ink);
+  color: var(--inverse);
+  pointer-events: auto;
+}
+
+.lane-tip::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0 100%;
+}
+
+.hero-live-lanes .lane-tip::before {
+  inset: 100% 0 -7px;
+}
+
+.plate-frame .live-figures {
+  color: var(--ink);
+}
+
+.viewer .lane-tip {
+  left: 0;
+  right: auto;
+}
+
+:is(.live-lanes, .hero-live-lanes) button:not(.tip-dismissed):is(:hover, :focus-visible, [aria-disabled='true']:focus) .lane-tip {
+  display: block;
+}
+
+/* A disabled button can retain focus after a tap or click. Give the hovered mode priority. */
+:is(.live-lanes, .hero-live-lanes):has(button:hover) button:focus:not(:hover) .lane-tip {
+  display: none;
+}
+
+.viewer .preview-frame {
+  aspect-ratio: 1.08;
+  max-height: min(55vh, 560px);
+}
+
+.viewer-status {
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 0;
+  min-height: 44px;
+}
+
+.viewer-status .live-play {
+  position: static;
+  min-height: 36px;
+  font-size: var(--t-caption);
+  font-weight: 500;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.viewer-status .live-play::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-block: 6px solid transparent;
+  border-left: 10px solid currentColor;
+}
+
+.viewer-status .live-play[data-playing='true']::before {
+  height: 12px;
+  width: 4px;
+  border-block: none;
+  border-inline: 3px solid;
+  box-sizing: content-box;
+}
+
+.viewer-status .live-readout {
+  position: relative;
+  inset: auto;
+  margin-left: auto;
+  color: var(--ink);
+  font-size: 0.75rem;
+  text-align: end;
+  line-height: 1.4;
+  opacity: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.viewer-status .live-readout span {
+  white-space: normal;
+  overflow: visible;
+  opacity: 1;
+}
+
+.viewer-status .live-readout .live-context {
+  color: var(--muted);
+}
+
+.viewer .live-controls {
+  padding: 6px 14px 10px;
+}
+
+.viewer .live-models {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
+  gap: 0 14px;
+}
+
+.viewer .live-models:has(.control--material:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) 92px;
+}
+
+.viewer .control--material .control-hint {
+  display: none;
+}
+
+.viewer .control--wide .segmented button {
+  flex: 1 1 auto;
+}
+
+.viewer .segmented--rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+
+.viewer .segmented--rows:has(button:nth-child(9):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.viewer .segmented button {
+  white-space: normal;
+  text-wrap: balance;
+  padding-block: 4px;
+}
+
+.viewer .select select {
+  border-color: rgb(var(--shade) / 0.35);
+  min-height: 32px;
+}
+
+.viewer .preview-frame[data-operation='simplify'] ~ .preview-controls .control-hint {
+  display: none;
+}
+
+.viewer .preview-frame[data-operation='simplify'] ~ .preview-controls .live-controls {
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer .preview-frame[data-operation='simplify'] ~ .preview-controls .controls-rows {
+  order: -1;
+}
+
+.viewer .preview-frame[data-operation='simplify'] ~ .preview-controls .live-models {
+  border-bottom: 0;
+  border-top: 1px solid var(--viewer-line);
+  padding: 0;
+  margin: 0;
+}
+
+.viewer-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: 96dvh;
+  width: min(96vw, 1180px);
+  background: var(--surface);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+
+.viewer-dialog::backdrop {
+  background: rgb(0 0 0 / 0.66);
+}
+
+html:has(.viewer-dialog[open]) {
+  overflow: hidden;
+}
+
+.viewer-dialog .preview-frame {
+  aspect-ratio: 1;
+  max-height: 68dvh;
+}
+
+@container (max-width: 370px) {
+  .viewer .live-models:has(.control--material:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .viewer-tools {
+    padding: 6px 8px;
+    gap: 2px;
+  }
+  .viewer .live-lanes button {
+    padding: 0 8px;
+    font-size: 0.75rem;
+  }
+  .viewer-tools > button {
+    width: 30px;
+  }
+  .viewer-status .live-readout {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .live-lanes button,
+  .hero-live-lanes button,
+  .viewer .live-lanes button,
+  .viewer-tools > button,
+  .viewer-status .live-play {
+    min-height: 40px;
+  }
+}
+
+/* Pass orbit and zoom through to the original canvas. */
+.simplified-view {
+  pointer-events: none;
+}

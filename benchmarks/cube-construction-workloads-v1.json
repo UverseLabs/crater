@@ -1,0 +1,21 @@
+{
+  "schema": "photonmesh-cube-construction-workloads-1",
+  "feature_id": "construction.primitives-generators",
+  "operation_id": "centered_cube_indexed_f32",
+  "scope": "Fresh CPU construction of an outward, closed, indexed triangle cube; no cached result, mesh fingerprint, downstream processing, or GPU operation.",
+  "edge_lengths": [0.5, 1, 2],
+  "libraries": ["photonmesh", "trueform", "meshlib", "manifold"],
+  "round_orders": [
+    ["photonmesh", "trueform", "meshlib", "manifold"],
+    ["trueform", "manifold", "photonmesh", "meshlib"],
+    ["meshlib", "photonmesh", "manifold", "trueform"],
+    ["manifold", "meshlib", "trueform", "photonmesh"]
+  ],
+  "warmup_ticks": 20,
+  "measured_ticks": 10000,
+  "fresh_meshes_per_tick": 128,
+  "warm_statistic": "Per-operation elapsed time averaged over 128 fresh meshes in one tick; p95 and p99 are tick-average tails, not individual-call tails.",
+  "speedup_definition": "baseline_ms / candidate_ms",
+  "classification": {"faster_above": 1.02, "slower_below": 0.98, "otherwise": "parity"},
+  "exact_result_cache_allowed": false
+}

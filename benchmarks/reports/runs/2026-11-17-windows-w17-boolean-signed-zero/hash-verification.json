@@ -1,0 +1,1148 @@
+{
+  "revision": "0175ecbe6e685cd83e4afaa15680a30aca611846",
+  "baseline": "f3cb11779fd491e3e189c8b83aef04a8f809920e",
+  "corrected_route": "filtered_quotient_f32",
+  "screen_executable_sha256": "ecbc5cca3d4bf42001b6bb9555c703b208f9caae6d0d52404a4ff5f1dc58a893",
+  "indexed_poses": 4068,
+  "draws": 396,
+  "normal_input_draws": 132,
+  "compared_fields": [
+    "input_a_fingerprint",
+    "input_b_fingerprint",
+    "input_triangles",
+    "pose_hashes",
+    "pose_triangles",
+    "volumes",
+    "invalid_outputs",
+    "audits",
+    "draw_checks",
+    "materialize_mismatches",
+    "schedule",
+    "op",
+    "scale",
+    "cutter",
+    "lane",
+    "vertex_normals"
+  ],
+  "changed_fields": [
+    {
+      "cell": "draw-giant-x1-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-giant-x1-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-giant-x1-union.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-giant-x10-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-giant-x10-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-giant-x10-union.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-huge-x1-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-huge-x1-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-huge-x1-union.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-huge-x10-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-huge-x10-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-huge-x10-union.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-medium-x1-difference-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-medium-x1-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-medium-x1-intersection-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-medium-x1-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-medium-x1-union-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-medium-x1-union.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-medium-x10-difference-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-medium-x10-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-medium-x10-intersection-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-medium-x10-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-medium-x10-union-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-medium-x10-union.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-small-x1-difference-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-small-x1-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-small-x1-intersection-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-small-x1-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-small-x1-union-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-small-x1-union.json",
+      "field": "draw_checks",
+      "changed_rows": 2
+    },
+    {
+      "cell": "draw-small-x10-difference-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-small-x10-difference.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-small-x10-intersection-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-small-x10-intersection.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-small-x10-union-normals.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "draw-small-x10-union.json",
+      "field": "draw_checks",
+      "changed_rows": 20
+    },
+    {
+      "cell": "h1-r4-cpu-only-medium-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-cpu-only-medium-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-cpu-only-medium-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-cpu-only-small-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-cpu-only-small-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-cpu-only-small-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-cpu-medium-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-cpu-medium-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-cpu-medium-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-cpu-small-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-cpu-small-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-cpu-small-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 64
+    },
+    {
+      "cell": "h1-r4-gpu-only-medium-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 61
+    },
+    {
+      "cell": "h1-r4-gpu-only-medium-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 61
+    },
+    {
+      "cell": "h1-r4-gpu-only-medium-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 61
+    },
+    {
+      "cell": "h1-r4-gpu-only-small-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 61
+    },
+    {
+      "cell": "h1-r4-gpu-only-small-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 61
+    },
+    {
+      "cell": "h1-r4-gpu-only-small-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 61
+    },
+    {
+      "cell": "h2-r4-cpu-only-medium-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-cpu-only-medium-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-cpu-only-medium-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-cpu-only-small-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-cpu-only-small-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-cpu-only-small-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-cpu-medium-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-cpu-medium-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-cpu-medium-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-cpu-small-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-cpu-small-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-cpu-small-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 100
+    },
+    {
+      "cell": "h2-r4-gpu-only-medium-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 90
+    },
+    {
+      "cell": "h2-r4-gpu-only-medium-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 90
+    },
+    {
+      "cell": "h2-r4-gpu-only-medium-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 90
+    },
+    {
+      "cell": "h2-r4-gpu-only-small-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 90
+    },
+    {
+      "cell": "h2-r4-gpu-only-small-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 90
+    },
+    {
+      "cell": "h2-r4-gpu-only-small-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 90
+    },
+    {
+      "cell": "h3-r4-cpu-only-huge-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 33
+    },
+    {
+      "cell": "h3-r4-cpu-only-huge-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 33
+    },
+    {
+      "cell": "h3-r4-cpu-only-huge-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 33
+    },
+    {
+      "cell": "h3-r4-cpu-only-huge-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 60
+    },
+    {
+      "cell": "h3-r4-cpu-only-huge-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 60
+    },
+    {
+      "cell": "h3-r4-cpu-only-huge-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 60
+    },
+    {
+      "cell": "h3-r4-gpu-cpu-huge-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 33
+    },
+    {
+      "cell": "h3-r4-gpu-cpu-huge-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 33
+    },
+    {
+      "cell": "h3-r4-gpu-cpu-huge-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 33
+    },
+    {
+      "cell": "h3-r4-gpu-cpu-huge-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 60
+    },
+    {
+      "cell": "h3-r4-gpu-cpu-huge-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 60
+    },
+    {
+      "cell": "h3-r4-gpu-cpu-huge-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 60
+    },
+    {
+      "cell": "h3-r4-gpu-only-huge-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 31
+    },
+    {
+      "cell": "h3-r4-gpu-only-huge-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 31
+    },
+    {
+      "cell": "h3-r4-gpu-only-huge-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 31
+    },
+    {
+      "cell": "h3-r4-gpu-only-huge-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 50
+    },
+    {
+      "cell": "h3-r4-gpu-only-huge-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 50
+    },
+    {
+      "cell": "h3-r4-gpu-only-huge-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 50
+    },
+    {
+      "cell": "h4-r4-cpu-only-giant-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 14
+    },
+    {
+      "cell": "h4-r4-cpu-only-giant-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 14
+    },
+    {
+      "cell": "h4-r4-cpu-only-giant-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 14
+    },
+    {
+      "cell": "h4-r4-gpu-cpu-giant-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 14
+    },
+    {
+      "cell": "h4-r4-gpu-cpu-giant-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 14
+    },
+    {
+      "cell": "h4-r4-gpu-cpu-giant-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 14
+    },
+    {
+      "cell": "h4-r4-gpu-only-giant-x1-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 13
+    },
+    {
+      "cell": "h4-r4-gpu-only-giant-x1-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 13
+    },
+    {
+      "cell": "h4-r4-gpu-only-giant-x1-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 13
+    },
+    {
+      "cell": "h5-r4-cpu-only-giant-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-cpu-only-giant-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-cpu-only-giant-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-gpu-cpu-giant-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-gpu-cpu-giant-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-gpu-cpu-giant-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-gpu-only-giant-x10-difference-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-gpu-only-giant-x10-intersection-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    },
+    {
+      "cell": "h5-r4-gpu-only-giant-x10-union-r1-hash.json",
+      "field": "pose_hashes",
+      "changed_rows": 30
+    }
+  ],
+  "normal_poses": 204,
+  "moving_normal_changes": {
+    "count": 204,
+    "differing_fields": [
+      "cpu_fingerprint",
+      "oriented_draw_hash"
+    ]
+  },
+  "normal_vector_sha256": "90ab6f9fc2683311048272dda73c1f8fb18ecf494232b44f2347fcb4a0c7fee8",
+  "normal_pose_172": {
+    "corrected_cut": {
+      "boundary_edges": 0,
+      "exact_zero_area": 0,
+      "midpoint_normal_bits": [
+        1057890478,
+        3209456248,
+        1047417540
+      ],
+      "non_manifold_edges": 0,
+      "orientation_conflicts": 0,
+      "relative_area_flags": 3,
+      "signed_volume_bits": "400505c6a17c15d5",
+      "source_a_741_replacement_faces": 2
+    },
+    "cpu_fingerprint": "268312f4158ef4680d7df4855176436c",
+    "oriented_draw_hash": "3393bede7084dcef",
+    "pose": 172,
+    "translation_f32_bits": [
+      1058962036,
+      1017265946,
+      3168154629
+    ],
+    "triangles": 14326
+  },
+  "raw_archive_sha256": "4934088f6d73a877340d89c98a4e59641b8aebe9b6998024f216b145ee9b8b4d",
+  "cells": [
+    {
+      "file": "draw-checks/draw-giant-x1-difference.json",
+      "old_sha256": "e0b83f14db1110de3d6bc5054e563959290115cc234c798fd45312c94253a0bc",
+      "sha256": "a9e6fac069f5093b7b97f4dead86d537335b9e5abfeab077c146b41c15ea10a5"
+    },
+    {
+      "file": "draw-checks/draw-giant-x1-intersection.json",
+      "old_sha256": "0fc3404fdd60beb886de2d47542505efe6454082aa93368deb10f90b3e253dfa",
+      "sha256": "6b286ff743790756f06b02c4dcf2002c3a986378423b7c831d9c2e6305c70b84"
+    },
+    {
+      "file": "draw-checks/draw-giant-x1-union.json",
+      "old_sha256": "b8acb7b254ba0391e848233d32352f73b68a0d010643d1c2b0ba8316ab6c519a",
+      "sha256": "2d6a63c6c345481704c985abd1c3badbeb1a5481d0a6f2cd60d3421b4898d374"
+    },
+    {
+      "file": "draw-checks/draw-giant-x10-difference.json",
+      "old_sha256": "c8f9cc4e4b04492f5a6dc5f41909ec9ef31dca7a6f9fd3e2eb0c843d78af0dc0",
+      "sha256": "3b52c2d1d11d07cf7f6dad1a2073911b86d09876f290314c95db0149b3327a5d"
+    },
+    {
+      "file": "draw-checks/draw-giant-x10-intersection.json",
+      "old_sha256": "0ce0b38f17bcb166aada58614f2358e73707f6142fca0cad4b22e08786485376",
+      "sha256": "51dddd232e76f0a18e998b02efda744a8411c806fcc9906d742c0ee2470cc226"
+    },
+    {
+      "file": "draw-checks/draw-giant-x10-union.json",
+      "old_sha256": "95c9b860c2d0186410feae45ac6b44b09df4aa7e1a42328eb6068620dbb00d44",
+      "sha256": "a8b6253bb47fe0b1ff1a5ed4e029dd1bf74bc1e86824e17853005a8a41c4a37a"
+    },
+    {
+      "file": "draw-checks/draw-huge-x1-difference.json",
+      "old_sha256": "5801fc9e915dcda31802fcd74c7b77da4668d10a44cdc3228d3ce7db5083d5bb",
+      "sha256": "fb2dd4c0ecc0f11818fd5a4584419730303a3c1eb17f8da20c86b5a32668a399"
+    },
+    {
+      "file": "draw-checks/draw-huge-x1-intersection.json",
+      "old_sha256": "8687dfcc74d14be19dac92201ead760eca3a2e40aa7fd6ce3a624b945bbead4a",
+      "sha256": "88ddb23c58b4e13d87f152dec6a5a3d02636d92de93e4dadec16747ab6b0c9f8"
+    },
+    {
+      "file": "draw-checks/draw-huge-x1-union.json",
+      "old_sha256": "73cdb044e9457a0e82d37202fda3989d82ba0e9d5efd5b05aa30e5184a0620eb",
+      "sha256": "1367fed6e4317f94c9d59ebf29c70e5191a12441c059cd72b9ee67094b5c7bea"
+    },
+    {
+      "file": "draw-checks/draw-huge-x10-difference.json",
+      "old_sha256": "b7fe93ad11d28e22a9b1af15764ebf65478e77bfc75047e35d825a741f9e213d",
+      "sha256": "d719cec766f03261445d077473f720b47cb6ad977fdc13e1389ceb9e25582c44"
+    },
+    {
+      "file": "draw-checks/draw-huge-x10-intersection.json",
+      "old_sha256": "639e2ccf5058e55e494f76b2cfeb6ba56a6f480b437fd70c3773d5c2ba6af335",
+      "sha256": "dc62bc41b95512ff1dd06d5578cb106bd585d00dc5ba7ab077dfb9a6e7ad66e9"
+    },
+    {
+      "file": "draw-checks/draw-huge-x10-union.json",
+      "old_sha256": "57356d4ba4b249d46224dba90faeab199c174214cd3aa7108564051a0a58f064",
+      "sha256": "6fc7c6e86f2cdedf3478e976a9947a0312bb4824117116f339a5d330479ba7f6"
+    },
+    {
+      "file": "draw-checks/draw-medium-x1-difference-normals.json",
+      "old_sha256": "487c46eb03791d11c95cffbb61af069b33c92e85b010a300cd65ec352b14045a",
+      "sha256": "24811197c64a2f7a7f6d5f038cfbffa35ac73f591fcd41ececb7079604598668"
+    },
+    {
+      "file": "draw-checks/draw-medium-x1-difference.json",
+      "old_sha256": "d16bff439c3fd68509c55daa604fa41588044c31b1c01db6c3c3048be8bd4398",
+      "sha256": "2a515b8485f6ca1c2a35b1a292de30a5bd5857b990a44b1376058c55073997a6"
+    },
+    {
+      "file": "draw-checks/draw-medium-x1-intersection-normals.json",
+      "old_sha256": "268b3b781ca3512134a7207656b7839a0adfd1588ceb66ef929ce6d73f86ebcc",
+      "sha256": "7692a24046a7de92bea98df91922f43fd4fbd3b5ffdd08a346389947185b3ded"
+    },
+    {
+      "file": "draw-checks/draw-medium-x1-intersection.json",
+      "old_sha256": "a4ae29afad6a5c583e5a480e82e002933028b1f430bbe66a24c41f91ec20be1a",
+      "sha256": "7a13f279e358b66e7f7a69f726e47b414999bf8af65c65b8ac1b6165618dc12d"
+    },
+    {
+      "file": "draw-checks/draw-medium-x1-union-normals.json",
+      "old_sha256": "a19d6e5689994d2a8c81a66233c2185ac35003d48c1daff00da2eb16961cd197",
+      "sha256": "1354ee2fd7baae62526014a796b3e340f58121502fb052a18c1821db61b1c376"
+    },
+    {
+      "file": "draw-checks/draw-medium-x1-union.json",
+      "old_sha256": "33220e14fa699daff2e48af8b287a1fe1bd525b4a0983d6bdd81a84a43e9ec04",
+      "sha256": "346a502dc4ba7a4c2e15626a715f7b98ecc0c7edc4ba4b7829772459ed0eb423"
+    },
+    {
+      "file": "draw-checks/draw-medium-x10-difference-normals.json",
+      "old_sha256": "d19edb4348a2cb8bcbd1d1eb15a6ca0f1367b7b51f4a6ef9bba6bf2f1373011d",
+      "sha256": "2218b68771693ee4abe23bef79ed84f7ab834f4de359cfb6c89fa1f327e63f1a"
+    },
+    {
+      "file": "draw-checks/draw-medium-x10-difference.json",
+      "old_sha256": "7b0b50f9f450cc0c4ae5e0716c8af8217b1c7da1f136d92f54b14fcaa288ea2a",
+      "sha256": "29a9f24139ce57eb5fa5433e393aba500a704b5241ec7a455c0184636a4dcad4"
+    },
+    {
+      "file": "draw-checks/draw-medium-x10-intersection-normals.json",
+      "old_sha256": "cd7abe96f8fea1ee6f0ba888b71b3b04aa0332844f7ef74a775d3bb1f5149480",
+      "sha256": "22198af864a1904abd1bc33da3807a0b3b943be4e8dc06724c8fa314e0221c2c"
+    },
+    {
+      "file": "draw-checks/draw-medium-x10-intersection.json",
+      "old_sha256": "25899a26760070da8be786e590f039d9dff7aae2854d2faeb8f31c013c463bd6",
+      "sha256": "c2b425a83fd6245690bb481fa5bcadb9ec07ee174f4ec8b80006df23899bc00c"
+    },
+    {
+      "file": "draw-checks/draw-medium-x10-union-normals.json",
+      "old_sha256": "c8455322b70a6ef3d5ca81c5a5720dbde23ac32285e30e0a9140c698521216f8",
+      "sha256": "9daa8fdf0fa11fb2bcccdb143173ab146ecf781edc7acee9a2f67fab0e6383a4"
+    },
+    {
+      "file": "draw-checks/draw-medium-x10-union.json",
+      "old_sha256": "6c70a694e9a298f21fe54f8482f88e34c5ca7af735ae59e65d70f450fdbf7e4d",
+      "sha256": "da32c0a65db77e18cee0a2bbb16059c8b8a6838cade7c3e8dc52369e564dbba7"
+    },
+    {
+      "file": "draw-checks/draw-small-x1-difference-normals.json",
+      "old_sha256": "f66007f537cc52ad660ea6102ac41224fdfbf1b12528bfd64db8227f1c72aad2",
+      "sha256": "d3221568ae2538ed3b83a05f6d47acf839776472122b3ccfe44e0385a3dc5cc7"
+    },
+    {
+      "file": "draw-checks/draw-small-x1-difference.json",
+      "old_sha256": "171bc8a9b3c509bac40544ec9d5bf40e131aa9261c25f225564b40732557870e",
+      "sha256": "b9b10d258a39537b3d502f4efffafe5210beefc04b1856b0f0d5271ded316334"
+    },
+    {
+      "file": "draw-checks/draw-small-x1-intersection-normals.json",
+      "old_sha256": "44a1848872e622feed430bd9be5491d857fb9b3989129371579b33c5238ab19c",
+      "sha256": "5ac24c19b6640ca838da897dd78e548ea380361d9224a613817f3388b0e724ab"
+    },
+    {
+      "file": "draw-checks/draw-small-x1-intersection.json",
+      "old_sha256": "a4a7f37bd71163149ac87bd1798288a6e020a71cbb9704500a32529a69301c2f",
+      "sha256": "9c59a67cf1ff0aab1c5ea3ed21a06dba6a8ee91757f54cbb26cf309848d1fdce"
+    },
+    {
+      "file": "draw-checks/draw-small-x1-union-normals.json",
+      "old_sha256": "0a7a69201058c3d9db2bfc2b2fd21b19f83ceb2e80fb737f5d2173af281a6270",
+      "sha256": "bfb4a2c4d58d44baabd59d32ebc5fdc61f38c3a17ed6b6961ea88a90a10c553f"
+    },
+    {
+      "file": "draw-checks/draw-small-x1-union.json",
+      "old_sha256": "4f03cec82bff873126570299b80567925c0499583ed5589d79ede8ccf4897b37",
+      "sha256": "aa1b5895934ece48b5b7ee18d667210eff25e5d2b5678d1faef4819ae6df3244"
+    },
+    {
+      "file": "draw-checks/draw-small-x10-difference-normals.json",
+      "old_sha256": "dfe81027905a5361e068c7b4df3222e726c72f2f6a1c79317ea92403319e7e7e",
+      "sha256": "3c309ceb9fbb818877468579c5c9fdd7497c30638729aeb0fb131c057f97f516"
+    },
+    {
+      "file": "draw-checks/draw-small-x10-difference.json",
+      "old_sha256": "19111824d513a450b67120649401bd4188af68ba750ad559320554278c47166d",
+      "sha256": "b9d14b8c3bd986c63e850d07d9b40e7f88d0ecf5d781727fe79c9f7587731164"
+    },
+    {
+      "file": "draw-checks/draw-small-x10-intersection-normals.json",
+      "old_sha256": "160f8d789afb69eb0eade7faacddc025bc429a890d0fabe8711d49972beb7a23",
+      "sha256": "93819916206d21d01e777c25e77286c01cade8aed01b14139003ad3693334481"
+    },
+    {
+      "file": "draw-checks/draw-small-x10-intersection.json",
+      "old_sha256": "bbb14bc98bb377a7e64a7dfd3de2765cdccc5db7bcd729d38c24b4e4ca176828",
+      "sha256": "697b24f0de4f8dbd3a7e3fc4277b6de4f627ad31e8c1c8a8b059052681ede825"
+    },
+    {
+      "file": "draw-checks/draw-small-x10-union-normals.json",
+      "old_sha256": "f46ac450687e05424662a72c7c5098b86824f1a6060e2da99de38070b5523038",
+      "sha256": "4939b62ca3e85f58ef666e1d126f176d5793580c56c9cbd1bfc70f0ec96b6ed2"
+    },
+    {
+      "file": "draw-checks/draw-small-x10-union.json",
+      "old_sha256": "d139ab355a3315af85cc7d5f6cbeba4a49100895c7d0c3e8cc9873651089becc",
+      "sha256": "34516c0f33ea1bb1293884f7e3c3daa40c265ffc90e572e935813230efeb0f86"
+    },
+    {
+      "file": "pose-hashes/h1-r4-cpu-only-medium-x1-difference-r1-hash.json",
+      "old_sha256": "7b7d3970e0c97908333ed5c268c2fc5fb7d579b76b680674a7e1f830f00acca3",
+      "sha256": "2fbf35a6407a3e1c4df897aa0ead24ea9dd2a6ad57c37bec4e967ddc2c99bbfa"
+    },
+    {
+      "file": "pose-hashes/h1-r4-cpu-only-medium-x1-intersection-r1-hash.json",
+      "old_sha256": "cfc63a431777c426b92d42c455ccee4a2819bad40fef8dae83f9b980a91c70b5",
+      "sha256": "408ba04d9df2409546e7a8efb8424fb8c901e6971232584b13c56990da8da188"
+    },
+    {
+      "file": "pose-hashes/h1-r4-cpu-only-medium-x1-union-r1-hash.json",
+      "old_sha256": "a2a4c42a8feac5d0b0bb576f6fe7bb7213e0a876c4c6fd2b4121b41e5888f9ca",
+      "sha256": "b5f306bd5c9f87f41f683fe1dd97804a0ea12185be836ec0a2b192a1286cb2bd"
+    },
+    {
+      "file": "pose-hashes/h1-r4-cpu-only-small-x1-difference-r1-hash.json",
+      "old_sha256": "f5b5860deab4ac05a209767ed0dbb5d6e36eb9b88fe6f2ba6518bbe941afa4e1",
+      "sha256": "03511455dbbdee5552032606c10f5d9240689593e470066773b52d14582c4313"
+    },
+    {
+      "file": "pose-hashes/h1-r4-cpu-only-small-x1-intersection-r1-hash.json",
+      "old_sha256": "8489bdb9d9d605ce8f411436d926f57761e3829b1c4b55bcba6d38c18cca92f3",
+      "sha256": "f32445f2ba76258ce5a5342ecddb099ad7a058b9bb86892bf1ba1b3b88629ee9"
+    },
+    {
+      "file": "pose-hashes/h1-r4-cpu-only-small-x1-union-r1-hash.json",
+      "old_sha256": "c85b1f8ee08e1dc39a072d35d40f21ab559b42fac28b5da51ddd46af70447c43",
+      "sha256": "508215e10189b9dc3bd1e53a60db9e533e1f8bfe5c15c394fb7e4bb838fe76a9"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-cpu-medium-x1-difference-r1-hash.json",
+      "old_sha256": "4f7ca2ae1fbe917ff97c7a93caccddc590e29003031dedc963b43bf49581e3af",
+      "sha256": "37d1fb5d5c72a0e4caf50fce85d63722b255214a25cf3b04ed75d7a8b9f3a431"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-cpu-medium-x1-intersection-r1-hash.json",
+      "old_sha256": "b9ed0d764f22b08767ed33f4088c3d3e282ac6e4d843cd8a586d73a90d7cf737",
+      "sha256": "7e3dc654a79d50e90395d5aafb0def7688cd34e54a25b5bd299e26a9abc57825"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-cpu-medium-x1-union-r1-hash.json",
+      "old_sha256": "4cca6dc177eb94e0a91abe9d55d4be48253213edadc47a2973242226e5b40b5e",
+      "sha256": "60bda4a57215103ed1a606edeb1aaa7d9f38a0d3bd8dec2bd8adb8eb88ef669a"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-cpu-small-x1-difference-r1-hash.json",
+      "old_sha256": "436b6f05f9624c06acb2ddd6c706f21d31681de4c84e9f3cc3349639b58bfc1f",
+      "sha256": "1b1d7b2de86dcd62dfcd6f493828f3e7d86d325d75aa5fde991c42e940405115"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-cpu-small-x1-intersection-r1-hash.json",
+      "old_sha256": "d0415e4e1da44443aee64bf7acbf543dccca7a68def6634b3ca1a5708688f6a9",
+      "sha256": "b22acaebeb22bb4482d4ef850404e4feb054459007c42a536b1d7aa1071ffa60"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-cpu-small-x1-union-r1-hash.json",
+      "old_sha256": "f30946a2b5d0fcc5fffc5f3a61df5cfff5919dc6af59197f1d6b59537cc319f1",
+      "sha256": "f8ac5cfddb47abd7f34ca694c43e556977430951bbca31671df1d76874e3f4bf"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-only-medium-x1-difference-r1-hash.json",
+      "old_sha256": "072cf5cfc516bb22658c0b6f4b1a8cbf58f367facd53c8e62746cbfa10255468",
+      "sha256": "7b6a6194004439af1784b59e22020d86f88db6346571d69b5e0951a45c09b1dc"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-only-medium-x1-intersection-r1-hash.json",
+      "old_sha256": "529b68dc97b389f5caf683251d831b40c0aab6ffa57d8471e89ddca9b43150f7",
+      "sha256": "911a2e5f7a027d67b29ecbd1319a49f44c9ed2648a07c6a76a6de13d8da378b9"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-only-medium-x1-union-r1-hash.json",
+      "old_sha256": "08cc7e30678d3182858bb5ac6b08a5fa9f45621285c5a5883a0935f60ee86ad5",
+      "sha256": "740747ee428c5c3d4707eb499f6a745f05fd37a0a563ee3d1091a86499b6d6f5"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-only-small-x1-difference-r1-hash.json",
+      "old_sha256": "4520bc8a9e7eeff1897d4f54f49520023604db60bd95c653a7c8a64b02913da5",
+      "sha256": "cd29c91c1c7aadb4ba3ac33d5a9abe65036ebcc4a4b1cc45761aa53deb729ca8"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-only-small-x1-intersection-r1-hash.json",
+      "old_sha256": "17988aaa9cd2495099f475eb6c692489e65b2af24fce824737b79e51ff1914f6",
+      "sha256": "46c9ba99710d617a51b3966cfd621683ce05e16f017011b2e97e4e2de0065612"
+    },
+    {
+      "file": "pose-hashes/h1-r4-gpu-only-small-x1-union-r1-hash.json",
+      "old_sha256": "e072a1b8c5a4391f148316d8dc8d098aa8c32da9c17cef3d0eb6cb8f059708a0",
+      "sha256": "f93cdcd3344aaf8518b864c2f7df62bd6d39467a863ae70fb580f9c22a382862"
+    },
+    {
+      "file": "pose-hashes/h2-r4-cpu-only-medium-x10-difference-r1-hash.json",
+      "old_sha256": "74f34225da98ac9f1b1861679a5e1cc4eb97d81587c09b28182d2238993aa752",
+      "sha256": "0c1b4f94337b7cf29e2e8e98a7a70a771896191467ee3017e389c7164825baa8"
+    },
+    {
+      "file": "pose-hashes/h2-r4-cpu-only-medium-x10-intersection-r1-hash.json",
+      "old_sha256": "0f622ae8ebed924d0700503b5b01237b102f1118a5bdd998c10730eac2a72943",
+      "sha256": "ce23d20066aad7e05bbba2ccf30573140dad90b574d326cf2f0ed3077ad5f0fa"
+    },
+    {
+      "file": "pose-hashes/h2-r4-cpu-only-medium-x10-union-r1-hash.json",
+      "old_sha256": "b4edc24cebe0153542ecac70a73cbeb117e7eb6e1a863cd7e8ec63040b4923cc",
+      "sha256": "58ed362dd99484956f7f3f9b2c672329dddc59b2cc60d9516cef6f4392c22823"
+    },
+    {
+      "file": "pose-hashes/h2-r4-cpu-only-small-x10-difference-r1-hash.json",
+      "old_sha256": "a64b88052a46cafa54bb59b4bb08afd36b9b04accb6e0b08e1cadc3f5bd00a22",
+      "sha256": "553374233b537f7d97a4f79067ad4e169bbc85f033ce3543e6c111af86c9b0f7"
+    },
+    {
+      "file": "pose-hashes/h2-r4-cpu-only-small-x10-intersection-r1-hash.json",
+      "old_sha256": "e7c991efb670cdbd62b37af6598be8ebeb2986e43134a9c482a581c36bf8e7e5",
+      "sha256": "db905ba6b660401eaf3f423c55b53bc7d8b8ef338a5c3dbd846f38bdf3e19bbd"
+    },
+    {
+      "file": "pose-hashes/h2-r4-cpu-only-small-x10-union-r1-hash.json",
+      "old_sha256": "a6f23649eb419ff126fb5bd9d5188502f9d80de50eb77e9bd6f43b1a0dd134d7",
+      "sha256": "b53111481ec003a991b7b0f23c31058b32ba0032def1e5f97cb658d5da23f2a3"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-cpu-medium-x10-difference-r1-hash.json",
+      "old_sha256": "a4647f39b59b774aaf4e2ffe9697c9037e4ca9830ef6f75f26806e2472c17a98",
+      "sha256": "dadc0ca1b3d7010f7d0ea58edd2be975bf0819364cc3e03d7a8e2ac2a9d52eab"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-cpu-medium-x10-intersection-r1-hash.json",
+      "old_sha256": "692f40378d64d11ef8ec75b27b2bd9b32ac4e9cfd5a7f871c1b4d6ee6e985890",
+      "sha256": "3433727a26709a15c2e57205c8d394e317a4d5daef2daf2e0c82c019b69c12d9"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-cpu-medium-x10-union-r1-hash.json",
+      "old_sha256": "28c2dbe86e57ac4c7abc0d2b1568aaec3a2d289898a585354f8710ad5dc79ad0",
+      "sha256": "2e57365e4ff2dd969b2b9a868412526f5f5bfdb4141267cd41f03dd245b39987"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-cpu-small-x10-difference-r1-hash.json",
+      "old_sha256": "c2b42363e00ef48d9023248961aa36d227de94cc5b6635f2b3cd54cb575db985",
+      "sha256": "3c788500825f37d764068c2f1568c60c9478687cac49a00ba86f5a6342e4f6df"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-cpu-small-x10-intersection-r1-hash.json",
+      "old_sha256": "9ee7533fdea57ec34e6ce2fbfb75ab6933cefd8bdbec91b7fc9c6f5ae72a13c3",
+      "sha256": "77cc4bedc550d5ab45575d6f39ad1e8e76faec2dd34ab9b37b921f09ecbf5e26"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-cpu-small-x10-union-r1-hash.json",
+      "old_sha256": "cf2d2f5b60e5af0fd80fc33f46dd077c16c4096a5053d66f83b5a4cd1ca74bf2",
+      "sha256": "f92e56650b15e8c0972b0a4409e93fb9d4bd49af06fcfee1e1aafdbef2cba246"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-only-medium-x10-difference-r1-hash.json",
+      "old_sha256": "a2558f0bff8cebbf879d6d84ff6317df774d5373176c109a3b1bbf662aa93406",
+      "sha256": "235e1d0d2983ff09d3820a099d8d76b95334728d05d0e56eef00ef5620cb140f"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-only-medium-x10-intersection-r1-hash.json",
+      "old_sha256": "dc17ab31206aa5a0fcbff8058237f616dc47dc637b98b09faac1699ae8dac050",
+      "sha256": "54a8edf38114ef5dd590c2f99392eb3ae66cad5f6d8c947cdd752a7c9a2aa714"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-only-medium-x10-union-r1-hash.json",
+      "old_sha256": "0552a3bba424022b9a133538bbbc7532ac6cf8f17f7030f399374d76fe3b23a2",
+      "sha256": "d48c9a6da17a88cc9840ac3eed98b973a8d7902a535d010d823cfd5898d0a750"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-only-small-x10-difference-r1-hash.json",
+      "old_sha256": "b0cb0c5535862433e682b2b349421f4fbd25005cab08cfe2c3be6dadb133dc30",
+      "sha256": "8254772c96f14931576eaae309361a6b66b7642f87dd48bea9c0155caba40aa7"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-only-small-x10-intersection-r1-hash.json",
+      "old_sha256": "010aced9ab5a313768a73a661a16e952dd5f6311b211fdabc5aaf9836acfcd35",
+      "sha256": "90ff438c81eb8567a24d39c2501888c8456633ed94b13b7f34b4e0596b8db111"
+    },
+    {
+      "file": "pose-hashes/h2-r4-gpu-only-small-x10-union-r1-hash.json",
+      "old_sha256": "8b332abe68bf021d436e55561fa4d2c94fe7145c1e8383a969b2cc5a07ead0ae",
+      "sha256": "26accedd2a2e3b4c1117d165b83f2faa944fad6cb07cafc2cc51db6712c1ad3e"
+    },
+    {
+      "file": "pose-hashes/h3-r4-cpu-only-huge-x1-difference-r1-hash.json",
+      "old_sha256": "85e373c29e25a502e111dfd1f9641c5961eaa8683eb4400f21d3f945a20f64ea",
+      "sha256": "aaa5e9469885c69f19ce6bfaca15b948b84115f990f98d2ed1582b2bfdbd6500"
+    },
+    {
+      "file": "pose-hashes/h3-r4-cpu-only-huge-x1-intersection-r1-hash.json",
+      "old_sha256": "6b14876b4929076ad4067d66a83c2d37ab1192952cdef2cdd49ef3297375ff59",
+      "sha256": "d10e4a90747c8f13f5bef5fb339128ac56acd9cf92a5192b271c9e8c5fa6ad9d"
+    },
+    {
+      "file": "pose-hashes/h3-r4-cpu-only-huge-x1-union-r1-hash.json",
+      "old_sha256": "da7329b642bc1eb445f34f2c7096b52f432cfc68d21773b3b4afac36d2833bb3",
+      "sha256": "68ba1e2cd6910af3aabcc681207df59a41b10288f2a3fdd20389704717bd2c8a"
+    },
+    {
+      "file": "pose-hashes/h3-r4-cpu-only-huge-x10-difference-r1-hash.json",
+      "old_sha256": "52b22402b85b239ed81dd59bdd8066378fd7686dc4ad4c38cc82fa2565d43d91",
+      "sha256": "d48e1435d7b784e4ef7db43d2cb7e6dbb6ff94aa55d89e4380a2bb58a75595fa"
+    },
+    {
+      "file": "pose-hashes/h3-r4-cpu-only-huge-x10-intersection-r1-hash.json",
+      "old_sha256": "5cfb7afdae0daf6479ba154cda01a4f0eab558b67fc663894c70a86dd33dd756",
+      "sha256": "bedf550cf09b07cb656f19ab5f8e8911ca6896416ce31ec3c3d9f8f243163439"
+    },
+    {
+      "file": "pose-hashes/h3-r4-cpu-only-huge-x10-union-r1-hash.json",
+      "old_sha256": "f175b9281767ee2a21d5b34a9d63749ad05fda633abcf320cf2264e376a3bd72",
+      "sha256": "c1fc7df5cf284bf8bb9ab1ccbd9491372a2df03b051afc7f304dee3fa07f202f"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-cpu-huge-x1-difference-r1-hash.json",
+      "old_sha256": "16ecefe6160f2b20fa4d56211508ece4669eb0970529ae0f86238aefedfa6489",
+      "sha256": "531a1109792e8ae4971fa2bb2430a3f6300002bdc9f3eba55acdb035b38d4563"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-cpu-huge-x1-intersection-r1-hash.json",
+      "old_sha256": "19893b473fade847e7a84882a84848012f66f696bf7207f3537f05d045128fa4",
+      "sha256": "27cf7ae91a698556058bc3a6c9e509de29da6bfce9387cced82529bda735031b"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-cpu-huge-x1-union-r1-hash.json",
+      "old_sha256": "7a3da0aef75d58db44237deff9faa8c1cf31920f34361c347ff9ed1fb9e4abad",
+      "sha256": "c7acadc9ba8806761dc24efeede94b5349bf041d9c7653cf67a0fcac36d2e7b9"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-cpu-huge-x10-difference-r1-hash.json",
+      "old_sha256": "101097f7dbddf81a8263f17b9f3a1263478f4c6460e4addca62b55dd28b7a8b6",
+      "sha256": "45e7e4f5a9fa53066d72b0ac903c897e87549cf75ad2c50bdbfcf4b328ebec89"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-cpu-huge-x10-intersection-r1-hash.json",
+      "old_sha256": "f81ec46c5a3ff49bd286174f2b0bea078cb1cf0a693d9788ebcaecba429f7d78",
+      "sha256": "541a5977c814d768f1b5515866e8ec78dc28c820c05567995506ec13e61d0c48"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-cpu-huge-x10-union-r1-hash.json",
+      "old_sha256": "e4bab17b91175fb898be091a0d8bea869af21eb60367e1a495652784de217715",
+      "sha256": "bc39ed2b07c81348fb7d1e02ca3f5ac47f08587ef91bddd9cfdceaf22c23acb4"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-only-huge-x1-difference-r1-hash.json",
+      "old_sha256": "369bb2b123912c7559ee1d9cbc8513c953fd5bfee8d0f98f21627233a34fd3a8",
+      "sha256": "eb0e8cc5ff6d5f2aa1605f72db3434b245a6b61442868682e21e88a9b7b922b8"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-only-huge-x1-intersection-r1-hash.json",
+      "old_sha256": "8a97b576e9dc8f4945064c58d3d7f1791ff6603356f5cc50cc32eecb9a16ec04",
+      "sha256": "8c4d1f139613d367389326c580abf2ac6f0c9d631ebb8037217616eb089d05d1"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-only-huge-x1-union-r1-hash.json",
+      "old_sha256": "d63c1cb3db70d87d6ddcc055a215a458dc667688e8ee8c2117b221f7f2d2263e",
+      "sha256": "c2b06a59d8c086186841c4348bb645ea85de163785df25d837741f2ceb4fdca9"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-only-huge-x10-difference-r1-hash.json",
+      "old_sha256": "b3a9c0327250a12a72023d380b9784f8368aed1340538c1416a1098d238dc597",
+      "sha256": "b45a54133db2052117e4599fe54a4f65bde6adffe9f3666d1f80aa05f62e17aa"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-only-huge-x10-intersection-r1-hash.json",
+      "old_sha256": "000e2d691f19a9063b97e453caa52b708be99084b331597c2dad960ef171ffb8",
+      "sha256": "2fa89daf95c5d897c0c84b25f0d1590c727838b94200df18e8a7e999c5a0d6f1"
+    },
+    {
+      "file": "pose-hashes/h3-r4-gpu-only-huge-x10-union-r1-hash.json",
+      "old_sha256": "10d6009eb2940610eecd79944d7d778634c7253783bd3fc143205dde064d90d6",
+      "sha256": "9b8b74ebfdc3e2b7b03a6a1567c699ea353d07719993285fd80fb7a6bcd3ffcc"
+    },
+    {
+      "file": "pose-hashes/h4-r4-cpu-only-giant-x1-difference-r1-hash.json",
+      "old_sha256": "c26d75060c2aa709a7a0599fdaccf6255bc5a83ec89cb389ba5269312c66f492",
+      "sha256": "e0c3213ea46b6e92b0026f7766f364a4f10317613c5650a2d82ba8214de2bf00"
+    },
+    {
+      "file": "pose-hashes/h4-r4-cpu-only-giant-x1-intersection-r1-hash.json",
+      "old_sha256": "c3ae6528861a84107da30aba1a9f13b62a1d14b27c2b885f4afa0e2e7292a932",
+      "sha256": "06d571595f361b5311b8efc6dfb598f794d3e86cebaad9619756ea3e85a0f434"
+    },
+    {
+      "file": "pose-hashes/h4-r4-cpu-only-giant-x1-union-r1-hash.json",
+      "old_sha256": "7d023bd640f5bf43be0f1c10689b8922f6f5908bcdfbfbdc20153b64593918e7",
+      "sha256": "b2805463bc552884d501ee6363086b089c75675f4abe3a06e63fec93f2be9195"
+    },
+    {
+      "file": "pose-hashes/h4-r4-gpu-cpu-giant-x1-difference-r1-hash.json",
+      "old_sha256": "715c8246ab130835574cbc722c3ecba49d3361c3c1e7681a675e1f7accbc0e0a",
+      "sha256": "dda5065271e7095939cd3c9b55c15537d7bdb8fe537b0758c4e1b32c061ee4e8"
+    },
+    {
+      "file": "pose-hashes/h4-r4-gpu-cpu-giant-x1-intersection-r1-hash.json",
+      "old_sha256": "5558841b4cddccda8c3355582626b7c2ad8315e428bac80faa1df2b13ff6ac89",
+      "sha256": "3eb15e786059333c985a3776afb4d4b852598987c5e881e027dbfc0d28b22b78"
+    },
+    {
+      "file": "pose-hashes/h4-r4-gpu-cpu-giant-x1-union-r1-hash.json",
+      "old_sha256": "8cd2dd4ad8878e7c507ce1eca1c2506bbf36a2eb88927d6c4950406a48983b54",
+      "sha256": "58bafc47ee77275d72a22f3ffbdd3dc941138877bd3222ae635c52475fbe185f"
+    },
+    {
+      "file": "pose-hashes/h4-r4-gpu-only-giant-x1-difference-r1-hash.json",
+      "old_sha256": "c8ae6b089933d41b11078611f36e39edabf18ce0f12ad92eadb9e2eb5629bd44",
+      "sha256": "b68086b655a13aaaab33754f863e53148314dc29f7f000c244c34af4e49d4386"
+    },
+    {
+      "file": "pose-hashes/h4-r4-gpu-only-giant-x1-intersection-r1-hash.json",
+      "old_sha256": "030b9b18f0d1bf85385c051214a9d0df9d61650ca513ef7bc15a44a8705cd32a",
+      "sha256": "d25da6353032109836cff853d9dfaec4d468823566f9fd2f13c56959047fb6d8"
+    },
+    {
+      "file": "pose-hashes/h4-r4-gpu-only-giant-x1-union-r1-hash.json",
+      "old_sha256": "91c33d49d7e7342a7e056249426942ebbc8ed6563dee499feaee8331f4a8c973",
+      "sha256": "25b4a3f257f1b218002825db3a66ea59e5a761a5c2c4fa29b82262548ca8a074"
+    },
+    {
+      "file": "pose-hashes/h5-r4-cpu-only-giant-x10-difference-r1-hash.json",
+      "old_sha256": "2ced02f7c22bc8b005f8fbdc872ce887d3564a4c87f9b3cdeae0defa88d534f3",
+      "sha256": "852926db593a29fe9d482a118bb166267fcd471cc87d53c8a2b8005b1cae64f6"
+    },
+    {
+      "file": "pose-hashes/h5-r4-cpu-only-giant-x10-intersection-r1-hash.json",
+      "old_sha256": "a1f2c9ae19331cb9108cfcdb29a05ce9c4efdfaea854e6c9c64a1eb1b2ca7159",
+      "sha256": "94176e40dfafc1c1db50cb2a1190ce98946b4e184372fd1ed65e9bf54b2e228e"
+    },
+    {
+      "file": "pose-hashes/h5-r4-cpu-only-giant-x10-union-r1-hash.json",
+      "old_sha256": "34038d8de945dde499b736008b6484ec91b54700e1aff73b384ce65d8525f3ba",
+      "sha256": "22fab1e355ae33b515dd61bf5456cd93532e3f454d939b018e6e6a24672754d1"
+    },
+    {
+      "file": "pose-hashes/h5-r4-gpu-cpu-giant-x10-difference-r1-hash.json",
+      "old_sha256": "1867b476a71274328c11c3e23df876f905ff68021360343031d381f3b185b5db",
+      "sha256": "204e215ae1bbcc8293e43e783bd040350992a23eb30ad56fccec2b47f5c02012"
+    },
+    {
+      "file": "pose-hashes/h5-r4-gpu-cpu-giant-x10-intersection-r1-hash.json",
+      "old_sha256": "d64d38d5af554b3593b05b7ce966c665d27c1ddc9c1ce91cd83fec8e72ba093f",
+      "sha256": "0661f45f4af25726c18c7cba7f2d55c57d9aa048b28584538494b55acd4891ed"
+    },
+    {
+      "file": "pose-hashes/h5-r4-gpu-cpu-giant-x10-union-r1-hash.json",
+      "old_sha256": "5d59b5b8538f81d4e4f2f9aa3e725d02793f5144061734a89d1afabb60ee817f",
+      "sha256": "31b3ffd2f15bca649c2ca5b3065d7948b4d5a4f1848fedab1349561fc00901bc"
+    },
+    {
+      "file": "pose-hashes/h5-r4-gpu-only-giant-x10-difference-r1-hash.json",
+      "old_sha256": "15c2bf11233c5f1b7a9777a4497a017015d140e9a0170819c24b809fc9474445",
+      "sha256": "3eaf0d454275e0256e1ca2754cdf655b594249feb3e515f04116e9e59a885adc"
+    },
+    {
+      "file": "pose-hashes/h5-r4-gpu-only-giant-x10-intersection-r1-hash.json",
+      "old_sha256": "28305fd97c7b18c27e8525670576e1dee159651171cd13204dd35be2f52f6917",
+      "sha256": "641f73892db0d5ea78cf91e703a287162e4aa6313a349fc810cf02d06e800e06"
+    },
+    {
+      "file": "pose-hashes/h5-r4-gpu-only-giant-x10-union-r1-hash.json",
+      "old_sha256": "61b5a2670ca67f966683a199d5aff4dae3ff91b3ebf30a3adac9ee4a332d7ba4",
+      "sha256": "6215f2e8de818adc9be5b98efe761c0235a1c1308b7930f55493776425561037"
+    }
+  ],
+  "detailed_changes_file": "previous-and-corrected-hashes.json.gz",
+  "detailed_changes_sha256": "379b6edc590aa2092c68736391016c887a6b5957641d538f232ac8cd946730d7"
+}

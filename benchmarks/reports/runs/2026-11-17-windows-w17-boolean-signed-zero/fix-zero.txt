@@ -1,0 +1,9 @@
+x_delta generated xyzbits=[00000000, 00000000, bf800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, bf200000, bf800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, 3ea00000, bf800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, 3f000000, bf800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, 00000000, 3f800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, bee00000, 3f800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, bf200000, 3f800000] UVbits=[00000000, 00000000]
+x_delta generated xyzbits=[00000000, 3f000000, 3f800000] UVbits=[00000000, 00000000]
+triangles=36 generated=20 originals=0 all_zero_negative_generated=0 all_zero_negative_original=0 generated_x_delta=8 negative_positive_field_x_delta=0

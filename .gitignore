@@ -1,0 +1,23 @@
+/target/
+**/target/
+/web/node_modules/
+/web/dist/
+/web/src/wasm/pkg/
+/web/*.tsbuildinfo
+/web/vite.config.js
+/web/vite.config.d.ts
+/web/.wrangler/
+# Raw output of benchmarks/run.mjs. The tables made from it are in benchmarks/reports.
+/benchmarks/results/
+/benchmarks/competitors/
+/.playwright-cli/
+.DS_Store
+*.profraw
+*.trace
+
+# Pictures the QA scripts take (site/scripts/screenshots.mjs, qa-*.mjs).
+/site/screenshots/
+/site/qa/
+
+# Made by the command in its README.
+/benchmarks/fixtures/custom-lion-static/input.obj

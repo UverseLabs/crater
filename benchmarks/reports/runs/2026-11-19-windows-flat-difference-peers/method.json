@@ -1,0 +1,31 @@
+{
+  "operation": "Binary indexed triangle-mesh Difference A−translated B. One complete returned host mesh per pose.",
+  "baseline": "Crater f4a9299e2f077f39e35026f289266ea29e4199e3, CPU backend, Engine::cpu_threads(8). MeshLib Rust 3.2.0.29 uses boolean_with_xf(DifferenceAB), the same zero-deviation native degeneracy cleanup and valid-vertex compact export as the published flat table.",
+  "manifold": "Manifold 3.5.1, source 0d9abcd72a95a7b3c0ee937e16b644ef4028d40f with parallel build. Import each MeshGL64 from the exact f64/i32 fixture, build an owning Manifold, check input Status. Per pose compute A−B.Translate(identical f32 offsets promoted to f64), require valid Status, and export GetMeshGL64 XYZ and checked dense i32 triangle indices.",
+  "trueform": "Trueform 0.9.17 source tree used by the archived native Boolean comparator (2c2c6b09). Import f64 coordinates using the existing float native adapter, build both face membership and manifold edge links and AABB trees, retain them for subsequent poses. Tag B with the original f32 translation frame; call make_boolean(left_difference). Export the constructed polygon buffer through its points and face buffers as owned f64/i32 arrays. The called overload also returns labels and face labels. Its optional origin index-map overload is a separate API. The clock includes the original solve with labels and the flat geometry export.",
+  "workers": "Crater uses eight CPU workers. The other native libraries use their normal runtime scheduling. RAYON_NUM_THREADS=8 does not set Manifold or Trueform TBB worker limits.",
+  "fixtures": "Each file begins with the little-endian u64 count of scalar coordinates, followed by that many little-endian f64 XYZ values and then little-endian i32 corner indices. The ten file digests matched the original published fixture inventory.",
+  "pose": "12 distinct f32 translations at phases TAU*(1+8*(pose-1))/4096. Rust poses.rs reproduces the original functions, poses.hpp stores each of the 36 binary32 words. No input coordinate rewrite or mesh reimport between poses.",
+  "clock": "Exclude fixture disk I/O, process startup and quality checks. First-call time equals import of both flat operands plus the first solve and complete conversion to flat, owned host arrays; subsequent calls pay apply pose + solve + complete flat host export. For Manifold any deferred evaluation is forced by Status/GetMeshGL64 before the end. All returned coordinates and triangles are read after the timer by the same-scope mesh audit. Process wall time is recorded separately from these clocks.",
+  "aggregates": "Cold median uses both fresh first calls. The moving median pools poses 5–12 from each fresh process (16 values). Each group runs all four implementations under the shared FIFO. The second group reverses process order in a distinct hold. Times are milliseconds on a shared Windows host. Individual phase clocks and raw nanoseconds are included.",
+  "quality": "Each paid row stores total native output vertices/faces, repeated-index or zero-area faces, boundary edges, nonmanifold edges, orientation conflicts and signed volume. All clock records count the complete returned mesh including all coincident faces. The extra zero at field 11 is a legacy placeholder. Crater/MeshLib’s original ordered-output hash is also checked against the original archive. Small and Medium companion captures write each complete exported mesh after the timer; compare bytes to a SHA-256 per result. Position-equal XYZ triples are grouped exactly for unoriented full triangle duplicate multiplicity. The surface comparison tests 512 deterministically spaced faces per pose in each direction, using one centroid, one corner and one edge midpoint per face. Closest points use triangle interiors and edges with BVH pruning. These are sampled distances in fixture coordinate units. Coincident whole triangles can be detected regardless of vertex indexing or winding; overlapping partial triangles are outside that measure.",
+  "rowSchema": [
+    "pose_1_based",
+    "total_ns",
+    "native_pair_import_ns_repeated_for_reference",
+    "solve_ns",
+    "flat_output_ns",
+    "vertices",
+    "faces",
+    "zero_area",
+    "boundary_edges",
+    "nonmanifold_edges",
+    "orientation_conflicts",
+    "unused_legacy_zero",
+    "signed_volume",
+    "ordered_control_hash_if_available"
+  ],
+  "limits": "Compares ordinary successful geometry output. The table’s native API contracts include different attributes and topology products. Neither raw triangle counts nor signed volume establishes full geometric equality. Exact peer-to-peer SHA identity is not expected across triangulations.",
+  "sourceReview": "Independent source review of both peer wrappers, identical pose transformation and endpoint timing by bool_fix.",
+  "scheduler": "The initial supervisor ran the four Small/Medium groups and forward Huge. Continuation groups schedule consecutive same-direction size cells inside the remaining hold budget, retain the same four complete per-engine processes and use independent holds for the two directions. All limited holds target at most 165 seconds. A timed-out or guarded group is retained separately and excluded from reciprocal medians."
+}

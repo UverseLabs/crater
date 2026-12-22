@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-09",
+  "feature": "boolean",
+  "operation": "prepared changing-pose Surface Difference \u00d71",
+  "source": "3a3c2b6572664ae2d2a890d1a66c6be0e5692659",
+  "site_at_capture": "858e5346bd68527bd13bc98157aad60652b74f2e",
+  "raw_ref": "8d69c069ccc6ac948344761258a9d6a28b38167c",
+  "independent_ref": "83944d71de728d549132b114ebe4c869e56746c4",
+  "selected": {
+    "size": "small",
+    "cpu": 1.8621,
+    "emit": 1.9253,
+    "resident": 1.7105,
+    "competitors": {
+      "MeshLib": 1.7643,
+      "Trueform": 8.108500000000001,
+      "Manifold": 9.819700000000001
+    },
+    "rival": {
+      "name": "MeshLib",
+      "ms": 1.7643
+    },
+    "units": "ms"
+  },
+  "old": {
+    "cpu": 2.176,
+    "emit": 2.223,
+    "resident": 2.217,
+    "competitors": {
+      "Trueform": 8.849,
+      "MeshLib": 2.35,
+      "Manifold": 12.04
+    },
+    "rival": {
+      "state": "measured",
+      "name": "MeshLib",
+      "ms": 2.35
+    },
+    "fps": {
+      "cpu": 460,
+      "emit": 450,
+      "resident": 451
+    }
+  },
+  "geometry_controls": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/complete-geometry.json",
+  "geometry_scope": "Indexed CPU and blocking host output compare by hash. Three fenced oriented triangle readbacks per size compare to the independent CPU reference.",
+  "per_round_quality": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/small-quality.json.gz",
+  "receipt_paths": {
+    "small-0-released-cpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-0-released-cpu-only.json",
+    "small-0-released-gpu-cpu": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-0-released-gpu-cpu.json",
+    "small-0-released-gpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-0-released-gpu-only.json",
+    "small-0-meshlib": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-0-meshlib.json",
+    "small-0-trueform": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-0-trueform.json",
+    "small-0-manifold": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-0-manifold.json",
+    "small-1-manifold": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-1-manifold.json",
+    "small-1-trueform": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-1-trueform.json",
+    "small-1-meshlib": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-1-meshlib.json",
+    "small-1-released-gpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-1-released-gpu-only.json",
+    "small-1-released-gpu-cpu": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-1-released-gpu-cpu.json",
+    "small-1-released-cpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-1-released-cpu-only.json",
+    "small-2-released-cpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-2-released-cpu-only.json",
+    "small-2-released-gpu-cpu": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-2-released-gpu-cpu.json",
+    "small-2-released-gpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-2-released-gpu-only.json",
+    "small-2-meshlib": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-2-meshlib.json",
+    "small-3-meshlib": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-3-meshlib.json",
+    "small-3-released-gpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-3-released-gpu-only.json",
+    "small-3-released-gpu-cpu": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-3-released-gpu-cpu.json",
+    "small-3-released-cpu-only": "benchmarks/results/2026-12-09-windows-c75-original-prepared-boolean/receipts/small-3-released-cpu-only.json"
+  },
+  "samples": {
+    "cpu-only": 1600,
+    "gpu-cpu": 1600,
+    "gpu-only": 1600,
+    "meshlib": 1600,
+    "trueform": 500,
+    "manifold": 400
+  }
+}

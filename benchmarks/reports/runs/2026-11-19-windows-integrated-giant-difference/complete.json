@@ -1,0 +1,47 @@
+{
+  "source": "b9597fea0ca5de7a058121f4b3b0a20106fd83d9",
+  "parent": "119bb941b0b24b4d83d10cd1d1a9d4b21de6a7fa",
+  "core": "295cad02a2bdc9feba323b8a545520bc0ea14ea79ef20071333a68508fef938a",
+  "visits": [
+    "999ad2b0a3a2998f7a90bd8e3e7f1edb14e216316936f23554ec0fe098ac4f98",
+    "d6e1aa97f7842ef7fbd822f03ac18b82d93960871ca694fedfd10f9b441b07bd"
+  ],
+  "results": {
+    "base": {
+      "cold_by_visit": [
+        570.5241,
+        556.0345
+      ],
+      "moving_pooled_median": 106.81735
+    },
+    "cumulative": {
+      "cold_by_visit": [
+        496.54879999999997,
+        458.6285
+      ],
+      "moving_pooled_median": 106.8614
+    },
+    "meshlib": {
+      "cold_by_visit": [
+        596.1746,
+        385.92130000000003
+      ],
+      "moving_pooled_median": 133.1182
+    },
+    "manifold": {
+      "cold_by_visit": [
+        2197.7855,
+        1982.5769
+      ],
+      "moving_pooled_median": 789.60965
+    },
+    "trueform": {
+      "cold_by_visit": [
+        399.8476,
+        341.8499
+      ],
+      "moving_pooled_median": 121.75675
+    }
+  },
+  "visit_hash_encoding": "SHA-256 of UTF-8 with LF line endings"
+}

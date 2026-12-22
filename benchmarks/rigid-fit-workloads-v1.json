@@ -1,0 +1,47 @@
+{
+  "schema": "photonmesh-rigid-fit-workloads-1",
+  "feature_id": "registration.rigid-icp",
+  "operation_id": "rigid_fit_known_pairs_f32",
+  "coverage_scope": "Unweighted full-dimensional paired f32 point fitting only; not iterative ICP, arbitrary noisy targets, reflection optimality, or the f64-input API.",
+  "input_format": "RFP1-count-u64-transform-f64-paired-f32le-v1",
+  "input_hash_algorithm": "sha256-full-rfp1-file-v1",
+  "output_kind": "ordered-rigid-transform",
+  "output_format": "BCV1-kind14-count1-row-major-f32-v1",
+  "output_exact_hash_algorithm": "sha256-count1-row-major-f32-v1",
+  "equivalence_contract": "known-rigid-pairs-f32-conditioned-diagonal-v1",
+  "fixture_generator": "photonmesh-rigid-hashed-volume-v1",
+  "fixture_definition": "For index i and salts [0x243f6a88,0x85a308d3,0x13198a2e], mix x=(i XOR salt) as wrapping u32: x^=x>>>16; x*=0x7feb352d; x^=x>>>15; x*=0x846ca68b; x^=x>>>16. Source coordinate=((x&65535)-32768)*2^-15. Target uses the declared row-major f64 transform with three multiply/adds evaluated left-to-right then translation, rounded once to f32. Persist all pairs in index order; no sorting, welding, or library-specific regeneration.",
+  "expected_transform": [0.36, -0.48, 0.8, 0.25, 0.8, 0.6, 0, -0.5, -0.48, 0.64, 0.6, 0.75, 0, 0, 0, 1],
+  "fixtures": {
+    "pairs-1k": 1024,
+    "pairs-16k": 16384,
+    "pairs-128k": 131072,
+    "pairs-1m": 1048576
+  },
+  "fixture_sha256": {
+    "pairs-1k": "233d64186b99826d83746a063e9dc4d5b990ef38c37c2be848aff800035e74a1",
+    "pairs-16k": "ceb73d7560e3e45ff4deae84c1580b9f033a6fd79a351a476f7d30165e135f15",
+    "pairs-128k": "6ed7aab15e18867630ffca80757657d7484ba5c8df2896412af851078fc839bf",
+    "pairs-1m": "ca48f7d63d20fa2be1dff4e9d9483d0fa5ac14b4f8155ecb05f37d81c8af070b"
+  },
+  "quality": {
+    "minimum_scatter_ratio": 0.0001,
+    "input_residual_diagonal_factor": 0.000001,
+    "output_error_diagonal_factor": 0.00001,
+    "rotation_error": 0.00002
+  },
+  "timing_protocol": {
+    "one_shot_samples": 1,
+    "warmup_samples": 20,
+    "warm_samples": 10000,
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "threads": 16,
+    "validation_trace": "RFT1-count-u64-row-major-f32-all-calls-v1",
+    "unique_operations": false,
+    "exact_result_cache_allowed": false,
+    "run_orders": [["photonmesh", "trueform"], ["trueform", "photonmesh"]],
+    "timed_scope": "Fresh transform-only public fit on immutable prepared point arrays plus f32 transform materialization; no fitted-transform cache or residual-diagnostic pass. File IO, parsing/preparation, all-call stability checks, independent validation, hashing, and report output excluded. Preparation separately reported."
+  }
+}

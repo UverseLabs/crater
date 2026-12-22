@@ -1,0 +1,92 @@
+{
+  "distance": {
+    "small": {
+      "cpu": 15.6954,
+      "emit": 1.79375,
+      "resident": 1.1759,
+      "MeshLib": 14.26315,
+      "Trueform": 18.2797
+    },
+    "medium": {
+      "cpu": 32.6292,
+      "emit": 4.178100000000001,
+      "resident": 3.53225,
+      "MeshLib": 50.002449999999996,
+      "Trueform": 71.0009
+    },
+    "huge": {
+      "cpu": 70.3074,
+      "emit": 10.23425,
+      "resident": 9.3785,
+      "MeshLib": 180.15735,
+      "Trueform": 209.0708
+    },
+    "giant": {
+      "cpu": 117.01025,
+      "emit": 16.731099999999998,
+      "resident": 15.975200000000001,
+      "MeshLib": 399.78745000000004,
+      "Trueform": 443.6566
+    }
+  },
+  "plane": {
+    "small": {
+      "cpu": 5.7898499999999995,
+      "emit": 2.1064,
+      "resident": 2.0787000000000004,
+      "MeshLib": 0.45575,
+      "Trueform": 3.3194
+    },
+    "medium": {
+      "cpu": 12.6766,
+      "emit": 2.27745,
+      "resident": 2.2664,
+      "MeshLib": 3.2988999999999997,
+      "Trueform": 6.9699
+    },
+    "huge": {
+      "cpu": 27.3219,
+      "emit": 2.88375,
+      "resident": 2.8654,
+      "MeshLib": 5.37455,
+      "Trueform": 6.0292
+    },
+    "giant": {
+      "cpu": 28.020700000000005,
+      "emit": 3.5299,
+      "resident": 3.481,
+      "MeshLib": 12.95975,
+      "Trueform": 11.1857
+    }
+  },
+  "rigid": {
+    "small": {
+      "cpu": 10.0271,
+      "emit": 2.2712,
+      "resident": 2.25285,
+      "MeshLib": 4.22325,
+      "Trueform": 5.4281
+    },
+    "medium": {
+      "cpu": 41.2721,
+      "emit": 5.4313,
+      "resident": 5.41465,
+      "MeshLib": 30.26475,
+      "Trueform": 16.0504
+    },
+    "huge": {
+      "cpu": 66.76015000000001,
+      "emit": 7.1922,
+      "resident": 7.19415,
+      "MeshLib": 61.47495,
+      "Trueform": 18.9198
+    },
+    "giant": {
+      "cpu": 73.81609999999999,
+      "emit": 8.7833,
+      "resident": 8.76465,
+      "MeshLib": 110.2774,
+      "Trueform": 34.7342
+    }
+  }
+}

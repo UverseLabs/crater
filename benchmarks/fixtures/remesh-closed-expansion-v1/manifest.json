@@ -1,0 +1,131 @@
+{
+  "schema": "closed-remesh-expansion-holdouts-1",
+  "source_contract_sha256": "7bbf69e9fd26f94b89c73f896108bfce0fd6877afe6f8ef412de39b019ca9fb1",
+  "generator_sha256": "46cbba5ed2c2e7f380f4476ab8a88109bde9786503d2f57bc81a5e1dabb7ddee",
+  "fixture_module_sha256": "768d1dc5b6384018d9c8bc00ae5940a7392f68ea17b74d415ac58390db40325a",
+  "node_version": "v24.19.0",
+  "inputs": [
+    {
+      "id": "rmp-holdout-round-512",
+      "sha256": "d76a251b6ee85f86bd6f575c33962e67c0f62c9262809614112a90b6cb760bb0",
+      "byte_length": 9260,
+      "target_edge_length": 0.11999999731779099,
+      "source": {
+        "vertices": 258,
+        "faces": 512,
+        "edges": 768,
+        "degenerate": 0,
+        "boundary": 0,
+        "nonmanifold": 0,
+        "orientation": 0,
+        "disconnectedFans": 0,
+        "unreferenced": 0,
+        "components": 1,
+        "componentVolumes": [
+          4.091600481042742
+        ],
+        "euler": 2,
+        "area": 12.408183509523749,
+        "volume": 4.09160048104274,
+        "closedOriented": true
+      },
+      "source_contacts": {
+        "schema": "exact-indexed-triangle-contacts-1",
+        "geometry_sha256": "3fb7dd68014eb301ab7a5547420d60d87a7f28da39632dd3e9ff88bcdc4961bd",
+        "completed": true,
+        "intersection_free": true,
+        "reason": null,
+        "broad_phase": "sweep",
+        "broad_pairs": 27056,
+        "tested_pairs": 3228,
+        "unexpected_pair_count": 0,
+        "examples": [],
+        "full_quality_admitted": false,
+        "timing_permitted": false
+      }
+    },
+    {
+      "id": "rmp-holdout-triaxial-512",
+      "sha256": "887cfd97ead1338c80e19090891c665fc8d59636a782b50ba6a38646c5665fdd",
+      "byte_length": 9260,
+      "target_edge_length": 0.11999999731779099,
+      "source": {
+        "vertices": 258,
+        "faces": 512,
+        "edges": 768,
+        "degenerate": 0,
+        "boundary": 0,
+        "nonmanifold": 0,
+        "orientation": 0,
+        "disconnectedFans": 0,
+        "unreferenced": 0,
+        "components": 1,
+        "componentVolumes": [
+          4.027669251883343
+        ],
+        "euler": 2,
+        "area": 12.382967599222031,
+        "volume": 4.027669251883351,
+        "closedOriented": true
+      },
+      "source_contacts": {
+        "schema": "exact-indexed-triangle-contacts-1",
+        "geometry_sha256": "c3b04f21d79d9e62a4615f6257d1a4c2ce1ffd0e6628ec28eaeba51bc9f5d54a",
+        "completed": true,
+        "intersection_free": true,
+        "reason": null,
+        "broad_phase": "sweep",
+        "broad_pairs": 27056,
+        "tested_pairs": 3228,
+        "unexpected_pair_count": 0,
+        "examples": [],
+        "full_quality_admitted": false,
+        "timing_permitted": false
+      }
+    },
+    {
+      "id": "rmp-holdout-two-shells-1024",
+      "sha256": "5dee40fceafb2a531958a964871f78ab3d1da1df7bc8845d69cdd644aed50080",
+      "byte_length": 18500,
+      "target_edge_length": 0.11999999731779099,
+      "source": {
+        "vertices": 516,
+        "faces": 1024,
+        "edges": 1536,
+        "degenerate": 0,
+        "boundary": 0,
+        "nonmanifold": 0,
+        "orientation": 0,
+        "disconnectedFans": 0,
+        "unreferenced": 0,
+        "components": 2,
+        "componentVolumes": [
+          4.027669251883343,
+          4.02766909470387
+        ],
+        "euler": 4,
+        "area": 24.765934847443525,
+        "volume": 8.055338346587225,
+        "closedOriented": true
+      },
+      "source_contacts": {
+        "schema": "exact-indexed-triangle-contacts-1",
+        "geometry_sha256": "dc5461d047c34dee86ec40866b65a71bc3ab78d507d6847938cb902e9d7836e4",
+        "completed": true,
+        "intersection_free": true,
+        "reason": null,
+        "broad_phase": "sweep",
+        "broad_pairs": 54112,
+        "tested_pairs": 6456,
+        "unexpected_pair_count": 0,
+        "examples": [],
+        "full_quality_admitted": false,
+        "timing_permitted": false
+      }
+    }
+  ],
+  "library_outputs_not_generated_by_this_script": true,
+  "quality_equivalence_admitted": false,
+  "timing_permitted": false,
+  "matrix_registration": false
+}

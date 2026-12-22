@@ -1,0 +1,59 @@
+{
+  "schema": "boolcompute-feature-workload-manifest-2",
+  "identity_protocol": "boolcompute-cross-library-equivalence-1",
+  "canonical_quantum": 0.000001,
+  "input_exact_hash_algorithm": "sha256-indexed-f32le-u32le-v1",
+  "input_canonical_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+  "input_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+  "input_scale_algorithm": "aabb-diagonal-f64-v1",
+  "numeric_sample_hash_algorithm": "sha256-ordered-f64le-v1",
+  "hash_algorithms": {
+    "sha256-indexed-f32le-u32le-v1": "SHA-256 of u64le vertex and triangle counts, source-order xyz f32 bit patterns, and source-order triangle u32 indices.",
+    "sha256-oriented-face-soup-exact-f32-v1": "SHA-256 of u64le face count and sorted orientation-preserving cyclic triangle coordinate-bit records.",
+    "sha256-canonical-source-edge-pairs-le-v1": "SHA-256 of u64le edge count followed by sorted canonical source vertex ID pairs as u32le values."
+  },
+  "diagnostic_hash_algorithms": {
+    "fnv1a64-oriented-face-soup-q1e-6-le-v1": "FNV-1a-64 of u64le face count and sorted oriented face records whose xyz coordinates are round-half-away-from-zero quantized to i64le at 1e-6.",
+    "fnv1a64-canonical-source-edge-pairs-le-v1": "FNV-1a-64 of the exact source-edge-pair semantic byte stream used by its SHA-256."
+  },
+  "oracle_algorithms": {
+    "independent-directed-incidence-face-normal-angle-v1": "From captured source-order f32 indexed triangles, build an independent undirected edge incidence map, require exactly two opposing uses, form f64 face normals, and select sorted source-ID edges whose unsigned angle exceeds 30 degrees."
+  },
+  "query_sidecar": {"format": "raw-ordered-xyz-f32le-v1", "count": 1, "hash_algorithm": "sha256-tag-count-payload-v1"},
+  "ray_query_sidecar": {"format": "raw-ordered-origin-direction-max-f32le-v1", "count": 1, "hash_algorithm": "sha256-tag-count-payload-v1"},
+  "fixture_family": {
+    "id": "disjoint-source-indexed-cubes-v1",
+    "definition": "Outward-oriented independently indexed cubes with unit half-extent, spaced four units along X.",
+    "scales": {
+      "one": {"cubes": 1, "vertices": 8, "triangles": 12},
+      "sixty-four": {"cubes": 64, "vertices": 512, "triangles": 768},
+      "thousand-twenty-four": {"cubes": 1024, "vertices": 8192, "triangles": 12288}
+    }
+  },
+  "timing_protocol": {
+    "seed": 0, "one_shot_samples": 1, "warm_samples": 10000,
+    "warmup_minimum": 1, "warmup_samples": 20,
+    "outlier_removal": "none", "serialized": true,
+    "benchmark_processes": 1, "benchmark_agents": 1,
+    "unique_operations": false, "exact_result_cache_allowed": false,
+    "quantile_algorithm": "nearest-rank-v1"
+  },
+  "operations": {
+    "feature_crease_edges": {
+      "feature_id": "features.extraction",
+      "case_prefix": "feature_crease_edges",
+      "boolcompute_operation": "feature_crease_edges",
+      "meshlib_operation": "feature_crease_edges",
+      "equivalence_contract": "source-indexed-opposing-two-face-crease-edges-30-degrees-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu", "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-canonical-source-edge-pairs-le-v1",
+      "output_exact_hash_algorithm": "sha256-canonical-source-edge-pairs-le-v1",
+      "output_count": {"dynamic": true, "order": "canonical-source-edge-pair-order"},
+      "output_validation": {"mode": "exact-output-sha256", "oracle_algorithm": "independent-directed-incidence-face-normal-angle-v1"},
+      "operations_per_sample": 1,
+      "timed_scope": "Construct a fresh native mesh from indexed f32 triangles, compute 30-degree creases, materialize sorted source-ID edge pairs, and dispose temporary native topology and previous output. No prepared topology or exact-result cache.",
+      "fixture_restriction": "Closed, consistently oriented, edge-manifold cubes away from the crease threshold; preserve source IDs and all source triangles. This case does not certify the rich feature extractor or irregular-domain MeshLib behavior."
+    }
+  }
+}

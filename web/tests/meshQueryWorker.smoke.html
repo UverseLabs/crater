@@ -1,0 +1,272 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BoolCompute MeshQuery worker smoke</title>
+<pre id="result">RUNNING</pre>
+<script type="module">
+  import { MeshQueryWorkerClient } from '/src/query/MeshQueryWorkerClient.ts'
+  import {
+    MeshResourceWorkerClient,
+    MeshResourceWorkerError,
+  } from '/src/mesh/MeshResourceWorkerClient.ts'
+  import { createBooleanWorker } from '/src/worker/sharedBooleanWorker.ts'
+
+  const result = document.querySelector('#result')
+  const check = (condition, message) => {
+    if (!condition) throw new Error(message)
+  }
+  const stage = (message) => {
+    result.textContent = `RUNNING: ${message}`
+  }
+  const transform = () => new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    2, 0, 0, 1,
+  ])
+  const positions = new Float32Array([
+    -1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1,
+    -1,-1, 1, 1,-1, 1, 1,1, 1, -1,1, 1,
+  ])
+  const indices = new Uint32Array([
+    0,2,1, 0,3,2, 4,5,6, 4,6,7,
+    0,1,5, 0,5,4, 1,2,6, 1,6,5,
+    2,3,7, 2,7,6, 3,0,4, 3,4,7,
+  ])
+  const positionTemplate = positions.slice()
+  const indexTemplate = indices.slice()
+  stage('construct legacy query client')
+  const client = MeshQueryWorkerClient.createDedicated()
+  stage('construct retained mesh client')
+  const meshClient = MeshResourceWorkerClient.createDedicated()
+  try {
+    stage('create retained mesh')
+    const meshPositions = new Float32Array([0,0,0, 1,0,0, 0,1,0])
+    const meshIndices = new Uint32Array([0,1,2])
+    const meshNormals = new Float32Array([0,1,0, 0,1,0, 0,1,0])
+    const meshTangents = new Float32Array([1,0,0,1, 1,0,0,1, 1,0,0,1])
+    const meshUvs = new Float32Array([0,0, 1,0, 0,1])
+    const meshColors = new Float32Array([1,0,0,1, 0,1,0,1, 0,0,1,1])
+    const meshMaterials = new Uint32Array([7])
+    const retainedMesh = await meshClient.create({
+      positions: meshPositions,
+      indices: meshIndices,
+      normals: meshNormals,
+      tangents: meshTangents,
+      texCoords0: meshUvs,
+      colors0: meshColors,
+      triangleMaterials: meshMaterials,
+    })
+    check(
+      [meshPositions, meshIndices, meshNormals, meshTangents, meshUvs, meshColors, meshMaterials]
+        .every((buffer) => buffer.byteLength === 0),
+      'mesh create did not transfer every input buffer',
+    )
+    check(
+      retainedMesh.channelMask === 31 && retainedMesh.retainedBytes === 208,
+      'mesh resource metrics/channel mask',
+    )
+    const firstDownload = await meshClient.download(retainedMesh.resourceId)
+    check(firstDownload.positions.join(',') === '0,0,0,1,0,0,0,1,0', 'mesh positions')
+    check(firstDownload.indices.join(',') === '0,1,2', 'mesh indices')
+    check(firstDownload.normals.join(',') === '0,1,0,0,1,0,0,1,0', 'mesh normals')
+    check(firstDownload.tangents.length === 12, 'mesh tangents')
+    check(firstDownload.texCoords0.join(',') === '0,0,1,0,0,1', 'mesh UV0')
+    check(firstDownload.colors0.length === 12, 'mesh colors')
+    check(firstDownload.triangleMaterials.join(',') === '7', 'mesh materials')
+
+    stage('transform retained mesh')
+    const meshTransform = new Float32Array([
+      -1,0,0,0, 0,1,0,0, 0,0,1,0, 2,3,4,1,
+    ])
+    const transformedMesh = await meshClient.transform(retainedMesh.resourceId, meshTransform)
+    check(meshTransform.byteLength === 0, 'mesh transform was not transferred')
+    check(
+      transformedMesh.registryRetainedBytes === retainedMesh.retainedBytes * 2,
+      'transformed mesh registry accounting',
+    )
+    const transformedDownload = await meshClient.download(transformedMesh.resourceId)
+    check(
+      transformedDownload.positions.join(',') === '2,3,4,1,3,4,2,4,4',
+      'transformed mesh positions',
+    )
+    check(
+      transformedDownload.tangents.join(',')
+        === '-1,0,0,-1,-1,0,0,-1,-1,0,0,-1',
+      'transformed tangent direction/handedness',
+    )
+    check(
+      (await meshClient.download(retainedMesh.resourceId)).positions[0] === 0,
+      'mesh transform mutated its source resource',
+    )
+
+    let structuredMeshError = false
+    try {
+      await meshClient.create({
+        positions: new Float32Array([0,0,0, 1,0,0, 0,1,0]),
+        indices: new Uint32Array([0,1,9]),
+      })
+    } catch (error) {
+      structuredMeshError = error instanceof MeshResourceWorkerError
+        && error.code === 'mesh-validation-failed'
+        && error.stage === 'create'
+        && error.sourceIndex === 9
+    }
+    check(structuredMeshError, 'mesh validation error was not structured')
+    check(
+      (await meshClient.download(retainedMesh.resourceId)).indices.length === 3,
+      'mesh resource did not recover after a failed request',
+    )
+    await meshClient.drop(transformedMesh.resourceId)
+    check(
+      (await meshClient.drop(retainedMesh.resourceId)).registryRetainedBytes === 0,
+      'mesh drops did not release exact registry bytes',
+    )
+
+    stage('dispose retained mesh client')
+    const meshRaceWorker = createBooleanWorker('boolcompute-mesh-resource-dispose-smoke')
+    const meshRaceClient = new MeshResourceWorkerClient(meshRaceWorker)
+    const racedMeshCreate = meshRaceClient.create({
+      positions: new Float32Array([0,0,0, 1,0,0, 0,1,0]),
+      indices: new Uint32Array([0,1,2]),
+    })
+    const racedMeshDispose = meshRaceClient.dispose()
+    const racedMeshResult = await Promise.allSettled([racedMeshCreate, racedMeshDispose])
+    check(racedMeshResult[0].status === 'fulfilled', 'mesh dispose stranded in-flight create')
+    check(racedMeshResult[1].status === 'fulfilled', 'shared mesh worker dispose failed')
+    const meshRaceVerifier = new MeshResourceWorkerClient(meshRaceWorker)
+    try {
+      const verifiedMesh = await meshRaceVerifier.create({
+        positions: new Float32Array([0,0,0, 1,0,0, 0,1,0]),
+        indices: new Uint32Array([0,1,2]),
+      })
+      check(
+        verifiedMesh.registryRetainedBytes === verifiedMesh.retainedBytes,
+        'mesh dispose leaked an in-flight resource',
+      )
+      await meshRaceVerifier.drop(verifiedMesh.resourceId)
+    } finally {
+      await meshRaceVerifier.dispose()
+      meshRaceWorker.terminate()
+    }
+
+    stage('legacy mesh query compatibility')
+    const prepared = await client.create(positions, indices)
+    check(positions.byteLength === 0 && indices.byteLength === 0, 'create transfer')
+    check(prepared.resourceId > 0 && prepared.retainedBytes > 0, 'resource metrics')
+    check(prepared.registryRetainedBytes === prepared.retainedBytes, 'registry metrics')
+
+    const closestInput = new Float32Array([0,0,0, 3,0,0])
+    const closest = await client.closestPoints(prepared.resourceId, closestInput)
+    check(closestInput.byteLength === 0, 'closest input transfer')
+    check(closest.pointCount === 2 && closest.positions.length === 6, 'closest layout')
+
+    const signed = await client.signedDistances(
+      prepared.resourceId,
+      new Float32Array([0,0,0, 3,0,0]),
+      { fillRule: 'even-odd' },
+    )
+    check(signed[0] < 0 && signed[1] > 0, 'signed distances')
+    const contained = await client.containsPoints(
+      prepared.resourceId,
+      new Float32Array([0,0,0, 3,0,0]),
+      { fillRule: 'even-odd' },
+    )
+    check(contained.join(',') === '1,0', 'containment')
+    const classified = await client.classifyPoints(
+      prepared.resourceId,
+      new Float32Array([1,0,0, 0,0,0, 3,0,0]),
+      { fillRule: 'even-odd', surfaceTolerance: 1e-5 },
+    )
+    check(classified.join(',') === '2,1,0', 'classification')
+    const rays = await client.raycastBatch(
+      prepared.resourceId,
+      new Float32Array([-3,0.23,0.17, 1,0,0, 10]),
+      { allHits: true },
+    )
+    check(rays.hitCount === 2 && rays.offsets.join(',') === '0,2', 'ray batch')
+
+    check((await client.closestPoints(
+      prepared.resourceId,
+      new Float32Array([2,0,0]),
+      transform(),
+    )).pointCount === 1, 'transformed closest')
+    const transformedSigned = await client.signedDistances(
+      prepared.resourceId,
+      new Float32Array([2,0,0, 5,0,0]),
+      { fillRule: 'even-odd', transform: transform() },
+    )
+    check(transformedSigned[0] < 0 && transformedSigned[1] > 0, 'transformed signed')
+    check((await client.containsPoints(
+      prepared.resourceId,
+      new Float32Array([2,0,0, 5,0,0]),
+      { fillRule: 'even-odd', transform: transform() },
+    )).join(',') === '1,0', 'transformed contains')
+    check((await client.classifyPoints(
+      prepared.resourceId,
+      new Float32Array([3,0,0, 2,0,0, 5,0,0]),
+      { fillRule: 'even-odd', surfaceTolerance: 1e-5, transform: transform() },
+    )).join(',') === '2,1,0', 'transformed classify')
+    const transformedRays = await client.raycastBatch(
+      prepared.resourceId,
+      new Float32Array([-3,0.23,0.17, 1,0,0, 10]),
+      { allHits: true, transform: transform() },
+    )
+    check(transformedRays.hitCount === 2, 'transformed ray count')
+    check(Math.abs(transformedRays.distances[0] - 4) < 1e-5, 'transformed ray distance')
+
+    let invalidRejected = false
+    try {
+      await client.containsPoints(987654321, new Float32Array([0,0,0]), {
+        fillRule: 'even-odd',
+      })
+    } catch {
+      invalidRejected = true
+    }
+    check(invalidRejected, 'invalid resource error')
+    check((await client.containsPoints(
+      prepared.resourceId,
+      new Float32Array([0,0,0]),
+      { fillRule: 'even-odd' },
+    ))[0] === 1, 'error recovery')
+
+    const dropped = await client.drop(prepared.resourceId)
+    check(dropped.registryRetainedBytes === 0, 'drop accounting')
+    let droppedRejected = false
+    try {
+      await client.containsPoints(prepared.resourceId, new Float32Array([0,0,0]), {
+        fillRule: 'even-odd',
+      })
+    } catch {
+      droppedRejected = true
+    }
+    check(droppedRejected, 'dropped resource error')
+
+    stage('dispose legacy query client')
+    const raceWorker = createBooleanWorker('boolcompute-mesh-query-dispose-smoke')
+    const raceClient = new MeshQueryWorkerClient(raceWorker)
+    const racedCreate = raceClient.create(positionTemplate.slice(), indexTemplate.slice())
+    const racedDispose = raceClient.dispose()
+    const racedResult = await Promise.allSettled([racedCreate, racedDispose])
+    check(racedResult[0].status === 'fulfilled', 'dispose stranded in-flight create')
+    check(racedResult[1].status === 'fulfilled', 'shared-worker dispose failed')
+    const verifier = new MeshQueryWorkerClient(raceWorker)
+    try {
+      const verified = await verifier.create(positionTemplate.slice(), indexTemplate.slice())
+      check(
+        verified.registryRetainedBytes === verified.retainedBytes,
+        'dispose leaked an in-flight resource',
+      )
+      await verifier.drop(verified.resourceId)
+    } finally {
+      await verifier.dispose()
+      raceWorker.terminate()
+    }
+    result.textContent = 'PASS'
+  } catch (error) {
+    result.textContent = `FAIL: ${error?.stack ?? error}`
+  } finally {
+    await meshClient.dispose()
+    await client.dispose()
+    document.documentElement.dataset.done = 'true'
+  }
+</script>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="../" />
+    <title>__VS_TITLE__</title>
+    <meta name="description" content="__VS_DESCRIPTION__" />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href="{{ text:project.site }}/tools/" />
+    <meta name="theme-color" content="#f0f0ef" />
+    <!--theme:boot-->
+    <!-- The text face, fetched with the page: text is prerendered, so it paints before the styles ask for it. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../node_modules/@fontsource-variable/geologica/files/geologica-latin-full-normal.woff2" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <!-- Sharing: the card is public/og/tools.jpg (`npm run cover`); its URL must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crater" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="{{ text:project.site }}/tools/" />
+    <meta property="og:title" content="__VS_TITLE__" />
+    <meta property="og:description" content="__VS_DESCRIPTION__" />
+    <meta property="og:image" content="{{ text:project.site }}/og/tools.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crater free tools" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="__VS_TITLE__" />
+    <meta name="twitter:description" content="__VS_DESCRIPTION__" />
+    <meta name="twitter:image" content="{{ text:project.site }}/og/tools.jpg" />
+    <meta name="twitter:image:alt" content="Crater free tools" />
+  </head>
+  <body class="page-vs page-tool">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="logo" href="../" aria-label="Crater home" data-logo></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="../docs/">Docs</a>
+        <a href="../guides/">Guides</a>
+        <a href="../tools/">Tools</a>
+        <a class="nav-wide" href="../#compare">Benchmarks</a>
+        <a class="nav-wide" href="../vs/">Compare</a>
+        <!--theme:button-->
+      </nav>
+    </header>
+
+    <main id="main" data-vs-article></main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <a class="logo logo--small" href="../" aria-label="Crater home" data-logo></a>
+        <p class="footnote">
+          <span data-hardware></span>
+          <span class="footer-contact">Crater is a <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a> library. Contact: <a href="{{ text:project.contactHref }}">{{ text:project.contact }}</a></span>
+        </p>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="../">Home</a>
+          <a href="../docs/">Docs</a>
+          <a href="../guides/">Guides</a>
+          <a href="../tools/">Tools</a>
+          <a href="../licenses.txt">Licenses</a>
+          <a href="../privacy/">Privacy</a>
+          <a href="../vs/">Compare</a>
+          <!-- if:project.published -->
+          <a href="{{ text:project.repository }}">Source</a>
+          <!-- endif -->
+          <!-- if:project.sponsoring -->
+          <a href="{{ text:project.sponsor }}">Sponsor</a>
+          <!-- endif -->
+        </nav>
+      </div>
+    </footer>
+    <script type="module" src="../src/tools/page.ts"></script>
+  </body>
+</html>

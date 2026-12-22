@@ -1,0 +1,19 @@
+{
+  "schema": "photonmesh-cube-construction-high-batch-1",
+  "feature_id": "construction.primitives-generators",
+  "operation_id": "centered_cube_indexed_f32",
+  "scope": "Fresh indexed CPU cube construction throughput; per-tick average of 4096 native meshes, not individual-call latency or exact-result cache hits.",
+  "edge_lengths": [0.5, 1, 2],
+  "libraries": ["photonmesh", "trueform"],
+  "round_orders": [
+    ["photonmesh", "trueform"],
+    ["trueform", "photonmesh"],
+    ["photonmesh", "trueform"],
+    ["trueform", "photonmesh"]
+  ],
+  "warmup_ticks": 20,
+  "measured_ticks": 10000,
+  "fresh_meshes_per_tick": 4096,
+  "exact_result_cache_allowed": false,
+  "note": "This is a matched pair follow-up to the 128-operation four-library campaign. It does not alter MeshLib or Manifold observations."
+}

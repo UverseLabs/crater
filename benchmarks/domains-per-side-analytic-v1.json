@@ -1,0 +1,19 @@
+{
+  "contract_id": "domains-per-side-analytic-labels-v1",
+  "feature_group": "domains.per-side",
+  "status": "development-only-quality-captures-replayed-untimed",
+  "operation": "fresh-owned-source-and-per-face-two-side-domain-labels",
+  "precision": "finite-f32-integer-input-topology-exact",
+  "input_scope": "fixed analytic tetrahedral arrangements, consistently wound within each manifold-edge component; no duplicate faces or open fragments",
+  "output_scope": "unaltered source positions and triangle indices, two domain labels per source triangle, real domain count, explicit universe label",
+  "side_order": ["reversed", "forward"],
+  "label_equivalence": "bijection of all real labels preserving every ordered source-face side and universe; not connected-component equivalence",
+  "ownership": "fresh owned source snapshot and owned labels per call; input file decode and independent admission outside clock; output destruction outside clock",
+  "timing_scope": "source snapshot construction, public domain labeling, owned result extraction; no implicit repair, welding, reorientation, result cache or shell materialization",
+  "timing_requirements": {"warmups": 20, "default_samples": 10000, "maximum_samples": 10000, "quality_gate_before_timing": true, "each_result_checked_after_timer": true},
+  "native_api": {"trueform": "tf::make_domain_labels(polygons, tf::domain_config::none)", "photonmesh": "decompose_mesh_domains(mesh, MeshDomainOptions with OpenDomainPolicy::Reject)"},
+  "scale": "analytic-development-only",
+  "required_scale_coverage": {"small": "not-supplied", "medium": "not-supplied", "huge": "not-supplied", "giant": "not-supplied", "detailed-custom": "not-supplied"},
+  "promotion": {"certified": false, "publication_eligible": false, "matrix_eligible": false},
+  "excluded": ["domain shell materialization", "open-fragment policy parity", "duplicate face-stack policies", "arbitrary self-intersecting soups", "GPU", "full feature-group parity"]
+}

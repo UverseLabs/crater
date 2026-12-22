@@ -1,0 +1,1210 @@
+/* The editor: the whole window, parted by hairlines. Controls, menus and
+   tooltips come from live.css and tools.css. */
+html:has(.page-editor) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.editor-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.editor {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: 'bar bar bar' 46px 'tools stage side' minmax(0, 1fr) 'status status side' 28px / 48px minmax(0, 1fr) var(--side, 300px);
+  container-type: normal;
+  font-size: var(--t-caption);
+  line-height: 1.4;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------ top bar */
+.editor-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 8px 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+.editor-bar .logo {
+  margin-right: 12px;
+}
+
+.editor-menus {
+  display: flex;
+}
+
+.editor-menus button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .editor-menus button:hover {
+    background: rgb(var(--shade) / 0.08);
+  }
+}
+
+.editor-menus button[aria-expanded='true'] {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+.editor-project {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.editor-name {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 560;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+
+@media (hover: hover) {
+  .editor-name:hover {
+    background: rgb(var(--shade) / 0.06);
+  }
+}
+
+.editor-saved {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.rename {
+  min-width: 0;
+  width: 100%;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--inverse);
+  color: var(--ink);
+  font: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.editor-bar .editor-export {
+  flex: none;
+  min-height: 32px;
+  margin-left: 8px;
+  padding: 0 16px;
+  font-size: var(--t-caption);
+}
+
+/* -------------------------------------------------------- tool column */
+.editor-tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  background: var(--surface);
+  border-right: 1px solid var(--viewer-line);
+}
+
+.editor-tools hr {
+  width: 24px;
+  height: 1px;
+  margin: 6px 0;
+  border: 0;
+  background: var(--viewer-line);
+}
+
+/* --------------------------------------------------------------- view */
+.editor-stage {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.editor-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: 0;
+}
+
+.editor-stage canvas:focus-visible {
+  outline: 0;
+}
+
+.editor-stage[data-tool='box'] canvas {
+  cursor: crosshair;
+}
+
+.editor-over {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.editor-over > * {
+  pointer-events: auto;
+}
+
+.editor-over > .tool-spacer {
+  pointer-events: none;
+}
+
+.editor-over .segmented {
+  background: var(--plate);
+}
+
+.editor-over .segmented button {
+  flex: none;
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0;
+}
+
+.editor-over .segmented:first-child button {
+  padding: 0 13px;
+  font-size: var(--t-caption);
+}
+
+.editor-stage:not(.is-editing) .editor-over .segmented:nth-child(2) {
+  display: none;
+}
+
+.select-frame {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--ink);
+  background: rgb(var(--shade) / 0.07);
+  pointer-events: none;
+}
+
+.compass {
+  position: absolute;
+  top: 52px;
+  right: 6px;
+  z-index: 2;
+  width: 117px;
+  height: 117px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background 0.14s;
+}
+
+.compass-body {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: scale(0.85);
+  transition: transform 0.14s;
+}
+
+.compass:is(.dragged, :focus-within) {
+  background: rgb(0 0 0 / 0.28);
+}
+
+.compass:is(.dragged, :focus-within) .compass-body {
+  transform: none;
+}
+
+.compass.dragged {
+  cursor: grabbing;
+}
+
+.compass-line,
+.compass-middle,
+.compass-ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.compass-line {
+  border-radius: 2px;
+  box-shadow: 0 1.5px 2px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+
+.compass-line[hidden] {
+  display: none;
+}
+
+.compass-middle {
+  z-index: 30;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: #f7f7f7;
+  box-shadow: 0 1.5px 3px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+.compass-ball {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  padding: 0;
+  border: 2.6px solid var(--rim);
+  border-radius: 50%;
+  background: var(--ball);
+  box-shadow: 0 1.5px 3px rgb(0 0 0 / 0.42);
+  color: var(--rim);
+  font: 800 0.875rem/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.compass.dragged .compass-ball {
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .compass:hover {
+    background: rgb(0 0 0 / 0.28);
+  }
+
+  .compass:hover .compass-body {
+    transform: none;
+  }
+
+  .compass:not(.dragged) .compass-ball:hover {
+    border-color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compass,
+  .compass-body {
+    transition: none;
+  }
+}
+
+/* --------------------------------------------------------------- side */
+.editor-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--viewer-line);
+}
+
+/* Its edge, to make it wider: easy to grab, and a line only when it is meant. */
+.editor-sizer {
+  grid-area: side;
+  position: relative;
+  z-index: 2;
+  justify-self: start;
+  width: 11px;
+  margin-left: -5px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: 0;
+}
+
+.editor-sizer::before {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  background: var(--ink);
+  opacity: 0;
+}
+
+.editor-sizer:focus-visible::before,
+.editor-sizer.is-dragged::before {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .editor-sizer:hover::before {
+    opacity: 1;
+  }
+}
+
+.outliner {
+  flex: none;
+  max-height: 30%;
+  margin: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  list-style: none;
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+.outliner li {
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+}
+
+.outliner .tool-icon {
+  width: 28px;
+  height: 28px;
+  opacity: 0.55;
+}
+
+.outliner .tool-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.outliner .tool-icon:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .outliner .tool-icon:hover {
+    opacity: 1;
+  }
+}
+
+.outliner-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px 0 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.outliner-name span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .outliner li:hover {
+    background: rgb(var(--shade) / 0.06);
+  }
+}
+
+.outliner li.is-on {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+@media (hover: hover) {
+  .outliner li.is-on .tool-icon:hover {
+    background: transparent;
+  }
+}
+
+.outliner li.is-hidden .outliner-name {
+  opacity: 0.45;
+}
+
+.outliner .outliner-empty {
+  padding: 8px 14px;
+  color: var(--muted);
+}
+
+.outliner .rename {
+  margin: 1px 8px 1px 12px;
+}
+
+.editor-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.panel-tabs {
+  flex: none;
+  margin: 14px 14px 4px;
+}
+
+.editor-panel .segmented button {
+  min-height: 30px;
+}
+
+.tool-list {
+  padding: 4px 14px 16px;
+}
+
+.tool-list h2 {
+  margin: 10px 0 4px;
+  font: 400 0.75rem/1.3 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* Headings that fold what is under them. */
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold .icon,
+.modifier-name .icon:last-child {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+:is(.fold, .modifier-name)[aria-expanded='false'] .icon:last-child {
+  transform: rotate(-90deg);
+}
+
+.fold:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .fold:hover {
+    color: var(--ink);
+  }
+}
+
+.tool-grid[hidden] {
+  display: none;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px;
+  background: var(--viewer-line);
+}
+
+.tool-grid button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* An odd last one takes the row, so no empty cell is left. */
+.tool-grid button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.has-wide-side .tool-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.has-wide-side .tool-grid button:last-child {
+  grid-column: auto;
+}
+
+.has-wide-side .tool-grid button:last-child:nth-child(3n + 1) {
+  grid-column: 1 / -1;
+}
+
+.has-wide-side .tool-grid button:last-child:nth-child(3n + 2) {
+  grid-column: span 2;
+}
+
+.tool-grid button:not([aria-disabled='true']):focus-visible {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+@media (hover: hover) {
+  .tool-grid button:not([aria-disabled='true']):hover {
+    background: var(--ink);
+    color: var(--inverse);
+  }
+}
+
+.tool-grid button[aria-disabled='true'] {
+  color: rgb(var(--shade) / 0.38);
+  cursor: default;
+}
+
+:is(.tool-grid button, .outliner-name, .editor-menus button, .editor-name, .compass-ball):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.edit-soft {
+  margin-top: auto;
+  border-top: 1px solid var(--viewer-line);
+}
+
+.numbers {
+  flex: none;
+  padding: 6px 8px 10px 14px;
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+.numbers-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.numbers-head h2 {
+  flex: 1;
+  font: 400 0.75rem/1.3 var(--font-sans);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.numbers-head .tool-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.numbers-row {
+  display: grid;
+  grid-template-columns: 58px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  margin-top: 5px;
+  padding-right: 6px;
+}
+
+.numbers-row label {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid rgb(var(--shade) / 0.32);
+  margin-left: -1px;
+}
+
+.numbers-row label:focus-within {
+  position: relative;
+  border-color: var(--ink);
+  background: var(--inverse);
+}
+
+.numbers-row label span {
+  padding-left: 6px;
+  font-size: 0.6875rem;
+  font-weight: 560;
+}
+
+.axis-x {
+  color: var(--axis-x);
+}
+
+.axis-y {
+  color: var(--axis-y);
+}
+
+.axis-z {
+  color: var(--axis-z);
+}
+
+.numbers-row input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 5px 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 0.6875rem/1 var(--font-mono);
+  text-align: right;
+  outline: 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.editor-side .tool-rows {
+  padding-inline: 14px;
+  font-size: var(--t-caption);
+}
+
+.op-status {
+  white-space: pre-wrap;
+}
+
+.editor-side .tool-status {
+  padding: 12px 14px;
+}
+
+/* --------------------------------------------------------- modifiers */
+.panel-uses {
+  padding: 8px 14px 0;
+}
+
+.panel-uses button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-uses .tool-icon,
+.panel-uses .icon {
+  flex: none;
+}
+
+.panel-uses span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-uses u {
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .panel-uses button {
+    min-height: 44px;
+  }
+}
+
+.panel-tabs small {
+  font-size: inherit;
+  opacity: 0.6;
+}
+
+.modifiers {
+  padding: 10px 14px 16px;
+}
+
+.modifiers > .tool-status {
+  padding: 4px 0 12px;
+  color: var(--muted);
+}
+
+.modifier-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.modifier {
+  position: relative;
+  margin-top: -1px;
+  background: var(--surface);
+  border: 1px solid var(--viewer-line);
+}
+
+.modifier-head {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding-right: 4px;
+}
+
+.modifier-head .tool-icon {
+  flex: none;
+  width: 30px;
+  height: 38px;
+}
+
+.modifier-head .icon {
+  flex: none;
+}
+
+.modifier-grip {
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.modifier-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.modifier-name span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.modifier-name:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.modifier.is-off .modifier-name {
+  opacity: 0.45;
+}
+
+.modifier-body {
+  padding: 0 12px 10px;
+}
+
+.modifier-body .modifier-target {
+  display: grid;
+  gap: 5px;
+  padding-bottom: 4px;
+}
+
+.editor-side .modifier .tool-settings .live-controls {
+  padding: 0;
+}
+
+.editor-side .modifier-status {
+  padding: 6px 0 0;
+  white-space: pre-wrap;
+}
+
+.modifier-status:empty {
+  display: none;
+}
+
+.modifier-list.is-sorting .modifier-body {
+  display: none;
+}
+
+.modifier-list.is-sorting .modifier:not(.is-moving) {
+  transition: transform 0.12s;
+}
+
+.modifier.is-moving {
+  z-index: 2;
+  border-color: var(--ink);
+}
+
+.is-moving .modifier-grip {
+  color: var(--ink);
+  cursor: grabbing;
+}
+
+.button.modifier-add {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 12px;
+  justify-content: center;
+  font-size: var(--t-caption);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modifier,
+  :is(.fold, .modifier-name) .icon {
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------- a running operation */
+.op-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 6px;
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+.op-head h2 {
+  font-size: var(--t-body);
+  letter-spacing: -0.01em;
+}
+
+.op-pair:not(:empty) {
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+.op-pair .control {
+  display: grid;
+  gap: 5px;
+}
+
+.op-pair .tool-link {
+  margin-top: 6px;
+}
+
+.editor-side .tool-settings .live-controls {
+  padding: 8px 14px 12px;
+}
+
+.op-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding: 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--viewer-line);
+}
+
+.op-foot .button {
+  flex: 1;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: var(--t-caption);
+}
+
+.op-foot .button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.op-foot .tool-edit {
+  flex: 1 0 100%;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------- status */
+.editor-status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-width: 0;
+  padding: 0 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--viewer-line);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.editor-status span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.editor-status [role='status'] {
+  color: var(--ink);
+}
+
+.editor-status span + span {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ dialogs */
+.box--wide {
+  width: min(900px, calc(100vw - 32px));
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 26px 40px;
+}
+
+.keys h3 {
+  margin-bottom: 10px;
+  font-size: var(--t-body);
+}
+
+.keys dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: var(--t-caption);
+}
+
+.keys dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.keys kbd {
+  font: 400 0.75rem/1.5 var(--font-mono);
+}
+
+.export-box .tool-settings .live-controls {
+  padding: 14px 0;
+}
+
+.export-box .segmented button {
+  min-height: 38px;
+  font-size: var(--t-small);
+}
+
+.export-note {
+  margin: 0;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.project-list > p {
+  grid-column: 1 / -1;
+}
+
+.project-card {
+  position: relative;
+}
+
+.project-open {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0 0 10px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .project-open:hover {
+    border-color: var(--ink);
+  }
+}
+
+.project-open img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  margin-bottom: 8px;
+  background: var(--plate);
+}
+
+.project-open :is(strong, span) {
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.project-open strong {
+  font-size: var(--t-caption);
+}
+
+.project-open span {
+  color: var(--muted);
+}
+
+.project-card > .tool-icon {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: auto;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.project-card > .is-sure {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+/* ------------------------------------------------------- small screens */
+@media (max-width: 1080px) {
+  .editor-saved {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .editor {
+    grid-template: 'bar' 48px 'stage' minmax(0, 1fr) 'tools' 48px 'side' minmax(200px, 38dvh) / minmax(0, 1fr);
+  }
+
+  .editor-status {
+    display: none;
+  }
+
+  .editor-bar {
+    padding: 0 6px 0 10px;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .editor-bar .logo {
+    /* The mark alone: the word has no room. */
+    width: 19px;
+    --logo-h: 20px;
+    aspect-ratio: auto;
+    margin-right: 6px;
+    overflow: hidden;
+    justify-content: flex-start;
+  }
+
+  .editor-bar .logo svg {
+    flex: none;
+    width: auto;
+  }
+
+  .editor-menus button {
+    padding: 0 8px;
+    min-height: 40px;
+  }
+
+  .editor-project,
+  .editor-bar .theme-toggle {
+    display: none;
+  }
+
+  .editor-menus {
+    margin-right: auto;
+  }
+
+  .editor-bar .editor-export {
+    padding: 0 12px;
+  }
+
+  .editor-tools {
+    flex-direction: row;
+    justify-content: center;
+    padding: 0 8px;
+    border-right: 0;
+    border-block: 1px solid var(--viewer-line);
+  }
+
+  .editor-tools hr {
+    width: 1px;
+    height: 24px;
+    margin: 0 6px;
+  }
+
+  .editor-side {
+    border-left: 0;
+  }
+
+  .editor-sizer {
+    display: none;
+  }
+
+  .has-wide-side .tool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .has-wide-side .tool-grid button:last-child {
+    grid-column: auto;
+  }
+
+  .has-wide-side .tool-grid button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .outliner {
+    max-height: 72px;
+  }
+
+  .compass {
+    top: 92px;
+    right: 0;
+  }
+
+  .editor-over {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .editor-menus button {
+    padding: 0 5px;
+  }
+
+  /* About the keyboard, mostly. */
+  .editor-menus button:last-child {
+    display: none;
+  }
+}
+
+/* The narrowest phones: Export is in the File menu, undo keeps its size. */
+@media (max-width: 359px) {
+  .editor-bar .editor-export {
+    display: none;
+  }
+}

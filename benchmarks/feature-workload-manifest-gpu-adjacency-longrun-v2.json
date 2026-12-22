@@ -1,0 +1,123 @@
+{
+  "schema": "boolcompute-feature-workload-manifest-2",
+  "identity_protocol": "boolcompute-cross-library-equivalence-1",
+  "canonical_quantum": 0.000001,
+  "input_exact_hash_algorithm": "sha256-indexed-f32le-u32le-v1",
+  "input_canonical_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+  "input_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+  "input_scale_algorithm": "aabb-diagonal-f64-v1",
+  "numeric_sample_hash_algorithm": "sha256-ordered-f64le-v1",
+  "hash_algorithms": {
+    "sha256-indexed-f32le-u32le-v1": "SHA-256 of source vertex and triangle u64le counts, source-order xyz f32 bits and source-order triangle u32 indices.",
+    "sha256-oriented-face-soup-exact-f32-v1": "SHA-256 of count u64le and sorted orientation-preserving cyclic triangle coordinate-bit records.",
+    "sha256-edge-face-incidence-csr-le-v1": "SHA-256 of E u64le, source vertex count u64le, source face count u64le, E sorted undirected pairs of u32le IDs, E+1 u64le offsets, and 3F source-face u32le IDs sorted within each edge block, retaining duplicates. BCV magic and kind are excluded."
+  },
+  "diagnostic_hash_algorithms": {
+    "fnv1a64-oriented-face-soup-q1e-6-le-v1": "FNV-1a-64 of count and canonical orientation-preserving faces quantized to 1e-6.",
+    "fnv1a64-edge-face-incidence-csr-le-v1": "FNV-1a-64 of the identical semantic byte stream used by the exact SHA-256."
+  },
+  "oracle_algorithms": {
+    "independent-source-edge-face-incidence-v1": "Derive every source edge use in a separate ordered-map oracle, preserving multiplicity and source IDs; compare complete canonical CSR for both lanes."
+  },
+  "query_sidecar": {
+    "format": "raw-ordered-xyz-f32le-v1",
+    "count": 4096,
+    "hash_algorithm": "sha256-tag-count-payload-v1"
+  },
+  "ray_query_sidecar": {
+    "format": "raw-ordered-origin-direction-max-f32le-v1",
+    "count": 4096,
+    "hash_algorithm": "sha256-tag-count-payload-v1"
+  },
+  "fixture_family": {
+    "id": "deformed-sphere-v1",
+    "definition": "Indexed BoolCompute primitives::deformed_sphere, source IDs preserved.",
+    "requirements": [
+      "closed",
+      "edge-manifold",
+      "consistently-oriented",
+      "positive-signed-volume",
+      "zero-degenerate-triangles"
+    ],
+    "scales": {
+      "small": {
+        "segments": 32,
+        "rings": 16
+      },
+      "medium": {
+        "segments": 160,
+        "rings": 96
+      },
+      "huge": {
+        "segments": 512,
+        "rings": 512
+      },
+      "giant": {
+        "segments": 1152,
+        "rings": 1152
+      }
+    }
+  },
+  "timing_protocol": {
+    "seed": 0,
+    "one_shot_samples": 1,
+    "warm_samples": 10000,
+    "warmup_minimum": 1,
+    "warmup_samples": 20,
+    "outlier_removal": "none",
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "unique_operations": false,
+    "exact_result_cache_allowed": false,
+    "quantile_algorithm": "nearest-rank-v1"
+  },
+  "operations": {
+    "adjacency_build_edge_face_csr": {
+      "feature_id": "topology.adjacency",
+      "case_prefix": "adjacency_build_edge_face_csr",
+      "boolcompute_operation": "adjacency_build_edge_face_csr",
+      "trueform_operation": "adjacency_build_edge_face_csr",
+      "meshlib_operation": "adjacency_build_edge_face_csr",
+      "equivalence_contract": "source-index-undirected-edge-face-incidence-build-v1",
+      "exactness_class": "topology-exact",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-edge-face-incidence-csr-le-v1",
+      "output_exact_hash_algorithm": "sha256-edge-face-incidence-csr-le-v1",
+      "output_count": {
+        "dynamic": true,
+        "order": "source-edge-then-source-face-id"
+      },
+      "output_validation": {
+        "mode": "edge-face-incidence-certificate",
+        "oracle_algorithm": "independent-source-edge-face-incidence-v1"
+      },
+      "operations_per_sample": 1,
+      "timed_scope": "Build fresh native adjacency, extract and sort complete source-edge-to-face incidence into owned canonical CSR, and dispose native temporary and previous owned output. Only source import/conversion, hashing and independent validation are excluded. No prepared topology or exact result cache. GPU-readback builds from triangle-only GPU input and includes full CPU download/materialization and previous owned output disposal. GPU preparation is reported separately.",
+      "fixture_restriction": "Preserve source vertex and face IDs and all 3F uses, including self edges and repeated incidences. No repair, skipped faces, welding, vertex duplication or reorientation. Native domain rejection is non-equivalent, never a speed pass."
+    },
+    "adjacency_build_edge_face_csr_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "adjacency_build_edge_face_csr_resident",
+      "boolcompute_operation": "adjacency_build_edge_face_csr_resident",
+      "equivalence_contract": "gpu-resident-source-index-undirected-edge-face-incidence-build-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-source-edge-face-csr-u32-u64-u32-v1",
+      "output_hash_algorithm": "fnv1a64-edge-face-incidence-csr-le-v1",
+      "output_exact_hash_algorithm": "sha256-edge-face-incidence-csr-le-v1",
+      "output_count": {
+        "dynamic": true,
+        "order": "source-edge-then-source-face-id"
+      },
+      "output_validation": {
+        "mode": "edge-face-incidence-certificate",
+        "oracle_algorithm": "independent-source-edge-face-incidence-v1"
+      },
+      "operations_per_sample": 1,
+      "timed_scope": "CPU resident: fresh MeshAdjacency build, canonical packing, structural validation, CPU upload, temporary disposal and completion wait. GPU resident: fresh triangle-only GPU incidence build and completion wait. Both expose the identical canonical source-edge CSR buffers after the same status fence. Every actual timed output is downloaded and hashed outside the resident interval before reuse. Source import, GPU input upload/allocation/pipeline preparation, hashing and independent certification are excluded and preparation reported separately. No CPU topology in GPU preparation and no exact result cache.",
+      "fixture_restriction": "Preserve source vertex and face IDs and all 3F uses, including self edges and repeated incidences. No repair, skipped faces, welding, vertex duplication or reorientation. Native domain rejection is non-equivalent, never a speed pass."
+    }
+  }
+}

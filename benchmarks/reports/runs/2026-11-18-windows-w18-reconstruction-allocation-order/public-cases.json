@@ -1,0 +1,654 @@
+{
+  "source": {
+    "baseline": "2fde6be96719241c7df71b9a0666c6bdeafe2464",
+    "candidate": "6e1b4e608a9ea69910c9b674ae05b7914c70ad43",
+    "candidate_library_sha256": "8972af65ede4ba71808cafab2aeabff5d4466be001a0d4dae8e870c454987db8",
+    "status": "Measured allocation-preserving scalar search and uniform-cell optimization.",
+    "archive_sha256": "f1b5909db677f93622c49d3a01c866359bcbe76708d7cff0cde3b80d28488b70"
+  },
+  "timing": {
+    "crater": "Native Windows release. The ordinary call uses the original serial grid and allocation schedule. Prepared indexes are outside the clock.",
+    "meshlib": "MeshLib 3.2.0.29, native CPU, default 32-thread oneTBB arena.",
+    "load": "Shared timing lock. Read the measured host CPU utilization at entry into each hold.",
+    "first_ms": "Median of the observed process-first calls for that row.",
+    "median_ms": "Warmed median, excluding the first operation in each Crater process.",
+    "tails": "Observed nearest-rank p95 and p99. A one-sample tail equals that observation.",
+    "ten_clouds": "Independent prepared clouds. The timed batch retains all ten output meshes and provenance until the final clock."
+  },
+  "contracts": {
+    "fusion": "Fits an implicit surface at matching voxel scale with different weights and extraction.",
+    "local": "Triangulates the input points. The Medium result has 452 boundary edges.",
+    "work_limit": "The first reconstruction reaches the recorded visit limit before returning a mesh.",
+    "quality_source": "benchmarks/COMPETITOR_COVERAGE_W16.md"
+  },
+  "cases": [
+    {
+      "fixture": "small",
+      "points_per_cloud": 482,
+      "grid_resolution": 32,
+      "copies": 1,
+      "baseline": {
+        "status": "ok",
+        "triangles_per_cloud": 19808,
+        "visits_per_cloud": 3180297,
+        "sample_count": 12,
+        "first_ms": 134.49439999999998,
+        "first_observations_ms": [
+          130.1095,
+          138.8793
+        ],
+        "median_ms": 129.97065,
+        "p95_ms": 136.1939,
+        "p99_ms": 136.1939,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-one-0-base.json",
+          "perf/small-one-3-base.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474,
+          85.85526315789474
+        ]
+      },
+      "candidate": {
+        "status": "ok",
+        "triangles_per_cloud": 19808,
+        "visits_per_cloud": 3180297,
+        "sample_count": 12,
+        "first_ms": 94.29464999999999,
+        "first_observations_ms": [
+          91.8638,
+          96.7255
+        ],
+        "median_ms": 93.5187,
+        "p95_ms": 99.1143,
+        "p99_ms": 99.1143,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-one-1-fixed.json",
+          "perf/small-one-2-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474,
+          85.85526315789474
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 6332,
+        "sample_count": 9,
+        "first_ms": 7.6913,
+        "first_observations_ms": [
+          7.6913
+        ],
+        "median_ms": 4.4502999999999995,
+        "p95_ms": 6.8514,
+        "p99_ms": 6.8514,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "local": {
+        "status": "ok",
+        "triangles_per_cloud": 960,
+        "sample_count": 9,
+        "first_ms": 3.6742,
+        "first_observations_ms": [
+          3.6742
+        ],
+        "median_ms": 1.0434,
+        "p95_ms": 1.5626,
+        "p99_ms": 1.5626,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-vendor-local.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "one_shot": {
+        "baseline": {
+          "status": "ok",
+          "triangles_per_cloud": 19808,
+          "visits_per_cloud": 3180297,
+          "sample_count": 2,
+          "first_ms": 131.9933,
+          "first_observations_ms": [
+            131.9933
+          ],
+          "median_ms": 132.33384999999998,
+          "p95_ms": 138.3159,
+          "p99_ms": 138.3159,
+          "recorded_in": "performance.zip",
+          "raw": [
+            "perf/small-one-shot-base.json"
+          ],
+          "hold_entry_cpu_percent": [
+            85.85526315789474
+          ]
+        },
+        "candidate": {
+          "status": "ok",
+          "triangles_per_cloud": 19808,
+          "visits_per_cloud": 3180297,
+          "sample_count": 2,
+          "first_ms": 90.0009,
+          "first_observations_ms": [
+            90.0009
+          ],
+          "median_ms": 91.3677,
+          "p95_ms": 92.9201,
+          "p99_ms": 92.9201,
+          "recorded_in": "performance.zip",
+          "raw": [
+            "perf/small-one-shot-fixed.json"
+          ],
+          "hold_entry_cpu_percent": [
+            85.85526315789474
+          ]
+        }
+      }
+    },
+    {
+      "fixture": "small",
+      "points_per_cloud": 482,
+      "grid_resolution": 32,
+      "copies": 10,
+      "baseline": {
+        "status": "ok",
+        "triangles_per_cloud": 19808,
+        "visits_per_cloud": 3180297,
+        "sample_count": 3,
+        "first_ms": 1354.0626,
+        "first_observations_ms": [
+          1354.0626
+        ],
+        "median_ms": 1346.4724,
+        "p95_ms": 1528.6439,
+        "p99_ms": 1528.6439,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-ten-base.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "candidate": {
+        "status": "ok",
+        "triangles_per_cloud": 19808,
+        "visits_per_cloud": 3180297,
+        "sample_count": 3,
+        "first_ms": 908.7459,
+        "first_observations_ms": [
+          908.7459
+        ],
+        "median_ms": 884.7492,
+        "p95_ms": 958.4438,
+        "p99_ms": 958.4438,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-ten-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 6332,
+        "sample_count": 3,
+        "first_ms": 112.2141,
+        "first_observations_ms": [
+          112.2141
+        ],
+        "median_ms": 52.674400000000006,
+        "p95_ms": 56.4336,
+        "p99_ms": 56.4336,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-ten-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "local": {
+        "status": "ok",
+        "triangles_per_cloud": 960,
+        "sample_count": 3,
+        "first_ms": 12.601799999999999,
+        "first_observations_ms": [
+          12.601799999999999
+        ],
+        "median_ms": 10.879700000000001,
+        "p95_ms": 12.7373,
+        "p99_ms": 12.7373,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/small-ten-vendor-local.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      }
+    },
+    {
+      "fixture": "medium",
+      "points_per_cloud": 15202,
+      "grid_resolution": 64,
+      "copies": 1,
+      "baseline": {
+        "status": "ok",
+        "triangles_per_cloud": 94464,
+        "visits_per_cloud": 148726951,
+        "sample_count": 4,
+        "first_ms": 4295.3143,
+        "first_observations_ms": [
+          4345.0385,
+          4245.5901
+        ],
+        "median_ms": 4261.85015,
+        "p95_ms": 4398.2066,
+        "p99_ms": 4398.2066,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-one-0-base.json",
+          "perf/medium-one-3-base.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474,
+          85.85526315789474
+        ]
+      },
+      "candidate": {
+        "status": "ok",
+        "triangles_per_cloud": 94464,
+        "visits_per_cloud": 148726951,
+        "sample_count": 4,
+        "first_ms": 2379.7034999999996,
+        "first_observations_ms": [
+          2277.4044,
+          2482.0026
+        ],
+        "median_ms": 2355.2059,
+        "p95_ms": 2458.6957,
+        "p99_ms": 2458.6957,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-one-1-fixed.json",
+          "perf/medium-one-2-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474,
+          85.85526315789474
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 31392,
+        "sample_count": 9,
+        "first_ms": 37.8977,
+        "first_observations_ms": [
+          37.8977
+        ],
+        "median_ms": 35.1841,
+        "p95_ms": 39.951,
+        "p99_ms": 39.951,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "local": {
+        "status": "ok",
+        "triangles_per_cloud": 29892,
+        "sample_count": 9,
+        "first_ms": 24.6141,
+        "first_observations_ms": [
+          24.6141
+        ],
+        "median_ms": 22.5623,
+        "p95_ms": 28.0674,
+        "p99_ms": 28.0674,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-vendor-local.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "one_shot": {
+        "baseline": {
+          "status": "ok",
+          "triangles_per_cloud": 94464,
+          "visits_per_cloud": 148726951,
+          "sample_count": 2,
+          "first_ms": 4201.6094,
+          "first_observations_ms": [
+            4201.6094
+          ],
+          "median_ms": 4306.1742,
+          "p95_ms": 4332.8392,
+          "p99_ms": 4332.8392,
+          "recorded_in": "performance.zip",
+          "raw": [
+            "perf/medium-one-shot-base.json"
+          ],
+          "hold_entry_cpu_percent": [
+            85.85526315789474
+          ]
+        },
+        "candidate": {
+          "status": "ok",
+          "triangles_per_cloud": 94464,
+          "visits_per_cloud": 148726951,
+          "sample_count": 2,
+          "first_ms": 2350.4493,
+          "first_observations_ms": [
+            2350.4493
+          ],
+          "median_ms": 2329.93495,
+          "p95_ms": 2358.2355,
+          "p99_ms": 2358.2355,
+          "recorded_in": "performance.zip",
+          "raw": [
+            "perf/medium-one-shot-fixed.json"
+          ],
+          "hold_entry_cpu_percent": [
+            85.85526315789474
+          ]
+        }
+      }
+    },
+    {
+      "fixture": "medium",
+      "points_per_cloud": 15202,
+      "grid_resolution": 64,
+      "copies": 10,
+      "baseline": {
+        "status": "ok",
+        "triangles_per_cloud": 94464,
+        "visits_per_cloud": 148726951,
+        "sample_count": 1,
+        "first_ms": 40598.4788,
+        "first_observations_ms": [
+          40598.4788
+        ],
+        "median_ms": 40477.604,
+        "p95_ms": 40477.604,
+        "p99_ms": 40477.604,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-ten-base.json"
+        ],
+        "hold_entry_cpu_percent": [
+          75.98684210526316
+        ]
+      },
+      "candidate": {
+        "status": "ok",
+        "triangles_per_cloud": 94464,
+        "visits_per_cloud": 148726951,
+        "sample_count": 1,
+        "first_ms": 26431.9313,
+        "first_observations_ms": [
+          26431.9313
+        ],
+        "median_ms": 26236.0221,
+        "p95_ms": 26236.0221,
+        "p99_ms": 26236.0221,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-ten-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 31392,
+        "sample_count": 3,
+        "first_ms": 476.49390000000005,
+        "first_observations_ms": [
+          476.49390000000005
+        ],
+        "median_ms": 441.57410000000004,
+        "p95_ms": 447.1101,
+        "p99_ms": 447.1101,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-ten-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      },
+      "local": {
+        "status": "ok",
+        "triangles_per_cloud": 29892,
+        "sample_count": 3,
+        "first_ms": 251.5014,
+        "first_observations_ms": [
+          251.5014
+        ],
+        "median_ms": 254.7398,
+        "p95_ms": 290.16769999999997,
+        "p99_ms": 290.16769999999997,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/medium-ten-vendor-local.json"
+        ],
+        "hold_entry_cpu_percent": [
+          85.85526315789474
+        ]
+      }
+    },
+    {
+      "fixture": "huge",
+      "points_per_cloud": 261634,
+      "grid_resolution": 96,
+      "copies": 1,
+      "baseline": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "correctness.zip",
+        "raw": [
+          "fields/original-limit-records.json"
+        ]
+      },
+      "candidate": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/huge-1-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          75.98684210526316
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 73856,
+        "sample_count": 2,
+        "first_ms": 230.0187,
+        "first_observations_ms": [
+          230.0187
+        ],
+        "median_ms": 261.85155,
+        "p95_ms": 262.76959999999997,
+        "p99_ms": 262.76959999999997,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/huge-1-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          75.98684210526316
+        ]
+      },
+      "local": {
+        "status": "unmeasured"
+      }
+    },
+    {
+      "fixture": "huge",
+      "points_per_cloud": 261634,
+      "grid_resolution": 96,
+      "copies": 10,
+      "baseline": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "correctness.zip",
+        "raw": [
+          "fields/original-limit-records.json"
+        ]
+      },
+      "candidate": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/huge-10-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          72.03947368421053
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 73856,
+        "sample_count": 2,
+        "first_ms": 2586.4282,
+        "first_observations_ms": [
+          2586.4282
+        ],
+        "median_ms": 2563.5186000000003,
+        "p95_ms": 2590.1931,
+        "p99_ms": 2590.1931,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/huge-10-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          75.98684210526316
+        ]
+      },
+      "local": {
+        "status": "unmeasured"
+      }
+    },
+    {
+      "fixture": "giant",
+      "points_per_cloud": 1325954,
+      "grid_resolution": 128,
+      "copies": 1,
+      "baseline": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "correctness.zip",
+        "raw": [
+          "fields/original-limit-records.json"
+        ]
+      },
+      "candidate": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/giant-1-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          72.03947368421053
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 134732,
+        "sample_count": 2,
+        "first_ms": 831.9971,
+        "first_observations_ms": [
+          831.9971
+        ],
+        "median_ms": 838.39225,
+        "p95_ms": 839.6098,
+        "p99_ms": 839.6098,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/giant-1-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          72.03947368421053
+        ]
+      },
+      "local": {
+        "status": "unmeasured"
+      }
+    },
+    {
+      "fixture": "giant",
+      "points_per_cloud": 1325954,
+      "grid_resolution": 128,
+      "copies": 10,
+      "baseline": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "correctness.zip",
+        "raw": [
+          "fields/original-limit-records.json"
+        ]
+      },
+      "candidate": {
+        "status": "work_limit",
+        "consumed": 2000000001,
+        "limit": 2000000000,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/giant-10-fixed.json"
+        ],
+        "hold_entry_cpu_percent": [
+          72.03947368421053
+        ]
+      },
+      "fusion": {
+        "status": "ok",
+        "triangles_per_cloud": 134732,
+        "sample_count": 2,
+        "first_ms": 7711.3471,
+        "first_observations_ms": [
+          7711.3471
+        ],
+        "median_ms": 8099.0535500000005,
+        "p95_ms": 8288.6097,
+        "p99_ms": 8288.6097,
+        "recorded_in": "performance.zip",
+        "raw": [
+          "perf/giant-10-vendor-fusion.json"
+        ],
+        "hold_entry_cpu_percent": [
+          72.16981132075472
+        ]
+      },
+      "local": {
+        "status": "unmeasured"
+      }
+    }
+  ]
+}

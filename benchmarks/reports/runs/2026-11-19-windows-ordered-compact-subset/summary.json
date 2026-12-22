@@ -1,0 +1,634 @@
+[
+  {
+    "size": "small",
+    "copies": 1,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          0.0202,
+          0.0245
+        ],
+        "order_medians_ms": [
+          0.0027,
+          0.0017000000000000001
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.0026,
+          "p95": 0.0028,
+          "p99": 0.0028,
+          "maximum": 0.006
+        }
+      },
+      "head": {
+        "first_ms": [
+          0.02,
+          0.0187
+        ],
+        "order_medians_ms": [
+          0.0017000000000000001,
+          0.0027
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.0018,
+          "p95": 0.0027,
+          "p99": 0.0028,
+          "maximum": 0.0028
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          0.6818,
+          0.3015
+        ],
+        "order_medians_ms": [
+          0.011,
+          0.0112
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.0111,
+          "p95": 0.0211,
+          "p99": 0.0303,
+          "maximum": 0.0795
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          0.1389,
+          0.2231
+        ],
+        "order_medians_ms": [
+          0.0797,
+          0.0837
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.0815,
+          "p95": 0.1094,
+          "p99": 0.145,
+          "maximum": 1.1711
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 1.4444444444444444,
+    "peer_over_current": 6.166666666666667,
+    "changed_native_path": false,
+    "beats_previous_and_both_peers_in_both_orders": false
+  },
+  {
+    "size": "small",
+    "copies": 10,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          0.0804,
+          0.0885
+        ],
+        "order_medians_ms": [
+          0.017,
+          0.0167
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.0168,
+          "p95": 0.0246,
+          "p99": 0.0257,
+          "maximum": 0.0414
+        }
+      },
+      "head": {
+        "first_ms": [
+          0.09000000000000001,
+          0.0795
+        ],
+        "order_medians_ms": [
+          0.0171,
+          0.0269
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.026699999999999998,
+          "p95": 0.027100000000000003,
+          "p99": 0.0312,
+          "maximum": 0.1291
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          0.4314,
+          0.4212
+        ],
+        "order_medians_ms": [
+          0.1209,
+          0.114
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.1155,
+          "p95": 0.1662,
+          "p99": 0.1991,
+          "maximum": 0.4134
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          1.6815,
+          1.5712
+        ],
+        "order_medians_ms": [
+          0.7847999999999999,
+          0.8827
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.8474999999999999,
+          "p95": 0.9921000000000001,
+          "p99": 1.0653,
+          "maximum": 2.0460000000000003
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 0.6292134831460674,
+    "peer_over_current": 4.325842696629214,
+    "changed_native_path": false,
+    "beats_previous_and_both_peers_in_both_orders": false
+  },
+  {
+    "size": "medium",
+    "copies": 1,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          0.19039999999999999,
+          0.2318
+        ],
+        "order_medians_ms": [
+          0.049,
+          0.049
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.049,
+          "p95": 0.0782,
+          "p99": 0.0833,
+          "maximum": 0.3293
+        }
+      },
+      "head": {
+        "first_ms": [
+          0.24830000000000002,
+          0.1844
+        ],
+        "order_medians_ms": [
+          0.0765,
+          0.048
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.0522,
+          "p95": 0.077,
+          "p99": 0.0807,
+          "maximum": 0.22240000000000001
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          0.8602,
+          0.816
+        ],
+        "order_medians_ms": [
+          0.1386,
+          0.1569
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.15,
+          "p95": 0.1798,
+          "p99": 0.2002,
+          "maximum": 0.3979
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          2.0818,
+          1.28
+        ],
+        "order_medians_ms": [
+          0.9703,
+          1.0485
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 1.0001,
+          "p95": 1.247,
+          "p99": 1.6099,
+          "maximum": 2.0539
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 0.9386973180076628,
+    "peer_over_current": 2.8735632183908044,
+    "changed_native_path": false,
+    "beats_previous_and_both_peers_in_both_orders": false
+  },
+  {
+    "size": "medium",
+    "copies": 10,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          2.0829,
+          1.6981
+        ],
+        "order_medians_ms": [
+          0.7509,
+          0.5018
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.5551,
+          "p95": 0.7881,
+          "p99": 1.6153,
+          "maximum": 3.2054
+        }
+      },
+      "head": {
+        "first_ms": [
+          2.1272,
+          1.7294999999999998
+        ],
+        "order_medians_ms": [
+          0.4993,
+          0.7751
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 0.5159,
+          "p95": 0.791,
+          "p99": 1.1409,
+          "maximum": 2.618
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          2.9883,
+          3.9608
+        ],
+        "order_medians_ms": [
+          1.6518,
+          1.714
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 1.6729,
+          "p95": 2.1719,
+          "p99": 2.9528,
+          "maximum": 8.2498
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          10.2988,
+          10.3185
+        ],
+        "order_medians_ms": [
+          10.1745,
+          9.4517
+        ],
+        "warm_ms": {
+          "n": 602,
+          "median": 9.7634,
+          "p95": 12.1724,
+          "p99": 14.0649,
+          "maximum": 21.9769
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 1.0759837177747626,
+    "peer_over_current": 3.2426826904438846,
+    "changed_native_path": false,
+    "beats_previous_and_both_peers_in_both_orders": false
+  },
+  {
+    "size": "huge",
+    "copies": 1,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          1.3362999999999998,
+          1.2943
+        ],
+        "order_medians_ms": [
+          0.6847,
+          0.6036
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 0.6493,
+          "p95": 0.871,
+          "p99": 1.2338,
+          "maximum": 1.2338
+        }
+      },
+      "head": {
+        "first_ms": [
+          1.2737,
+          1.3052000000000001
+        ],
+        "order_medians_ms": [
+          0.6693,
+          0.666
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 0.666,
+          "p95": 0.8155,
+          "p99": 1.0393,
+          "maximum": 1.0393
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          4.2667,
+          2.9739
+        ],
+        "order_medians_ms": [
+          0.6927,
+          0.6663
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 0.6802,
+          "p95": 0.7376,
+          "p99": 0.8133,
+          "maximum": 0.8133
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          26.8078,
+          21.876
+        ],
+        "order_medians_ms": [
+          20.6584,
+          17.5687
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 19.2205,
+          "p95": 22.9817,
+          "p99": 24.4292,
+          "maximum": 24.4292
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 0.9749249249249249,
+    "peer_over_current": 1.0213213213213213,
+    "changed_native_path": true,
+    "beats_previous_and_both_peers_in_both_orders": false
+  },
+  {
+    "size": "huge",
+    "copies": 10,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          13.981800000000002,
+          13.1877
+        ],
+        "order_medians_ms": [
+          10.2099,
+          13.1333
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 10.689499999999999,
+          "p95": 25.3052,
+          "p99": 25.3052,
+          "maximum": 25.3052
+        }
+      },
+      "head": {
+        "first_ms": [
+          17.9601,
+          12.984900000000001
+        ],
+        "order_medians_ms": [
+          9.4726,
+          8.2752
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 8.6898,
+          "p95": 11.090300000000001,
+          "p99": 11.090300000000001,
+          "maximum": 11.090300000000001
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          18.3371,
+          17.9998
+        ],
+        "order_medians_ms": [
+          12.5145,
+          9.8965
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 10.4892,
+          "p95": 15.7701,
+          "p99": 15.7701,
+          "maximum": 15.7701
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          191.08700000000002,
+          179.9241
+        ],
+        "order_medians_ms": [
+          163.03889999999998,
+          166.45850000000002
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 165.2708,
+          "p95": 188.7108,
+          "p99": 188.7108,
+          "maximum": 188.7108
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 1.2301203710096893,
+    "peer_over_current": 1.2070703583511704,
+    "changed_native_path": true,
+    "beats_previous_and_both_peers_in_both_orders": true
+  },
+  {
+    "size": "giant",
+    "copies": 1,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          5.0789,
+          6.1543
+        ],
+        "order_medians_ms": [
+          3.9737,
+          3.793
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 3.8994,
+          "p95": 4.4214,
+          "p99": 4.489199999999999,
+          "maximum": 4.489199999999999
+        }
+      },
+      "head": {
+        "first_ms": [
+          5.418,
+          4.498600000000001
+        ],
+        "order_medians_ms": [
+          3.9217000000000004,
+          3.7203000000000004
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 3.8092,
+          "p95": 5.6101,
+          "p99": 8.0018,
+          "maximum": 8.0018
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          8.8361,
+          9.8243
+        ],
+        "order_medians_ms": [
+          5.6189,
+          4.9876
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 5.2804,
+          "p95": 6.7661,
+          "p99": 6.8262,
+          "maximum": 6.8262
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          152.4171,
+          150.1536
+        ],
+        "order_medians_ms": [
+          124.66770000000001,
+          129.8639
+        ],
+        "warm_ms": {
+          "n": 54,
+          "median": 127.61749999999999,
+          "p95": 171.9318,
+          "p99": 182.37210000000002,
+          "maximum": 182.37210000000002
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 1.0236795127585845,
+    "peer_over_current": 1.38622282894046,
+    "changed_native_path": true,
+    "beats_previous_and_both_peers_in_both_orders": true
+  },
+  {
+    "size": "giant",
+    "copies": 10,
+    "outcomes": {
+      "base": {
+        "first_ms": [
+          61.0637,
+          68.02669999999999
+        ],
+        "order_medians_ms": [
+          45.7893,
+          49.7542
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 48.3438,
+          "p95": 100.6982,
+          "p99": 100.6982,
+          "maximum": 100.6982
+        }
+      },
+      "head": {
+        "first_ms": [
+          56.7651,
+          67.33
+        ],
+        "order_medians_ms": [
+          45.6006,
+          43.6531
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 44.9735,
+          "p95": 74.16839999999999,
+          "p99": 74.16839999999999,
+          "maximum": 74.16839999999999
+        }
+      },
+      "trueform": {
+        "first_ms": [
+          59.3039,
+          61.4294
+        ],
+        "order_medians_ms": [
+          55.0184,
+          66.029
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 60.9554,
+          "p95": 77.4082,
+          "p99": 77.4082,
+          "maximum": 77.4082
+        }
+      },
+      "meshlib": {
+        "first_ms": [
+          1536.4179,
+          1265.7782
+        ],
+        "order_medians_ms": [
+          1534.6134,
+          1532.4845
+        ],
+        "warm_ms": {
+          "n": 18,
+          "median": 1532.4845,
+          "p95": 1785.802,
+          "p99": 1785.802,
+          "maximum": 1785.802
+        }
+      }
+    },
+    "fastest_peer": "trueform",
+    "previous_over_current": 1.0749396867043925,
+    "peer_over_current": 1.3553626024214258,
+    "changed_native_path": true,
+    "beats_previous_and_both_peers_in_both_orders": true
+  }
+]

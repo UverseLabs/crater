@@ -1,0 +1,14 @@
+name: Feature
+description: An operation, format or option Crater lacks
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The task matters more than the function name.
+    validations: { required: true }
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?

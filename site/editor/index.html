@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="../" />
+    <title>Free 3D mesh editor in your browser: STL, OBJ, PLY, GLB</title>
+    <meta name="description" content="Edit STL, OBJ, PLY and GLB files online: move, scale and cut objects, edit vertices and faces, repair, simplify, hollow and export. Free, no upload, no account." />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href="{{ text:project.site }}/editor/" />
+    <meta name="theme-color" content="#f0f0ef" />
+    <!--theme:boot-->
+    <!-- The text face, fetched with the page: text is prerendered, so it paints before the styles ask for it. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../node_modules/@fontsource-variable/geologica/files/geologica-latin-full-normal.woff2" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <!-- Sharing: the card is public/og/editor.jpg (`npm run cover`); its URL must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crater" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="{{ text:project.site }}/editor/" />
+    <meta property="og:title" content="Free 3D mesh editor in your browser: STL, OBJ, PLY, GLB" />
+    <meta property="og:description" content="Edit STL, OBJ, PLY and GLB files online: move, scale and cut objects, edit vertices and faces, repair, simplify, hollow and export. Free, no upload, no account." />
+    <meta property="og:image" content="{{ text:project.site }}/og/editor.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crater, a free 3D mesh editor in the browser" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Free 3D mesh editor in your browser: STL, OBJ, PLY, GLB" />
+    <meta name="twitter:description" content="Edit STL, OBJ, PLY and GLB files online: move, scale and cut objects, edit vertices and faces, repair, simplify, hollow and export. Free, no upload, no account." />
+    <meta name="twitter:image" content="{{ text:project.site }}/og/editor.jpg" />
+    <meta name="twitter:image:alt" content="Crater, a free 3D mesh editor in the browser" />
+    <!--editor:json-ld-->
+  </head>
+  <body class="page-editor">
+    <h1 class="editor-title">Crater editor, a free 3D mesh editor</h1>
+    <div class="editor viewer" data-editor>
+      <header class="editor-bar">
+        <a class="logo logo--small" href="../" aria-label="Crater home" data-logo></a>
+        <nav class="editor-menus" aria-label="Menus"></nav>
+        <div class="editor-project"></div>
+        <!--theme:button-->
+      </header>
+      <div class="editor-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-tips="right"></div>
+      <main class="editor-stage" id="main"><canvas tabindex="0" aria-label="3D view. Press question mark for the keyboard shortcuts."></canvas></main>
+      <aside class="editor-side" aria-label="Scene and tools"></aside>
+      <footer class="editor-status"><span role="status"></span><span></span></footer>
+    </div>
+    <noscript>
+      <p>This editor needs JavaScript: the work happens in your browser. It opens STL, OBJ, PLY and GLB files, edits objects, vertices, edges and faces, and has tools to repair, simplify, cut, hollow and smooth meshes. See <a href="../tools/">all free tools</a>.</p>
+    </noscript>
+    <script type="module" src="../src/editor/main.ts"></script>
+  </body>
+</html>

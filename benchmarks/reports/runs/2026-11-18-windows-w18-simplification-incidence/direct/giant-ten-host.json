@@ -1,0 +1,104 @@
+{
+  "input": {
+    "name": "Giant deformed sphere",
+    "sha256": "141636133edf0d1a74e82cb8d5aa5cc56fb0594498cd923c3ccebab02ff9189c",
+    "faces_per_input": 2651904,
+    "independent_assets": 10,
+    "target_faces_per_asset": 1325952
+  },
+  "hardware": {
+    "adapter": "NVIDIA GeForce RTX 4090/Vulkan",
+    "host_threads": 16,
+    "competitor": "Trueform 0.9.17 parallel"
+  },
+  "scope": {
+    "complete_host": "Ten sequential calls with ten independently prepared assets alive. All ten native results retained through each timer. Crater returns a host mesh and provenance report after GPU seeding, readback and CPU collapses. Trueform returns native decimated meshes. Input preparation and output audits are separately timed.",
+    "resident_seed_only": "Separate process. Ten resident sets of initial quadrics and edge priorities, fenced before timer end. Priority readback and hashing occur afterward. This stage produces no simplified meshes.",
+    "samples": "One first batch and one warm batch per fresh process in each shared-lock interval."
+  },
+  "complete_host_warm_row": {
+    "unit": "ms per ten meshes",
+    "statistic": "observed warm batches in hold order",
+    "crater": [
+      26868.6597,
+      34333.1431
+    ],
+    "trueform": [
+      9667.5544,
+      11433.8261
+    ]
+  },
+  "holds": [
+    {
+      "receipt_block": 2,
+      "execution_order": [
+        "trueform",
+        "host",
+        "seed"
+      ],
+      "complete_host": {
+        "crater": {
+          "first_ms": 26405.3727,
+          "warm_ms": 26868.6597
+        },
+        "trueform": {
+          "first_ms": 9567.2222,
+          "warm_ms": 9667.5544
+        }
+      },
+      "preparation": {
+        "crater_host": {
+          "native_prep_ms": 156.93019999999999,
+          "device_ms": 754.3732,
+          "gpu_prep_ms": 7961.6946
+        },
+        "trueform_native_ms": 442.4723,
+        "crater_seed": {
+          "native_prep_ms": 162.8431,
+          "device_ms": 858.8445,
+          "gpu_prep_ms": 7566.714300000001
+        }
+      },
+      "resident_seed_only": {
+        "first_ms": 857.4802000000001,
+        "warm_ms": 734.4439
+      }
+    },
+    {
+      "receipt_block": 5,
+      "execution_order": [
+        "seed",
+        "host",
+        "trueform"
+      ],
+      "complete_host": {
+        "crater": {
+          "first_ms": 25271.450699999998,
+          "warm_ms": 34333.1431
+        },
+        "trueform": {
+          "first_ms": 11652.8563,
+          "warm_ms": 11433.8261
+        }
+      },
+      "preparation": {
+        "crater_host": {
+          "native_prep_ms": 179.7216,
+          "device_ms": 585.9331,
+          "gpu_prep_ms": 7446.687800000001
+        },
+        "trueform_native_ms": 518.6478,
+        "crater_seed": {
+          "native_prep_ms": 122.87049999999999,
+          "device_ms": 476.8559,
+          "gpu_prep_ms": 7042.8544
+        }
+      },
+      "resident_seed_only": {
+        "first_ms": 770.8834,
+        "warm_ms": 732.1805999999999
+      }
+    }
+  ],
+  "raw_receipts": "all-calls.json.gz"
+}

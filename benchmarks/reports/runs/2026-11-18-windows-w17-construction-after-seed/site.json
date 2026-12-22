@@ -1,0 +1,130 @@
+{
+  "scope": "Local Windows production build and real Chromium desktop and emulated touch viewports. CPU WebAssembly construction. All live performance values are device-specific.",
+  "seed_site": "79a8b260625f6d0853085faec631b58b02acf3d7",
+  "private_release": "185ec3d37006c2af7a54e4dc3bb3c87b90eecfb0",
+  "wasm": {
+    "source": "576f30bb408ae58de8104248efce5cb22b5f61eb",
+    "core_tree": "b0cdfb3932d3118849be4ac00de8c7eced8772d4",
+    "binding_tree": "34ffde5e739439ad35a5c83fed1b6942a583eb47",
+    "wasm_bindgen": "0.2.127",
+    "digests": {
+      "crater_wasm.wasm": "85ae558b35671b26b55225bcc1ac0ff21acd047cd1f9e64249f6c8b46286e3d0",
+      "libcrater.rlib": "568fb92b19f3dae5b6f3fc8a6e23b6340777af2bae651f24776282e0d89e8151",
+      "crater_wasm_bg.wasm": "e4d97ba901e12d3277f4dca0a88cedf179693c6796295f11fd48f36c46d28c17",
+      "crater_wasm.js": "cd8e15af20ca963774a90e54b6cbe701384bb88920f341a08ab5499f6b879d80"
+    }
+  },
+  "direct_geometry": {
+    "cylinders": [
+      {
+        "capped": false,
+        "vertices": 21,
+        "faces": 28,
+        "positions": "9e873cef4c5a88a54abb7b66cef97a4f757be40f59cd17a70313bdf87d6eaa54",
+        "indices": "e261f2d9df21111a765ab1a64131275b8ddef7365c9722ade52ed7693d697846"
+      },
+      {
+        "capped": true,
+        "vertices": 23,
+        "faces": 42,
+        "positions": "a55bd79bf0781098b94b1f98c7d8822935f3fbb060836b6ea0c8d7df9c10be49",
+        "indices": "c36257b2a75aec711c53a8fb4867318b9d45c55841fbea60b6d7fae221d7b43d"
+      }
+    ],
+    "grid": {
+      "vertices": 15,
+      "faces": 16,
+      "positions": "3a96f8820bfe464730b1aa5b00f84a0849abeee1f6d18d93e97b053445661f71",
+      "indices": "193d7c0f50c02db0719e190cdb96507316f2ef16e3d8caaba8d637c27ea18f58"
+    }
+  },
+  "direct_geometry_oracle": "Every grid position and index matched analytical row-major output. Every cylinder index matched its band or cap. Every radial vertex lay on the required ring within 1e-6, all row heights and cap centers matched. Public and private cylinder arrays were bit-identical.",
+  "build": {
+    "typecheck": true,
+    "data_check": true,
+    "production_build": true,
+    "docs_routes": 55,
+    "rust_samples": 141,
+    "sample_pages": 53,
+    "sample_errors": 0
+  },
+  "historical_table": {
+    "source": "W16 raw receipts, 2026-11-17, pooled nearest-rank median",
+    "operations": [
+      "cylinder",
+      "plane"
+    ],
+    "sizes": [
+      "Small",
+      "Medium",
+      "Huge",
+      "Giant"
+    ],
+    "lanes": [
+      "CPU",
+      "GPU unavailable",
+      "GPU to CPU unavailable"
+    ],
+    "rows": 8,
+    "fastest_competitor_in_each_row": "Trueform",
+    "cube_table_retained": true
+  },
+  "browser": {
+    "origin": "http://127.0.0.1:5468",
+    "expectedWasm": "e4d97ba901e12d3277f4dca0a88cedf179693c6796295f11fd48f36c46d28c17",
+    "viewports": [
+      {
+        "width": 1340,
+        "height": 900,
+        "states": {
+          "capped": "cylinder · 26 vertices · 48 triangles · closed · CPU",
+          "uncapped": "cylinder · 24 vertices · 24 triangles · 24 boundary edges · CPU",
+          "grid12": "grid plane · 91 vertices · 144 triangles · 36 boundary edges · CPU",
+          "grid10": "grid plane · 66 vertices · 100 triangles · 30 boundary edges · CPU"
+        },
+        "hashes": [
+          "e4d97ba901e12d3277f4dca0a88cedf179693c6796295f11fd48f36c46d28c17"
+        ],
+        "overflow": 0,
+        "readoutOverflow": 0
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "states": {
+          "capped": "cylinder · 26 vertices · 48 triangles · closed · CPU",
+          "uncapped": "cylinder · 24 vertices · 24 triangles · 24 boundary edges · CPU",
+          "grid12": "grid plane · 91 vertices · 144 triangles · 36 boundary edges · CPU",
+          "grid10": "grid plane · 66 vertices · 100 triangles · 30 boundary edges · CPU"
+        },
+        "hashes": [
+          "e4d97ba901e12d3277f4dca0a88cedf179693c6796295f11fd48f36c46d28c17"
+        ],
+        "overflow": 0,
+        "readoutOverflow": 0
+      }
+    ],
+    "errors": [],
+    "warnings": []
+  },
+  "hosted_verifier": "node site/scripts/qa-construction-release.mjs https://crater.uverse.dev FULL_SITE_COMMIT",
+  "local_manifest_cross_check": {
+    "scope": "Loopback with a local deployment marker. Same command and ordinary route used by the hosted verifier.",
+    "assets_by_viewport": [
+      {
+        "/assets/crater.worker-DClYeT9_.js": "8e0a399e4873959d8d737965f67ed7645fe9b51da6ec4134ee6bc2e9d0bb4d76",
+        "/live/pkg/crater_wasm.js": "cd8e15af20ca963774a90e54b6cbe701384bb88920f341a08ab5499f6b879d80",
+        "/live/pkg/crater_wasm_bg.wasm": "e4d97ba901e12d3277f4dca0a88cedf179693c6796295f11fd48f36c46d28c17"
+      },
+      {
+        "/assets/crater.worker-DClYeT9_.js": "8e0a399e4873959d8d737965f67ed7645fe9b51da6ec4134ee6bc2e9d0bb4d76",
+        "/live/pkg/crater_wasm.js": "cd8e15af20ca963774a90e54b6cbe701384bb88920f341a08ab5499f6b879d80",
+        "/live/pkg/crater_wasm_bg.wasm": "e4d97ba901e12d3277f4dca0a88cedf179693c6796295f11fd48f36c46d28c17"
+      }
+    ],
+    "geometry_digests_matched": true,
+    "pause_readout_disjoint": true,
+    "errors": [],
+    "warnings": []
+  }
+}

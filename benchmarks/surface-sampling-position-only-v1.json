@@ -1,0 +1,56 @@
+{
+  "schema": "photonmesh-surface-sampling-workload-1",
+  "feature_id": "sampling.surface",
+  "input_contract": "Strict finite position-only indexed triangular OBJ; preserve source IDs, duplicate facets and zero-area facets; reject attributes and unsupported records, never repair or silently strip.",
+  "standard_fixtures": {
+    "small": [32, 16],
+    "medium": [160, 96],
+    "huge": [512, 512],
+    "giant": [1152, 1152]
+  },
+  "standard_fixture_definition": "primitives::deformed_sphere(1.0, segments, rings); exact indexed source hash must match before timing",
+  "custom_fixture_registry": "benchmarks/custom-fixtures.json",
+  "sampling": {
+    "count": 4096,
+    "seed": 0,
+    "pattern": "stratified",
+    "execution": "sequential",
+    "zero_area_triangles": "skip",
+    "duplicate_triangles": "include-independently",
+    "minimum_distance": null
+  },
+  "timing": {
+    "first_invocations": 1,
+    "warmups": 20,
+    "retained_samples": 10000,
+    "quantiles": "nearest-rank",
+    "outlier_removal": "none",
+    "operations_per_sample": 1,
+    "serialization_required": true,
+    "previous_output_disposal": "inside-clock",
+    "verification": "Every actual first/warmup/retained output is fully encoded and byte-compared outside clocks before disposal; actual first and final records are persisted. Encoding, comparisons, hashes, file I/O and source import are excluded.",
+    "first_invocation_caveat": "First operation invocation after untimed input import/identity checks, not process-cold latency. Immutable source mesh bounds and fingerprint caches are not forcibly cleared."
+  },
+  "operations": {
+    "surface_sample_prepared_stratified_4096": {
+      "api": "PreparedSurfaceSampler::new + PreparedSurfaceSampler::sample",
+      "timed_scope": "Fresh sample allocation and full interpolation/provenance using one immutable prepared sampler, plus previous owned sample output disposal. Preparation is timed separately; first invocation is prepared-first, not convenience one-shot."
+    },
+    "surface_sample_convenience_stratified_4096": {
+      "api": "sample_surface",
+      "timed_scope": "New sampler preparation, fresh sample allocation and full interpolation/provenance, temporary sampler disposal, plus previous owned sample output disposal. No sampler persists across invocations."
+    }
+  },
+  "source_sidecar": "u64le vertex count, u64le triangle count, all source-order xyz f32le positions, all source-order three-u32le triangles; SHA-256 is sha256-indexed-f32le-u32le-v1",
+  "output_sidecar": "PSS1 ASCII magic, u64le count, then ordered 64-byte records: source triangle u32le, source corner IDs three-u32le, aligned barycentrics three-f64le, position three-f32le, source-winding geometric normal three-f32le",
+  "quality_scope": "Independent source/OBJ/hash binding, exact positive-area membership of selected source faces, source corner alignment, finite barycentrics and bounded reconstruction of positions and normals, request flags and complete deterministic-repeat checks. Does NOT certify the seeded sequence, alias table, area-mass distribution, optional attributes or minimum-distance filtering.",
+  "additional_oracles": {
+    "barycentric-sequence": "Optional independent integer SplitMix64 and exact-rational Halton replay checks every proposal-index barycentric triple after canonical-corner remapping within explicit f64 rounding intervals. It rejects ambiguous wrap boundaries. This validates the barycentric part only, not seeded face selection, alias weights, full area-mass distribution or bit-exact RNG output equality. Default oracle remains geometry-only."
+  },
+  "comparators": {
+    "gpu": {"status": "not-measured", "reason": "No GPU surface-sampling implementation is exposed in the audited PhotonMesh sampling API."},
+    "trueform": {"status": "no-equivalent-adapter-found", "revision": "2c2c6b09b4f1ccf6c39d8ae70e454540db6ee143", "reason": "No matching fixed-count deterministic area-weighted mesh sampler found in audited pinned public headers; random_point is Cartesian random generation, not mesh sampling."},
+    "meshlib": {"status": "no-equivalent-adapter-found", "revision": "9009f67556f9d24ef9747a9292d1a0383b54bd03", "reason": "meshToDensePointCloud has a radius-coverage contract, not this fixed-count seeded area-sampling contract; pointUniformSampling filters existing candidates and is not a full surface sampler."},
+    "manifold": {"status": "no-equivalent-adapter-found", "revision": "0d9abcd72a95a7b3c0ee937e16b644ef4028d40f", "reason": "No matching mesh surface-sampling API found in audited pinned public includes. This is a scoped adapter finding, not whole-library absence."}
+  }
+}

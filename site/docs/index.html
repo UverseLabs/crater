@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crater docs: mesh processing in Rust, on CPU and GPU</title>
+    <meta name="description" content="Every Crater operation: what it computes, Rust code for the CPU and GPU, its guarantees, and measured times at four mesh sizes." />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href="{{ text:project.site }}/docs/" />
+    <meta name="theme-color" content="#f0f0ef" />
+    <!--theme:boot-->
+    <!-- The text face, fetched with the page: text is prerendered, so it paints before the styles ask for it. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../node_modules/@fontsource-variable/geologica/files/geologica-latin-full-normal.woff2" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <!-- Sharing: the card is public/og.jpg (`npm run cover`); its URL must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crater" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="{{ text:project.site }}/docs/" />
+    <meta property="og:title" content="Crater docs: every operation, mode and measured time" />
+    <meta property="og:description" content="Every Crater operation: what it computes, Rust code for the CPU and GPU, its guarantees, and measured times at four mesh sizes." />
+    <meta property="og:image" content="{{ text:project.site }}/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crater: geometry at the speed of light. The Crater wordmark beside a cratered moon carved by Crater’s own mesh Booleans." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Crater docs: every operation, mode and measured time" />
+    <meta name="twitter:description" content="Every Crater operation: what it computes, Rust code for the CPU and GPU, its guarantees, and measured times at four mesh sizes." />
+    <meta name="twitter:image" content="{{ text:project.site }}/og.jpg" />
+    <!-- With scripts on, one docs page shows before first paint (scripts/lib/prerender.mjs). -->
+    <!--docs:boot-->
+    <meta name="twitter:image:alt" content="Crater: geometry at the speed of light. The Crater wordmark beside a cratered moon carved by Crater’s own mesh Booleans." />
+  </head>
+  <body class="page-docs">
+    <a class="skip" href="#doc">Skip to content</a>
+    <header class="docs-header">
+      <a class="logo" href="../" aria-label="Crater home" data-logo></a>
+      <span class="docs-mark">Docs</span>
+      <nav class="site-nav" aria-label="Main">
+        <a href="../guides/">Guides</a>
+        <a href="../tools/">Tools</a>
+        <a class="nav-wide" href="../#compare">Benchmarks</a>
+        <a class="nav-wide" href="../vs/">Compare</a>
+        <!-- if:project.published --><a href="{{ text:project.repository }}">Source</a><!-- endif -->
+        <!--theme:button-->
+      </nav>
+    </header>
+
+    <div class="docs">
+      <nav class="docs-nav" aria-label="Documentation">
+        <!-- Open in the served HTML, so the contents read without scripts; the script
+             after it folds them on narrow screens before first paint. -->
+        <details class="docs-nav-fold" open>
+          <summary>Contents</summary>
+          <div data-docs-nav></div>
+        </details>
+        <!--docs:nav-script-->
+      </nav>
+
+      <main class="docs-main" id="doc" tabindex="-1">
+        <article data-docs-article aria-live="polite"></article>
+      </main>
+
+      <aside class="docs-preview" aria-label="3D preview">
+        <div class="preview-sticky">
+          <button class="preview-toggle" type="button" aria-expanded="false" data-preview-toggle>Show 3D preview</button>
+          <div class="preview-body" data-preview-body>
+            <div class="viewer" data-viewer>
+              <div class="viewer-tools">
+                <div data-viewer-modes></div>
+                <button type="button" aria-label="Reset view" title="Reset view" data-reset-view>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M21 10a9 9 0 1 0-.8 6"/></svg>
+                </button>
+                <button type="button" aria-label="Expand preview" title="Expand preview" data-expand-view>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+                    <path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="preview-frame" data-preview-frame></div>
+              <div class="viewer-status" data-viewer-status></div>
+              <div class="preview-controls" data-preview-controls hidden></div>
+            </div>
+            <dialog class="viewer-dialog" aria-label="Expanded 3D preview"></dialog>
+            <p class="preview-hint">Drag to orbit, scroll or pinch to zoom.</p>
+            <div class="preview-states" data-preview-states></div>
+            <div class="live" data-live hidden></div>
+            <p class="preview-caption" data-preview-caption></p>
+            <p class="preview-credit" data-preview-credit hidden></p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <a class="logo logo--small" href="../" aria-label="Crater home" data-logo></a>
+        <p class="footnote">
+          <span data-hardware></span>
+          <span class="footer-contact">Crater is a <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a> library. Contact: <a href="{{ text:project.contactHref }}">{{ text:project.contact }}</a></span>
+        </p>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="../">Home</a>
+          <a href="../brand/">Brand</a>
+          <a href="#credits">Models</a>
+          <a href="../licenses.txt">Licenses</a>
+          <a href="../privacy/">Privacy</a>
+          <a href="../vs/">Compare</a>
+          <!-- if:project.published -->
+          <a href="{{ text:project.repository }}">Source</a>
+          <!-- endif -->
+          <!-- if:project.sponsoring -->
+          <a href="{{ text:project.sponsor }}">Sponsor</a>
+          <!-- endif -->
+        </nav>
+      </div>
+    </footer>
+    <script type="module" src="../src/docs.ts"></script>
+  </body>
+</html>

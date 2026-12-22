@@ -1,0 +1,38 @@
+{
+  "schema": "photonmesh-oriented-bounds-workloads-1",
+  "feature_id": "bounds.oriented",
+  "operation_id": "pca_box_full_point_build_f32",
+  "scope": "Full-dimensional, separated-eigenspace PCA geometric box on finite stored f32 points; not rich witness equivalence, degenerate cases, hull-facet search, minimum-volume search or GPU coverage.",
+  "fixture_generator": "hashed-anisotropic-rotated-cloud-duplicate-every-17-v1",
+  "input_format": "OBP1-count-u64-points-f32le-v1",
+  "output_format": "OBT1-count-u64-boxes-15-f64le-v1",
+  "output_layout": "center-xyz-axes-axis-major-xyz-half-extents-xyz",
+  "fixtures": { "cloud-256": 256, "cloud-4k": 4096 },
+  "fixture_sha256": {
+    "cloud-256": "97f2c8ab256eed04f64345cd7b143d437535d77bbe48b26fabaaf845c406386b",
+    "cloud-4k": "ae1f90d548db274d66b99fb58af951f67a04b0faa3268e84ecae37822575ebed"
+  },
+  "quality": {
+    "minimumScatterRatio": 0.00001,
+    "minimumEigenGapRatio": 0.04,
+    "orthogonality": 1e-9,
+    "eigenResidualRatio": 1e-8,
+    "supportDiagonalRatio": 1e-8
+  },
+  "speedup_classification": {
+    "faster_above": 1.02,
+    "slower_below": 0.98,
+    "otherwise": "parity"
+  },
+  "timing_protocol": {
+    "one_shot_samples": 1,
+    "warmup_samples": 20,
+    "warm_samples": 10000,
+    "threads": 16,
+    "serialized": true,
+    "benchmark_processes": 1,
+    "run_orders": [["photonmesh", "trueform"], ["trueform", "photonmesh"]],
+    "unique_operations": false,
+    "exact_result_cache_allowed": false
+  }
+}

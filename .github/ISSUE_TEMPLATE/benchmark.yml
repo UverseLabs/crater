@@ -1,0 +1,21 @@
+name: Benchmark
+description: A case where Crater is slower than another library, or a mistake in our comparison
+labels: [performance]
+body:
+  - type: textarea
+    id: case
+    attributes:
+      label: Operation, mesh and settings
+      description: Attach the mesh as a .zip, or say where to get it.
+    validations: { required: true }
+  - type: textarea
+    id: times
+    attributes:
+      label: Times you measured
+      description: Which library and version, how you timed it, and the code if you can share it.
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Crater version, OS, CPU and GPU
+    validations: { required: true }

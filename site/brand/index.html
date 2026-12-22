@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crater brand guidelines</title>
+    <meta name="description" content="The Crater mark, wordmark, colour, type and wording rules, the light-distance motif behind “geometry at the speed of light”, and downloadable logo files." />
+    <meta name="robots" content="max-image-preview:large" />
+    <link rel="canonical" href="{{ text:project.site }}/brand/" />
+    <meta name="theme-color" content="#f0f0ef" />
+    <!--theme:boot-->
+    <!-- The text face, fetched with the page: text is prerendered, so it paints before the styles ask for it. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../node_modules/@fontsource-variable/geologica/files/geologica-latin-full-normal.woff2" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <!-- Sharing: the card is public/og.jpg (`npm run cover`); its URL must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crater" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="{{ text:project.site }}/brand/" />
+    <meta property="og:title" content="Crater brand guidelines" />
+    <meta property="og:description" content="The Crater mark, wordmark, colour, type and wording rules, the light-distance motif behind “geometry at the speed of light”, and downloadable logo files." />
+    <meta property="og:image" content="{{ text:project.site }}/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crater: geometry at the speed of light. The Crater wordmark beside a cratered moon carved by Crater’s own mesh Booleans." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Crater brand guidelines" />
+    <meta name="twitter:description" content="The Crater mark, wordmark, colour, type and wording rules, the light-distance motif behind “geometry at the speed of light”, and downloadable logo files." />
+    <meta name="twitter:image" content="{{ text:project.site }}/og.jpg" />
+    <meta name="twitter:image:alt" content="Crater: geometry at the speed of light. The Crater wordmark beside a cratered moon carved by Crater’s own mesh Booleans." />
+  </head>
+  <body class="page-brand">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="logo" href="../" aria-label="Crater home" data-logo></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="../docs/">Docs</a>
+        <a href="../guides/">Guides</a>
+        <a href="../tools/">Tools</a>
+        <a class="nav-wide" href="../#compare">Benchmarks</a>
+        <a class="nav-wide" href="../vs/">Compare</a>
+        <!--theme:button-->
+      </nav>
+    </header>
+
+    <main id="main">
+      <header class="wrap brand-intro">
+        <h1>Brand</h1>
+        <p class="brand-lead">
+          Crater is drawn in ink on plaster and lit like the Moon. The mark, the colours and the type are
+          deliberately few; the renders and the numbers carry the rest. These are the rules, and the files.
+        </p>
+        <p class="brand-actions">
+          <a class="button button--dark" href="#files">Download the logo files</a>
+        </p>
+      </header>
+
+      <section class="wrap brand-section" id="mark" aria-labelledby="mark-title">
+        <div class="brand-rule">
+          <h2 id="mark-title">Mark</h2>
+          <p>
+            A disc minus an offset disc. It is a crater seen under raking light, its thick side the shadowed inner
+            wall; it is a Boolean difference, the operation Crater leads with; and it is a lowercase c.
+          </p>
+          <p>
+            Construction: outer radius R, inner radius 0.76 R, the inner disc moved 0.17 R right and 0.07 R up.
+            Never redraw it; use the files.
+          </p>
+        </div>
+        <figure class="brand-specimen construction">
+          <svg viewBox="-4 -4 72 72" role="img" aria-labelledby="construction-title">
+            <title id="construction-title">The mark: an outer disc with an offset inner disc subtracted</title>
+            <path class="ink" fill-rule="evenodd" d="M2 32a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM14.3 29.9a22.8 22.8 0 1 0 45.6 0a22.8 22.8 0 1 0 -45.6 0Z" />
+            <circle class="guide" cx="37.1" cy="29.9" r="22.8" />
+            <circle class="guide guide--solid" cx="32" cy="32" r="30" />
+            <path class="guide" d="M32 -2v68M-2 32h68" />
+            <path class="guide guide--solid" d="M37.1 27.4v5M34.6 29.9h5" />
+            <circle class="pin" cx="32" cy="32" r="0.9" />
+          </svg>
+          <figcaption>Outer disc R, minus the inner disc 0.76 R (dashed). The cross marks the inner centre.</figcaption>
+        </figure>
+      </section>
+
+      <section class="wrap brand-section" id="lockup" aria-labelledby="lockup-title">
+        <div class="brand-rule">
+          <h2 id="lockup-title">Wordmark and lockup</h2>
+          <p>
+            The wordmark is “crater” in lowercase Geologica, weight 540, fully sharp, tracked −0.035 em, outlined.
+            In running text the name is Crater, with a capital C.
+          </p>
+          <p>
+            Keep clear space equal to half the mark’s height on every side. Smallest sizes: the lockup at 20 px
+            tall, the mark alone at 16 px.
+          </p>
+        </div>
+        <div class="brand-specimen lockups">
+          <figure class="lockup lockup--paper">
+            <div class="clear-space"><span class="logo" data-logo></span></div>
+            <figcaption>Black on paper</figcaption>
+          </figure>
+          <figure class="lockup lockup--void">
+            <div class="clear-space"><span class="logo" data-logo></span></div>
+            <figcaption>White on void</figcaption>
+          </figure>
+          <ul class="brand-donts" aria-label="Do not">
+            <li>No colour, gradient, outline or shadow on the mark.</li>
+            <li>No rotation or mirroring; the thick side stays lower left.</li>
+            <li>No mark on a busy render; place it on paper or void.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="wrap brand-section" id="colour" aria-labelledby="colour-title">
+        <div class="brand-rule">
+          <h2 id="colour-title">Colour</h2>
+          <p>
+            Strict monochrome, neutral grey, no accent. The data has its own hierarchy (Crater’s lanes are filled
+            marks, competitors open ones), so colour would only decorate. Night is void with light text; day is
+            paper with black ink.
+          </p>
+          <p>
+            One exception: in the 3D tools the axes are red (X), green (Y) and blue (Z), as in every 3D program,
+            with the handle in use in orange. Never for anything else.
+          </p>
+        </div>
+        <div class="brand-specimen">
+          <div class="table-scroll">
+          <table class="swatches">
+            <caption class="sr">Colour tokens, their roles and contrast</caption>
+            <thead>
+              <tr><th scope="col">Token</th><th scope="col">Role</th><th scope="col" class="num">On paper</th><th scope="col" class="num">On void</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row"><span class="chip" style="--chip: #000000"></span>void <code>#000000</code></th><td>Night ground; ink on paper</td><td class="num">18.4:1</td><td class="num">—</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #161616"></span>basalt <code>#161616</code></th><td>Raised surfaces on void</td><td class="num">15.9:1</td><td class="num">—</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #2b2b2b"></span>basalt line <code>#2B2B2B</code></th><td>Hairlines on void</td><td class="num">—</td><td class="num">1.5:1</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #5e5e5e"></span>ash <code>#5E5E5E</code></th><td>Secondary text on paper</td><td class="num">5.7:1</td><td class="num">—</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #9a9a9a"></span>regolith <code>#9A9A9A</code></th><td>Secondary text on void</td><td class="num">—</td><td class="num">7.5:1</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #d6d6d6"></span>dust <code>#D6D6D6</code></th><td>Hairlines on paper</td><td class="num">1.3:1</td><td class="num">—</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #f0f0ef"></span>paper <code>#F0F0EF</code></th><td>Day ground, plate ground</td><td class="num">—</td><td class="num">18.4:1</td></tr>
+              <tr><th scope="row"><span class="chip" style="--chip: #ffffff"></span>light <code>#FFFFFF</code></th><td>Text on void, highlights</td><td class="num">—</td><td class="num">21:1</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p class="table-note">Text pairs meet WCAG AA; hairline pairs are not used for text.</p>
+        </div>
+      </section>
+
+      <section class="wrap brand-section" id="type" aria-labelledby="type-title">
+        <div class="brand-rule">
+          <h2 id="type-title">Type</h2>
+          <p>
+            Geologica (Monokrom, SIL Open Font License) for everything: display, text and figures, with tabular
+            figures in every number. Display sizes are set fully sharp on its sharpness axis, cut rather than
+            rounded; text sizes keep the default.
+          </p>
+          <p>IBM Plex Mono (SIL Open Font License) for code and for live readouts only, never for labels.</p>
+        </div>
+        <div class="brand-specimen type-specimen">
+          <p class="specimen-display" aria-hidden="true">Geometry at the speed of light.</p>
+          <ol class="type-scale" aria-label="Type scale">
+            <li><span class="ts ts-96">Aa</span><span>96 display</span></li>
+            <li><span class="ts ts-40">Aa</span><span>40 section</span></li>
+            <li><span class="ts ts-28">Aa</span><span>28 heading</span></li>
+            <li><span class="ts ts-21">Aa</span><span>21 lead</span></li>
+            <li><span class="ts ts-17">Aa</span><span>17 body, line height 1.6</span></li>
+            <li><span class="ts ts-13">Aa</span><span>13 caption</span></li>
+          </ol>
+          <pre class="code"><code>let csr = gpu.compute_resident()?.download().await?;</code></pre>
+          <p class="specimen-readout">{{ ms:segmentation.Giant.emit }} ms compute · {{ fps:segmentation.Giant.fps.emit }}</p>
+        </div>
+      </section>
+
+      <section class="wrap brand-section" id="motif" aria-labelledby="motif-title">
+        <div class="brand-rule">
+          <h2 id="motif-title">Light distance</h2>
+          <p>
+            Every measured time can carry how far light travels in it, at 299,792.458 km/s. It turns a millisecond
+            into something you can picture, and it is always quieter than the time itself.
+          </p>
+          <p>
+            Use whole kilometres below 1,000 km and three significant figures above. Show results per second beside every measured time.
+          </p>
+        </div>
+        <div class="brand-specimen motif">
+          <p class="motif-time">{{ ms:segmentation.Giant.emit }} ms<small class="rate">{{ fps:segmentation.Giant.fps.emit }}</small></p>
+          <p class="motif-light">Light travels {{ km:segmentation.Giant.emit }} km meanwhile.</p>
+          <p class="motif-note">Segmenting {{ text:fixtures.Giant }}, GPU → CPU, from the benchmark tables.</p>
+        </div>
+      </section>
+
+      <section class="wrap brand-section" id="words" aria-labelledby="words-title">
+        <div class="brand-rule">
+          <h2 id="words-title">Words</h2>
+          <p>
+            Plain, specific and sourced. Every number on the site comes from a benchmark document, through
+            <code>site/data/manifest.mjs</code>, and names its source and date. State what each mode is best at.
+          </p>
+        </div>
+        <div class="brand-specimen">
+          <table class="wording">
+            <caption class="sr">Wording rules</caption>
+            <thead><tr><th scope="col">Write</th><th scope="col">Instead of</th></tr></thead>
+            <tbody>
+              <tr><td>CPU, GPU → CPU, GPU (the result stays on the GPU, ready to render)</td><td>cpu-only, gpu-cpu, gpu-only, GPU only, GPU resident, or “GPU preview” for a result</td></tr>
+              <tr><td>Robust surface Boolean</td><td>Exact Boolean</td></tr>
+              <tr><td>Same answer, any mode, only where the GPU result is bit-identical</td><td>The same claim for results within a tolerance</td></tr>
+              <tr><td>Within tolerance, with the tolerance</td><td>“Matches the CPU” without a bound</td></tr>
+              <tr><td>Edge-graph geodesic distance</td><td>Exact geodesic distance</td></tr>
+              <tr><td>Best for large meshes</td><td>Where the GPU does not pay</td></tr>
+              <tr><td>Live in your browser, apart from the benchmark tables</td><td>Live timings beside measured ones</td></tr>
+              <tr><td>Replay, for a baked plate</td><td>A replay shown with a timing</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="wrap brand-section" id="files" aria-labelledby="files-title">
+        <div class="brand-rule">
+          <h2 id="files-title">Files</h2>
+          <p>Outlined SVG; no font needed. Use black on paper and white on void.</p>
+        </div>
+        <div class="brand-specimen">
+          <ul class="files">
+            <li><span>Lockup</span><a href="../brand/crater-logo-black.svg" download>Black SVG</a><a href="../brand/crater-logo-white.svg" download>White SVG</a></li>
+            <li><span>Mark</span><a href="../brand/crater-mark-black.svg" download>Black SVG</a><a href="../brand/crater-mark-white.svg" download>White SVG</a></li>
+            <li><span>Wordmark</span><a href="../brand/crater-wordmark-black.svg" download>Black SVG</a><a href="../brand/crater-wordmark-white.svg" download>White SVG</a></li>
+            <li><span>Icons</span><a href="../favicon.svg" download>Favicon SVG</a><a href="../apple-touch-icon.png" download>Touch icon PNG</a></li>
+            <li><span>Sharing card</span><a href="../og.jpg" download>1200 × 630 JPEG</a></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <a class="logo logo--small" href="../" aria-label="Crater home" data-logo></a>
+        <p class="footnote">
+          Geologica and IBM Plex Mono are licensed under the SIL Open Font License. Benchmark figures: <span data-hardware></span>
+          <span class="footer-contact">Crater is a <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a> library. Contact: <a href="{{ text:project.contactHref }}">{{ text:project.contact }}</a></span>
+        </p>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="../">Home</a>
+          <a href="../docs/">Docs</a>
+          <a href="../guides/">Guides</a>
+          <a href="../tools/">Tools</a>
+          <a href="../licenses.txt">Licenses</a>
+          <a href="../privacy/">Privacy</a>
+          <a href="../vs/">Compare</a>
+          <!-- if:project.published -->
+          <a href="{{ text:project.repository }}">Source</a>
+          <!-- endif -->
+          <!-- if:project.sponsoring -->
+          <a href="{{ text:project.sponsor }}">Sponsor</a>
+          <!-- endif -->
+        </nav>
+      </div>
+    </footer>
+    <script type="module" src="../src/brand.ts"></script>
+  </body>
+</html>

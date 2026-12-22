@@ -1,0 +1,49 @@
+{
+  "schema": "photonmesh-similarity-fit-workloads-1",
+  "feature_id": "registration.similarity",
+  "operation_id": "similarity_fit_known_pairs_f32",
+  "coverage_scope": "Unweighted full-dimensional paired f32 point fitting to a known positive-scale proper similarity only; not iterative ICP, noisy targets, reflections, weighted fitting, or the f64-input API.",
+  "input_format": "SFP1-count-u64-transform-f64-paired-f32le-v1",
+  "input_hash_algorithm": "sha256-full-sfp1-file-v1",
+  "output_kind": "ordered-rigid-transform",
+  "output_format": "BCV1-kind14-count1-row-major-f32-v1",
+  "output_exact_hash_algorithm": "sha256-count1-row-major-f32-v1",
+  "equivalence_contract": "known-proper-similarity-pairs-f32-conditioned-diagonal-v1",
+  "fixture_generator": "photonmesh-similarity-hashed-volume-v1",
+  "fixture_definition": "For index i and salts [0x243f6a88,0x85a308d3,0x13198a2e], mix x=(i XOR salt) as wrapping u32: x^=x>>>16; x*=0x7feb352d; x^=x>>>15; x*=0x846ca68b; x^=x>>>16. Source coordinate=((x&65535)-32768)*2^-15. Target uses the declared row-major f64 positive-scale proper similarity with three multiply/adds evaluated left-to-right then translation, rounded once to f32. Persist all pairs in index order; no sorting or library-specific regeneration.",
+  "trueform_world_representation": "Trueform 0.9.17 source points are represented as local x/sqrt(N) with a public uniform sqrt(N) source frame, preserving the exact declared world points for the measured power-of-two counts. This cancels that release's averaged-cross-covariance versus unnormalized-local-variance mismatch without editing Trueform, correcting its output, or postcomposing its returned transform. The conversion is preparation outside both timed lanes and is disclosed in every Trueform report.",
+  "expected_transform": [0.63, -0.84, 1.4, 0.25, 1.4, 1.05, 0, -0.5, -0.84, 1.12, 1.05, 0.75, 0, 0, 0, 1],
+  "fixtures": {
+    "pairs-1k": 1024,
+    "pairs-16k": 16384,
+    "pairs-128k": 131072,
+    "pairs-1m": 1048576
+  },
+  "fixture_sha256": {
+    "pairs-1k": "8efbeffb6789821eef93296f83eefed341093bb5100c6b3fe6a15643d78b394d",
+    "pairs-16k": "dd6c2e10c5211afecf863b4524524dabb07cc2dc72a43dfd36957f3a9eec93b1",
+    "pairs-128k": "dcc90875d0db0c61a383fd139ae2b86dd141cb2905586b4d33d02c4aca542bcd",
+    "pairs-1m": "bb6b61dd94f8b564a9c240712d75185139e3df4d6898ad288444aa51b751fcb2"
+  },
+  "quality": {
+    "minimum_scatter_ratio": 0.0001,
+    "input_residual_diagonal_factor": 0.000002,
+    "output_error_diagonal_factor": 0.00002,
+    "linear_error": 0.00004,
+    "scale_agreement": 0.00003
+  },
+  "timing_protocol": {
+    "one_shot_samples": 1,
+    "warmup_samples": 20,
+    "warm_samples": 10000,
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "threads": 16,
+    "validation_trace": "RFT1-count-u64-row-major-f32-all-calls-v1",
+    "unique_operations": false,
+    "exact_result_cache_allowed": false,
+    "run_orders": [["photonmesh", "trueform"], ["trueform", "photonmesh"]],
+    "timed_scope": "Fresh transform-only public fit on immutable prepared point arrays plus f32 transform materialization; no fitted-transform cache or residual-diagnostic pass. File IO, parsing/preparation, validation, hashing, and report output excluded. Preparation separately reported."
+  }
+}

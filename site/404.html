@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <title>Page not found | Crater</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#f0f0ef" />
+    <!--theme:boot-->
+    <!-- The text face, fetched with the page: text is prerendered, so it paints before the styles ask for it. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource-variable/geologica/files/geologica-latin-full-normal.woff2" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  </head>
+  <body class="page-vs">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="logo" href="./" aria-label="Crater home" data-logo></a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="./docs/">Docs</a>
+        <a href="./guides/">Guides</a>
+        <a href="./tools/">Tools</a>
+        <a class="nav-wide" href="./#compare">Benchmarks</a>
+        <a class="nav-wide" href="./vs/">Compare</a>
+        <!--theme:button-->
+      </nav>
+    </header>
+
+    <main id="main">
+      <header class="wrap vs-intro">
+        <h1>Nothing here.</h1>
+        <p class="vs-lead">This page does not exist, or it has moved.</p>
+        <p class="vs-actions">
+          <a class="button button--dark" href="./">Home</a>
+          <a class="button button--line" href="./docs/">Docs</a>
+          <a class="button button--line" href="./guides/">Guides</a>
+        </p>
+      </header>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <a class="logo logo--small" href="./" aria-label="Crater home" data-logo></a>
+        <p class="footnote">
+          <span data-hardware></span>
+          <span class="footer-contact">Crater is a <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a> library. Contact: <a href="{{ text:project.contactHref }}">{{ text:project.contact }}</a></span>
+        </p>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="./">Home</a>
+          <a href="./docs/">Docs</a>
+          <a href="./guides/">Guides</a>
+          <a href="./tools/">Tools</a>
+          <a href="./licenses.txt">Licenses</a>
+          <a href="./vs/">Compare</a>
+          <!-- if:project.published -->
+          <a href="{{ text:project.repository }}">Source</a>
+          <!-- endif -->
+          <!-- if:project.sponsoring -->
+          <a href="{{ text:project.sponsor }}">Sponsor</a>
+          <!-- endif -->
+        </nav>
+      </div>
+    </footer>
+    <script type="module" src="/src/vs-page.ts"></script>
+  </body>
+</html>

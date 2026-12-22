@@ -1,0 +1,117 @@
+{
+  "schema": "boolcompute-feature-workload-manifest-2",
+  "identity_protocol": "boolcompute-cross-library-equivalence-1",
+  "canonical_quantum": 0.000001,
+  "input_exact_hash_algorithm": "sha256-indexed-f32le-u32le-v1",
+  "input_canonical_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+  "input_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+  "input_scale_algorithm": "aabb-diagonal-f64-v1",
+  "numeric_sample_hash_algorithm": "sha256-ordered-f64le-v1",
+  "input_scale_definition": "Scan finite source-order f32 positions into per-axis f32 minima/maxima, convert extrema exactly to f64, then compute sqrt(dx*dx + dy*dy + dz*dz) in f64 without fast-math contraction.",
+  "hash_algorithms": {
+    "sha256-indexed-f32le-u32le-v1": "SHA-256 directly over u64le vertex count, u64le triangle count, source-order xyz raw IEEE-754 f32 bits little-endian, then source-order triangle indices u32le.",
+    "sha256-oriented-face-soup-exact-f32-v1": "For each oriented triangle, choose the lexicographically smallest cyclic rotation of its nine raw f32 u32 values, sort those records, then SHA-256 u64le face count followed by every u32le record.",
+    "sha256-refit-frame-ray-hit-distance-xyz-f32-v1": "SHA-256 of u64le result count followed by frame-major, ray-major u32le hit flag, f32le distance and f32le xyz. Miss payloads are canonical positive zero. Frame indices are implicit and consecutive.",
+    "sha256-ordered-f64le-v1": "SHA-256 of u64le scalar count followed by ordered IEEE-754 f64 bits little-endian."
+  },
+  "diagnostic_hash_algorithms": {
+    "fnv1a64-oriented-face-soup-q1e-6-le-v1": "FNV-1a-64 over u64le face count followed by sorted oriented face records quantized at 1e-6.",
+    "fnv1a64-refit-frame-ray-hit-distance-xyz-q1e-6-le-v1": "In frame-major, ray-major order FNV-1a-64 a u32le hit flag followed, for hits, by distance and xyz quantized at 1e-6 as i64le. Misses contribute only a zero flag."
+  },
+  "oracle_algorithms": {},
+  "query_sidecar": {
+    "format": "raw-ordered-xyz-f32le-v1",
+    "count": 1,
+    "hash_algorithm": "sha256-tag-count-payload-v1"
+  },
+  "ray_query_sidecar": {
+    "format": "raw-ordered-origin-direction-max-f32le-v1",
+    "count": 1,
+    "hash_algorithm": "sha256-tag-count-payload-v1"
+  },
+  "refit_workload_sidecar": {
+    "format": "BCREFIT1",
+    "hash_algorithm": "sha256-byte-stream-v1",
+    "frames": 10002,
+    "rays_per_frame": 4096,
+    "dirty_basis_points": 100,
+    "deformation_recipe": "absolute-vertex-dependent-mod65536-phase4051-diagonal-0.001-v1",
+    "policy": "PhotonMesh generates and persists the complete moving-state byte stream before timing. Every library reads identical source f32 bits, rays, frame order and absolute edits. The whole stream is SHA-256 bound."
+  },
+  "fixture_family": {
+    "id": "deformed-sphere-v1",
+    "definition": "BoolCompute primitives::deformed_sphere(1.0, segments, rings), exported as indexed f32 triangles without attributes",
+    "requirements": ["closed", "edge-manifold", "consistently-oriented", "positive-signed-volume", "zero-degenerate-triangles"],
+    "scales": {
+      "small": {
+        "segments": 32,
+        "rings": 16,
+        "vertices": 482,
+        "triangles": 960,
+        "input_exact_hash": "8222262743aabdf96ea0a4b77282857cd6f987860cd1386ad9342a08b9f53f5b",
+        "input_canonical_exact_hash": "2a2522e274321f7490a716c55e6ea21739550188ec44837216bc339833de52b6",
+        "input_hash": "cf8a5a312a07f873",
+        "input_scale_bits": "400d3ab857e5aa99",
+        "ray_query_hash": "da4bf19eaf52597996def04e4e0752118205d9d972a9c72bbe38a438c9310aba",
+        "ray_payload_sha256": "8ef8d3d3c0624a5d4d38493e2da619127389ddff721152b141d4b3275fe5d9cc"
+      },
+      "medium": {
+        "segments": 160,
+        "rings": 96,
+        "vertices": 15202,
+        "triangles": 30400,
+        "input_exact_hash": "236d20819fa49e67d84b2bc24029a8c4d6ef03df1d4725e89db6cf9d99c0b044",
+        "input_canonical_exact_hash": "dca4f1b89bb12a52b85773b87c9757e2576105ba92dd908d60bcbd2b6571b4a5",
+        "input_hash": "33a08d953d71891e",
+        "input_scale_bits": "400d81913aba7102",
+        "ray_query_hash": "4c26646062ae02014fa45962c0658967378b9507a6495d73ebdf92094329b25c",
+        "ray_payload_sha256": "af655c33ad6fc1f51fbb7f22e674099b79bd1e5bcd40f01aa11c6b587a22223e"
+      }
+    }
+  },
+  "timing_protocol": {
+    "seed": 0,
+    "one_shot_samples": 1,
+    "warm_samples": 10000,
+    "warmup_minimum": 1,
+    "warmup_samples": 1,
+    "outlier_removal": "none",
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "unique_operations": true,
+    "exact_result_cache_allowed": false,
+    "note": "Frame zero is the prepared one-shot, frame one is the discarded warmup, and frames two through 10001 are distinct measured moving states. No exact-result cache is allowed.",
+    "quantile_algorithm": "nearest-rank-v1"
+  },
+  "operations": {
+    "refit_first_hit_parallel_4096": {
+      "feature_id": "spatial.refittable-mesh-query",
+      "case_prefix": "refit_first_hit_parallel_4096",
+      "boolcompute_operation": "refit_first_hit_parallel_4096",
+      "trueform_operation": "refit_first_hit_parallel_4096_f64",
+      "meshlib_operation": "refit_first_hit_parallel_4096_f64",
+      "equivalence_contract": "absolute-vertex-update-native-maintenance-parallel-first-hit-ordered-4096-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-refit-frame-ray-hit-distance-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-refit-frame-ray-hit-distance-xyz-f32-v1",
+      "query_hash_algorithm": "sha256-byte-stream-v1",
+      "query_sidecar": "refit_workload_sidecar",
+      "output_count": {"dynamic": true, "order": "frame-order-then-ray-order"},
+      "output_validation": {
+        "mode": "refit-ray-first-hit-certificate",
+        "oracle_algorithm": "fresh-immutable-mesh-query-replay-v1",
+        "position_linf_diagonal_factor": 0.000002,
+        "distance_absolute_diagonal_factor": 0.000002,
+        "distance_relative_factor": 0.00002,
+        "ray_residual_diagonal_factor": 0.000002,
+        "surface_residual_diagonal_factor": 0.000002,
+        "hit_miss_policy": "Hit or miss must agree for every frame and ray. Every hit is checked against that frame's deformed source surface; native triangle identifiers are excluded."
+      },
+      "timed_scope": "Apply one frame of absolute source-vertex writes, perform native acceleration maintenance with the library default policy, execute the ordered bounded 4096-ray first-hit batch, and materialize hit/distance/xyz in CPU memory.",
+      "operations_per_sample": 1
+    }
+  }
+}

@@ -1,0 +1,95 @@
+[package]
+name = "crater-mesh"
+description = "Fast, exact mesh Booleans and 40+ mesh operations (repair, simplify, remesh, slice, ray queries) on the CPU, GPU and WebGPU"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+# Tests, and the experiments and references only tests compile, stay in the
+# repository. `cargo package` (without --no-verify) proves the rest builds.
+exclude = [
+    "/tests",
+    "/src/*_tests.rs",
+    "/src/*_trial.rs",
+    "/src/*_reference.rs",
+    "/src/*_occupancy.rs",
+    "/src/*_admission.rs",
+    "/src/*_census.rs",
+    "/src/oriented_bounds_axis_support_evaluator.rs",
+    "/src/oriented_bounds_centered_exact_sum_proof.rs",
+    "/src/oriented_bounds_centered_rich_runtime_screen.rs",
+    "/src/oriented_bounds_msd_reference_radix.rs",
+    "/src/oriented_bounds_profile.rs",
+    "/src/proximity_original_leaf_observer.rs",
+    "/src/proximity_single_axis_edge_proof.rs",
+    "/src/query_coherent_head_groups.rs",
+    "/src/query_coherent_morton_key.rs",
+    "/src/query_coherent_packet.rs",
+    "/src/query_four_stream_finite_slabs.rs",
+    "/src/query_four_stream_projection_runtime.rs",
+    "/src/query_four_stream_simd_slabs.rs",
+    "/src/simplify_analytic_placement.rs",
+    "/src/simplify_face_map_shadow.rs",
+]
+
+[lib]
+name = "crater"
+
+[features]
+default = ["gpu"]
+gpu = ["dep:futures-channel", "dep:pollster", "dep:wgpu"]
+wasm-threads = []
+# Unvalidated curvature-aware simplification queue experiment; off by default.
+experimental-simplify-midpoint = []
+# Benchmark-screen environment overrides (`src/screen_env.rs`): kernel-route,
+# upload, audit and trace switches available to native screens.
+# Off by default; `crater-bench` enables it.
+screen = []
+
+[dependencies]
+bytemuck.workspace = true
+futures-channel = { workspace = true, optional = true }
+glam.workspace = true
+parking_lot.workspace = true
+pollster = { workspace = true, optional = true }
+rayon.workspace = true
+robust.workspace = true
+smallvec.workspace = true
+spade.workspace = true
+thiserror.workspace = true
+wgpu = { workspace = true, optional = true }
+xxhash-rust.workspace = true
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+xxhash-rust = { workspace = true, features = ["const_xxh3"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time.workspace = true
+
+[dev-dependencies]
+approx = "0.5.1"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[[example]]
+name = "gpu_boolean"
+required-features = ["gpu"]
+
+[[test]]
+name = "gpu_first_hit_owned_copy"
+required-features = ["gpu", "screen"]
+
+[[test]]
+name = "gpu_host_emit_route"
+required-features = ["gpu", "screen"]
+
+[[test]]
+name = "gpu_mesh_query_forced_fallback"
+required-features = ["gpu", "screen"]

@@ -1,0 +1,3459 @@
+{
+ "arrangement": {
+  "giant": [
+   {
+    "hold": "h20261117T134742Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (124536) panicked at crater/cr_w16i.rs:192:113:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 224069, triangle_b: 569604 }, kind: Segment } collapsed to output vertex 1326120\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T134742Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (102828) panicked at crater/cr_w16i.rs:195:91:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 224069, triangle_b: 569604 }, kind: Segment } collapsed to output vertex 1326120\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T134742Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 187.6043,
+    "median_ms": 172.8316,
+    "p95_ms": 192.5388,
+    "tail_ms": 192.5388,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     174.3108,
+     168.9668
+    ],
+    "output": {
+     "a_vertices": 1338940,
+     "a_faces": 2677876,
+     "a_area": 14.003341980362478,
+     "a_signed_volume": 4.221513620001225,
+     "b_vertices": 1338940,
+     "b_faces": 2677876,
+     "b_area": 14.00334197868137,
+     "b_signed_volume": 4.221513619590174,
+     "clone_ms": 18.3883
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "oneshot",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134742Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 83.71539999999999,
+    "median_ms": 62.550599999999996,
+    "p95_ms": 93.0754,
+    "tail_ms": 93.0754,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     62.550599999999996,
+     62.96450000000001
+    ],
+    "output": {
+     "a_vertices": 1338940,
+     "a_faces": 2677876,
+     "a_area": 14.003341980362478,
+     "a_signed_volume": 4.221513620001225,
+     "b_vertices": 1338940,
+     "b_faces": 2677876,
+     "b_area": 14.00334197868137,
+     "b_signed_volume": 4.221513619590174,
+     "clone_ms": 20.6661
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "prepared",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134742Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 253.8359,
+    "median_ms": 206.4488,
+    "p95_ms": 251.7052,
+    "tail_ms": 251.7052,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     224.4316,
+     204.8387
+    ],
+    "output": {
+     "tag_labels": 5355752,
+     "vertices": 2664894,
+     "faces": 5355752,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 12986,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.443027239592857,
+     "area": 28.00668395788915
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "oneshot",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T134742Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 122.2629,
+    "median_ms": 118.9489,
+    "p95_ms": 151.7564,
+    "tail_ms": 151.7564,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     119.0808,
+     118.9489
+    ],
+    "output": {
+     "tag_labels": 5355752,
+     "vertices": 2664894,
+     "faces": 5355752,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 12986,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.443027239592857,
+     "area": 28.00668395788915
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "prepared",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T134101Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (6668) panicked at crater/cr_w16i.rs:192:113:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 149804, triangle_b: 220428 }, kind: Segment } has no atomic output edge\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (158292) panicked at crater/cr_w16i.rs:195:91:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 149804, triangle_b: 220428 }, kind: Segment } has no atomic output edge\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 40.2379,
+    "median_ms": 32.7838,
+    "p95_ms": 36.5426,
+    "tail_ms": 39.4305,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     31.6004,
+     33.5406
+    ],
+    "output": {
+     "a_vertices": 267406,
+     "a_faces": 534808,
+     "a_area": 14.002503515142072,
+     "a_signed_volume": 4.221339084789268,
+     "b_vertices": 267406,
+     "b_faces": 534808,
+     "b_area": 14.002503518764115,
+     "b_signed_volume": 4.221339085050703,
+     "clone_ms": 3.161
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "oneshot",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 18.3568,
+    "median_ms": 15.1431,
+    "p95_ms": 16.535899999999998,
+    "tail_ms": 17.8265,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     15.466199999999999,
+     15.078100000000001
+    ],
+    "output": {
+     "a_vertices": 267406,
+     "a_faces": 534808,
+     "a_area": 14.002503515142072,
+     "a_signed_volume": 4.221339084789268,
+     "b_vertices": 267406,
+     "b_faces": 534808,
+     "b_area": 14.002503518764115,
+     "b_signed_volume": 4.221339085050703,
+     "clone_ms": 3.2849
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "prepared",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 49.2334,
+    "median_ms": 44.2554,
+    "p95_ms": 54.8345,
+    "tail_ms": 69.8359,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     45.6533,
+     43.5388
+    ],
+    "output": {
+     "tag_labels": 1069616,
+     "vertices": 529040,
+     "faces": 1069616,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 5772,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.442678169831852,
+     "area": 28.005007031565583
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "oneshot",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 33.8018,
+    "median_ms": 30.3981,
+    "p95_ms": 110.0707,
+    "tail_ms": 218.8672,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     29.5172,
+     38.2181
+    ],
+    "output": {
+     "tag_labels": 1069616,
+     "vertices": 529040,
+     "faces": 1069616,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 5772,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.442678169831852,
+     "area": 28.005007031565583
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "prepared",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 25.5426,
+    "median_ms": 23.705000000000002,
+    "p95_ms": 28.3571,
+    "tail_ms": 30.596,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     23.705000000000002
+    ],
+    "output": {
+     "a_vertices": 16580,
+     "a_triangles": 33156,
+     "a_embedded_points": 1378,
+     "a_embedded_edges": 1378,
+     "a_area": 13.988891498383712,
+     "a_signed_volume": 4.218319882402578,
+     "b_vertices": 16580,
+     "b_triangles": 33156,
+     "b_embedded_points": 1378,
+     "b_embedded_edges": 1378,
+     "b_area": 13.98889150085325,
+     "b_signed_volume": 4.2183198835801585,
+     "total_vertices": 33160,
+     "total_triangles": 66312
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 27.3843,
+    "median_ms": 22.357200000000002,
+    "p95_ms": 24.406299999999998,
+    "tail_ms": 26.0139,
+    "tail": "max",
+    "n": 53,
+    "round_medians_ms": [
+     22.357200000000002
+    ],
+    "output": {
+     "a_vertices": 16580,
+     "a_triangles": 33156,
+     "a_embedded_points": 1378,
+     "a_embedded_edges": 1378,
+     "a_area": 13.988891498383712,
+     "a_signed_volume": 4.218319882402578,
+     "b_vertices": 16580,
+     "b_triangles": 33156,
+     "b_embedded_points": 1378,
+     "b_embedded_edges": 1378,
+     "b_area": 13.98889150085325,
+     "b_signed_volume": 4.2183198835801585,
+     "total_vertices": 33160,
+     "total_triangles": 66312
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 7.993200000000001,
+    "median_ms": 3.2569,
+    "p95_ms": 3.7642,
+    "tail_ms": 6.5629,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     3.1759,
+     3.3619000000000003
+    ],
+    "output": {
+     "a_vertices": 16580,
+     "a_faces": 33156,
+     "a_area": 13.988891494470366,
+     "a_signed_volume": 4.218319882356398,
+     "b_vertices": 16580,
+     "b_faces": 33156,
+     "b_area": 13.988891499032626,
+     "b_signed_volume": 4.21831988360278,
+     "clone_ms": 0.06760000000000001
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "oneshot",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 5.0464,
+    "median_ms": 1.9294,
+    "p95_ms": 2.2964,
+    "tail_ms": 2.7401,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     1.9625,
+     1.8010000000000002
+    ],
+    "output": {
+     "a_vertices": 16580,
+     "a_faces": 33156,
+     "a_area": 13.988891494470366,
+     "a_signed_volume": 4.218319882356398,
+     "b_vertices": 16580,
+     "b_faces": 33156,
+     "b_area": 13.988891499032626,
+     "b_signed_volume": 4.21831988360278,
+     "clone_ms": 0.17909999999999998
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "prepared",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 12.1947,
+    "median_ms": 7.4618,
+    "p95_ms": 9.6434,
+    "tail_ms": 12.7484,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     7.4353,
+     7.4924
+    ],
+    "output": {
+     "tag_labels": 66312,
+     "vertices": 31782,
+     "faces": 66312,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 1378,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.436639766002113,
+     "area": 27.9777829994922
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "oneshot",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 9.3724,
+    "median_ms": 7.4328,
+    "p95_ms": 10.8593,
+    "tail_ms": 12.7006,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     6.9278,
+     8.056
+    ],
+    "output": {
+     "tag_labels": 66312,
+     "vertices": 31782,
+     "faces": 66312,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 1378,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.436639766002113,
+     "area": 27.9777829994922
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "prepared",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 3.3596,
+    "median_ms": 2.6785,
+    "p95_ms": 2.7452,
+    "tail_ms": 3.6664000000000003,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     2.6785
+    ],
+    "output": {
+     "a_vertices": 708,
+     "a_triangles": 1412,
+     "a_embedded_points": 226,
+     "a_embedded_edges": 226,
+     "a_area": 13.609401324097698,
+     "a_signed_volume": 4.132550009838349,
+     "b_vertices": 708,
+     "b_triangles": 1412,
+     "b_embedded_points": 226,
+     "b_embedded_edges": 226,
+     "b_area": 13.609401398937495,
+     "b_signed_volume": 4.132550011404834,
+     "total_vertices": 1416,
+     "total_triangles": 2824
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 3.4259999999999997,
+    "median_ms": 2.4537999999999998,
+    "p95_ms": 2.6261,
+    "tail_ms": 3.3821,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     2.4537999999999998
+    ],
+    "output": {
+     "a_vertices": 708,
+     "a_triangles": 1412,
+     "a_embedded_points": 226,
+     "a_embedded_edges": 226,
+     "a_area": 13.609401324097698,
+     "a_signed_volume": 4.132550009838349,
+     "b_vertices": 708,
+     "b_triangles": 1412,
+     "b_embedded_points": 226,
+     "b_embedded_edges": 226,
+     "b_area": 13.609401398937495,
+     "b_signed_volume": 4.132550011404834,
+     "total_vertices": 1416,
+     "total_triangles": 2824
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 2.7831,
+    "median_ms": 0.6909000000000001,
+    "p95_ms": 0.8339000000000001,
+    "tail_ms": 1.0016,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.7307,
+     0.6568999999999999
+    ],
+    "output": {
+     "a_vertices": 708,
+     "a_faces": 1412,
+     "a_area": 13.609401358774928,
+     "a_signed_volume": 4.132550009897867,
+     "b_vertices": 708,
+     "b_faces": 1412,
+     "b_area": 13.609401409762498,
+     "b_signed_volume": 4.132550011614116,
+     "clone_ms": 0.0017000000000000001
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "oneshot",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 2.2317,
+    "median_ms": 0.4514,
+    "p95_ms": 0.5301,
+    "tail_ms": 0.8208,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.4697,
+     0.4367
+    ],
+    "output": {
+     "a_vertices": 708,
+     "a_faces": 1412,
+     "a_area": 13.609401358774928,
+     "a_signed_volume": 4.132550009897867,
+     "b_vertices": 708,
+     "b_faces": 1412,
+     "b_area": 13.609401409762498,
+     "b_signed_volume": 4.132550011614116,
+     "clone_ms": 0.0018
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "prepared",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 6.3709,
+    "median_ms": 4.4926,
+    "p95_ms": 5.626,
+    "tail_ms": 7.7134,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     4.408,
+     4.6861
+    ],
+    "output": {
+     "tag_labels": 2824,
+     "vertices": 1190,
+     "faces": 2824,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 226,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.265100020352975,
+     "area": 27.218802712364614
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "oneshot",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 7.08,
+    "median_ms": 4.536,
+    "p95_ms": 5.3059,
+    "tail_ms": 5.7915,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     4.6462,
+     4.4193
+    ],
+    "output": {
+     "tag_labels": 2824,
+     "vertices": 1190,
+     "faces": 2824,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 226,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.265100020352975,
+     "area": 27.218802712364614
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "prepared",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "arrangement-ico": {
+  "giant": [
+   {
+    "hold": "h20261117T141244Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (78028) panicked at crater/cr_w16i.rs:192:113:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 47663, triangle_b: 1076615 }, kind: Segment } collapsed to output vertex 655818\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (60228) panicked at crater/cr_w16i.rs:195:91:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 47663, triangle_b: 1076615 }, kind: Segment } collapsed to output vertex 655818\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 86.18180000000001,
+    "median_ms": 77.1619,
+    "p95_ms": 83.3352,
+    "tail_ms": 83.3352,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     76.2841,
+     79.6634
+    ],
+    "output": {
+     "a_vertices": 661053,
+     "a_faces": 1322102,
+     "a_area": 12.566312001262917,
+     "a_signed_volume": 4.18875480795445,
+     "b_vertices": 661053,
+     "b_faces": 1322102,
+     "b_area": 12.566312001307889,
+     "b_signed_volume": 4.1887548079542904,
+     "clone_ms": 7.6326
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-giant-b.sfp",
+     "variant": "oneshot",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 40.0867,
+    "median_ms": 26.4022,
+    "p95_ms": 28.3868,
+    "tail_ms": 28.3868,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     26.4022,
+     26.699
+    ],
+    "output": {
+     "a_vertices": 661053,
+     "a_faces": 1322102,
+     "a_area": 12.566312001262917,
+     "a_signed_volume": 4.18875480795445,
+     "b_vertices": 661053,
+     "b_faces": 1322102,
+     "b_area": 12.566312001307889,
+     "b_signed_volume": 4.1887548079542904,
+     "clone_ms": 8.2787
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-giant-b.sfp",
+     "variant": "prepared",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 93.9931,
+    "median_ms": 93.3232,
+    "p95_ms": 113.5177,
+    "tail_ms": 113.5177,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     94.2798,
+     90.7489
+    ],
+    "output": {
+     "tag_labels": 2644204,
+     "vertices": 1316415,
+     "faces": 2644204,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 5691,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 1,
+     "signed_volume": 8.37750961591013,
+     "area": 25.132624004834607
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-giant-b.sfp",
+     "variant": "oneshot",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 52.6546,
+    "median_ms": 48.1189,
+    "p95_ms": 68.6812,
+    "tail_ms": 68.6812,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     47.4225,
+     49.7969
+    ],
+    "output": {
+     "tag_labels": 2644204,
+     "vertices": 1316415,
+     "faces": 2644204,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 5691,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 1,
+     "signed_volume": 8.37750961591013,
+     "area": 25.132624004834607
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-giant-b.sfp",
+     "variant": "prepared",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T141244Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (81484) panicked at crater/cr_w16i.rs:192:113:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 47533, triangle_b: 292674 }, kind: Segment } collapsed to output vertex 164716\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (36328) panicked at crater/cr_w16i.rs:195:91:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: A, message: \"constraint Contact { pair: TrianglePair { triangle_a: 47533, triangle_b: 292674 }, kind: Segment } collapsed to output vertex 164716\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 28.201400000000003,
+    "median_ms": 19.0551,
+    "p95_ms": 20.736500000000003,
+    "tail_ms": 22.0823,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     19.174699999999998,
+     18.9541
+    ],
+    "output": {
+     "a_vertices": 166687,
+     "a_faces": 333370,
+     "a_area": 12.566135707372455,
+     "a_signed_volume": 4.188648552539388,
+     "b_vertices": 166687,
+     "b_faces": 333370,
+     "b_area": 12.566135707142035,
+     "b_signed_volume": 4.188648552538274,
+     "clone_ms": 2.1246
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-huge-b.sfp",
+     "variant": "oneshot",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 13.4693,
+    "median_ms": 8.744399999999999,
+    "p95_ms": 9.866700000000002,
+    "tail_ms": 12.373999999999999,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     9.143099999999999,
+     8.098899999999999
+    ],
+    "output": {
+     "a_vertices": 166687,
+     "a_faces": 333370,
+     "a_area": 12.566135707372455,
+     "a_signed_volume": 4.188648552539388,
+     "b_vertices": 166687,
+     "b_faces": 333370,
+     "b_area": 12.566135707142035,
+     "b_signed_volume": 4.188648552538274,
+     "clone_ms": 1.9128
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-huge-b.sfp",
+     "variant": "prepared",
+     "call": "getVectorConverters+findCollidingEdgeTrisPrecise+orderIntersectionContours+getOneMeshIntersectionContours+cutMesh(A copy)+cutMesh(B copy)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 33.7794,
+    "median_ms": 27.583,
+    "p95_ms": 36.8652,
+    "tail_ms": 60.2178,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     26.3253,
+     28.0818
+    ],
+    "output": {
+     "tag_labels": 666740,
+     "vertices": 330529,
+     "faces": 666740,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 2845,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.37729710507493,
+     "area": 25.13227140989991
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-huge-b.sfp",
+     "variant": "oneshot",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T141244Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 20.5605,
+    "median_ms": 16.6509,
+    "p95_ms": 18.3599,
+    "tail_ms": 19.8625,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     15.9744,
+     17.0958
+    ],
+    "output": {
+     "tag_labels": 666740,
+     "vertices": 330529,
+     "faces": 666740,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 2845,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.37729710507493,
+     "area": 25.13227140989991
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/ico-huge-b.sfp",
+     "variant": "prepared",
+     "output": "merged mesh + tag labels + face labels (make_mesh_arrangements pair)"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "binary-graph": {
+  "giant": [
+   {
+    "hold": "h20261117T134401Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 224.716,
+    "median_ms": 210.7989,
+    "p95_ms": 216.4534,
+    "tail_ms": 216.4534,
+    "tail": "max",
+    "n": 9,
+    "round_medians_ms": [
+     210.7989
+    ],
+    "output": {
+     "points": 18102,
+     "segments": 12986,
+     "paths": 5116,
+     "closed_paths": 0,
+     "path_points": 18102,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T134401Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 147.7096,
+    "median_ms": 149.3095,
+    "p95_ms": 154.6952,
+    "tail_ms": 154.6952,
+    "tail": "max",
+    "n": 9,
+    "round_medians_ms": [
+     149.3095
+    ],
+    "output": {
+     "points": 18102,
+     "segments": 12986,
+     "paths": 5116,
+     "closed_paths": 0,
+     "path_points": 18102,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T134401Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 116.8676,
+    "median_ms": 108.32469999999999,
+    "p95_ms": 122.75750000000001,
+    "tail_ms": 122.75750000000001,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     105.8616,
+     112.8766
+    ],
+    "output": {
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 12987,
+     "segments": 12986
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134401Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 4.7581999999999995,
+    "median_ms": 3.0504,
+    "p95_ms": 3.5324000000000004,
+    "tail_ms": 3.5324000000000004,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     2.9997000000000003,
+     3.2642
+    ],
+    "output": {
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 12987,
+     "segments": 12986
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134401Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 98.5504,
+    "median_ms": 101.9815,
+    "p95_ms": 136.3547,
+    "tail_ms": 136.3547,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     101.131,
+     102.8954
+    ],
+    "output": {
+     "points": 12986,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 12987,
+     "segments": 12986
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "oneshot",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T134401Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 12.1969,
+    "median_ms": 12.313,
+    "p95_ms": 13.1535,
+    "tail_ms": 13.1535,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     12.1494,
+     12.5809
+    ],
+    "output": {
+     "points": 12986,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 12987,
+     "segments": 12986
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/giant-b.sfp",
+     "variant": "prepared",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T134101Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 69.4539,
+    "median_ms": 64.5809,
+    "p95_ms": 71.3519,
+    "tail_ms": 72.4457,
+    "tail": "max",
+    "n": 25,
+    "round_medians_ms": [
+     64.5809
+    ],
+    "output": {
+     "points": 6465,
+     "segments": 5772,
+     "paths": 693,
+     "closed_paths": 0,
+     "path_points": 6465,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 54.1051,
+    "median_ms": 51.8508,
+    "p95_ms": 57.7907,
+    "tail_ms": 59.5407,
+    "tail": "max",
+    "n": 25,
+    "round_medians_ms": [
+     51.8508
+    ],
+    "output": {
+     "points": 6465,
+     "segments": 5772,
+     "paths": 693,
+     "closed_paths": 0,
+     "path_points": 6465,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 28.974,
+    "median_ms": 19.1476,
+    "p95_ms": 28.6871,
+    "tail_ms": 29.7478,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     23.0684,
+     18.3677
+    ],
+    "output": {
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 5773,
+     "segments": 5772
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 2.0618,
+    "median_ms": 1.5257,
+    "p95_ms": 5.14,
+    "tail_ms": 11.9754,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     1.6027,
+     1.4632
+    ],
+    "output": {
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 5773,
+     "segments": 5772
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 66.1773,
+    "median_ms": 23.6532,
+    "p95_ms": 59.4215,
+    "tail_ms": 104.7834,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     28.3405,
+     22.5203
+    ],
+    "output": {
+     "points": 5772,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 5773,
+     "segments": 5772
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "oneshot",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T134101Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 8.2126,
+    "median_ms": 5.6569,
+    "p95_ms": 6.106,
+    "tail_ms": 6.3888,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     5.767,
+     5.5965
+    ],
+    "output": {
+     "points": 5772,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 5773,
+     "segments": 5772
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/huge-b.sfp",
+     "variant": "prepared",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 12.297600000000001,
+    "median_ms": 10.4289,
+    "p95_ms": 11.0722,
+    "tail_ms": 12.6721,
+    "tail": "max",
+    "n": 100,
+    "round_medians_ms": [
+     10.4289
+    ],
+    "output": {
+     "points": 1378,
+     "segments": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 10.9876,
+    "median_ms": 9.3142,
+    "p95_ms": 10.264000000000001,
+    "tail_ms": 10.679499999999999,
+    "tail": "max",
+    "n": 100,
+    "round_medians_ms": [
+     9.3142
+    ],
+    "output": {
+     "points": 1378,
+     "segments": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 3.8813,
+    "median_ms": 1.7173,
+    "p95_ms": 1.9043,
+    "tail_ms": 2.2879,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     1.7238,
+     1.7133
+    ],
+    "output": {
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "segments": 1378
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 1.7309,
+    "median_ms": 0.3593,
+    "p95_ms": 0.482,
+    "tail_ms": 1.0663999999999998,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     0.3671,
+     0.3508
+    ],
+    "output": {
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "segments": 1378
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 6.5884,
+    "median_ms": 3.3317,
+    "p95_ms": 3.7148,
+    "tail_ms": 4.4937,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     3.3839,
+     3.2837
+    ],
+    "output": {
+     "points": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "segments": 1378
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "oneshot",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 4.1836,
+    "median_ms": 2.5503,
+    "p95_ms": 2.9272,
+    "tail_ms": 3.2528,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     2.431,
+     2.6382
+    ],
+    "output": {
+     "points": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "segments": 1378
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/medium-b.sfp",
+     "variant": "prepared",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 1.3637000000000001,
+    "median_ms": 1.0712,
+    "p95_ms": 1.1081,
+    "tail_ms": 1.168,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     1.0712
+    ],
+    "output": {
+     "points": 226,
+     "segments": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 1.5453000000000001,
+    "median_ms": 0.8402000000000001,
+    "p95_ms": 0.9316,
+    "tail_ms": 1.0518999999999998,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     0.8402000000000001
+    ],
+    "output": {
+     "points": 226,
+     "segments": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 1.8678,
+    "median_ms": 0.42260000000000003,
+    "p95_ms": 0.5963999999999999,
+    "tail_ms": 1.3645,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.4716,
+     0.386
+    ],
+    "output": {
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "segments": 226
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 1.2711000000000001,
+    "median_ms": 0.1426,
+    "p95_ms": 0.1804,
+    "tail_ms": 0.2662,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.1487,
+     0.1405
+    ],
+    "output": {
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "segments": 226
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 3.3085,
+    "median_ms": 1.5579,
+    "p95_ms": 1.7915,
+    "tail_ms": 2.1176,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     1.611,
+     1.5067
+    ],
+    "output": {
+     "points": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "segments": 226
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "oneshot",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 2.9572,
+    "median_ms": 1.6158,
+    "p95_ms": 2.0892,
+    "tail_ms": 3.1326,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     1.595,
+     1.6951
+    ],
+    "output": {
+     "points": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "segments": 226
+    },
+    "params": {
+     "b": "C:/BoolComputeTrueformRunners/scratch-w16-coverage/isect/fixtures/small-b.sfp",
+     "variant": "prepared",
+     "mode": "sos (default intersect_config)"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "domains": {
+  "giant": [
+   {
+    "hold": "h20261117T140348Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 1074.2913999999998,
+    "median_ms": 1051.8649,
+    "p95_ms": 1124.9806,
+    "tail_ms": 1124.9806,
+    "tail": "max",
+    "n": 5,
+    "round_medians_ms": [
+     1051.8649
+    ],
+    "output": {
+     "domains": 2,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      1319962,
+      3968438
+     ],
+     "faces_same_domain_both_sides": 1324238,
+     "non_manifold_edges": 5690,
+     "boundary_edges": 0,
+     "connected_bundles": 1,
+     "nesting_merges": 0,
+     "manifold_edge_fragments": 4
+    },
+    "params": {
+     "options": "default"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T140348Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 117.7618,
+    "median_ms": 90.0771,
+    "p95_ms": 101.4639,
+    "tail_ms": 101.4639,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     97.5388,
+     85.4384
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      1016822,
+      1319962,
+      1324238,
+      1627378
+     ],
+     "faces_same_domain_both_sides": 0
+    },
+    "params": {
+     "config": "domain_config::none (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T135323Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 262.4802,
+    "median_ms": 240.5325,
+    "p95_ms": 249.8324,
+    "tail_ms": 249.8324,
+    "tail": "max",
+    "n": 8,
+    "round_medians_ms": [
+     240.5325
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      257062,
+      332858,
+      333882,
+      409678
+     ],
+     "faces_same_domain_both_sides": 0,
+     "non_manifold_edges": 2845,
+     "boundary_edges": 0,
+     "connected_bundles": 1,
+     "nesting_merges": 0,
+     "manifold_edge_fragments": 4
+    },
+    "params": {
+     "options": "default"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T135323Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 19.1559,
+    "median_ms": 15.1142,
+    "p95_ms": 17.5873,
+    "tail_ms": 17.6454,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     15.3217,
+     15.0287
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      257062,
+      332858,
+      333882,
+      409678
+     ],
+     "faces_same_domain_both_sides": 0
+    },
+    "params": {
+     "config": "domain_config::none (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 15.835999999999999,
+    "median_ms": 14.4262,
+    "p95_ms": 15.218,
+    "tail_ms": 16.012800000000002,
+    "tail": "max",
+    "n": 83,
+    "round_medians_ms": [
+     14.4262
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      17144,
+      21868,
+      21936,
+      26660
+     ],
+     "faces_same_domain_both_sides": 0,
+     "non_manifold_edges": 711,
+     "boundary_edges": 0,
+     "connected_bundles": 1,
+     "nesting_merges": 0,
+     "manifold_edge_fragments": 4
+    },
+    "params": {
+     "options": "default"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 3.6093,
+    "median_ms": 1.5814,
+    "p95_ms": 1.7102,
+    "tail_ms": 1.9794,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     1.5921,
+     1.5631
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      17144,
+      21868,
+      21936,
+      26660
+     ],
+     "faces_same_domain_both_sides": 0
+    },
+    "params": {
+     "config": "domain_config::none (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 1.2313999999999998,
+    "median_ms": 1.0482,
+    "p95_ms": 1.0852,
+    "tail_ms": 1.1544999999999999,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     1.0482
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      1330,
+      1626,
+      1642,
+      1938
+     ],
+     "faces_same_domain_both_sides": 0,
+     "non_manifold_edges": 177,
+     "boundary_edges": 0,
+     "connected_bundles": 1,
+     "nesting_merges": 0,
+     "manifold_edge_fragments": 4
+    },
+    "params": {
+     "options": "default"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 1.8512,
+    "median_ms": 0.476,
+    "p95_ms": 0.5484,
+    "tail_ms": 0.8109,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.4757,
+     0.4765
+    ],
+    "output": {
+     "domains": 4,
+     "outer_domain": 0,
+     "side_counts_sorted": [
+      1330,
+      1626,
+      1642,
+      1938
+     ],
+     "faces_same_domain_both_sides": 0
+    },
+    "params": {
+     "config": "domain_config::none (default)"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "nary-graph": {
+  "giant": [
+   {
+    "hold": "h20261117T140348Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "failed",
+    "error": "thread 'main' (88940) panicked at crater/cr_w16i.rs:248:59:\ncalled `Result::unwrap()` on an `Err` value: Arrangement(Intersection(LimitExceeded { resource: \"candidate pairs\", required: 8000001, limit: 8000000 }))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T140348Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 84.684,
+    "median_ms": 85.3092,
+    "p95_ms": 118.3354,
+    "tail_ms": 118.3354,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     83.1506,
+     92.5854
+    ],
+    "output": {
+     "points": 17156,
+     "paths": 6,
+     "closed_paths": 0,
+     "path_points": 17166,
+     "segments": 17160
+    },
+    "params": {
+     "inputs": 3,
+     "mode": "sos|resolve_crossing_contours (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T135323Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "failed",
+    "error": "thread 'main' (142896) panicked at crater/cr_w16i.rs:248:59:\ncalled `Result::unwrap()` on an `Err` value: Arrangement(Intersection(LimitExceeded { resource: \"workspace bytes\", required: 2147483928, limit: 2147483648 }))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T135323Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 28.4784,
+    "median_ms": 24.0072,
+    "p95_ms": 26.4932,
+    "tail_ms": 41.6057,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     23.8101,
+     24.3292
+    ],
+    "output": {
+     "points": 8578,
+     "paths": 6,
+     "closed_paths": 0,
+     "path_points": 8588,
+     "segments": 8582
+    },
+    "params": {
+     "inputs": 3,
+     "mode": "sos|resolve_crossing_contours (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "failed",
+    "error": "thread 'main' (130612) panicked at crater/cr_w16i.rs:248:59:\ncalled `Result::unwrap()` on an `Err` value: Arrangement(UncertifiableMaterialization { operand: SelfMesh, message: \"constraint Contact { pair: TrianglePair { triangle_a: 266, triangle_b: 271 }, kind: Segment } collapsed to output vertex 2677\" })\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 10.7002,
+    "median_ms": 4.8243,
+    "p95_ms": 7.588,
+    "tail_ms": 11.6597,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     4.4811,
+     5.9737
+    ],
+    "output": {
+     "points": 2144,
+     "paths": 6,
+     "closed_paths": 0,
+     "path_points": 2154,
+     "segments": 2148
+    },
+    "params": {
+     "inputs": 3,
+     "mode": "sos|resolve_crossing_contours (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 29.7999,
+    "median_ms": 24.418499999999998,
+    "p95_ms": 26.944200000000002,
+    "tail_ms": 37.0601,
+    "tail": "max",
+    "n": 49,
+    "round_medians_ms": [
+     24.418499999999998
+    ],
+    "output": {
+     "points": 536,
+     "segments": 540,
+     "paths": 6,
+     "closed_paths": 0,
+     "path_points": 546,
+     "junctions": 2,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "inputs": 3
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 4.6859,
+    "median_ms": 2.2881,
+    "p95_ms": 2.8899,
+    "tail_ms": 3.7058,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     2.5088,
+     2.1931
+    ],
+    "output": {
+     "points": 536,
+     "paths": 6,
+     "closed_paths": 0,
+     "path_points": 546,
+     "segments": 540
+    },
+    "params": {
+     "inputs": 3,
+     "mode": "sos|resolve_crossing_contours (default)"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "outer-shell": {
+  "giant": [
+   {
+    "hold": "h20261117T140348Z",
+    "library": "crater",
+    "variant": "nonzero",
+    "status": "failed",
+    "error": "thread 'main' (79424) panicked at crater/cr_w16i.rs:259:99:\ncalled `Result::unwrap()` on an `Err` value: ResourceLimit { resource: CandidatePairs, required: 8000001, limit: 8000000 }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T140348Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 482.9626,
+    "median_ms": 519.9802,
+    "p95_ms": 554.8882,
+    "tail_ms": 554.8882,
+    "tail": "max",
+    "n": 10,
+    "round_medians_ms": [
+     519.9802,
+     523.3764
+    ],
+    "output": {
+     "vertices": 813692,
+     "faces": 1627380,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 0,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 1,
+     "signed_volume": 5.63130697219004,
+     "area": 15.504997252698342
+    },
+    "params": {
+     "config": "primitives|resolve_contours, domain_config::none (defaults)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T135323Z",
+    "library": "crater",
+    "variant": "nonzero",
+    "status": "failed",
+    "error": "thread 'main' (107056) panicked at crater/cr_w16i.rs:259:99:\ncalled `Result::unwrap()` on an `Err` value: ResourceLimit { resource: WorkspaceBytes, required: 2147483780, limit: 2147483648 }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T135323Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 123.9802,
+    "median_ms": 122.355,
+    "p95_ms": 151.9481,
+    "tail_ms": 164.0234,
+    "tail": "max",
+    "n": 30,
+    "round_medians_ms": [
+     122.355,
+     122.4114
+    ],
+    "output": {
+     "vertices": 204841,
+     "faces": 409678,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 0,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 5.63117576791095,
+     "area": 15.504803735922929
+    },
+    "params": {
+     "config": "primitives|resolve_contours, domain_config::none (defaults)"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "nonzero",
+    "status": "failed",
+    "error": "thread 'main' (45672) panicked at crater/cr_w16i.rs:259:99:\ncalled `Result::unwrap()` on an `Err` value: Arrangement(UncertifiableMaterialization { operand: SelfMesh, message: \"constraint Contact { pair: TrianglePair { triangle_a: 266, triangle_b: 271 }, kind: Segment } collapsed to output vertex 2677\" })\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 16.0745,
+    "median_ms": 13.6014,
+    "p95_ms": 15.4042,
+    "tail_ms": 17.3882,
+    "tail": "max",
+    "n": 177,
+    "round_medians_ms": [
+     12.8815,
+     14.1956
+    ],
+    "output": {
+     "vertices": 13332,
+     "faces": 26660,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 0,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 5.628553481958945,
+     "area": 15.500955104026431
+    },
+    "params": {
+     "config": "primitives|resolve_contours, domain_config::none (defaults)"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "nonzero",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 27.9557,
+    "median_ms": 24.1723,
+    "p95_ms": 25.7135,
+    "tail_ms": 32.1617,
+    "tail": "max",
+    "n": 49,
+    "round_medians_ms": [
+     24.1723
+    ],
+    "output": {
+     "vertices": 971,
+     "triangles": 1938,
+     "area": 15.439534620817675,
+     "signed_volume": 5.5868389508704634,
+     "selected_atomic_facets": 1938,
+     "discarded_atomic_facets": 1330,
+     "closed_oriented_two_manifold": true,
+     "self_intersection_free": true
+    },
+    "params": {
+     "fill_rule": "nonzero",
+     "boundary": "regularized"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 7.4813,
+    "median_ms": 5.4034,
+    "p95_ms": 6.8535,
+    "tail_ms": 9.012,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     5.7394,
+     5.2059
+    ],
+    "output": {
+     "vertices": 971,
+     "faces": 1938,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 0,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 5.58683895131871,
+     "area": 15.4395346202225
+    },
+    "params": {
+     "config": "primitives|resolve_contours, domain_config::none (defaults)"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "self-arrangement": {
+  "giant": [
+   {
+    "hold": "h20261117T140348Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (129408) panicked at crater/cr_w16i.rs:224:105:\ncalled `Result::unwrap()` on an `Err` value: Intersection(LimitExceeded { resource: \"candidate pairs\", required: 8000001, limit: 8000000 })\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T140348Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (131788) panicked at crater/cr_w16i.rs:227:85:\ncalled `Result::unwrap()` on an `Err` value: Intersection(LimitExceeded { resource: \"candidate pairs\", required: 8000001, limit: 8000000 })\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T140348Z",
+    "library": "meshlib",
+    "variant": "selfboolean",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 127.8839,
+    "median_ms": 107.7617,
+    "p95_ms": 118.9636,
+    "tail_ms": 118.9636,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     106.76910000000001,
+     110.7239
+    ],
+    "output": {
+     "vertices": 1322106,
+     "faces": 2644204,
+     "area": 25.132624002392518,
+     "signed_volume": 8.377509615908437
+    },
+    "params": {
+     "call": "selfBoolean (experimental; cuts and flips connectivity)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T140348Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 267.9127,
+    "median_ms": 280.0485,
+    "p95_ms": 330.7729,
+    "tail_ms": 330.7729,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     268.1994,
+     303.6011
+    ],
+    "output": {
+     "face_labels": 2644204,
+     "vertices": 1316415,
+     "faces": 2644204,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 5691,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 1,
+     "signed_volume": 8.37750961591013,
+     "area": 25.132624004834607
+    },
+    "params": {
+     "output": "make_polygon_arrangements: mesh + face labels"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T135323Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (139648) panicked at crater/cr_w16i.rs:224:105:\ncalled `Result::unwrap()` on an `Err` value: Intersection(LimitExceeded { resource: \"workspace bytes\", required: 2147483780, limit: 2147483648 })\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T135323Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (77792) panicked at crater/cr_w16i.rs:227:85:\ncalled `Result::unwrap()` on an `Err` value: Intersection(LimitExceeded { resource: \"workspace bytes\", required: 2147483780, limit: 2147483648 })\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T135323Z",
+    "library": "meshlib",
+    "variant": "selfboolean",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 43.935,
+    "median_ms": 35.026300000000006,
+    "p95_ms": 40.1066,
+    "tail_ms": 41.310100000000006,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     34.653000000000006,
+     36.6289
+    ],
+    "output": {
+     "vertices": 333374,
+     "faces": 666740,
+     "area": 25.132271414360545,
+     "signed_volume": 8.377297105075963
+    },
+    "params": {
+     "call": "selfBoolean (experimental; cuts and flips connectivity)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T135323Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 83.4744,
+    "median_ms": 76.8425,
+    "p95_ms": 93.0193,
+    "tail_ms": 104.6029,
+    "tail": "max",
+    "n": 47,
+    "round_medians_ms": [
+     80.3395,
+     74.317
+    ],
+    "output": {
+     "face_labels": 666740,
+     "vertices": 330529,
+     "faces": 666740,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 2845,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.37729710507493,
+     "area": 25.13227140989991
+    },
+    "params": {
+     "output": "make_polygon_arrangements: mesh + face labels"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "failed",
+    "error": "thread 'main' (101764) panicked at crater/cr_w16i.rs:224:105:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: SelfMesh, message: \"constraint Contact { pair: TrianglePair { triangle_a: 266, triangle_b: 271 }, kind: Segment } collapsed to output vertex 2677\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "failed",
+    "error": "thread 'main' (34488) panicked at crater/cr_w16i.rs:227:85:\ncalled `Result::unwrap()` on an `Err` value: UncertifiableMaterialization { operand: SelfMesh, message: \"constraint Contact { pair: TrianglePair { triangle_a: 266, triangle_b: 271 }, kind: Segment } collapsed to output vertex 2677\" }\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "meshlib",
+    "variant": "selfboolean",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 8.6048,
+    "median_ms": 6.0725,
+    "p95_ms": 6.7469,
+    "tail_ms": 11.9217,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     5.9004,
+     6.2354
+    ],
+    "output": {
+     "vertices": 21906,
+     "faces": 43804,
+     "area": 25.125227149953737,
+     "signed_volume": 8.373050001927796
+    },
+    "params": {
+     "call": "selfBoolean (experimental; cuts and flips connectivity)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 13.3283,
+    "median_ms": 9.9393,
+    "p95_ms": 10.9126,
+    "tail_ms": 12.728,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     9.8024,
+     10.1187
+    ],
+    "output": {
+     "face_labels": 43804,
+     "vertices": 21195,
+     "faces": 43804,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 711,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.373050001923296,
+     "area": 25.12522714647631
+    },
+    "params": {
+     "output": "make_polygon_arrangements: mesh + face labels"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 15.804499999999999,
+    "median_ms": 12.8336,
+    "p95_ms": 14.1557,
+    "tail_ms": 19.988599999999998,
+    "tail": "max",
+    "n": 92,
+    "round_medians_ms": [
+     12.8336
+    ],
+    "output": {
+     "vertices": 1638,
+     "triangles": 3268,
+     "embedded_points": 354,
+     "embedded_edges": 354,
+     "area": 25.01298500616046,
+     "signed_volume": 8.305481402773754,
+     "contact_equivalence_groups": 177,
+     "vertices_after_contact_weld": 1461
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 15.3693,
+    "median_ms": 12.0731,
+    "p95_ms": 12.9263,
+    "tail_ms": 18.4347,
+    "tail": "max",
+    "n": 99,
+    "round_medians_ms": [
+     12.0731
+    ],
+    "output": {
+     "vertices": 1638,
+     "triangles": 3268,
+     "embedded_points": 354,
+     "embedded_edges": 354,
+     "area": 25.01298500616046,
+     "signed_volume": 8.305481402773754,
+     "contact_equivalence_groups": 177,
+     "vertices_after_contact_weld": 1461
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "meshlib",
+    "variant": "selfboolean",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 4.5351,
+    "median_ms": 0.8955000000000001,
+    "p95_ms": 0.9790000000000001,
+    "tail_ms": 1.3914000000000002,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.9158000000000001,
+     0.8704000000000001
+    ],
+    "output": {
+     "vertices": 1638,
+     "faces": 3268,
+     "area": 25.012984892207783,
+     "signed_volume": 8.30548140354838
+    },
+    "params": {
+     "call": "selfBoolean (experimental; cuts and flips connectivity)"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "default",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 6.4743,
+    "median_ms": 4.4531,
+    "p95_ms": 5.2386,
+    "tail_ms": 6.9434,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     4.6659,
+     4.2585
+    ],
+    "output": {
+     "face_labels": 3268,
+     "vertices": 1461,
+     "faces": 3268,
+     "degenerate_faces": 0,
+     "boundary_edges": 0,
+     "nonmanifold_edges": 177,
+     "inconsistent_edges": 0,
+     "unreferenced_vertices": 0,
+     "bit_equal_duplicate_vertices": 0,
+     "signed_volume": 8.30548140361244,
+     "area": 25.012985006277848
+    },
+    "params": {
+     "output": "make_polygon_arrangements: mesh + face labels"
+    },
+    "threads": 16
+   }
+  ]
+ },
+ "self-graph": {
+  "giant": [
+   {
+    "hold": "h20261117T135751Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 11831.8143,
+    "median_ms": 11984.6249,
+    "p95_ms": 12207.0563,
+    "tail_ms": 12207.0563,
+    "tail": "max",
+    "n": 5,
+    "round_medians_ms": [
+     11984.6249
+    ],
+    "output": {
+     "points": 18102,
+     "segments": 12986,
+     "paths": 5116,
+     "closed_paths": 0,
+     "path_points": 18102,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T135751Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 311.7331,
+    "median_ms": 300.9409,
+    "p95_ms": 324.5906,
+    "tail_ms": 324.5906,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     304.363,
+     296.54229999999995
+    ],
+    "output": {
+     "paths": 2,
+     "closed_paths": 2,
+     "path_points": 25974,
+     "segments": 25972
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T135751Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 199.99130000000002,
+    "median_ms": 175.53060000000002,
+    "p95_ms": 189.9103,
+    "tail_ms": 189.9103,
+    "tail": "max",
+    "n": 18,
+    "round_medians_ms": [
+     172.2954,
+     177.5854
+    ],
+    "output": {
+     "paths": 2,
+     "closed_paths": 2,
+     "path_points": 25974,
+     "segments": 25972
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T135751Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 665.2805,
+    "median_ms": 603.5897,
+    "p95_ms": 710.1595,
+    "tail_ms": 710.1595,
+    "tail": "max",
+    "n": 10,
+    "round_medians_ms": [
+     586.3437,
+     645.2736
+    ],
+    "output": {
+     "points": 12986,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 12987,
+     "segments": 12986
+    },
+    "params": {
+     "variant": "oneshot",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T135751Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 508.6365,
+    "median_ms": 503.7619,
+    "p95_ms": 559.4817,
+    "tail_ms": 559.4817,
+    "tail": "max",
+    "n": 11,
+    "round_medians_ms": [
+     495.9964,
+     538.3948
+    ],
+    "output": {
+     "points": 12986,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 12987,
+     "segments": 12986
+    },
+    "params": {
+     "variant": "prepared",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "huge": [
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 2063.4372000000003,
+    "median_ms": 2241.6197,
+    "p95_ms": 2381.9275,
+    "tail_ms": 2381.9275,
+    "tail": "max",
+    "n": 5,
+    "round_medians_ms": [
+     2241.6197
+    ],
+    "output": {
+     "points": 6465,
+     "segments": 5772,
+     "paths": 693,
+     "closed_paths": 0,
+     "path_points": 6465,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 2036.0863,
+    "median_ms": 2039.2948,
+    "p95_ms": 2063.5442,
+    "tail_ms": 2063.5442,
+    "tail": "max",
+    "n": 5,
+    "round_medians_ms": [
+     2039.2948
+    ],
+    "output": {
+     "points": 6465,
+     "segments": 5772,
+     "paths": 693,
+     "closed_paths": 0,
+     "path_points": 6465,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 57.7239,
+    "median_ms": 55.987500000000004,
+    "p95_ms": 71.4692,
+    "tail_ms": 74.17269999999999,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     52.1757,
+     63.627
+    ],
+    "output": {
+     "paths": 2,
+     "closed_paths": 2,
+     "path_points": 11546,
+     "segments": 11544
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 35.9957,
+    "median_ms": 38.8124,
+    "p95_ms": 47.1432,
+    "tail_ms": 49.0878,
+    "tail": "max",
+    "n": 50,
+    "round_medians_ms": [
+     36.3379,
+     42.5256
+    ],
+    "output": {
+     "paths": 2,
+     "closed_paths": 2,
+     "path_points": 11546,
+     "segments": 11544
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 116.2603,
+    "median_ms": 114.7684,
+    "p95_ms": 136.5846,
+    "tail_ms": 137.6342,
+    "tail": "max",
+    "n": 32,
+    "round_medians_ms": [
+     111.5596,
+     118.3958
+    ],
+    "output": {
+     "points": 5772,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 5773,
+     "segments": 5772
+    },
+    "params": {
+     "variant": "oneshot",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133648Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 94.1571,
+    "median_ms": 97.6899,
+    "p95_ms": 109.2884,
+    "tail_ms": 113.4523,
+    "tail": "max",
+    "n": 39,
+    "round_medians_ms": [
+     92.4462,
+     98.8262
+    ],
+    "output": {
+     "points": 5772,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 5773,
+     "segments": 5772
+    },
+    "params": {
+     "variant": "prepared",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "medium": [
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 135.1936,
+    "median_ms": 200.5591,
+    "p95_ms": 251.04080000000002,
+    "tail_ms": 251.04080000000002,
+    "tail": "max",
+    "n": 6,
+    "round_medians_ms": [
+     200.5591
+    ],
+    "output": {
+     "points": 1378,
+     "segments": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 136.5128,
+    "median_ms": 132.7951,
+    "p95_ms": 134.98399999999998,
+    "tail_ms": 134.98399999999998,
+    "tail": "max",
+    "n": 10,
+    "round_medians_ms": [
+     132.7951
+    ],
+    "output": {
+     "points": 1378,
+     "segments": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 8.275400000000001,
+    "median_ms": 7.4276,
+    "p95_ms": 19.845000000000002,
+    "tail_ms": 50.6917,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     7.153600000000001,
+     8.4164
+    ],
+    "output": {
+     "paths": 2,
+     "closed_paths": 2,
+     "path_points": 2758,
+     "segments": 2756
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 11.5906,
+    "median_ms": 5.4228000000000005,
+    "p95_ms": 11.8881,
+    "tail_ms": 31.377799999999997,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     5.203799999999999,
+     6.076
+    ],
+    "output": {
+     "paths": 2,
+     "closed_paths": 2,
+     "path_points": 2758,
+     "segments": 2756
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 12.2039,
+    "median_ms": 10.3208,
+    "p95_ms": 21.5224,
+    "tail_ms": 30.6289,
+    "tail": "max",
+    "n": 173,
+    "round_medians_ms": [
+     9.8987,
+     16.2618
+    ],
+    "output": {
+     "points": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "segments": 1378
+    },
+    "params": {
+     "variant": "oneshot",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 11.8617,
+    "median_ms": 9.5631,
+    "p95_ms": 11.9988,
+    "tail_ms": 17.5646,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     9.3335,
+     10.0742
+    ],
+    "output": {
+     "points": 1378,
+     "paths": 1,
+     "closed_paths": 1,
+     "path_points": 1379,
+     "segments": 1378
+    },
+    "params": {
+     "variant": "prepared",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   }
+  ],
+  "small": [
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 4.5938,
+    "median_ms": 3.8252,
+    "p95_ms": 4.3018,
+    "tail_ms": 4.5938,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     3.8252
+    ],
+    "output": {
+     "points": 226,
+     "segments": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "crater",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 1,
+    "one_hit_ms": 4.2836,
+    "median_ms": 3.6088,
+    "p95_ms": 4.2594,
+    "tail_ms": 8.9184,
+    "tail": "max",
+    "n": 200,
+    "round_medians_ms": [
+     3.6088
+    ],
+    "output": {
+     "points": 226,
+     "segments": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "junctions": 0,
+     "point_contacts": 0,
+     "coplanar_overlaps": 0
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": 32
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 1.0883,
+    "median_ms": 0.5938,
+    "p95_ms": 0.6675,
+    "tail_ms": 0.7263000000000001,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.6177,
+     0.5810000000000001
+    ],
+    "output": {
+     "paths": 6,
+     "closed_paths": 6,
+     "path_points": 458,
+     "segments": 452
+    },
+    "params": {
+     "variant": "oneshot"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "meshlib",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 1.3145,
+    "median_ms": 0.3835,
+    "p95_ms": 0.43879999999999997,
+    "tail_ms": 0.5378,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     0.3789,
+     0.3882
+    ],
+    "output": {
+     "paths": 6,
+     "closed_paths": 6,
+     "path_points": 458,
+     "segments": 452
+    },
+    "params": {
+     "variant": "prepared"
+    },
+    "threads": "tbb default"
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "oneshot",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 3.865,
+    "median_ms": 2.0062,
+    "p95_ms": 2.2293,
+    "tail_ms": 3.1827,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     2.023,
+     1.9983
+    ],
+    "output": {
+     "points": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "segments": 226
+    },
+    "params": {
+     "variant": "oneshot",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   },
+   {
+    "hold": "h20261117T133043Z",
+    "library": "trueform",
+    "variant": "prepared",
+    "status": "ok",
+    "rounds": 2,
+    "one_hit_ms": 3.369,
+    "median_ms": 2.096,
+    "p95_ms": 2.5342,
+    "tail_ms": 3.0933,
+    "tail": "max",
+    "n": 400,
+    "round_medians_ms": [
+     2.003,
+     2.1675
+    ],
+    "output": {
+     "points": 226,
+     "paths": 3,
+     "closed_paths": 3,
+     "path_points": 229,
+     "segments": 226
+    },
+    "params": {
+     "variant": "prepared",
+     "mode": "sos|resolve_contours (default)"
+    },
+    "threads": 16
+   }
+  ]
+ }
+}

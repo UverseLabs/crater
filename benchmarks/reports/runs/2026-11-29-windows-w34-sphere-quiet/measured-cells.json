@@ -1,0 +1,87 @@
+{
+  "state": "Quiet qualification of the W32 private release candidate. Publish only with matching release source.",
+  "originalTableID": "primitive-current",
+  "scope": "Original native constructor, eager identity, retaining one or ten independently allocated meshes. GPU columns are separately sourced original results.",
+  "siteSelectorSource": "ec7b08a959e560d4a808a34745ee956200dc8fde:site/data/primitive-cases.mjs",
+  "originalCPU": "benchmarks/results/2026-11-18-windows-w19-serial-sphere-finish/summary.json",
+  "baseline": "8e2df2ccc493c338f55bc2e0bc3eb272bd16d960",
+  "candidate": "60b499368ca97b00edd3920609d311182da810a8",
+  "geometryPerMesh": {
+    "segments": 1152,
+    "rings": 1152,
+    "vertices": 1325954,
+    "faces": 2651904,
+    "radius_bits": 1065353216
+  },
+  "rows": [
+    {
+      "label": "UV sphere · Giant ×1",
+      "previous": 5.1876,
+      "current": 2.1108000000000002,
+      "competitor": "Trueform 0.9.17",
+      "rivalMs": 1.3406,
+      "cpuOnlyLead": 0.6351146484745119,
+      "originalPublishedCPU": 7.8622499999999995,
+      "originalPublishedPeer": 2.32815,
+      "historicalGPU": {
+        "source": "71ca31d24eb0343fb8c89777a6d0c34281d60171",
+        "path": "benchmarks/results/2026-11-19-windows-w24-resident-uv-sphere/results.json",
+        "emitMs": 23.2922,
+        "residentMs": 0.16660000000000003
+      },
+      "currentRoundMedians": [
+        1.9504,
+        2.1805000000000003
+      ],
+      "firstCallMs": {
+        "base": [
+          9.7499,
+          9.6989
+        ],
+        "trial": [
+          5.8986,
+          5.9493
+        ],
+        "Trueform": [
+          3.2089,
+          3.054
+        ]
+      }
+    },
+    {
+      "label": "UV sphere · Giant ×10",
+      "previous": 53.380700000000004,
+      "current": 26.3986,
+      "competitor": "Trueform 0.9.17",
+      "rivalMs": 22.366349999999997,
+      "cpuOnlyLead": 0.8472551574704719,
+      "originalPublishedCPU": 68.40074999999999,
+      "originalPublishedPeer": 32.36215,
+      "historicalGPU": {
+        "source": "71ca31d24eb0343fb8c89777a6d0c34281d60171",
+        "path": "benchmarks/results/2026-11-19-windows-w24-resident-uv-sphere/results.json",
+        "emitMs": 229.4538,
+        "residentMs": 15.426300000000001
+      },
+      "currentRoundMedians": [
+        27.3794,
+        25.6204
+      ],
+      "firstCallMs": {
+        "base": [
+          93.6309,
+          91.7312
+        ],
+        "trial": [
+          75.9794,
+          63.68129999999999
+        ],
+        "Trueform": [
+          28.4587,
+          27.4741
+        ]
+      }
+    }
+  ],
+  "quietSummary": "benchmarks/results/2026-11-29-windows-w34-sphere-quiet/summary.json"
+}

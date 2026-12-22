@@ -1,0 +1,684 @@
+/* Docs: contents | article | sticky 3D preview. */
+
+.docs-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px var(--margin);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.docs-mark {
+  padding-left: 14px;
+  border-left: 1px solid var(--hairline);
+  font-size: var(--t-small);
+  color: var(--muted);
+  line-height: 26px;
+}
+
+.docs-header .site-nav {
+  margin-left: auto;
+}
+
+.docs {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) minmax(340px, 30vw);
+  gap: 0 clamp(32px, 3.4vw, 56px);
+  max-width: 1760px;
+  /* The article renders from script; keep the footer below the fold until then. */
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 var(--margin);
+  align-items: start;
+  align-content: start;
+}
+
+/* ------------------------------------------------------------- Contents */
+.docs-nav {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 40px 0 48px;
+  font-size: var(--t-small);
+}
+
+.docs-nav-fold > summary {
+  display: none;
+}
+
+.nav-group {
+  margin: 0 0 10px;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.docs-nav ul {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  border-left: 1px solid var(--hairline);
+}
+
+.docs-nav a {
+  display: block;
+  padding: 6px 0 6px 14px;
+  margin-left: -1px;
+  border-left: 1px solid transparent;
+  text-decoration: none;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .docs-nav a:hover {
+    color: var(--ink);
+  }
+}
+
+.docs-nav a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 500;
+  border-left-color: var(--ink);
+}
+
+/* -------------------------------------------------------------- Article */
+.docs-main {
+  min-width: 0;
+  padding: 40px 0 96px;
+  outline: none;
+}
+
+.docs-main article {
+  container-type: inline-size;
+  max-width: 46rem;
+}
+
+/* The served HTML holds every docs page as a section (prerendered). With
+   scripts the boot script in the head shows one, and a hash that names it
+   must not scroll the page; without scripts they follow one another. */
+html.js [data-doc-page] {
+  scroll-margin-top: 100vh;
+}
+
+html:not(.js) [data-doc-page] + [data-doc-page] {
+  margin-top: 96px;
+  padding-top: 72px;
+  border-top: 1px solid var(--hairline);
+}
+
+.doc-group {
+  margin: 0 0 10px;
+  font-size: var(--t-small);
+  color: var(--muted);
+}
+
+.docs-main h1 {
+  font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.5rem);
+  font-weight: 500;
+  font-variation-settings: 'SHRP' var(--sharp);
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  margin: 0 0 20px;
+}
+
+.doc-lede {
+  font-size: var(--t-lead);
+  line-height: 1.5;
+  font-weight: 300;
+  margin-bottom: 28px;
+}
+
+/* How the GPU modes relate to the CPU (gpuBitExact). */
+.doc-agree {
+  border-left: 1px solid var(--muted);
+  padding-left: 14px;
+  color: var(--muted);
+}
+
+.doc-agree.is-same {
+  border-left-color: currentColor;
+  color: inherit;
+}
+
+.docs-main h2 {
+  font-size: var(--t-h3);
+  margin: 64px 0 20px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ink);
+}
+
+/* Long identifiers break instead of widening the page on a phone. */
+.docs-main :not(pre) > code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.doc-lead-line {
+  margin-top: 16px;
+  font-size: var(--t-small);
+}
+
+/* Choose one simplification method for the preview, calls and timings. */
+.simplify-method {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-block: 0 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+.simplify-method button {
+  font: inherit;
+  font-size: var(--t-small);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: .5rem .85rem;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .simplify-method button:hover { background: var(--hairline);
+  }
+}
+.simplify-method button[aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--ink);
+}
+
+/* Recommendation table */
+.rec-table {
+  font-size: var(--t-small);
+}
+
+.row-workload {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-caption);
+  color: var(--muted);
+  font-weight: 340;
+}
+
+.rec-table caption {
+  padding-bottom: 12px;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.rec-table th,
+.rec-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.rec-table thead th {
+  font-size: var(--t-caption);
+  color: var(--muted);
+  border-bottom-color: var(--ink);
+}
+
+.rec-table th:first-child {
+  padding-left: 0;
+  white-space: nowrap;
+}
+
+.rec-mode {
+  display: block;
+  font-weight: 520;
+  white-space: nowrap;
+}
+
+.rec-ms {
+  display: block;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+/* Mode cards */
+.mode-cards {
+  display: grid;
+  /* minmax(0, 1fr): long code lines scroll inside their block, not the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+
+.mode-card h3 {
+  margin-bottom: 6px;
+}
+
+.best {
+  margin-bottom: 14px;
+}
+
+.best span {
+  display: block;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.code-wrap {
+  position: relative;
+}
+
+.docs-main .code {
+  margin: 0;
+  padding: 22px 24px;
+  background: var(--void);
+  color: #d9d9d9;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+
+.docs-main .code .c {
+  color: #8a8a8a;
+}
+
+.docs-main .code .k {
+  color: var(--light);
+  font-weight: 500;
+}
+
+.code-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--basalt-line);
+  background: var(--basalt);
+  color: var(--regolith);
+  font: inherit;
+  font-size: var(--t-caption);
+  cursor: pointer;
+}
+
+.code-copy:focus-visible {
+  color: var(--light);
+}
+
+@media (hover: hover) {
+  .code-copy:hover {
+    color: var(--light);
+  }
+}
+
+/* Lane tables */
+.lane-table {
+  font-size: var(--t-small);
+  min-width: 520px;
+}
+
+.lane-table caption {
+  padding-bottom: 12px;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.lane-table th,
+.lane-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: baseline;
+}
+
+.lane-table thead th {
+  font-size: var(--t-caption);
+  color: var(--muted);
+  border-bottom-color: var(--ink);
+}
+
+.lane-table th:first-child {
+  padding-left: 0;
+}
+
+.lane-table th:last-child,
+.lane-table td:last-child {
+  padding-right: 0;
+}
+
+/* Numeric columns are as wide as their content; the first column takes the slack. */
+.lane-table .num {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.lane-table--case .rival {
+  white-space: normal;
+}
+
+.lane-table--case .rival .num-label {
+  display: block;
+}
+
+.lane-table .num--best {
+  font-weight: 600;
+}
+
+.lane-table .na {
+  color: var(--muted);
+}
+
+.lane-table a {
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .lane-table a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Pager */
+.pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 80px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.pager a {
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.pager a span {
+  display: block;
+  font-size: var(--t-caption);
+  font-weight: 340;
+  color: var(--muted);
+}
+
+.pager a[rel='next'] {
+  text-align: right;
+  grid-column: 2;
+}
+
+/* -------------------------------------------------------------- Preview */
+.docs-preview {
+  position: sticky;
+  top: 0;
+  padding: 40px 0;
+}
+
+.preview-toggle {
+  display: none;
+}
+
+.preview-frame {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  max-height: calc(100vh - 220px);
+  width: 100%;
+  background: var(--plate);
+}
+
+.preview-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.preview-frame canvas:active {
+  cursor: grabbing;
+}
+
+.preview-hint,
+.preview-caption {
+  margin: 10px 0 0;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.preview-states {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.preview-states:empty {
+  display: none;
+}
+
+.state {
+  min-height: 36px;
+  padding: 0 14px;
+  color: inherit;
+  border: 1px solid var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: var(--t-small);
+  cursor: pointer;
+}
+
+.state[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+/* ------------------------------------------------------------ Narrow */
+@media (max-width: 1099px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-nav {
+    position: static;
+    max-height: none;
+    padding: 16px 0 0;
+  }
+
+  .docs-nav-fold {
+    border: 1px solid var(--hairline);
+  }
+
+  .docs-nav-fold > summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 16px;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 500;
+  }
+
+  .docs-nav-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .docs-nav-fold > summary::after {
+    content: '+';
+    font-weight: 300;
+    font-size: 1.25rem;
+  }
+
+  .docs-nav-fold[open] > summary::after {
+    content: '−';
+  }
+
+  .docs-nav-fold > div {
+    padding: 8px 16px 0;
+    columns: 2 220px;
+  }
+
+  .docs-preview {
+    position: static;
+    order: -1;
+    grid-row: 2;
+    padding: 16px 0 0;
+  }
+
+  .docs-main {
+    grid-row: 3;
+    padding-top: 24px;
+  }
+
+  .preview-toggle {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    padding: 0 16px;
+    color: inherit;
+    border: 1px solid var(--ink);
+    background: transparent;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .preview-body {
+    display: none;
+    padding-top: 12px;
+  }
+
+  .preview-body.is-open {
+    display: block;
+  }
+
+  .preview-frame {
+    aspect-ratio: 1 / 1;
+    max-height: 70vh;
+  }
+}
+
+@media (max-width: 420px) {
+  .docs-header {
+    gap: 8px;
+  }
+  .docs-mark {
+    padding-left: 8px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .docs-header .site-nav a:not(:first-child) {
+    display: none;
+  }
+}
+
+/* The model credit under the live preview: one line per role. */
+.preview-credit {
+  margin: 6px 0 0;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.preview-credit[hidden] {
+  display: none;
+}
+
+.credit-line {
+  display: block;
+}
+
+.credit-role {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-right: 4px;
+}
+
+.preview-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+@container (max-width: 600px) {
+  .lane-table--stack th,
+  .lane-table--stack td {
+    padding-inline: 6px;
+  }
+}
+
+/* Keep the time and unit together when the article is too narrow for
+   inline rates. The preview and contents can also narrow it on desktop. */
+@container (max-width: 540px) {
+  .rec-table th:first-child {
+    white-space: normal;
+  }
+  .rec-table th,
+  .rec-table td {
+    padding-inline: 4px;
+  }
+  .rec-ms .num-rate {
+    display: block;
+  }
+  .rec-ms .num-rate::before {
+    content: none;
+  }
+
+  /* Only measured tables with data-labels can stack. */
+  .table-scroll:has(> .lane-table--stack) {
+    overflow: visible;
+  }
+  .lane-table--stack,
+  .lane-table--stack tbody {
+    display: block;
+  }
+  /* The desktop table keeps a minimum width for its columns; stacked, it fits the page. */
+  .lane-table--stack {
+    min-width: 0;
+  }
+  .lane-table--stack caption {
+    display: block;
+  }
+  .lane-table--stack thead {
+    display: none;
+  }
+  .lane-table--stack tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .lane-table--stack tbody tr:first-child {
+    border-top: 1px solid var(--ink);
+  }
+  .lane-table--stack tbody th,
+  .lane-table--stack tbody td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .lane-table--stack tbody th {
+    grid-column: 1 / -1;
+    margin-bottom: 10px;
+    white-space: normal;
+  }
+  .lane-table--stack tbody th .row-workload {
+    display: inline;
+    margin-left: 8px;
+  }
+  .lane-table--stack tbody td.num {
+    padding: 4px 0;
+    width: auto;
+    white-space: normal;
+  }
+  .lane-table--stack tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--t-caption);
+    color: var(--muted);
+    font-weight: 340;
+  }
+  /* The competitor takes two columns under Crater's modes, the lead the third. */
+  .lane-table--stack tbody td.rival {
+    grid-column: span 2;
+    margin-top: 8px;
+  }
+  .lane-table--stack tbody td[data-label='Lead'] {
+    margin-top: 8px;
+  }
+
+}

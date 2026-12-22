@@ -1,0 +1,485 @@
+{
+  "method": "Nearest rank across two cold samples and sixteen pooled subsequent poses, with arithmetic midpoint median for even sample count.",
+  "rows": [
+    {
+      "input_case": "small-fixed",
+      "variant": "r4",
+      "cold": {
+        "n": 2,
+        "min_ns": 9554400,
+        "median_ns": 9769150.0,
+        "p95_ns": 9983900,
+        "p99_ns": 9983900,
+        "max_ns": 9983900
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 3746400,
+        "median_ns": 4198650.0,
+        "p95_ns": 5278500,
+        "p99_ns": 5278500,
+        "max_ns": 5278500
+      }
+    },
+    {
+      "input_case": "small-fixed",
+      "variant": "latest",
+      "cold": {
+        "n": 2,
+        "min_ns": 10261000,
+        "median_ns": 10389050.0,
+        "p95_ns": 10517100,
+        "p99_ns": 10517100,
+        "max_ns": 10517100
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 3640800,
+        "median_ns": 4257500.0,
+        "p95_ns": 5037400,
+        "p99_ns": 5037400,
+        "max_ns": 5037400
+      }
+    },
+    {
+      "input_case": "small-fixed",
+      "variant": "shared",
+      "cold": {
+        "n": 2,
+        "min_ns": 9132600,
+        "median_ns": 9263550.0,
+        "p95_ns": 9394500,
+        "p99_ns": 9394500,
+        "max_ns": 9394500
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 3442400,
+        "median_ns": 4000700.0,
+        "p95_ns": 4989300,
+        "p99_ns": 4989300,
+        "max_ns": 4989300
+      }
+    },
+    {
+      "input_case": "small-fixed",
+      "variant": "meshlib",
+      "cold": {
+        "n": 2,
+        "min_ns": 9525800,
+        "median_ns": 11403600.0,
+        "p95_ns": 13281400,
+        "p99_ns": 13281400,
+        "max_ns": 13281400
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 2076700,
+        "median_ns": 2485450.0,
+        "p95_ns": 2983900,
+        "p99_ns": 2983900,
+        "max_ns": 2983900
+      }
+    },
+    {
+      "input_case": "small-dense",
+      "variant": "r4",
+      "cold": {
+        "n": 2,
+        "min_ns": 3233900,
+        "median_ns": 3267900.0,
+        "p95_ns": 3301900,
+        "p99_ns": 3301900,
+        "max_ns": 3301900
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 1163800,
+        "median_ns": 1412000.0,
+        "p95_ns": 1582600,
+        "p99_ns": 1582600,
+        "max_ns": 1582600
+      }
+    },
+    {
+      "input_case": "small-dense",
+      "variant": "latest",
+      "cold": {
+        "n": 2,
+        "min_ns": 3237500,
+        "median_ns": 3281800.0,
+        "p95_ns": 3326100,
+        "p99_ns": 3326100,
+        "max_ns": 3326100
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 1264000,
+        "median_ns": 1470350.0,
+        "p95_ns": 1654600,
+        "p99_ns": 1654600,
+        "max_ns": 1654600
+      }
+    },
+    {
+      "input_case": "small-dense",
+      "variant": "shared",
+      "cold": {
+        "n": 2,
+        "min_ns": 3115800,
+        "median_ns": 3260150.0,
+        "p95_ns": 3404500,
+        "p99_ns": 3404500,
+        "max_ns": 3404500
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 1285800,
+        "median_ns": 1404000.0,
+        "p95_ns": 1616900,
+        "p99_ns": 1616900,
+        "max_ns": 1616900
+      }
+    },
+    {
+      "input_case": "small-dense",
+      "variant": "meshlib",
+      "cold": {
+        "n": 2,
+        "min_ns": 3239400,
+        "median_ns": 3960350.0,
+        "p95_ns": 4681300,
+        "p99_ns": 4681300,
+        "max_ns": 4681300
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 614100,
+        "median_ns": 823950.0,
+        "p95_ns": 1128200,
+        "p99_ns": 1128200,
+        "max_ns": 1128200
+      }
+    },
+    {
+      "input_case": "below-fixed",
+      "variant": "r4",
+      "cold": {
+        "n": 2,
+        "min_ns": 19492700,
+        "median_ns": 19896750.0,
+        "p95_ns": 20300800,
+        "p99_ns": 20300800,
+        "max_ns": 20300800
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 6030900,
+        "median_ns": 7196750.0,
+        "p95_ns": 9609500,
+        "p99_ns": 9609500,
+        "max_ns": 9609500
+      }
+    },
+    {
+      "input_case": "below-fixed",
+      "variant": "latest",
+      "cold": {
+        "n": 2,
+        "min_ns": 19501200,
+        "median_ns": 20336500.0,
+        "p95_ns": 21171800,
+        "p99_ns": 21171800,
+        "max_ns": 21171800
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 6395000,
+        "median_ns": 7077450.0,
+        "p95_ns": 9941500,
+        "p99_ns": 9941500,
+        "max_ns": 9941500
+      }
+    },
+    {
+      "input_case": "below-fixed",
+      "variant": "shared",
+      "cold": {
+        "n": 2,
+        "min_ns": 18712200,
+        "median_ns": 19010250.0,
+        "p95_ns": 19308300,
+        "p99_ns": 19308300,
+        "max_ns": 19308300
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 6333600,
+        "median_ns": 7061800.0,
+        "p95_ns": 9083200,
+        "p99_ns": 9083200,
+        "max_ns": 9083200
+      }
+    },
+    {
+      "input_case": "below-fixed",
+      "variant": "meshlib",
+      "cold": {
+        "n": 2,
+        "min_ns": 13675000,
+        "median_ns": 17718050.0,
+        "p95_ns": 21761100,
+        "p99_ns": 21761100,
+        "max_ns": 21761100
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 3734800,
+        "median_ns": 4811950.0,
+        "p95_ns": 10294900,
+        "p99_ns": 10294900,
+        "max_ns": 10294900
+      }
+    },
+    {
+      "input_case": "at-fixed",
+      "variant": "r4",
+      "cold": {
+        "n": 2,
+        "min_ns": 21046500,
+        "median_ns": 21112350.0,
+        "p95_ns": 21178200,
+        "p99_ns": 21178200,
+        "max_ns": 21178200
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 6326300,
+        "median_ns": 7189150.0,
+        "p95_ns": 9226800,
+        "p99_ns": 9226800,
+        "max_ns": 9226800
+      }
+    },
+    {
+      "input_case": "at-fixed",
+      "variant": "latest",
+      "cold": {
+        "n": 2,
+        "min_ns": 20089800,
+        "median_ns": 21017650.0,
+        "p95_ns": 21945500,
+        "p99_ns": 21945500,
+        "max_ns": 21945500
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 6007600,
+        "median_ns": 7278150.0,
+        "p95_ns": 9427400,
+        "p99_ns": 9427400,
+        "max_ns": 9427400
+      }
+    },
+    {
+      "input_case": "at-fixed",
+      "variant": "shared",
+      "cold": {
+        "n": 2,
+        "min_ns": 18272800,
+        "median_ns": 18670050.0,
+        "p95_ns": 19067300,
+        "p99_ns": 19067300,
+        "max_ns": 19067300
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 5556700,
+        "median_ns": 6787700.0,
+        "p95_ns": 9081300,
+        "p99_ns": 9081300,
+        "max_ns": 9081300
+      }
+    },
+    {
+      "input_case": "at-fixed",
+      "variant": "meshlib",
+      "cold": {
+        "n": 2,
+        "min_ns": 14446600,
+        "median_ns": 16572350.0,
+        "p95_ns": 18698100,
+        "p99_ns": 18698100,
+        "max_ns": 18698100
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 4111000,
+        "median_ns": 5644550.0,
+        "p95_ns": 9158000,
+        "p99_ns": 9158000,
+        "max_ns": 9158000
+      }
+    },
+    {
+      "input_case": "giant-fixed",
+      "variant": "r4",
+      "cold": {
+        "n": 2,
+        "min_ns": 373640300,
+        "median_ns": 401022050.0,
+        "p95_ns": 428403800,
+        "p99_ns": 428403800,
+        "max_ns": 428403800
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 37104900,
+        "median_ns": 41878700.0,
+        "p95_ns": 60058300,
+        "p99_ns": 60058300,
+        "max_ns": 60058300
+      }
+    },
+    {
+      "input_case": "giant-fixed",
+      "variant": "latest",
+      "cold": {
+        "n": 2,
+        "min_ns": 302078400,
+        "median_ns": 306309350.0,
+        "p95_ns": 310540300,
+        "p99_ns": 310540300,
+        "max_ns": 310540300
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 37601600,
+        "median_ns": 41841850.0,
+        "p95_ns": 49618700,
+        "p99_ns": 49618700,
+        "max_ns": 49618700
+      }
+    },
+    {
+      "input_case": "giant-fixed",
+      "variant": "shared",
+      "cold": {
+        "n": 2,
+        "min_ns": 289111600,
+        "median_ns": 291066100.0,
+        "p95_ns": 293020600,
+        "p99_ns": 293020600,
+        "max_ns": 293020600
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 35490700,
+        "median_ns": 38817350.0,
+        "p95_ns": 48161900,
+        "p99_ns": 48161900,
+        "max_ns": 48161900
+      }
+    },
+    {
+      "input_case": "giant-fixed",
+      "variant": "meshlib",
+      "cold": {
+        "n": 2,
+        "min_ns": 205781800,
+        "median_ns": 219643400.0,
+        "p95_ns": 233505000,
+        "p99_ns": 233505000,
+        "max_ns": 233505000
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 62942100,
+        "median_ns": 68742600.0,
+        "p95_ns": 101869200,
+        "p99_ns": 101869200,
+        "max_ns": 101869200
+      }
+    },
+    {
+      "input_case": "giant-dense",
+      "variant": "r4",
+      "cold": {
+        "n": 2,
+        "min_ns": 732085000,
+        "median_ns": 747682900.0,
+        "p95_ns": 763280800,
+        "p99_ns": 763280800,
+        "max_ns": 763280800
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 93881600,
+        "median_ns": 106093200.0,
+        "p95_ns": 132458800,
+        "p99_ns": 132458800,
+        "max_ns": 132458800
+      }
+    },
+    {
+      "input_case": "giant-dense",
+      "variant": "latest",
+      "cold": {
+        "n": 2,
+        "min_ns": 626838200,
+        "median_ns": 633213250.0,
+        "p95_ns": 639588300,
+        "p99_ns": 639588300,
+        "max_ns": 639588300
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 94467800,
+        "median_ns": 107608800.0,
+        "p95_ns": 129224700,
+        "p99_ns": 129224700,
+        "max_ns": 129224700
+      }
+    },
+    {
+      "input_case": "giant-dense",
+      "variant": "shared",
+      "cold": {
+        "n": 2,
+        "min_ns": 559436800,
+        "median_ns": 559759100.0,
+        "p95_ns": 560081400,
+        "p99_ns": 560081400,
+        "max_ns": 560081400
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 97850300,
+        "median_ns": 106174550.0,
+        "p95_ns": 132944400,
+        "p99_ns": 132944400,
+        "max_ns": 132944400
+      }
+    },
+    {
+      "input_case": "giant-dense",
+      "variant": "meshlib",
+      "cold": {
+        "n": 2,
+        "min_ns": 381750000,
+        "median_ns": 389417050.0,
+        "p95_ns": 397084100,
+        "p99_ns": 397084100,
+        "max_ns": 397084100
+      },
+      "eight_moving_poses": {
+        "n": 16,
+        "min_ns": 128551100,
+        "median_ns": 141354250.0,
+        "p95_ns": 152205400,
+        "p99_ns": 152205400,
+        "max_ns": 152205400
+      }
+    }
+  ]
+}

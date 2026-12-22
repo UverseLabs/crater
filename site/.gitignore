@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.assets-raw/
+public/live/pkg/

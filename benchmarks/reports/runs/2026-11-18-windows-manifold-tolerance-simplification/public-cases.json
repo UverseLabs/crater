@@ -1,0 +1,182 @@
+{
+  "crater_revision": "35190292e5e7832d7baded64c4fb325dc9772dbb",
+  "manifold_revision": "bf2a603432de12421a1267fce080ceca9bf25960",
+  "cases": [
+    {
+      "size": "small",
+      "target_faces": 480,
+      "manifold_faces": 480,
+      "tolerance": 0.06485814319148756,
+      "probes": 9,
+      "calibration_wall_seconds": 0.5960582000843715,
+      "quality": {
+        "crater": {
+          "geometry_sha256": "d94bf718d24574273c17bb6c7f6fb3309313dcaa87139e7ba52163fb0ca5539d",
+          "hausdorff": 0.033069681376218796,
+          "relative_area_change": -0.003552931439009955,
+          "relative_volume_change": -0.0029957931821249792,
+          "rms_source_to_output": 0.009063030425784019,
+          "triangles": 480,
+          "vertices": 242,
+          "degree_p95": 8,
+          "degree_max": 9
+        },
+        "mf": {
+          "geometry_sha256": "c1354c43d7d4f4e81524a6cd6be991a30d11305a7ff30223144fbf448032c14d",
+          "hausdorff": 0.0802118256688118,
+          "relative_area_change": -0.002539321656902851,
+          "relative_volume_change": 0.005003705864755824,
+          "rms_source_to_output": 0.016921974088881776,
+          "triangles": 480,
+          "vertices": 242,
+          "degree_p95": 9,
+          "degree_max": 11
+        }
+      },
+      "x1": {
+        "series": 2,
+        "observations": 60,
+        "crater_ms": 1.1264999999999998,
+        "manifold_ms": 0.5803
+      },
+      "x10": {
+        "series": 2,
+        "observations": 24,
+        "crater_ms": 13.575999999999999,
+        "manifold_ms": 4.739
+      }
+    },
+    {
+      "size": "medium",
+      "target_faces": 15200,
+      "manifold_faces": 15198,
+      "tolerance": 0.0030649787966993093,
+      "probes": 161,
+      "calibration_wall_seconds": 14.187129200086929,
+      "quality": {
+        "crater": {
+          "geometry_sha256": "87fe8c97e07080018ef4357825d14fedd80a44819aa6968b5759a691d802f5df",
+          "hausdorff": 0.002063414314761758,
+          "relative_area_change": -0.00029172421354801254,
+          "relative_volume_change": -7.589977348672228e-05,
+          "rms_source_to_output": 0.0004172415834027111,
+          "triangles": 15200,
+          "vertices": 7602,
+          "degree_p95": 7,
+          "degree_max": 9
+        },
+        "mf": {
+          "geometry_sha256": "effd02b3d927f2bcc7c92e9d8e85b51bd6b76ac8001b974534b45e9c847f913e",
+          "hausdorff": 0.0064810654148459435,
+          "relative_area_change": 8.012253913850148e-05,
+          "relative_volume_change": 2.543405414765159e-05,
+          "rms_source_to_output": 0.0007941423284077233,
+          "triangles": 15198,
+          "vertices": 7601,
+          "degree_p95": 8,
+          "degree_max": 14
+        }
+      },
+      "x1": {
+        "series": 2,
+        "observations": 20,
+        "crater_ms": 32.8901,
+        "manifold_ms": 20.3283
+      },
+      "x10": {
+        "series": 2,
+        "observations": 8,
+        "crater_ms": 330.0169,
+        "manifold_ms": 185.3136
+      }
+    },
+    {
+      "size": "huge",
+      "target_faces": 261632,
+      "manifold_faces": 261632,
+      "tolerance": 0.00019025161690857693,
+      "probes": 13,
+      "calibration_wall_seconds": 6.877447700069752,
+      "quality": {
+        "crater": {
+          "geometry_sha256": "00b2211f991fa050c2658100591b76af8fb6bcd4adadcb4fb033a010d9bfee27",
+          "hausdorff": 0.00012200154014863074,
+          "relative_area_change": -3.109174711286285e-05,
+          "relative_volume_change": -7.0530135170338685e-06,
+          "rms_source_to_output": 2.7434392838604225e-05,
+          "triangles": 261632,
+          "vertices": 130818,
+          "degree_p95": 7,
+          "degree_max": 10
+        },
+        "mf": {
+          "geometry_sha256": "580dd9c962eaa62a32e2855f6a0be0dc5f2c428e1c548c0ec5fc38dacc2b2b44",
+          "hausdorff": 0.0004104333929717541,
+          "relative_area_change": -1.9636157387058614e-07,
+          "relative_volume_change": -1.224682880120949e-05,
+          "rms_source_to_output": 4.520466755659773e-05,
+          "triangles": 261632,
+          "vertices": 130818,
+          "degree_p95": 8,
+          "degree_max": 17
+        }
+      },
+      "x1": {
+        "series": 2,
+        "observations": 6,
+        "crater_ms": 450.1303,
+        "manifold_ms": 164.8549
+      },
+      "x10": {
+        "series": 2,
+        "observations": 2,
+        "crater_ms": 4636.7156,
+        "manifold_ms": 1611.4178
+      }
+    },
+    {
+      "size": "giant",
+      "target_faces": 1325952,
+      "manifold_faces": 1325992,
+      "tolerance": 3.758717433631299e-05,
+      "probes": 57,
+      "calibration_wall_seconds": 106.67311600013636,
+      "quality": {
+        "crater": {
+          "geometry_sha256": "99e6d7019dca9ce52862653d2a251e3826820b917e091a654c84f91ec9d146f7",
+          "hausdorff": 2.8128755729994737e-05,
+          "relative_area_change": -5.986282007896101e-06,
+          "relative_volume_change": -1.3854895423729252e-06,
+          "rms_source_to_output": 5.470427567071935e-06,
+          "triangles": 1325952,
+          "vertices": 662978,
+          "degree_p95": 7,
+          "degree_max": 10
+        },
+        "mf": {
+          "geometry_sha256": "4ac099c6d32383710f478d5f42b52a94705f377a81d8d76c3d7cce5cffb48256",
+          "hausdorff": 8.49091011332348e-05,
+          "relative_area_change": 2.499797887746722e-07,
+          "relative_volume_change": -2.936043550617378e-06,
+          "rms_source_to_output": 8.711328941248038e-06,
+          "triangles": 1325992,
+          "vertices": 662998,
+          "degree_p95": 8,
+          "degree_max": 19
+        }
+      },
+      "x1": {
+        "series": 2,
+        "observations": 2,
+        "crater_ms": 2562.5177,
+        "manifold_ms": 823.5315
+      },
+      "x10": {
+        "series": 2,
+        "observations": 2,
+        "crater_ms": 23551.3371,
+        "manifold_ms": 9210.4436
+      }
+    }
+  ]
+}

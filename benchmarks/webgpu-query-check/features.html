@@ -1,0 +1,182 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WebGPU feature check</title></head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+// Browser check of the GPU features added after the query bindings: signed
+// distances (both rules), distance maps, refittable meshes, fidelity, and
+// the GpuMeshAsset operations (normals, area/volume, components) plus
+// smoothing. Every GPU result is checked against the wasm CPU MeshQuery or a
+// small f64 JavaScript reference; GPU calls are timed (5 warmups, SAMPLES).
+import init, { GpuQueryDevice, MeshQuery, MeshQueryFillRule } from './pkg/crater_wasm.js';
+
+const out = document.getElementById('out');
+const log = (line) => { out.textContent += '\n' + line; };
+const params = new URLSearchParams(location.search);
+const SAMPLES = Number(params.get('samples') ?? 30);
+
+function sphere(segments, rings, shift = 0) {
+  const positions = [];
+  for (let r = 0; r <= rings; r++) {
+    const theta = Math.PI * r / rings;
+    for (let s = 0; s < segments; s++) {
+      const phi = 2 * Math.PI * s / segments;
+      const k = 1 + 0.08 * Math.sin(5 * theta) * Math.cos(4 * phi) + 0.03 * Math.sin(11 * phi + 3 * theta);
+      positions.push(k * Math.sin(theta) * Math.cos(phi) + shift, k * Math.cos(theta), k * Math.sin(theta) * Math.sin(phi));
+    }
+  }
+  const indices = [];
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const a = r * segments + s, b = r * segments + (s + 1) % segments;
+      const c = a + segments, d = b + segments;
+      if (r > 0) indices.push(a, b, c);
+      if (r < rings - 1) indices.push(b, d, c);
+    }
+  }
+  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
+}
+
+// Two shells side by side: two components.
+function pair(segments, rings) {
+  const a = sphere(segments, rings, 0), b = sphere(segments, rings, 3);
+  const n = a.positions.length / 3;
+  const positions = new Float32Array(a.positions.length * 2);
+  positions.set(a.positions); positions.set(b.positions, a.positions.length);
+  const indices = new Uint32Array(a.indices.length * 2);
+  indices.set(a.indices); indices.set(b.indices.map((v) => v + n), a.indices.length);
+  return { positions, indices };
+}
+
+let seed = 0x9e3779b9;
+const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) / (1 << 24) - 0.5; };
+const queries = (n) => Float32Array.from({ length: n * 3 }, () => rand() * 2.4);
+
+async function timeIt(fn) {
+  const t0 = performance.now(); await fn(); const oneHit = performance.now() - t0;
+  for (let i = 0; i < 5; i++) await fn();
+  const samples = [];
+  for (let i = 0; i < SAMPLES; i++) { const t = performance.now(); await fn(); samples.push(performance.now() - t); }
+  samples.sort((a, b) => a - b);
+  const q = (p) => samples[Math.min(samples.length - 1, Math.ceil(p * samples.length) - 1)];
+  return { oneHit, median: q(0.5), p95: q(0.95), p99: q(0.99) };
+}
+
+function areaVolume({ positions: p, indices: t }) {
+  let area = 0, volume = 0;
+  for (let i = 0; i < t.length; i += 3) {
+    const [a, b, c] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3];
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
+    const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    area += 0.5 * Math.hypot(cx, cy, cz);
+    volume += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1])
+      - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c])
+      + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+  }
+  return { area, volume };
+}
+
+// Edge-connected components with lowest-triangle-first IDs.
+function components({ indices: t }) {
+  const n = t.length / 3, parent = Int32Array.from({ length: n }, (_, i) => i);
+  const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const owner = new Map();
+  for (let f = 0; f < n; f++) {
+    for (const [u, v] of [[t[3 * f], t[3 * f + 1]], [t[3 * f + 1], t[3 * f + 2]], [t[3 * f + 2], t[3 * f]]]) {
+      if (u === v) continue;
+      const key = Math.min(u, v) * 4294967296 + Math.max(u, v);
+      const o = owner.get(key);
+      if (o === undefined) owner.set(key, f);
+      else { const a = find(f), b = find(o); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); }
+    }
+  }
+  const id = new Map(), labels = new Uint32Array(n);
+  for (let f = 0; f < n; f++) { const r = find(f); if (!id.has(r)) id.set(r, id.size); labels[f] = id.get(r); }
+  return labels;
+}
+
+await init();
+const device = await GpuQueryDevice.create();
+log('adapter: ' + device.adapterName + ', crossOriginIsolated: ' + self.crossOriginIsolated);
+const rows = [];
+const row = (name, check, timing, cpu) => {
+  rows.push({ name, check, timing, cpu });
+  const t = timing;
+  log(`${name}: ${check} | GPU one-hit ${t.oneHit.toFixed(2)} med ${t.median.toFixed(2)} p95 ${t.p95.toFixed(2)} p99 ${t.p99.toFixed(2)}`
+    + (cpu ? ` | wasm CPU med ${cpu.median.toFixed(2)} p95 ${cpu.p95.toFixed(2)} → ${(cpu.median / t.median).toFixed(1)}x` : ''));
+};
+
+for (const [name, seg, ring] of [['medium', 160, 96], ['huge', 512, 512], ['giant', 1152, 1152]]) {
+  const mesh = sphere(seg, ring);
+  const cpu = new MeshQuery(mesh.positions, mesh.indices);
+  const gpu = device.prepareMesh(mesh.positions, mesh.indices);
+  const pts = queries(4096);
+  for (const evenOdd of [true, false]) {
+    const expected = cpu.signedDistances(pts, evenOdd ? MeshQueryFillRule.EvenOdd : MeshQueryFillRule.OrientedSheet);
+    const batch = gpu.prepareSignedDistances(pts, evenOdd);
+    const actual = await batch.run();
+    let bad = 0;
+    for (let i = 0; i < 4096; i++) {
+      const e = expected[i], a = actual[i];
+      if (Math.abs(Math.abs(e) - Math.abs(a)) > 1e-5 || (Math.max(Math.abs(e), Math.abs(a)) > 1e-6 && Math.sign(e) !== Math.sign(a))) bad++;
+    }
+    const t = await timeIt(() => batch.run());
+    const c = await timeIt(async () => cpu.signedDistances(pts, evenOdd ? MeshQueryFillRule.EvenOdd : MeshQueryFillRule.OrientedSheet));
+    row(`${name} signed ${evenOdd ? 'even-odd' : 'oriented'} 4096`, `mismatches ${bad}`, t, c);
+  }
+  // Distance map 32^3 over padded bounds against CPU closest distances.
+  const dims = [32, 32, 32], lo = -1.4, step = 2.8 / 31;
+  const grid = new Float32Array(32 * 32 * 32 * 3);
+  for (let z = 0, i = 0; z < 32; z++) for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++, i += 3) grid.set([lo + step * x, lo + step * y, lo + step * z], i);
+  const mapExpected = cpu.signedDistances(grid, MeshQueryFillRule.EvenOdd);
+  const map = await gpu.distanceMap([lo, lo, lo], [step, step, step], dims, 'even-odd');
+  let mapBad = 0;
+  for (let i = 0; i < mapExpected.length; i++) if (Math.abs(Math.abs(mapExpected[i]) - Math.abs(map[i])) > 1e-4) mapBad++;
+  row(`${name} distance map 32^3 even-odd`, `mismatches ${mapBad}`,
+    await timeIt(() => gpu.distanceMap([lo, lo, lo], [step, step, step], dims, 'even-odd')),
+    await timeIt(async () => cpu.signedDistances(grid, MeshQueryFillRule.EvenOdd)));
+  // Fidelity from a shifted copy.
+  const moved = sphere(seg, ring, 0.05);
+  const fidelity = gpu.prepareFidelity(moved.positions, moved.indices, 1);
+  const f = await fidelity.run();
+  row(`${name} fidelity n=1 (${f.samples} samples)`, `mean ${f.mean.toFixed(5)} hausdorff ${f.hausdorff.toFixed(5)}`, await timeIt(() => fidelity.run()));
+  // Refittable mesh: deform, refit, query against a CPU MeshQuery of the frame.
+  const refit = device.prepareRefittableMesh(mesh.positions, mesh.indices);
+  const frame = mesh.positions.map((v, i) => i % 3 === 1 ? v * 1.2 : v);
+  refit.updatePositions(frame);
+  const frameCpu = new MeshQuery(frame, mesh.indices);
+  const refitBatch = refit.query().prepareSignedDistances(pts, true);
+  const refitActual = await refitBatch.run();
+  const refitExpected = frameCpu.signedDistances(pts, MeshQueryFillRule.EvenOdd);
+  let refitBad = 0;
+  for (let i = 0; i < 4096; i++) if (Math.abs(Math.abs(refitExpected[i]) - Math.abs(refitActual[i])) > 1e-5) refitBad++;
+  row(`${name} refit + signed 4096`, `mismatches ${refitBad}`,
+    await timeIt(async () => { refit.updatePositions(frame); await refitBatch.run(); }));
+  // Asset operations.
+  const two = pair(seg, ring);
+  const asset = device.prepareAsset(two.positions, two.indices);
+  const expectedAV = areaVolume(two);
+  const av = await asset.measure();
+  row(`${name}×2 area/volume`, `area rel err ${(Math.abs(av.surfaceArea - expectedAV.area) / expectedAV.area).toExponential(1)}, volume rel err ${(Math.abs(av.signedVolume - expectedAV.volume) / Math.abs(expectedAV.volume)).toExponential(1)}`,
+    await timeIt(() => asset.measure()));
+  const labels = components(two);
+  const comp = await asset.components(false);
+  let compBad = 0;
+  for (let i = 0; i < labels.length; i++) if (labels[i] !== comp.labels[i]) compBad++;
+  row(`${name}×2 components (${comp.sizes.length})`, `label mismatches ${compBad}`, await timeIt(() => asset.components(false)));
+  const normals = await asset.vertexNormals('area');
+  let unit = 0;
+  for (let i = 0; i < normals.length; i += 3) if (Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) > 1e-4) unit++;
+  row(`${name}×2 vertex normals`, `non-unit ${unit}`, await timeIt(() => asset.vertexNormals('area')));
+  const smoothing = await device.prepareSmoothing(mesh.positions, mesh.indices);
+  const smoothed = await smoothing.run(10);
+  row(`${name} smoothing 10 passes`, `finite ${smoothed.every(Number.isFinite)}`, await timeIt(() => smoothing.run(10)));
+  for (const o of [cpu, gpu, refit, frameCpu, asset, smoothing, fidelity]) o.free();
+  log(name + ' done');
+}
+log('DONE ' + JSON.stringify(rows));
+</script>
+</body>
+</html>

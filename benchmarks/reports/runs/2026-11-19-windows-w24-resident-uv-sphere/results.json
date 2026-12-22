@@ -1,0 +1,591 @@
+{
+  "metadata": {
+    "source": "71ca31d24eb0343fb8c89777a6d0c34281d60171",
+    "crates": "0d764df1360cb66d070c47e4b46cc6e4fe6b41cd",
+    "wasm_sha256": "db34805252177d4ea78e1e8a69c2a734094859bef6ccbf99324945ba88b59650",
+    "public_browser": {
+      "vendor": "nvidia",
+      "architecture": "lovelace",
+      "description": "",
+      "isFallbackAdapter": false
+    },
+    "tracked_source_files": {
+      "crates/crater/src/gpu_primitives.rs": "38fd9e2271028cf9a06ceeb6000798661275f30785963200af6aa099d69d4d10",
+      "crates/crater/src/shaders/gpu_uv_sphere.wgsl": "f708c632f2d07dd966e30481fbcf0a84074304374458abe9d2f105f5227ee8ee",
+      "crates/crater/src/shaders/gpu_softf64.wgsl": "cbd94d2b5beb134c17ac7aa89226c1f7073a4a6a546b2c1ec13b0d59b05240b5",
+      "crates/crater/tests/gpu_uv_sphere_dx12.rs": "fd8fef17de186ad01a21bce56f0634940d9b89f03bb0e4b189ce5d119f1826cc",
+      "crates/crater-wasm/src/gpu_primitives.rs": "742b084e1855f802ab6adb2b96171c80a4bd1769ef7782cb9783a3097a824059"
+    },
+    "physical_source_tests": {
+      "rust_cases_per_backend": 40,
+      "typed_input_errors": 3,
+      "capacity_rejections": 2,
+      "full_browser_cases": 7
+    },
+    "raw_files": {
+      "small-1-0.json": "202265c3f1d77f776057c0941bed0f98ae0ee49a47524a238f4230362a85682c",
+      "small-1-1.json": "45b57fd67ffd31161ff7d8e98273bcb9a98a15e2587c8561953596eb3433dc43",
+      "small-10-0.json": "888ef92e755eab58d0bd368b4395daf49be16a5eb72d3d9a1e70e9fd9c29885e",
+      "small-10-1.json": "d0e9ffc1dad2df27d39a92bca0c2656b4680c01ec46c2f4ceecba24651576f7f",
+      "medium-1-0.json": "22c49864ecacdd1b7067798a059f82e1722bdd731cc8d48e8b0dec5a5bd69a8a",
+      "medium-1-1.json": "8e81640629b08f66762ed02c37d56afca3baa3d6b839b67e4b7e2757eb3f628e",
+      "medium-10-0.json": "bed6798acabf5ee75517c3761b88563996719e5483709de27373a6c830d6a14d",
+      "medium-10-1.json": "20e038d96348586f1131a29df438ca13429ef56cd397e95038dd1f3926b8b01e",
+      "huge-1-0.json": "18e8abd517a05b9c240780b4d773e5328678623d7d85b02f769f6dc7ba97a337",
+      "huge-1-1.json": "e80bc4e97df9e5ae6594662518663e773ce555622e41474cc0200743cf1d8a86",
+      "huge-10-0.json": "31e53dabb158d19f86a88733d0d2aac657a7bc04324c9bc229569e127224f9f2",
+      "huge-10-1.json": "3c43e98f618346d9453bbd2bb27fcca55f14c57167b177c630391bfa890b1ad2",
+      "giant-1-0.json": "1a5dcdabbf4742ce9223ae94a96d34349104d91512877f54dda42218741a9db2",
+      "giant-1-1.json": "3665c3e2f0d60004f49ae2d5bf48c070e6e6d3fd50a96ec594e232548756a143",
+      "giant-10-0.json": "01d745e80383e3734c36820e84b016dbaf7c9fb755dc5380a883ad56d2d6e090",
+      "giant-10-1.json": "ceb14786ce5650c51207c2678bdd6e0a22e7df9bb31d867f2f1971bc893fd5e4",
+      "product.json": "48f26bf0e0a49576fef30750ecaee0da04701bf278709ba878901dfa016a3e4e",
+      "vulkan.log": "ac62b594bdffea88c5ff577cc4d2714aa8addb90db4e5524a1e69bab33952683",
+      "webgpu-default.log": "d56bf9cfcc56288c1e8cbcf98b82d85624f084ac6f4d5a8edb607182304722b3",
+      "dx12.log": "cbf56df10a0129e7136800d506a281637ce1dc4b5d89bdc38519e73662cf0fa7",
+      "browser-shader.json": "eacc70afd353b2ed5773d03b8e959954210ed996ab9cb196dd2922395ab21a01",
+      "browser.json": "eacc70afd353b2ed5773d03b8e959954210ed996ab9cb196dd2922395ab21a01",
+      "driver.rs": "26175e89b1b0031aed61e3b4567df838b8403cac60830360f9ac014b522c45a4",
+      "oracle.rs": "5ee3d7d99feb038344459b024ac23902dd9f916f82a09cee70d146615a3ddbf0",
+      "oracle.json": "26743aa3fb11804d93e4c3f93e4846fb719734ebb5968cb65dc05b81fc513878",
+      "browser.mjs": "86cd6b34e6e5fe1d803b44255953e3c652c8f8492acc156c535052824d227da3",
+      "build_oracle.py": "1318e2da79167624095fb51794417a0843247c72f18979b158eb0e128292d491",
+      "build.py": "872550bf9f9a409d1eeb20794481b6d3e5d892be14405f97c767850d841aced9",
+      "build_web.py": "3ca96c8dd817313763619969b7677e4b19b5da6a605a976defa5b0497efababd",
+      "measure.py": "ecaffdcc444b5ec5d5bfecf061f29d5ec871814fc064ac050ad1d79a6d83b844",
+      "timing_rows.py": "7773afc2f19d0771c2f23d5c71d0fd785481150bf5e25d5c6fd4ef991592f881",
+      "shader-browser.mjs": "51fc2e76e7426fe2ca85156b25440382bc6e700b781cd07ea7cc31641ad4a440",
+      "verify.py": "c3a315bc6b1603b771fa880f6a1ca1e0cd152355b9c88bff43b40b562f17105b"
+    }
+  },
+  "rows": [
+    {
+      "size": "small",
+      "copies": 1,
+      "visits": 2,
+      "vertices": 482,
+      "triangles": 960,
+      "fingerprint": "0000ae2c77197214bcba2678933a356d",
+      "lanes": {
+        "cpu": {
+          "samples": 102,
+          "warm_median_ms": 0.0031000000000000003,
+          "p95_ms": 0.0172,
+          "p99_ms": 0.1086,
+          "one_hit_ms": [
+            0.0144,
+            0.0115
+          ],
+          "visit_medians_ms": [
+            0.0049,
+            0.0027
+          ]
+        },
+        "gpu": {
+          "samples": 102,
+          "warm_median_ms": 0.09225,
+          "p95_ms": 0.112,
+          "p99_ms": 0.1684,
+          "one_hit_ms": [
+            0.8649,
+            0.79
+          ],
+          "visit_medians_ms": [
+            0.0988,
+            0.07940000000000001
+          ]
+        },
+        "emit": {
+          "samples": 102,
+          "warm_median_ms": 0.24314999999999998,
+          "p95_ms": 0.35790000000000005,
+          "p99_ms": 0.7494999999999999,
+          "one_hit_ms": [
+            5.325,
+            5.05
+          ],
+          "visit_medians_ms": [
+            0.27530000000000004,
+            0.2188
+          ]
+        },
+        "peer": {
+          "samples": 102,
+          "warm_median_ms": 0.0086,
+          "p95_ms": 0.0124,
+          "p99_ms": 0.0191,
+          "one_hit_ms": [
+            2.4437,
+            0.4797
+          ],
+          "visit_medians_ms": [
+            0.0089,
+            0.0083
+          ]
+        }
+      }
+    },
+    {
+      "size": "small",
+      "copies": 10,
+      "visits": 2,
+      "vertices": 482,
+      "triangles": 960,
+      "fingerprint": "0000ae2c77197214bcba2678933a356d",
+      "lanes": {
+        "cpu": {
+          "samples": 102,
+          "warm_median_ms": 0.0477,
+          "p95_ms": 0.0488,
+          "p99_ms": 0.05450000000000001,
+          "one_hit_ms": [
+            0.091,
+            0.06420000000000001
+          ],
+          "visit_medians_ms": [
+            0.0477,
+            0.0478
+          ]
+        },
+        "gpu": {
+          "samples": 102,
+          "warm_median_ms": 0.9005000000000001,
+          "p95_ms": 1.2017,
+          "p99_ms": 2.2163999999999997,
+          "one_hit_ms": [
+            1.5347,
+            1.7554999999999998
+          ],
+          "visit_medians_ms": [
+            0.8815000000000001,
+            0.9181
+          ]
+        },
+        "emit": {
+          "samples": 102,
+          "warm_median_ms": 2.3859,
+          "p95_ms": 2.9341,
+          "p99_ms": 4.1048,
+          "one_hit_ms": [
+            7.338500000000001,
+            9.2265
+          ],
+          "visit_medians_ms": [
+            2.2772,
+            2.4846999999999997
+          ]
+        },
+        "peer": {
+          "samples": 102,
+          "warm_median_ms": 0.0879,
+          "p95_ms": 0.1415,
+          "p99_ms": 0.1823,
+          "one_hit_ms": [
+            0.4876,
+            0.6728
+          ],
+          "visit_medians_ms": [
+            0.0852,
+            0.097
+          ]
+        }
+      }
+    },
+    {
+      "size": "medium",
+      "copies": 1,
+      "visits": 2,
+      "vertices": 15202,
+      "triangles": 30400,
+      "fingerprint": "3b2433dd992abb963ddfdde24b18ea1e",
+      "lanes": {
+        "cpu": {
+          "samples": 102,
+          "warm_median_ms": 0.07214999999999999,
+          "p95_ms": 0.0784,
+          "p99_ms": 0.0812,
+          "one_hit_ms": [
+            0.1872,
+            0.1529
+          ],
+          "visit_medians_ms": [
+            0.0779,
+            0.047599999999999996
+          ]
+        },
+        "gpu": {
+          "samples": 102,
+          "warm_median_ms": 0.09475,
+          "p95_ms": 0.11230000000000001,
+          "p99_ms": 0.1176,
+          "one_hit_ms": [
+            0.7904,
+            33.6713
+          ],
+          "visit_medians_ms": [
+            0.1047,
+            0.0896
+          ]
+        },
+        "emit": {
+          "samples": 102,
+          "warm_median_ms": 0.5227999999999999,
+          "p95_ms": 0.6336,
+          "p99_ms": 0.7808,
+          "one_hit_ms": [
+            6.306,
+            7.5014
+          ],
+          "visit_medians_ms": [
+            0.5067999999999999,
+            0.5412
+          ]
+        },
+        "peer": {
+          "samples": 102,
+          "warm_median_ms": 0.2098,
+          "p95_ms": 0.3644,
+          "p99_ms": 0.4399,
+          "one_hit_ms": [
+            0.9047,
+            0.9955
+          ],
+          "visit_medians_ms": [
+            0.2018,
+            0.2119
+          ]
+        }
+      }
+    },
+    {
+      "size": "medium",
+      "copies": 10,
+      "visits": 2,
+      "vertices": 15202,
+      "triangles": 30400,
+      "fingerprint": "3b2433dd992abb963ddfdde24b18ea1e",
+      "lanes": {
+        "cpu": {
+          "samples": 102,
+          "warm_median_ms": 0.7701499999999999,
+          "p95_ms": 1.3371,
+          "p99_ms": 1.6784000000000001,
+          "one_hit_ms": [
+            1.7489999999999999,
+            2.0026
+          ],
+          "visit_medians_ms": [
+            0.7997,
+            0.7543
+          ]
+        },
+        "gpu": {
+          "samples": 102,
+          "warm_median_ms": 1.0070000000000001,
+          "p95_ms": 1.5252,
+          "p99_ms": 2.3247,
+          "one_hit_ms": [
+            1.6156,
+            2.0098999999999996
+          ],
+          "visit_medians_ms": [
+            0.9982000000000001,
+            1.0230000000000001
+          ]
+        },
+        "emit": {
+          "samples": 102,
+          "warm_median_ms": 5.1266,
+          "p95_ms": 6.0107,
+          "p99_ms": 7.2700000000000005,
+          "one_hit_ms": [
+            11.0403,
+            12.6494
+          ],
+          "visit_medians_ms": [
+            4.757199999999999,
+            5.4822999999999995
+          ]
+        },
+        "peer": {
+          "samples": 102,
+          "warm_median_ms": 2.20385,
+          "p95_ms": 3.5997,
+          "p99_ms": 4.1174,
+          "one_hit_ms": [
+            3.0491,
+            3.4378
+          ],
+          "visit_medians_ms": [
+            2.2057,
+            2.183
+          ]
+        }
+      }
+    },
+    {
+      "size": "huge",
+      "copies": 1,
+      "visits": 2,
+      "vertices": 261634,
+      "triangles": 523264,
+      "fingerprint": "ff89ead372dc4fe65e2fde6deda91bcf",
+      "lanes": {
+        "cpu": {
+          "samples": 34,
+          "warm_median_ms": 1.3191,
+          "p95_ms": 2.0807,
+          "p99_ms": 2.5189,
+          "one_hit_ms": [
+            2.4741,
+            2.5888999999999998
+          ],
+          "visit_medians_ms": [
+            1.3361,
+            0.9631000000000001
+          ]
+        },
+        "gpu": {
+          "samples": 34,
+          "warm_median_ms": 0.11645,
+          "p95_ms": 0.13899999999999998,
+          "p99_ms": 0.14229999999999998,
+          "one_hit_ms": [
+            0.9246,
+            0.7998999999999999
+          ],
+          "visit_medians_ms": [
+            0.13369999999999999,
+            0.1115
+          ]
+        },
+        "emit": {
+          "samples": 34,
+          "warm_median_ms": 4.9339,
+          "p95_ms": 34.0871,
+          "p99_ms": 75.6194,
+          "one_hit_ms": [
+            11.0361,
+            11.0114
+          ],
+          "visit_medians_ms": [
+            4.809,
+            5.338500000000001
+          ]
+        },
+        "peer": {
+          "samples": 34,
+          "warm_median_ms": 3.2923,
+          "p95_ms": 4.7459,
+          "p99_ms": 4.8616,
+          "one_hit_ms": [
+            4.4485,
+            4.6327
+          ],
+          "visit_medians_ms": [
+            3.2854,
+            3.3077
+          ]
+        }
+      }
+    },
+    {
+      "size": "huge",
+      "copies": 10,
+      "visits": 2,
+      "vertices": 261634,
+      "triangles": 523264,
+      "fingerprint": "ff89ead372dc4fe65e2fde6deda91bcf",
+      "lanes": {
+        "cpu": {
+          "samples": 34,
+          "warm_median_ms": 15.91995,
+          "p95_ms": 17.799,
+          "p99_ms": 22.814,
+          "one_hit_ms": [
+            24.3168,
+            30.5332
+          ],
+          "visit_medians_ms": [
+            15.6693,
+            16.040399999999998
+          ]
+        },
+        "gpu": {
+          "samples": 34,
+          "warm_median_ms": 1.14105,
+          "p95_ms": 1.5171,
+          "p99_ms": 1.5583,
+          "one_hit_ms": [
+            2.0734999999999997,
+            2.3232
+          ],
+          "visit_medians_ms": [
+            1.0598999999999998,
+            1.2377
+          ]
+        },
+        "emit": {
+          "samples": 34,
+          "warm_median_ms": 50.74055,
+          "p95_ms": 67.4985,
+          "p99_ms": 76.56490000000001,
+          "one_hit_ms": [
+            60.4839,
+            69.8947
+          ],
+          "visit_medians_ms": [
+            47.7122,
+            54.7465
+          ]
+        },
+        "peer": {
+          "samples": 34,
+          "warm_median_ms": 33.88865,
+          "p95_ms": 44.3557,
+          "p99_ms": 59.3021,
+          "one_hit_ms": [
+            35.5395,
+            50.1537
+          ],
+          "visit_medians_ms": [
+            32.5167,
+            36.991
+          ]
+        }
+      }
+    },
+    {
+      "size": "giant",
+      "copies": 1,
+      "visits": 2,
+      "vertices": 1325954,
+      "triangles": 2651904,
+      "fingerprint": "2bea965a33b1cb5fabb11ad0c0835287",
+      "lanes": {
+        "cpu": {
+          "samples": 34,
+          "warm_median_ms": 8.04065,
+          "p95_ms": 9.940900000000001,
+          "p99_ms": 11.638,
+          "one_hit_ms": [
+            13.375,
+            11.520000000000001
+          ],
+          "visit_medians_ms": [
+            8.0934,
+            7.7635
+          ]
+        },
+        "gpu": {
+          "samples": 34,
+          "warm_median_ms": 0.16660000000000003,
+          "p95_ms": 0.21330000000000002,
+          "p99_ms": 0.229,
+          "one_hit_ms": [
+            1.7255,
+            0.6698999999999999
+          ],
+          "visit_medians_ms": [
+            0.1773,
+            0.1525
+          ]
+        },
+        "emit": {
+          "samples": 34,
+          "warm_median_ms": 23.2922,
+          "p95_ms": 24.1535,
+          "p99_ms": 25.2251,
+          "one_hit_ms": [
+            33.620400000000004,
+            31.8513
+          ],
+          "visit_medians_ms": [
+            23.9983,
+            22.8404
+          ]
+        },
+        "peer": {
+          "samples": 34,
+          "warm_median_ms": 2.61235,
+          "p95_ms": 3.7659,
+          "p99_ms": 3.9605,
+          "one_hit_ms": [
+            4.8156,
+            4.8307
+          ],
+          "visit_medians_ms": [
+            2.8089,
+            2.3997
+          ]
+        }
+      }
+    },
+    {
+      "size": "giant",
+      "copies": 10,
+      "visits": 2,
+      "vertices": 1325954,
+      "triangles": 2651904,
+      "fingerprint": "2bea965a33b1cb5fabb11ad0c0835287",
+      "lanes": {
+        "cpu": {
+          "samples": 14,
+          "warm_median_ms": 84.82724999999999,
+          "p95_ms": 115.3047,
+          "p99_ms": 115.3047,
+          "one_hit_ms": [
+            131.9705,
+            122.018
+          ],
+          "visit_medians_ms": [
+            76.6628,
+            86.3391
+          ]
+        },
+        "gpu": {
+          "samples": 14,
+          "warm_median_ms": 15.426300000000001,
+          "p95_ms": 27.2456,
+          "p99_ms": 27.2456,
+          "one_hit_ms": [
+            16.177500000000002,
+            17.6083
+          ],
+          "visit_medians_ms": [
+            15.0163,
+            15.794099999999998
+          ]
+        },
+        "emit": {
+          "samples": 14,
+          "warm_median_ms": 229.4538,
+          "p95_ms": 256.0541,
+          "p99_ms": 256.0541,
+          "one_hit_ms": [
+            259.0865,
+            294.8087
+          ],
+          "visit_medians_ms": [
+            225.9641,
+            231.11509999999998
+          ]
+        },
+        "peer": {
+          "samples": 14,
+          "warm_median_ms": 31.593200000000003,
+          "p95_ms": 37.0109,
+          "p99_ms": 37.0109,
+          "one_hit_ms": [
+            39.2282,
+            45.505
+          ],
+          "visit_medians_ms": [
+            30.3922,
+            32.8233
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,729 @@
+/* The free tools and the editor. Everything comes from the tokens, the
+   viewer and the controls of live.css; this file only lays them out. */
+
+/* ------------------------------------------------------- shared parts */
+.icon {
+  display: block;
+  flex: none;
+}
+
+.tool-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tool-icon[aria-expanded='true'] {
+  background: rgb(var(--shade) / 0.08);
+}
+
+@media (hover: hover) {
+  .tool-icon:hover {
+    background: rgb(var(--shade) / 0.08);
+  }
+}
+
+.tool-icon[aria-pressed='true'],
+.tool-icon[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+.tool-icon:disabled {
+  opacity: 0.32;
+  cursor: default;
+  background: transparent;
+}
+
+:is(.tool-icon, .menu-item, .segmented button, .tool-link, .info, .tool-before):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.tip {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  max-width: 236px;
+  padding: 8px 11px;
+  background: var(--ink);
+  color: var(--inverse);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.tip[hidden] {
+  display: none;
+}
+
+.tip kbd {
+  margin-left: 10px;
+  font: 400 0.6875rem/1 var(--font-mono);
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.info {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: -3px 0 -3px 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  vertical-align: middle;
+  cursor: help;
+}
+
+@media (hover: hover) {
+  .info:hover {
+    color: var(--ink);
+  }
+}
+
+.menu {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  min-width: 208px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 6px 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+
+.menu hr {
+  height: 1px;
+  margin: 6px 0;
+  border: 0;
+  background: var(--hairline);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item > span:not(.menu-check) {
+  flex: 1;
+}
+
+.menu-check {
+  width: 18px;
+  text-align: center;
+}
+
+.menu-item:not(:disabled):focus-visible {
+  background: var(--ink);
+  color: var(--inverse);
+  outline: 0;
+}
+
+@media (hover: hover) {
+  .menu-item:not(:disabled):hover {
+    background: var(--ink);
+    color: var(--inverse);
+    outline: 0;
+  }
+}
+
+.menu-item:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.menu-item kbd {
+  font: 400 0.6875rem/1 var(--font-mono);
+  opacity: 0.6;
+}
+
+.axis-letter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 0.75rem;
+  font-weight: 620;
+  line-height: 1;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.axis-letter[hidden] {
+  display: none;
+}
+
+.tool-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+.box {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.box[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.box::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 14px 14px 24px;
+}
+
+.box-head h2 {
+  font-size: var(--t-h3);
+}
+
+.box-body {
+  padding: 0 24px 24px;
+  font-size: var(--t-small);
+  overflow-y: auto;
+}
+
+.box-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.box-foot .button {
+  min-height: 42px;
+  padding: 0 18px;
+}
+
+/* A choice of icons is a segmented control with square cells. */
+.segmented button > .icon {
+  margin: auto;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+/* --------------------------------------------------------- tool pages */
+.tool-intro {
+  padding-top: clamp(28px, 3.4vw, 48px);
+  padding-bottom: clamp(20px, 2.2vw, 30px);
+}
+
+.tool-intro .vs-kicker {
+  margin-bottom: 10px;
+}
+
+.tool-intro h1 {
+  font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem);
+}
+
+.tool-intro > p:last-child {
+  margin: 12px 0 0;
+}
+
+.tool {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  height: clamp(480px, calc(100dvh - 290px), 760px);
+  /* The panel is as tall as the view, and scrolls when it holds more. */
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.tool-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tool-stage canvas {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  outline: 0;
+}
+
+.tool .viewer-tools {
+  gap: 10px;
+  padding: 8px 10px;
+  min-height: 50px;
+}
+
+.tool .viewer-tools .segmented button {
+  flex: none;
+  width: 38px;
+  min-height: 32px;
+  padding: 0;
+}
+
+.tool-spacer {
+  flex: 1;
+}
+
+.viewer-tools > .tool-before {
+  width: auto;
+  padding: 0 11px;
+  font-size: var(--t-caption);
+}
+
+.viewer-tools > .tool-before[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+@media (hover: hover) {
+  .viewer-tools > .tool-before[aria-pressed='true']:hover {
+    background: var(--ink);
+    color: var(--inverse);
+  }
+}
+
+.tool-time {
+  order: 9;
+  min-width: 4.4em;
+  font: 400 0.75rem/1 var(--font-mono);
+  text-align: right;
+  color: var(--muted);
+}
+
+.tool-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--viewer-line);
+}
+
+.tool-files {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-bottom: 1px solid var(--viewer-line);
+}
+
+.tool-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tool-slot-name {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.tool-slot-name small,
+.tool-slot-name b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tool-slot-name small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.tool-slot-name b {
+  font-size: var(--t-small);
+}
+
+.tool-panel .button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  justify-content: center;
+}
+
+.tool-panel .button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.tool-shapes button {
+  min-height: 34px;
+}
+
+.tool-settings .live-controls {
+  padding: 10px 18px 14px;
+}
+
+.tool-settings .controls-rows {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.tool-panel .control-head {
+  align-items: center;
+}
+
+.tool-run {
+  width: calc(100% - 36px);
+  margin: 0 18px 14px;
+}
+
+.tool-rows {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 7px 18px;
+  margin: 0;
+  padding: 0 18px;
+  font-size: var(--t-small);
+  line-height: 1.35;
+}
+
+.tool-rows:not(:empty) {
+  padding-block: 14px 4px;
+}
+
+.tool-rows dt {
+  color: var(--muted);
+}
+
+.tool-rows dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.tool-status {
+  margin: 0;
+  padding: 14px 18px;
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Under "Working…": fills when the time is known, else runs from end to end. */
+.working-bar {
+  position: relative;
+  display: block;
+  height: 2px;
+  margin-top: 10px;
+  overflow: hidden;
+  background: var(--viewer-line);
+}
+
+.working-bar::after {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  content: '';
+  transform: scaleX(0.3);
+  transform-origin: left;
+}
+
+.working-bar:not(.is-known)::after {
+  animation: working 1.4s ease-in-out infinite alternate;
+}
+
+.working-bar.is-known::after {
+  transform: scaleX(var(--share));
+}
+
+@keyframes working {
+  to {
+    transform: translateX(70%) scaleX(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-bar:not(.is-known)::after {
+    animation: none;
+    transform: none;
+    opacity: 0.35;
+  }
+}
+
+.tool-save {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  padding: 18px;
+  border-top: 1px solid var(--viewer-line);
+}
+
+.tool-save .segmented button {
+  min-height: 32px;
+}
+
+.tool-edit {
+  justify-self: center;
+  font-size: var(--t-caption);
+}
+
+/* A file over the page: the whole tool turns into the target. */
+.is-drop::after {
+  content: 'Drop to open';
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--inverse);
+  font-size: var(--t-h3);
+  opacity: 0.94;
+}
+
+.tool-about,
+.page-tool .vs-section:first-of-type {
+  border-top: 0;
+}
+
+.tool-more {
+  margin: 28px 0 0;
+}
+
+.tool-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 1px;
+  list-style: none;
+}
+
+/* Hairlines around the cards alone: an unfinished row leaves the page empty. */
+.tool-cards li {
+  display: grid;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.tool-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 22px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tool-card .icon {
+  margin-bottom: 18px;
+}
+
+.tool-card strong {
+  font-size: var(--t-body);
+}
+
+.tool-card span {
+  font-size: var(--t-small);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.tool-card:focus-visible {
+  background: var(--ink);
+  color: var(--inverse);
+}
+
+@media (hover: hover) {
+  .tool-card:hover {
+    background: var(--ink);
+    color: var(--inverse);
+  }
+}
+
+.tool-card:focus-visible span {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .tool-card:hover span {
+    color: inherit;
+  }
+}
+
+.tools-intro {
+  padding-top: clamp(48px, 6vw, 88px);
+}
+
+.editor-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--hairline);
+}
+
+.editor-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.editor-card-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: clamp(20px, 3vw, 44px);
+}
+
+.editor-card-text strong {
+  font-size: var(--t-h2);
+  font-weight: 500;
+  font-variation-settings: 'SHRP' var(--sharp);
+  letter-spacing: -0.028em;
+  line-height: 1.04;
+}
+
+.editor-card .button {
+  margin-top: 12px;
+}
+
+@media (hover: hover) {
+  .editor-card:hover .button--dark {
+    background: transparent;
+    color: var(--ink);
+  }
+}
+
+.tools-group {
+  padding-bottom: 0;
+  border-top: 0;
+}
+
+.tools-group h2 {
+  font-size: var(--t-h3);
+}
+
+.tools-group:last-child {
+  padding-bottom: clamp(56px, 7vw, 104px);
+}
+
+@media (max-width: 860px) {
+  .tool {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    height: auto;
+    margin-inline: calc(-1 * var(--margin));
+  }
+
+  .tool-stage {
+    height: min(52dvh, 100vw);
+  }
+
+  .tool-panel {
+    border-left: 0;
+    border-top: 1px solid var(--viewer-line);
+  }
+
+  .editor-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .tool-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .menu-item {
+    min-height: 42px;
+  }
+
+  .info {
+    width: 28px;
+    height: 28px;
+    margin-block: -7px;
+  }
+
+  .tool .viewer-tools .segmented button,
+  .tool-panel .segmented button {
+    min-height: 40px;
+  }
+}
+
+/* The filled option already says it. */
+.tool-settings :is(.control--choice, .control--toggle) .control-value {
+  display: none;
+}
+
+.tool-settings .control--toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tool-settings .control--toggle .control-input {
+  margin: 0;
+}
+
+/* On a phone the bar has no room for the time: it sits in the view's corner. */
+@media (max-width: 480px) {
+  .tool-time {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 12px;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .tool .viewer-tools {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .tool .viewer-tools .segmented button {
+    width: 30px;
+  }
+}

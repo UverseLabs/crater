@@ -1,0 +1,72 @@
+{
+  "unique_output_cases": 1174,
+  "anchors": {
+    "f3cb1177": {
+      "indexed": 4068,
+      "draw": 396,
+      "normals": 204
+    },
+    "0175ecbe": {
+      "indexed": 4068,
+      "draw": 396,
+      "normals": 204
+    }
+  },
+  "raw_component_index": "vertex_index * channel_width + component_index",
+  "sha_fields": "little-endian u32 words; canonical changes negzero bits to poszero",
+  "field_pairs": {
+    "positions": {
+      "present_pairs": 1174,
+      "raw_different_pairs": 1174,
+      "negative_to_positive_2": 2348
+    },
+    "normal_field": {
+      "absent_pairs": 870,
+      "present_pairs": 304,
+      "raw_different_pairs": 0
+    },
+    "tangent_field": {
+      "absent_pairs": 1174
+    },
+    "uv_field": {
+      "absent_pairs": 1174
+    },
+    "color_field": {
+      "absent_pairs": 1174
+    }
+  },
+  "exact_unchanged_counts": {
+    "triangle_count": 1174,
+    "vertex_count": 1174,
+    "triangle_indices_sha": 1174,
+    "provenance_sha": 1174,
+    "materials": 1174
+  },
+  "unexpected": [],
+  "detailed_ledger_sha256": "54292275bd7972f70313ee57a2cf5f312e65601c918da97d3b2a48b0df7e3b1f",
+  "probe_source": "zero_fields.rs",
+  "builds": {
+    "f3cb1177": {
+      "executable_sha256": "2f98b6028ca1ea8653d9d22f606214260969965e63b9cd507cbbdc980a08fff7",
+      "source_sha256": "63cac7e6ed21636734c1de786f955be25943cad558534b9e55347df62b2b3446",
+      "workload_sha256": "a2c8837f2b1307ae5f37de164cda73b60a766e5a8c47e6f1b3c25794e254c8b8",
+      "libs_sha256": {
+        "bytemuck": "c78f283521145cb927c4b36feb467bc6c1df8763842e59fa222db0477422be5c",
+        "serde_json": "966eadca145940a8a90ad52e2ba51a23be9b2cd84c0aa3f2dcde7761ad1a7f2d",
+        "sha2": "8b6e5671c71112498f96dcd6cdf25966b982b32dbab99a9c5ee3806db40ca5f7",
+        "crater": "264bc9af265c96f7e7ba0cf68d0cac5e364fb5880de2b1ce413cd0c8e0dcbf26"
+      }
+    },
+    "0175ecbe": {
+      "executable_sha256": "e928c0b4010cc7e38237ed44d5fc53d32b667796c63b1def5ac89f1bfa330a5a",
+      "source_sha256": "63cac7e6ed21636734c1de786f955be25943cad558534b9e55347df62b2b3446",
+      "workload_sha256": "a2c8837f2b1307ae5f37de164cda73b60a766e5a8c47e6f1b3c25794e254c8b8",
+      "libs_sha256": {
+        "bytemuck": "c78f283521145cb927c4b36feb467bc6c1df8763842e59fa222db0477422be5c",
+        "serde_json": "966eadca145940a8a90ad52e2ba51a23be9b2cd84c0aa3f2dcde7761ad1a7f2d",
+        "sha2": "8b6e5671c71112498f96dcd6cdf25966b982b32dbab99a9c5ee3806db40ca5f7",
+        "crater": "a5978d6cee26260d936e6ca6a5415d6804362ccae7230b3e76e337a008777c2a"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "base": "f4a9299e2f077f39e35026f289266ea29e4199e3",
+  "production": "82ea91023f6f36b23cafe835bc237d85c8c241be",
+  "module": "crates/crater/src/pointcloud_reconstruction.rs",
+  "original_crates": "56a5f5037967f9763cd590368ef77a775661c130",
+  "actual_product_crates": "41fe44ee560309ac699c265ff7c0d8eca6bc86d2",
+  "old_target": "52c8fc76039bd004000f11ab8421b48665c59898",
+  "hash_scope": "ZIP bytes and JSON text with LF newlines",
+  "files": {
+    "complete-call-summary.json": "eb5fd65eb195e4ac6213fb005d6b03cf7ae4b3db24d1f9070ba7d49141c4cae5",
+    "complete-calls.zip": "a28226455d0df9eed95e2fc35825bed45b6054bbdb480a3c51dcb16bd1e18784",
+    "current-comparator.json": "d5a5a8e3e9fbd6ab072b7ae3a04d2a4e3bf1aeb3706e86fe66431b4b1bed1970",
+    "diagnostic-screens.zip": "da14b3727debcd85cd4dc8cef6b7c2721e90ed2265f588e5d4424c3f96ba873f",
+    "meshlib-matched.zip": "4fe7d826c5feb074c2ac920b1d0af5f617e80c5b9abada70778a74c7fd8d9a67",
+    "release-checks.zip": "33de5ac4fd32c9f829df51193e0dca3206f53ba4fa7d10e494939f9a1527d01f",
+    "screen-summary.json": "5925482a06f45a97cf49f8a907024ea98a8886aeab3e9beda580f34c23ae6d9b"
+  }
+}

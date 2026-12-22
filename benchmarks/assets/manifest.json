@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "assets": [
+    {
+      "id": "polyhaven-rock-07",
+      "name": "Rock 07",
+      "author": "Jenelle van Heerden",
+      "source": "https://polyhaven.com/a/rock_07",
+      "metadata_api": "https://api.polyhaven.com/info/rock_07",
+      "retrieved": "2026-08-24",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "upstream_files_hash_sha1": "dd2ca74801cd50ae5f510331cbb86e4b76b05801",
+      "geometry": {
+        "vertices": 7914,
+        "triangles": 14844,
+        "boolcompute_fingerprint_xxh3_128": "cf05348e4af5d4f6976dca0d3b79d9ee"
+      },
+      "files": [
+        {
+          "path": "polyhaven/rock_07/rock_07_1k.gltf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_07/rock_07_1k.gltf",
+          "bytes": 2979,
+          "md5": "2bdb563c126a9d284e60e94951759e2f",
+          "sha256": "efcc2dcaa133ff8ad5c865dc2135772e8f5dbc83fa38db2ee2cf25382436b6e6"
+        },
+        {
+          "path": "polyhaven/rock_07/rock_07.bin",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_07/rock_07.bin",
+          "bytes": 468936,
+          "md5": "817b2cfd1626cb06f18a825f87f58ec3",
+          "sha256": "e4a532a6d6cf4a08c288f501b790f32cba0528136a29959ce774c3cd39369e7e"
+        }
+      ]
+    },
+    {
+      "id": "sketchfab-lion-sculpture",
+      "name": "Lion sculpture",
+      "author": "danielpett",
+      "source": "https://sketchfab.com/3d-models/lion-sculpture-3d1956be9e724235817f03a1d570f408",
+      "retrieved": "2026-08-24",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "geometry": {
+        "vertices": 176331,
+        "triangles": 300000,
+        "primitives": 3
+      },
+      "files": [
+        {
+          "path": "sketchfab/lion_sculpture/scene.gltf",
+          "bytes": 6440,
+          "sha256": "7500114f3a0cf294af270dadbdba6d889fc2245257620c5116b2765e7882c3ac"
+        },
+        {
+          "path": "sketchfab/lion_sculpture/scene.bin",
+          "bytes": 9242592,
+          "sha256": "619830941e4f920b30f588fe65af999c8dfba328890418e58ec41499da6818ca"
+        },
+        {
+          "path": "sketchfab/lion_sculpture/license.txt",
+          "bytes": 349,
+          "sha256": "59a950062dc9b7f3eb73a7a31254344bf671c6dd0bc03663d893db1b38b708bd"
+        }
+      ]
+    },
+    {
+      "id": "sketchfab-tyrannosaurus-rex-skull-mote",
+      "name": "Vertebrate: Tyrannosaurus rex skull (MOTE)",
+      "author": "Digital Atlas of Ancient Life",
+      "source": "https://sketchfab.com/3d-models/vertebrate-tyrannosaurus-rex-skull-mote-cf48487de55d454b8adc92dce2840a0d",
+      "retrieved": "2026-08-24",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "geometry": {
+        "vertices": 433019,
+        "triangles": 618101,
+        "primitives": 7
+      },
+      "files": [
+        {
+          "path": "sketchfab/tyrannosaurus_rex_skull/scene.gltf",
+          "bytes": 12608,
+          "sha256": "3e3aa887e8b3013d15d6ec91eaf082945dba9420ee8fb57c40452cd21e2d50ec"
+        },
+        {
+          "path": "sketchfab/tyrannosaurus_rex_skull/scene.bin",
+          "bytes": 21273820,
+          "sha256": "14c6521591e271bd37f0bb9b358abb319d1c08d5a4d69607a5e6a0c36e64df06"
+        },
+        {
+          "path": "sketchfab/tyrannosaurus_rex_skull/license.txt",
+          "bytes": 436,
+          "sha256": "e7764d985b7cbf26c617484c39af0c82bc1acb1e572450db7ed6513aa61f93bb"
+        }
+      ]
+    },
+    {
+      "id": "sketchfab-animated-triceratops-skeleton",
+      "name": "Animated triceratops skeleton",
+      "author": "Zacxophone",
+      "source": "https://sketchfab.com/3d-models/animated-triceratops-skeleton-06cb55f941d94dc8b95ac46f92d89e7c",
+      "retrieved": "2026-08-24",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "geometry": {
+        "vertices": 36951,
+        "triangles": 29160,
+        "primitives": 1,
+        "skin_joints": 140,
+        "animation_clips": 6,
+        "web_walk_frames": 8
+      },
+      "files": [
+        {
+          "path": "sketchfab/animated_triceratops_skeleton/scene.gltf",
+          "bytes": 1682328,
+          "sha256": "609cef642ddbfd20891376b09e5d133e4c88259fecb688d733f901cb72fb7e9c"
+        },
+        {
+          "path": "sketchfab/animated_triceratops_skeleton/scene.bin",
+          "bytes": 7992736,
+          "sha256": "fa9e244b9a0f399cf025b6bc76285a4c9cd3f3ebc51da53dee2a9eab787e976f"
+        },
+        {
+          "path": "sketchfab/animated_triceratops_skeleton/license.txt",
+          "bytes": 379,
+          "sha256": "8c936f90f5b4b846fe62d478c12620f913634ab871a289ddc77f5fe984e3885f"
+        }
+      ]
+    }
+  ]
+}

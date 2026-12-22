@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WebGPU query check</title></head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+import init, { GpuQueryDevice, MeshQuery, PointCloudQuery } from './pkg/crater_wasm.js';
+
+const out = document.getElementById('out');
+const log = (line) => { out.textContent += '\n' + line; };
+const params = new URLSearchParams(location.search);
+const SAMPLES = Number(params.get('samples') ?? 30);
+
+function sphere(segments, rings) {
+  const positions = [];
+  for (let r = 0; r <= rings; r++) {
+    const theta = Math.PI * r / rings;
+    for (let s = 0; s < segments; s++) {
+      const phi = 2 * Math.PI * s / segments;
+      const k = 1 + 0.08 * Math.sin(5 * theta) * Math.cos(4 * phi) + 0.03 * Math.sin(11 * phi + 3 * theta);
+      positions.push(k * Math.sin(theta) * Math.cos(phi), k * Math.cos(theta), k * Math.sin(theta) * Math.sin(phi));
+    }
+  }
+  const indices = [];
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const a = r * segments + s, b = r * segments + (s + 1) % segments;
+      const c = a + segments, d = b + segments;
+      if (r > 0) indices.push(a, b, c);
+      if (r < rings - 1) indices.push(b, d, c);
+    }
+  }
+  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
+}
+
+let seed = 0x9e3779b9;
+const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) / (1 << 24) - 0.5; };
+const queries = (n) => Float32Array.from({ length: n * 3 }, () => rand() * 2.4);
+function rays(n) {
+  const packed = new Float32Array(n * 7);
+  for (let i = 0; i < n; i++) {
+    const o = [rand() * 6, rand() * 6, rand() * 6];
+    const t = [rand() * 0.8, rand() * 0.8, rand() * 0.8];
+    packed.set([o[0] + (o[0] < 0 ? -2 : 2), o[1], o[2], t[0] - o[0], t[1] - o[1], t[2] - o[2], 1e6], i * 7);
+  }
+  return packed;
+}
+
+async function timeIt(fn) {
+  for (let i = 0; i < 5; i++) await fn();
+  const first = performance.now(); await fn(); const once = performance.now() - first;
+  const samples = [];
+  for (let i = 0; i < SAMPLES; i++) { const t = performance.now(); await fn(); samples.push(performance.now() - t); }
+  samples.sort((a, b) => a - b);
+  const q = (p) => samples[Math.min(samples.length - 1, Math.ceil(p * samples.length) - 1)];
+  return { median: q(0.5), p95: q(0.95), p99: q(0.99), after_warmup_first: once };
+}
+
+const close = (a, b) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b));
+
+await init();
+const device = await GpuQueryDevice.create();
+log('adapter: ' + device.adapterName + ', crossOriginIsolated: ' + self.crossOriginIsolated);
+const results = [];
+for (const [name, seg, ring] of [['medium', 160, 96], ['huge', 512, 512], ['giant', 1152, 1152]]) {
+  const mesh = sphere(seg, ring);
+  const cpu = new MeshQuery(mesh.positions, mesh.indices);
+  const gpu = device.prepareMesh(mesh.positions, mesh.indices);
+  const pts = queries(4096);
+  // closest point
+  const cpuClosest = cpu.closestPoints(pts).takeDistances();
+  const gpuClosest = await gpu.closestPoints(pts);
+  let bad = 0;
+  for (let i = 0; i < 4096; i++) if (!close(cpuClosest[i] * cpuClosest[i], gpuClosest[i * 4 + 3])) bad++;
+  const cc = await timeIt(async () => cpu.closestPoints(pts).free());
+  const gc = await timeIt(() => gpu.closestPoints(pts));
+  const cb = gpu.prepareClosestPoints(pts);
+  const gcr = await timeIt(() => cb.run());
+  const one = gpu.prepareClosestPoints(pts.subarray(0, 3));
+  const floor = await timeIt(() => one.run());
+  results.push({ case: name + ' closest', mismatches: bad, cpu: cc, gpu: gc, reused: gcr, floor });
+  // first-hit rays
+  const r = rays(4096);
+  const cpuHits = cpu.raycastBatch(r, false);
+  const offsets = cpuHits.offsets(), dist = cpuHits.distances();
+  const gpuHits = await gpu.raycastFirst(r);
+  let rayBad = 0;
+  for (let i = 0; i < 4096; i++) {
+    const hit = offsets[i + 1] > offsets[i];
+    const g = gpuHits[i * 4 + 3];
+    if (hit !== !Number.isNaN(g) || (hit && !close(dist[offsets[i]], g))) rayBad++;
+  }
+  const cr = await timeIt(async () => cpu.raycastBatch(r, false).free());
+  const gr = await timeIt(() => gpu.raycastFirst(r));
+  const rb = gpu.prepareRaycastFirst(r);
+  const grr = await timeIt(() => rb.run());
+  results.push({ case: name + ' rays', mismatches: rayBad, cpu: cr, gpu: gr, reused: grr });
+  // point cloud nearest
+  const cloudCpu = new PointCloudQuery(mesh.positions);
+  const cloudGpu = device.preparePointCloud(mesh.positions);
+  const nn = cloudCpu.kNearestBatch(pts, 1).distanceSquared();
+  const [gIdx, gDist] = await cloudGpu.nearest(pts);
+  let pcBad = 0;
+  for (let i = 0; i < 4096; i++) if (!close(nn[i], gDist[i])) pcBad++;
+  const cp = await timeIt(async () => cloudCpu.kNearestBatch(pts, 1).free());
+  const gp = await timeIt(() => cloudGpu.nearest(pts));
+  const nb = cloudGpu.prepareNearest(pts);
+  const gpr = await timeIt(() => nb.run());
+  results.push({ case: name + ' pointcloud', mismatches: pcBad, cpu: cp, gpu: gp, reused: gpr });
+  cpu.free(); gpu.free(); cloudCpu.free(); cloudGpu.free();
+  log(name + ' done');
+}
+for (const r of results) {
+  log(`${r.case}: mismatches=${r.mismatches} cpu med ${r.cpu.median.toFixed(2)} p95 ${r.cpu.p95.toFixed(2)} | gpu med ${r.gpu.median.toFixed(2)} p95 ${r.gpu.p95.toFixed(2)} p99 ${r.gpu.p99.toFixed(2)} | ${(r.cpu.median / r.gpu.median).toFixed(1)}x | reused med ${r.reused.median.toFixed(2)} p95 ${r.reused.p95.toFixed(2)} ${(r.cpu.median / r.reused.median).toFixed(1)}x${r.floor ? ' | 1-query floor ' + r.floor.median.toFixed(2) : ''}`);
+}
+log('DONE ' + JSON.stringify(results));
+</script>
+</body>
+</html>

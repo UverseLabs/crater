@@ -1,0 +1,48 @@
+{
+  "size": "medium",
+  "copies": 1,
+  "mode": "one-shot",
+  "statistic": "pooled median of post-first warm calls across the two opposite orders",
+  "source_commit": "683988c8f3f383cb6824298706bcf82ba98cf2a9",
+  "source_file": "benchmarks/results/2026-11-29-windows-reconstruction-grid-search/quiet-medium-1.zip",
+  "source_sha256": "4d10707dbb18a3e22c6a46a32415b0d1b7a11fdba030961e5226e4e40bf8c790",
+  "measured_sources": {
+    "original": "dde9c9feca1fc4710fa680d9146269c13a324a84",
+    "candidate": "5c6d30356b1c1543309614888bc37fafdc5f13d5"
+  },
+  "measured_cores": {
+    "original": "1b365962e72adf5675470b346eb903850f33234cacaeafae5efec36526948317",
+    "candidate": "5cc49890f4976aa72e0a7633612dd74a9755a4627a46ed0c244ebbbe44565709"
+  },
+  "verified_sources": {
+    "original": "b8bb5517ad663b2fc940b8924d0a93304bfa74d7",
+    "candidate": "9d36121114c24754266695bda20153d5f4a64356"
+  },
+  "verified_cores": {
+    "original": "48544dbe259952dc5e49c2910b6f8d0d77eded82eb8fd51fe8dfbc15f3d0e9d5",
+    "candidate": "5985e06c8d8d3afe93c45056ed4b4c63fa3cf998c8cf63affc8758f9652a2ec5"
+  },
+  "source_blobs": {
+    "prior_blob": "7795021893315e950030accaf19233c08a042f4d",
+    "selected_blob": "eb22b677d181a47d68c491929dbbc72fb1df9a7c"
+  },
+  "medians_ms": {
+    "original": 1459.11985,
+    "fusion": 18.5498,
+    "local": 11.5846,
+    "candidate": 1201.1902
+  },
+  "faces_per_cloud": {
+    "original": 94464,
+    "candidate": 94464,
+    "fusion": 31392,
+    "local": 29892
+  },
+  "closed_comparator": "fusion",
+  "faster_open_method": "local",
+  "native_qualification": "12e0fb1f11c9309e89a76f8ce1dad0ad5ef13be4",
+  "facade_digests": {
+    "predecessor": "a80cd4454fa36773d8bf8a8192cabbf3fb207b753c04b84275ff11527f6a39b2",
+    "candidate": "e3f6263680857cf90e98bd1150e8c1b9055b2db5c6b4132e335e8ddacb14f9cc"
+  }
+}

@@ -1,0 +1,28 @@
+# Changelog
+
+## [Unreleased] — 0.9.0
+
+During the 0.x series, breaking public API changes advance the minor version.
+
+### Changed
+
+- Crater is open source under the MIT License, for this release and every earlier commit. It was previously PolyForm Noncommercial with a separate commercial licence.
+- Renamed the Rust mesh format variant `MeshFileFormat::BoolComputeBinary` to `MeshFileFormat::CraterBinary`. Update format selections and match arms to use the new name. Imports accept both `BCMESH01` and `BCMESH02`, and exports continue to write `BCMESH02`.
+- Native benchmark tuning and diagnostic overrides require the `screen` Cargo feature. `CRATER_GPU_LIMITS` and its legacy alias remain available for device limit selection.
+- Surface Booleans now use the exact plan for vertex channels, oriented sheets and far-offset inputs. A finite oriented sheet that cannot be certified to cover the cut returns `Error::UnsupportedSheetExtent`.
+- Transferred Boolean previews retain generated vertex channels. Geometry-only version 2 previews remain readable.
+- Per-side domain decomposition now distinguishes nearly parallel faces around a shared edge using exact orientation predicates.
+
+### Added
+
+- `TopologyReport::is_closed_oriented` is public: the surface Boolean's guarantee, which allows the zero-area triangles that `f32` rounding can leave.
+- Examples: `boolean`, `gpu_boolean`, `repair_stl`, `simplify_lods`, `slice_layers` and `convert`.
+
+### Fixed
+
+- After `GpuResidentPlaneSplit::download_all` returned an error, the next split could fail because another member's readback buffer was still mapped.
+- GPU surface area, volume and other double-f32 results lost precision on Metal, whose compiler reordered the error terms. Area and volume again equal their CPU definition bit for bit.
+- Generated spheres are the same on every platform: their sines and cosines are rounded from f64, not taken from the platform's f32 math library.
+- `face_normals` returned uninitialized values for meshes on the packed path (medium sizes) on processors other than x86, such as Apple Silicon.
+- GPU crease extraction could drop creases at the exact threshold angle on Metal, where neighbouring host records overwrote each other.
+- Completing a downloaded or resident simplification seed now honors `SimplifyStrategy::ParallelIndependentSet` and its constraint policies. These calls previously ran sequential greedy simplification.

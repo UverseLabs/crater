@@ -1,0 +1,68 @@
+/* Crater design tokens. Strict monochrome; see BRAND.md. */
+@import '@fontsource-variable/geologica/full.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
+:root {
+  /* Colour */
+  --void: #000000;
+  --basalt: #161616;
+  --basalt-line: #2b2b2b;
+  --ash: #5e5e5e;
+  --regolith: #9a9a9a;
+  --dust: #d6d6d6;
+  --paper: #f0f0ef;
+  --light: #ffffff;
+
+  /* Interface colours. Artwork, code and logo specimens keep their fixed palette. */
+  color-scheme: light;
+  --surface: var(--paper);
+  --ink: var(--void);
+  --inverse: var(--light);
+  --muted: var(--ash);
+  --hairline: var(--dust);
+  --plate: #e6e6e4;
+  --atlas: #e3e3e1;
+  --shade: 0 0 0;
+
+  /* The only hues: X, Y and Z in the 3D tools, always with their letter. The
+     gizmo and the compass wear the brighter ones of the Uverse engine. */
+  --axis-x: #c92a37;
+  --axis-y: #1e7d38;
+  --axis-z: #1f63d6;
+
+  /* Type */
+  --font-sans: 'Geologica Variable', 'Geologica', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --t-caption: 0.8125rem; /* 13 */
+  --t-small: 0.9375rem; /* 15 */
+  --t-body: 1.0625rem; /* 17 */
+  --t-lead: 1.3125rem; /* 21 */
+  --t-h3: 1.75rem; /* 28 */
+  --t-h2: 2.5rem; /* 40 */
+  --t-h1: clamp(2.75rem, 1.6rem + 4.6vw, 6rem); /* 44 -> 96 */
+  --sharp: 100; /* Geologica sharpness axis: display sizes are cut, not rounded */
+
+  /* Layout */
+  --max: 1320px;
+  --gutter: 24px;
+  --margin: clamp(20px, 4.4vw, 64px);
+  --section: clamp(96px, 11vw, 168px);
+  --rule: 1px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: var(--basalt);
+  --ink: var(--paper);
+  --inverse: var(--void);
+  --muted: var(--regolith);
+  --hairline: #393939;
+  /* Leave room for black wire guides as well as light mesh surfaces. */
+  --plate: #484848;
+  --atlas: var(--plate);
+  --shade: 255 255 255;
+  --axis-x: #ff6b70;
+  --axis-y: #57c26d;
+  --axis-z: #6ea2ff;
+}

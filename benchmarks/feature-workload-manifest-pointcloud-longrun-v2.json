@@ -1,0 +1,105 @@
+{
+  "schema": "boolcompute-feature-workload-manifest-2",
+  "identity_protocol": "boolcompute-cross-library-equivalence-1",
+  "canonical_quantum": 0.000001,
+  "input_exact_hash_algorithm": "sha256-indexed-f32le-u32le-v1",
+  "input_canonical_exact_hash_algorithm": "sha256-oriented-face-soup-exact-f32-v1",
+  "input_hash_algorithm": "fnv1a64-oriented-face-soup-q1e-6-le-v1",
+  "input_scale_algorithm": "aabb-diagonal-f64-v1",
+  "numeric_sample_hash_algorithm": "sha256-ordered-f64le-v1",
+  "hash_algorithms": {
+    "sha256-indexed-f32le-u32le-v1": "SHA-256 directly over u64le vertex count, u64le triangle count, source-order xyz raw IEEE-754 f32 bits little-endian, then source-order triangle indices u32le. There is no tag or padding, and signed-zero bits are not canonicalized.",
+    "sha256-oriented-face-soup-exact-f32-v1": "For each oriented triangle, choose the lexicographically smallest unsigned-u32 cyclic rotation without reversing winding, sort the records, then hash u64le count and u32le records.",
+    "sha256-ordered-f32-distance2-xyz-v1": "SHA-256 of u64le result count followed by query-order squared-distance then closest xyz IEEE-754 f32 bits little-endian; implementation-specific source point IDs are excluded."
+  },
+  "diagnostic_hash_algorithms": {
+    "fnv1a64-oriented-face-soup-q1e-6-le-v1": "FNV-1a-64 over u64le face count followed by sorted orientation-preserving cyclic face records quantized to 1e-6.",
+    "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1": "In query order, FNV-1a-64 each finite nonnegative squared distance followed by closest xyz quantized to 1e-6; implementation-specific source point IDs are excluded."
+  },
+  "oracle_algorithms": {},
+  "query_sidecar": {
+    "format": "raw-ordered-xyz-f32le-v1",
+    "count": 4096,
+    "record": "three IEEE-754 f32 little-endian coordinates",
+    "hash_algorithm": "sha256-tag-count-payload-v1",
+    "hash_payload": "ASCII bc-query-grid-v1, NUL, u32le count, then exact f32le payload",
+    "policy": "Every lane reads the same tracked sidecar; query generation and loading are outside timing."
+  },
+  "ray_query_sidecar": {
+    "format": "raw-ordered-origin-direction-max-f32le-v1",
+    "count": 4096,
+    "record": "origin xyz, normalized direction xyz, and maximum distance as seven f32le values",
+    "hash_algorithm": "sha256-tag-count-payload-v1"
+  },
+  "timing_protocol": {
+    "seed": 0,
+    "one_shot_samples": 1,
+    "warm_samples": 10000,
+    "warmup_minimum": 1,
+    "outlier_removal": "none",
+    "serialized": true,
+    "benchmark_processes": 1,
+    "benchmark_agents": 1,
+    "unique_operations": false,
+    "exact_result_cache_allowed": false,
+    "warmup_samples": 20,
+    "quantile_algorithm": "nearest-rank-v1"
+  },
+  "operations": {
+    "pointcloud_closest_parallel_4096": {
+      "feature_id": "pointcloud.queries",
+      "case_prefix": "pointcloud_closest_parallel_4096",
+      "boolcompute_operation": "pointcloud_closest_parallel_4096",
+      "meshlib_operation": "pointcloud_closest_parallel_4096",
+      "equivalence_contract": "prepared-parallel-pointcloud-closest-ordered-4096-v1",
+      "exactness_class": "deterministic-numeric",
+      "output_residency": "cpu",
+      "residency_contract": "cpu-materialized-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32-distance2-xyz-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "pointcloud-nearest-certificate",
+        "distance2_absolute_diagonal2_factor": 4e-8,
+        "distance2_relative_factor": 0.00002,
+        "source_position_policy": "BCV1 kind 8 source ID must be in range and returned xyz must exactly match that source vertex's IEEE-754 f32 bits.",
+        "oracle_algorithm": "independent-balanced-kd-f64-v1",
+        "alternate_minimizer_policy": "Allow distinct source samples only when each sidecar binds an exact in-range source vertex and both squared distances agree with the independent nearest-sample oracle within the normalized tolerance."
+      },
+      "timed_scope": "Execute and materialize 4096 ordered nearest-source-sample queries against a prepared point-cloud acceleration structure with the declared thread budget; exclude point-cloud construction and query-sidecar loading.",
+      "operations_per_sample": 4096,
+      "fixture_restriction": "The source point cloud is exactly the source-order vertex array of the shared finite mesh fixture; triangle topology is excluded from the timed operation."
+    },
+    "pointcloud_closest_parallel_4096_resident": {
+      "feature_id": "resources.gpu-mesh-assets",
+      "case_prefix": "pointcloud_closest_parallel_4096_resident",
+      "boolcompute_operation": "pointcloud_closest_parallel_4096_resident",
+      "equivalence_contract": "gpu-resident-prepared-parallel-pointcloud-closest-ordered-4096-v1",
+      "exactness_class": "resource-semantics",
+      "output_residency": "gpu",
+      "residency_contract": "gpu-resident-ordered-point-source-distance2-f32-v1",
+      "output_hash_algorithm": "fnv1a64-ordered-nearest-distance2-xyz-q1e-6-le-v1",
+      "output_exact_hash_algorithm": "sha256-ordered-f32-distance2-xyz-v1",
+      "query_hash_algorithm": "sha256-tag-count-payload-v1",
+      "output_count": {
+        "fixed": 4096,
+        "order": "query-sidecar-order"
+      },
+      "output_validation": {
+        "mode": "pointcloud-nearest-certificate",
+        "distance2_absolute_diagonal2_factor": 4e-8,
+        "distance2_relative_factor": 0.00002,
+        "source_position_policy": "BCV1 kind 8 source ID must be in range and returned xyz must exactly match that source vertex's IEEE-754 f32 bits.",
+        "oracle_algorithm": "independent-balanced-kd-f64-v1",
+        "alternate_minimizer_policy": "Allow distinct source samples only when each sidecar binds an exact in-range source vertex and both squared distances agree with the independent nearest-sample oracle within the normalized tolerance."
+      },
+      "timed_scope": "Against one immutable source-order point cloud and one immutable ordered 4096-query buffer, recompute every nearest source ID and squared distance and wait until the compact ordered u32/f32 field is available in a reusable GPU-resident destination. Point-cloud tree construction, query upload, and validation readback are excluded. The CPU control executes the public prepared parallel point-cloud batch and uploads its complete compact output to that same resident destination before waiting.",
+      "operations_per_sample": 4096,
+      "fixture_restriction": "The source point cloud is exactly the source-order vertex array of the shared finite mesh fixture; triangle topology and source attributes are excluded. Public point-cloud preparation also supports finite open, non-manifold, duplicate, and unstructured samples."
+    }
+  }
+}

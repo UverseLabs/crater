@@ -1,0 +1,61 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>WebGPU roundtrip</title></head>
+<body><pre id="out">running…</pre>
+<script type="module">
+const out = document.getElementById('out');
+const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+const device = await adapter.requestDevice();
+const src = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+const dst = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+async function trip() {
+  const e = device.createCommandEncoder();
+  e.copyBufferToBuffer(src, 0, dst, 0, 16);
+  device.queue.submit([e.finish()]);
+  await dst.mapAsync(GPUMapMode.READ);
+  dst.unmap();
+}
+async function tripDone() {
+  const e = device.createCommandEncoder();
+  e.copyBufferToBuffer(src, 0, dst, 0, 16);
+  device.queue.submit([e.finish()]);
+  await device.queue.onSubmittedWorkDone();
+  await dst.mapAsync(GPUMapMode.READ);
+  dst.unmap();
+}
+const work = device.createBuffer({ size: 64 << 20, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+const work2 = device.createBuffer({ size: 64 << 20, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+async function heavyDone() {
+  const e = device.createCommandEncoder();
+  e.copyBufferToBuffer(work, 0, work2, 0, 64 << 20);
+  e.copyBufferToBuffer(src, 0, dst, 0, 16);
+  device.queue.submit([e.finish()]);
+  await device.queue.onSubmittedWorkDone();
+  await dst.mapAsync(GPUMapMode.READ);
+  dst.unmap();
+}
+async function heavy() {
+  const e = device.createCommandEncoder();
+  e.copyBufferToBuffer(work, 0, work2, 0, 64 << 20);
+  e.copyBufferToBuffer(src, 0, dst, 0, 16);
+  device.queue.submit([e.finish()]);
+  await dst.mapAsync(GPUMapMode.READ);
+  dst.unmap();
+}
+async function done() {
+  device.queue.submit([]);
+  await device.queue.onSubmittedWorkDone();
+}
+const measure = async (fn) => {
+  for (let i = 0; i < 20; i++) await fn();
+  const s = [];
+  for (let i = 0; i < 100; i++) { const t = performance.now(); await fn(); s.push(performance.now() - t); }
+  s.sort((a, b) => a - b);
+  return `median ${s[50].toFixed(2)} p95 ${s[95].toFixed(2)}`;
+};
+out.textContent = `mapAsync roundtrip: ${await measure(trip)}
+onSubmittedWorkDone: ${await measure(done)}
+workDone then mapAsync: ${await measure(tripDone)}
+64MB copy + mapAsync: ${await measure(heavy)}
+64MB copy + workDone + mapAsync: ${await measure(heavyDone)}
+DONE`;
+</script></body></html>

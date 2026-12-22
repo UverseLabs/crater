@@ -1,0 +1,9 @@
+{
+  "image": "public/og.jpg",
+  "width": 1200,
+  "height": 630,
+  "lines": [
+    "Repeated Boolean, 2.68M triangles: 9.28 ms.",
+    "Light travels 2,780 km meanwhile."
+  ]
+}

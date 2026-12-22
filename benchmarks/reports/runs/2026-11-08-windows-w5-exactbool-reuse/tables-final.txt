@@ -1,0 +1,102 @@
+| Case | Lane | Before one-hit | Before median | Before p95 | Before p99 | After one-hit | After median | After p95 | After p99 | After / before | cpu-only after / lane after | Trueform | MeshLib | Manifold |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| small x1 Difference | cpu-only | 7.085 | 4.716 | 5.953 | 9.352 | 6.724 | 3.374 | 4.762 | 8.065 | 0.72 | 1.00 | 9.983 | 5.665 | 12.04 |
+| small x1 Difference | gpu-cpu | 7.019 | 5.162 | 6.608 | 9.417 | 8.105 | 5.133 | 6.473 | 10.13 | 0.99 | 0.66 | 9.983 | 5.665 | 12.04 |
+| small x1 Difference | gpu-only | 7.827 | 5.247 | 6.706 | 9.542 | 7.391 | 5.008 | 6.409 | 10.71 | 0.95 | 0.67 | 9.983 | 5.665 | 12.04 |
+| small x10 Difference | cpu-only | 55.03 | 50.79 | 60.99 | 65.79 | 39.21 | 34.96 | 44.99 | 50.84 | 0.69 | 1.00 | 109.0 | 57.62 | 138.8 |
+| small x10 Difference | gpu-cpu | 54.59 | 56.43 | 68.91 | 73.28 | 56.49 | 56.77 | 67.59 | 74.01 | 1.01 | 0.62 | 109.0 | 57.62 | 138.8 |
+| small x10 Difference | gpu-only | 57.40 | 53.85 | 65.57 | 72.51 | 56.19 | 54.60 | 65.79 | 70.74 | 1.01 | 0.64 | 109.0 | 57.62 | 138.8 |
+| medium x1 Difference | cpu-only | 9.626 | 6.957 | 7.743 | 8.435 | 5.920 | 3.355 | 4.195 | 4.529 | 0.48 | 1.00 | 15.40 | 9.682 | 21.61 |
+| medium x1 Difference | gpu-cpu | 5.827 | 3.441 | 3.937 | 4.545 | 6.306 | 3.915 | 4.712 | 5.125 | 1.14 | 0.86 | 15.40 | 9.682 | 21.61 |
+| medium x1 Difference | gpu-only | 5.681 | 3.212 | 3.730 | 4.111 | 6.562 | 3.215 | 9.261 | 15.20 | 1.00 | 1.04 | 15.40 | 9.682 | 21.61 |
+| medium x10 Difference | cpu-only | 76.76 | 72.91 | 83.87 | 92.45 | 40.11 | 35.81 | 42.43 | 47.11 | 0.49 | 1.00 | 205.0 | 76.92 | 201.5 |
+| medium x10 Difference | gpu-cpu | 43.13 | 51.92 | 60.19 | 63.64 | 46.22 | 53.04 | 62.63 | 66.03 | 1.02 | 0.68 | 205.0 | 76.92 | 201.5 |
+| medium x10 Difference | gpu-only | 34.58 | 37.53 | 51.81 | 55.90 | 37.10 | 38.95 | 52.71 | 55.93 | 1.04 | 0.92 | 205.0 | 76.92 | 201.5 |
+| huge x1 Difference | cpu-only | 11.16 | 7.919 | 10.65 | 18.72 | 19.01 | 6.778 | 9.871 | 15.12 | 0.86 | 1.00 | 27.50 | 47.85 | 112.2 |
+| huge x1 Difference | gpu-cpu | 9.533 | 6.916 | 9.400 | 16.34 | 9.493 | 6.763 | 12.38 | 19.07 | 0.98 | 1.00 | 27.50 | 47.85 | 112.2 |
+| huge x1 Difference | gpu-only | 6.849 | 5.763 | 7.068 | 11.96 | 7.783 | 5.068 | 6.272 | 8.296 | 0.88 | 1.34 | 27.50 | 47.85 | 112.2 |
+| huge x10 Difference | cpu-only | 88.60 | 84.96 | 109.1 | 112.8 | 82.26 | 74.71 | 93.23 | 97.97 | 0.88 | 1.00 | 266.2 | 441.0 | 1053.0 |
+| huge x10 Difference | gpu-cpu | 69.28 | 77.22 | 97.79 | 118.9 | 81.19 | 77.18 | 94.21 | 107.7 | 1.00 | 0.97 | 266.2 | 441.0 | 1053.0 |
+| huge x10 Difference | gpu-only | 63.57 | 68.98 | 85.97 | 88.83 | 64.99 | 64.82 | 85.39 | 94.14 | 0.94 | 1.15 | 266.2 | 441.0 | 1053.0 |
+| giant x1 Difference | cpu-only | 22.08 | 21.64 | 58.83 | 65.41 | 19.66 | 16.50 | 48.89 | 55.24 | 0.76 | 1.00 | 70.41 | 203.3 | 503.1 |
+| giant x1 Difference | gpu-cpu | 18.91 | 18.68 | 54.40 | 58.21 | 20.23 | 17.44 | 48.55 | 56.38 | 0.93 | 0.95 | 70.41 | 203.3 | 503.1 |
+| giant x1 Difference | gpu-only | 17.32 | 11.15 | 18.56 | 24.42 | 17.75 | 10.27 | 16.57 | 23.21 | 0.92 | 1.61 | 70.41 | 203.3 | 503.1 |
+| giant x10 Difference | cpu-only | 279.5 | 262.5 | 336.8 | 351.5 | 243.9 | 209.0 | 280.5 | 351.4 | 0.80 | 1.00 | 928.2 | 1730.6 | 4303.7 |
+| giant x10 Difference | gpu-cpu | 226.0 | 233.5 | 308.3 | 359.2 | 210.1 | 212.2 | 301.4 | 344.2 | 0.91 | 0.99 | 928.2 | 1730.6 | 4303.7 |
+| giant x10 Difference | gpu-only | 137.6 | 159.4 | 198.1 | 209.0 | 123.4 | 151.6 | 196.3 | 229.6 | 0.95 | 1.38 | 928.2 | 1730.6 | 4303.7 |
+
+timed-run equality (pose triangle counts, volumes, audit volumes) and mismatches:
+('small', 1, 'cpu-only', True, 204, 12, 0, 0, 5, 5)
+('small', 1, 'gpu-cpu', True, 204, 12, 0, 0, 5, 5)
+('small', 1, 'gpu-only', True, 204, 12, 0, 0, 0, 0)
+('small', 10, 'cpu-only', True, 2030, 120, 0, 0, 29, 29)
+('small', 10, 'gpu-cpu', True, 2030, 120, 0, 0, 29, 29)
+('small', 10, 'gpu-only', True, 2030, 120, 0, 0, 2, 2)
+('medium', 1, 'cpu-only', True, 204, 12, 0, 0, 1, 1)
+('medium', 1, 'gpu-cpu', True, 204, 12, 0, 0, 1, 1)
+('medium', 1, 'gpu-only', True, 204, 12, 0, 0, 0, 0)
+('medium', 10, 'cpu-only', True, 2030, 120, 0, 0, 16, 16)
+('medium', 10, 'gpu-cpu', True, 2030, 120, 0, 0, 16, 16)
+('medium', 10, 'gpu-only', True, 2030, 120, 0, 0, 0, 0)
+('huge', 1, 'cpu-only', True, 204, 12, 0, 0, 4, 4)
+('huge', 1, 'gpu-cpu', True, 204, 12, 0, 0, 4, 4)
+('huge', 1, 'gpu-only', True, 204, 12, 0, 0, 0, 0)
+('huge', 10, 'cpu-only', True, 1030, 120, 0, 0, 23, 23)
+('huge', 10, 'gpu-cpu', True, 1030, 120, 0, 0, 23, 23)
+('huge', 10, 'gpu-only', True, 1030, 120, 0, 0, 0, 0)
+('giant', 1, 'cpu-only', True, 204, 12, 0, 0, 14, 14)
+('giant', 1, 'gpu-cpu', True, 204, 12, 0, 0, 14, 14)
+('giant', 1, 'gpu-only', True, 204, 12, 0, 0, 1, 1)
+('giant', 10, 'cpu-only', True, 630, 60, 0, 0, 38, 38)
+('giant', 10, 'gpu-cpu', True, 630, 60, 0, 0, 38, 38)
+('giant', 10, 'gpu-only', True, 630, 60, 0, 0, 3, 3)
+
+hash validation:
+small 1 cpu-only hashes 41 equal True nonempty True
+small 1 gpu-cpu hashes 41 equal True nonempty True
+small 1 gpu-only hashes 41 equal True nonempty True
+small 10 cpu-only hashes 90 equal True nonempty True
+small 10 gpu-cpu hashes 90 equal True nonempty True
+small 10 gpu-only hashes 90 equal True nonempty True
+medium 1 cpu-only hashes 41 equal True nonempty True
+medium 1 gpu-cpu hashes 41 equal True nonempty True
+medium 1 gpu-only hashes 41 equal True nonempty True
+medium 10 cpu-only hashes 90 equal True nonempty True
+medium 10 gpu-cpu hashes 90 equal True nonempty True
+medium 10 gpu-only hashes 90 equal True nonempty True
+huge 1 cpu-only hashes 41 equal True nonempty True
+huge 1 gpu-cpu hashes 41 equal True nonempty True
+huge 1 gpu-only hashes 41 equal True nonempty True
+huge 10 cpu-only hashes 90 equal True nonempty True
+huge 10 gpu-cpu hashes 90 equal True nonempty True
+huge 10 gpu-only hashes 90 equal True nonempty True
+giant 1 cpu-only hashes 41 equal True nonempty True
+giant 1 gpu-cpu hashes 41 equal True nonempty True
+giant 1 gpu-only hashes 41 equal True nonempty True
+giant 10 cpu-only hashes 90 equal True nonempty True
+giant 10 gpu-cpu hashes 90 equal True nonempty True
+giant 10 gpu-only hashes 90 equal True nonempty True
+
+2026-11-08T09:48:00 66.9 2 43.0 ['base-cpu-only-small-x1-difference', 'crater-cpu-only-small-x1-difference', 'base-gpu-cpu-small-x1-difference', 'crater-gpu-cpu-small-x1-difference', 'base-gpu-only-small-x1-difference', 'crater-gpu-only-small-x1-difference', 'base-cpu-only-small-x10-difference', 'crater-cpu-only-small-x10-difference', 'base-gpu-cpu-small-x10-difference', 'crater-gpu-cpu-small-x10-difference', 'base-gpu-only-small-x10-difference']
+2026-11-08T09:51:14 1.6 3 77.0 []
+2026-11-08T09:52:50 68.4 2 7.0 ['crater-gpu-only-small-x10-difference', 'base-cpu-only-medium-x1-difference', 'crater-cpu-only-medium-x1-difference', 'base-gpu-cpu-medium-x1-difference', 'crater-gpu-cpu-medium-x1-difference', 'base-gpu-only-medium-x1-difference', 'crater-gpu-only-medium-x1-difference', 'base-cpu-only-medium-x10-difference', 'crater-cpu-only-medium-x10-difference', 'base-gpu-cpu-medium-x10-difference', 'crater-gpu-cpu-medium-x10-difference']
+2026-11-08T09:55:34 1.5 1 97.0 []
+2026-11-08T09:57:43 53.3 0 60.0 ['base-gpu-only-medium-x10-difference', 'crater-gpu-only-medium-x10-difference', 'base-cpu-only-huge-x1-difference', 'crater-cpu-only-huge-x1-difference', 'base-gpu-cpu-huge-x1-difference', 'crater-gpu-cpu-huge-x1-difference', 'base-gpu-only-huge-x1-difference', 'crater-gpu-only-huge-x1-difference', 'base-cpu-only-huge-x10-difference', 'crater-cpu-only-huge-x10-difference']
+2026-11-08T10:01:49 49.9 1 29.0 ['base-gpu-cpu-huge-x10-difference', 'crater-gpu-cpu-huge-x10-difference', 'base-gpu-only-huge-x10-difference', 'crater-gpu-only-huge-x10-difference', 'base-cpu-only-giant-x1-difference', 'crater-cpu-only-giant-x1-difference']
+2026-11-08T10:04:14 56.4 2 22.0 ['base-gpu-cpu-giant-x1-difference', 'crater-gpu-cpu-giant-x1-difference', 'base-gpu-only-giant-x1-difference', 'crater-gpu-only-giant-x1-difference', 'base-cpu-only-giant-x10-difference', 'crater-cpu-only-giant-x10-difference']
+2026-11-08T10:08:26 50.3 1 34.0 ['base-gpu-cpu-giant-x10-difference', 'crater-gpu-cpu-giant-x10-difference', 'base-gpu-only-giant-x10-difference']
+2026-11-08T10:10:51 14.5 1 65.0 ['crater-gpu-only-giant-x10-difference']
+
+jump/escape validation (stride 1024, every 5th pose 10 units away):
+small cpu-only hashes 41 of 41 equal to fresh True volumes equal True
+small gpu-cpu hashes 41 of 41 equal to fresh True volumes equal True
+small gpu-only hashes 41 of 41 equal to fresh True volumes equal True
+medium cpu-only hashes 41 of 41 equal to fresh True volumes equal True
+medium gpu-cpu hashes 41 of 41 equal to fresh True volumes equal True
+medium gpu-only hashes 41 of 41 equal to fresh True volumes equal True
+huge cpu-only hashes 41 of 41 equal to fresh True volumes equal True
+huge gpu-cpu hashes 41 of 41 equal to fresh True volumes equal True
+huge gpu-only hashes 41 of 41 equal to fresh True volumes equal True
+giant cpu-only hashes 41 of 41 equal to fresh True volumes equal True
+giant gpu-cpu hashes 41 of 41 equal to fresh True volumes equal True
+giant gpu-only hashes 41 of 41 equal to fresh True volumes equal True

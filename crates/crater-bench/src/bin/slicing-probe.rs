@@ -1,0 +1,125 @@
+//! Native counterpart for the MeshLib XY-plane-section capability probe.
+//! Timings are development-only until an independent geometry oracle passes.
+use crater::{Mesh, SliceOptions, SlicePlane, slice_plane};
+use serde_json::json;
+use std::error::Error;
+use std::hint::black_box;
+use std::io::Read;
+use std::time::Instant;
+
+fn read_u32(bytes: &[u8], offset: &mut usize) -> Result<u32, &'static str> {
+    let end = offset.checked_add(4).ok_or("SFP1 offset overflow")?;
+    let value = u32::from_le_bytes(
+        bytes
+            .get(*offset..end)
+            .ok_or("truncated SFP1")?
+            .try_into()
+            .unwrap(),
+    );
+    *offset = end;
+    Ok(value)
+}
+
+fn read_mesh(path: &str) -> Result<Mesh, Box<dyn Error>> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(20 + 12 * (1_000_000 + 2_000_000) + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() < 20 || &bytes[..4] != b"SFP1" {
+        return Err("invalid SFP1 header".into());
+    }
+    let mut offset = 4;
+    let vertices = read_u32(&bytes, &mut offset)? as usize;
+    let faces = read_u32(&bytes, &mut offset)? as usize;
+    let _target = read_u32(&bytes, &mut offset)?;
+    let _policy = read_u32(&bytes, &mut offset)?;
+    if !(3..=1_000_000).contains(&vertices)
+        || !(1..=2_000_000).contains(&faces)
+        || bytes.len() != 20 + 12 * (vertices + faces)
+    {
+        return Err("SFP1 indexed mesh outside bounds".into());
+    }
+    let mut points = Vec::with_capacity(vertices);
+    for _ in 0..vertices {
+        let point = std::array::from_fn(|_| f32::from_bits(read_u32(&bytes, &mut offset).unwrap()));
+        if point.iter().any(|value| !value.is_finite()) {
+            return Err("nonfinite SFP1 coordinate".into());
+        }
+        points.push(point);
+    }
+    let mut triangles = Vec::with_capacity(faces);
+    for _ in 0..faces {
+        let face = std::array::from_fn(|_| read_u32(&bytes, &mut offset).unwrap());
+        if face.iter().any(|&index| index as usize >= vertices)
+            || face[0] == face[1]
+            || face[1] == face[2]
+            || face[0] == face[2]
+        {
+            return Err("invalid SFP1 triangle indices".into());
+        }
+        triangles.push(face);
+    }
+    Ok(Mesh::new(points, triangles)?)
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if !(1..=2).contains(&args.len()) {
+        return Err("usage: slicing-probe MESH.sfp [SAMPLES]".into());
+    }
+    let samples: usize = args
+        .get(1)
+        .map(|value| value.parse())
+        .transpose()?
+        .unwrap_or(0);
+    if samples > 10_000 || (args.len() == 2 && samples == 0) {
+        return Err("SAMPLES outside 1..10000".into());
+    }
+    let mesh = read_mesh(&args[0])?;
+    let plane = SlicePlane::from_equation([0.0, 0.0, 1.0], -0.125)?;
+    let produce = || slice_plane(black_box(&mesh), plane, SliceOptions::default());
+    let start = Instant::now();
+    let first = produce()?;
+    let one_shot_ms = start.elapsed().as_secs_f64() * 1_000.0;
+    let mut warm_ms = Vec::with_capacity(samples);
+    for index in 0..samples + if samples > 0 { 20 } else { 0 } {
+        let start = Instant::now();
+        let next = produce()?;
+        let elapsed = start.elapsed().as_secs_f64() * 1_000.0;
+        if next != first {
+            return Err("nondeterministic PhotonMesh slice".into());
+        }
+        if index >= 20 {
+            warm_ms.push(elapsed);
+        }
+    }
+    let paths = first
+        .polylines
+        .iter()
+        .map(|path| {
+            path.points
+                .iter()
+                .map(|&index| first.points[index as usize].position)
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    println!(
+        "{}",
+        json!({
+            "schema": "photonmesh-slicing-probe-1", "library": "photonmesh",
+            "level": 0.125, "one_shot_ms": one_shot_ms, "warm_ms": warm_ms,
+            "paths": paths, "closed": first.polylines.iter().map(|path| path.closed).collect::<Vec<_>>(),
+            "crossing_triangles": first.diagnostics.crossing_triangles,
+            "coplanar_triangles": first.diagnostics.coplanar_triangles,
+            "tangents": first.tangents.len(), "junctions": first.junctions.len(),
+        })
+    );
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}

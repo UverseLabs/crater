@@ -1,0 +1,134 @@
+{
+  "size": "huge",
+  "cumulative_source": "d39d70805b083e90e9e28c2ba077711c32178f10",
+  "cumulative_core": "ee559519487af6f9f8cdd146efd0834cb21311d77b452629d042d8508d8fae5d",
+  "measured_date": "2026-12-09",
+  "runtime": "3a3c2b6572664ae2d2a890d1a66c6be0e5692659",
+  "core": "27cad9e7694aca4e1e53f9e4c5b7a5dbe32728f53988ef91394f1642d14586ad",
+  "median_ms": {
+    "cpu": 57.936975000000004,
+    "emit": 9.614650000000001,
+    "resident": 8.973925000000001,
+    "MeshLib": 108.57225,
+    "Trueform": 203.33485000000002
+  },
+  "visits": {
+    "cpu": [
+      {
+        "first_ms": 52.8881,
+        "round_p50_ms": [
+          57.574,
+          58.035700000000006
+        ],
+        "warm_calls": 198,
+        "median_ms": 57.80485,
+        "p95_ms": 59.342699999999994,
+        "p99_ms": 60.366550000000004
+      },
+      {
+        "first_ms": 52.6993,
+        "round_p50_ms": [
+          57.7205,
+          58.4177
+        ],
+        "warm_calls": 198,
+        "median_ms": 58.069100000000006,
+        "p95_ms": 59.55245,
+        "p99_ms": 59.97880000000001
+      }
+    ],
+    "emit": [
+      {
+        "first_ms": 10.118,
+        "round_p50_ms": [
+          9.6632,
+          9.704
+        ],
+        "warm_calls": 198,
+        "median_ms": 9.6836,
+        "p95_ms": 9.788250000000001,
+        "p99_ms": 10.19975
+      },
+      {
+        "first_ms": 10.0473,
+        "round_p50_ms": [
+          9.530999999999999,
+          9.5604
+        ],
+        "warm_calls": 198,
+        "median_ms": 9.5457,
+        "p95_ms": 9.70495,
+        "p99_ms": 10.158850000000001
+      }
+    ],
+    "resident": [
+      {
+        "first_ms": 22.154,
+        "round_p50_ms": [
+          9.0689,
+          9.0677
+        ],
+        "warm_calls": 198,
+        "median_ms": 9.0683,
+        "p95_ms": 9.102250000000002,
+        "p99_ms": 9.3662
+      },
+      {
+        "first_ms": 22.4279,
+        "round_p50_ms": [
+          8.8872,
+          8.8719
+        ],
+        "warm_calls": 198,
+        "median_ms": 8.87955,
+        "p95_ms": 8.9356,
+        "p99_ms": 9.2026
+      }
+    ],
+    "MeshLib": [
+      {
+        "first_ms": 96.88850000000001,
+        "median_ms": 109.1724,
+        "p95_ms": 115.43480000000001,
+        "p99_ms": 118.4906,
+        "warm_calls": 40,
+        "max_abs_difference": 2.384185791015625e-07
+      },
+      {
+        "first_ms": 104.2508,
+        "median_ms": 107.9721,
+        "p95_ms": 112.3599,
+        "p99_ms": 115.2889,
+        "warm_calls": 40,
+        "max_abs_difference": 2.384185791015625e-07
+      }
+    ],
+    "Trueform": [
+      {
+        "first_ms": 201.9409,
+        "median_ms": 196.4198,
+        "p95_ms": 220.6303,
+        "p99_ms": 220.7577,
+        "warm_calls": 20,
+        "max_abs_difference": 2.384185791015625e-07
+      },
+      {
+        "first_ms": 186.9231,
+        "median_ms": 210.2499,
+        "p95_ms": 219.4635,
+        "p99_ms": 220.4224,
+        "warm_calls": 20,
+        "max_abs_difference": 2.384185791015625e-07
+      }
+    ]
+  },
+  "fastest_peer": "MeshLib",
+  "fastest_host": "emit",
+  "host_multiplier": 11.29237673758275,
+  "cpu_multiplier": 1.8739716735297276,
+  "fixture_sha256": "afded5d5f0e247e174b8c91aab983bdd6e4abf34d864d6338582aa5ebe3878c0",
+  "complete_map_and_ids_sha256": "e799fb33f7b5654bc65725b4b2d25a77a9791558afcb92ed4a09a52ca9b50d8c",
+  "host_gpu_and_retained_download_sha256": "597008d81c103b58a1f75a721754a49aaef2623e3320cd688d3112a18f026cd0",
+  "original_cpu_workers": 16,
+  "aggregation": "Crater mean of round medians per visit, averaged across both visits; MeshLib mean of the two actor nearest-rank medians; Trueform mean of the two native reported medians."
+}

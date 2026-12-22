@@ -1,0 +1,453 @@
+{
+  "median": "arithmetic midpoint on even sample count",
+  "p95_p99": "nearest rank across four fresh cold solves or 32 pooled measured moving solves (8 poses repeated in four rounds)",
+  "ambient": [
+    68.9,
+    80.7,
+    82.2,
+    75.6
+  ],
+  "rows": [
+    {
+      "scale": "medium-fixed",
+      "lane": "flat",
+      "variant": "r4",
+      "cold": {
+        "n": 4,
+        "min_ns": 14541800,
+        "median_ns": 15170950.0,
+        "p95_ns": 17191500,
+        "p99_ns": 17191500,
+        "max_ns": 17191500
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 4224100,
+        "median_ns": 5596000.0,
+        "p95_ns": 7192400,
+        "p99_ns": 7346800,
+        "max_ns": 7346800
+      }
+    },
+    {
+      "scale": "medium-fixed",
+      "lane": "flat",
+      "variant": "latest",
+      "cold": {
+        "n": 4,
+        "min_ns": 12089300,
+        "median_ns": 15104600.0,
+        "p95_ns": 20388600,
+        "p99_ns": 20388600,
+        "max_ns": 20388600
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 4251800,
+        "median_ns": 5455650.0,
+        "p95_ns": 7384800,
+        "p99_ns": 7676700,
+        "max_ns": 7676700
+      }
+    },
+    {
+      "scale": "medium-fixed",
+      "lane": "flat",
+      "variant": "shared",
+      "cold": {
+        "n": 4,
+        "min_ns": 14464800,
+        "median_ns": 15727500.0,
+        "p95_ns": 21884000,
+        "p99_ns": 21884000,
+        "max_ns": 21884000
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 4474600,
+        "median_ns": 6013250.0,
+        "p95_ns": 9120700,
+        "p99_ns": 9611700,
+        "max_ns": 9611700
+      }
+    },
+    {
+      "scale": "medium-fixed",
+      "lane": "flat",
+      "variant": "meshlib",
+      "cold": {
+        "n": 4,
+        "min_ns": 10851100,
+        "median_ns": 14935100.0,
+        "p95_ns": 16945100,
+        "p99_ns": 16945100,
+        "max_ns": 16945100
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 2689300,
+        "median_ns": 3965200.0,
+        "p95_ns": 10423400,
+        "p99_ns": 11118000,
+        "max_ns": 11118000
+      }
+    },
+    {
+      "scale": "medium-fixed",
+      "lane": "native",
+      "variant": "r4",
+      "cold": {
+        "n": 4,
+        "min_ns": 16450700,
+        "median_ns": 17497300.0,
+        "p95_ns": 17889000,
+        "p99_ns": 17889000,
+        "max_ns": 17889000
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 6189900,
+        "median_ns": 7738450.0,
+        "p95_ns": 9539600,
+        "p99_ns": 9670400,
+        "max_ns": 9670400
+      }
+    },
+    {
+      "scale": "medium-fixed",
+      "lane": "native",
+      "variant": "latest",
+      "cold": {
+        "n": 4,
+        "min_ns": 15350700,
+        "median_ns": 15736300.0,
+        "p95_ns": 16882800,
+        "p99_ns": 16882800,
+        "max_ns": 16882800
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 6613800,
+        "median_ns": 8014800.0,
+        "p95_ns": 9553700,
+        "p99_ns": 11914200,
+        "max_ns": 11914200
+      }
+    },
+    {
+      "scale": "medium-fixed",
+      "lane": "native",
+      "variant": "shared",
+      "cold": {
+        "n": 4,
+        "min_ns": 15083700,
+        "median_ns": 15898350.0,
+        "p95_ns": 18108200,
+        "p99_ns": 18108200,
+        "max_ns": 18108200
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 6997100,
+        "median_ns": 8037100.0,
+        "p95_ns": 10209200,
+        "p99_ns": 12503300,
+        "max_ns": 12503300
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "flat",
+      "variant": "r4",
+      "cold": {
+        "n": 4,
+        "min_ns": 84659900,
+        "median_ns": 90491250.0,
+        "p95_ns": 128813900,
+        "p99_ns": 128813900,
+        "max_ns": 128813900
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 12366300,
+        "median_ns": 14937350.0,
+        "p95_ns": 20977900,
+        "p99_ns": 31380900,
+        "max_ns": 31380900
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "flat",
+      "variant": "latest",
+      "cold": {
+        "n": 4,
+        "min_ns": 69516400,
+        "median_ns": 71943200.0,
+        "p95_ns": 123972900,
+        "p99_ns": 123972900,
+        "max_ns": 123972900
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 11958200,
+        "median_ns": 14591150.0,
+        "p95_ns": 42043400,
+        "p99_ns": 42901200,
+        "max_ns": 42901200
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "flat",
+      "variant": "shared",
+      "cold": {
+        "n": 4,
+        "min_ns": 64369900,
+        "median_ns": 67590200.0,
+        "p95_ns": 75401800,
+        "p99_ns": 75401800,
+        "max_ns": 75401800
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 11149000,
+        "median_ns": 14384250.0,
+        "p95_ns": 20196700,
+        "p99_ns": 87988300,
+        "max_ns": 87988300
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "flat",
+      "variant": "meshlib",
+      "cold": {
+        "n": 4,
+        "min_ns": 48511900,
+        "median_ns": 68013550.0,
+        "p95_ns": 88001600,
+        "p99_ns": 88001600,
+        "max_ns": 88001600
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 13432900,
+        "median_ns": 18304250.0,
+        "p95_ns": 27506300,
+        "p99_ns": 31294900,
+        "max_ns": 31294900
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "native",
+      "variant": "r4",
+      "cold": {
+        "n": 4,
+        "min_ns": 86927700,
+        "median_ns": 98453150.0,
+        "p95_ns": 107700100,
+        "p99_ns": 107700100,
+        "max_ns": 107700100
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 28747700,
+        "median_ns": 34148400.0,
+        "p95_ns": 43900800,
+        "p99_ns": 45029600,
+        "max_ns": 45029600
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "native",
+      "variant": "latest",
+      "cold": {
+        "n": 4,
+        "min_ns": 78720600,
+        "median_ns": 88021650.0,
+        "p95_ns": 109584200,
+        "p99_ns": 109584200,
+        "max_ns": 109584200
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 26746400,
+        "median_ns": 35992250.0,
+        "p95_ns": 43982300,
+        "p99_ns": 45544200,
+        "max_ns": 45544200
+      }
+    },
+    {
+      "scale": "huge-fixed",
+      "lane": "native",
+      "variant": "shared",
+      "cold": {
+        "n": 4,
+        "min_ns": 78803100,
+        "median_ns": 81234300.0,
+        "p95_ns": 90844200,
+        "p99_ns": 90844200,
+        "max_ns": 90844200
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 27758100,
+        "median_ns": 34752700.0,
+        "p95_ns": 38362000,
+        "p99_ns": 40127100,
+        "max_ns": 40127100
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "flat",
+      "variant": "r4",
+      "cold": {
+        "n": 4,
+        "min_ns": 142482200,
+        "median_ns": 150016700.0,
+        "p95_ns": 159261700,
+        "p99_ns": 159261700,
+        "max_ns": 159261700
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 21264200,
+        "median_ns": 25078850.0,
+        "p95_ns": 40513900,
+        "p99_ns": 41118200,
+        "max_ns": 41118200
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "flat",
+      "variant": "latest",
+      "cold": {
+        "n": 4,
+        "min_ns": 125460300,
+        "median_ns": 133786400.0,
+        "p95_ns": 147054700,
+        "p99_ns": 147054700,
+        "max_ns": 147054700
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 21013900,
+        "median_ns": 24598550.0,
+        "p95_ns": 41118500,
+        "p99_ns": 42639100,
+        "max_ns": 42639100
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "flat",
+      "variant": "shared",
+      "cold": {
+        "n": 4,
+        "min_ns": 114056800,
+        "median_ns": 117376950.0,
+        "p95_ns": 136023800,
+        "p99_ns": 136023800,
+        "max_ns": 136023800
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 21274400,
+        "median_ns": 25994200.0,
+        "p95_ns": 44614200,
+        "p99_ns": 49424700,
+        "max_ns": 49424700
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "flat",
+      "variant": "meshlib",
+      "cold": {
+        "n": 4,
+        "min_ns": 76987800,
+        "median_ns": 92999100.0,
+        "p95_ns": 103305800,
+        "p99_ns": 103305800,
+        "max_ns": 103305800
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 26404700,
+        "median_ns": 31320000.0,
+        "p95_ns": 37257200,
+        "p99_ns": 44528000,
+        "max_ns": 44528000
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "native",
+      "variant": "r4",
+      "cold": {
+        "n": 4,
+        "min_ns": 167316600,
+        "median_ns": 179958550.0,
+        "p95_ns": 246312400,
+        "p99_ns": 246312400,
+        "max_ns": 246312400
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 51723600,
+        "median_ns": 61250750.0,
+        "p95_ns": 79228700,
+        "p99_ns": 86702500,
+        "max_ns": 86702500
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "native",
+      "variant": "latest",
+      "cold": {
+        "n": 4,
+        "min_ns": 140731900,
+        "median_ns": 151438600.0,
+        "p95_ns": 163154600,
+        "p99_ns": 163154600,
+        "max_ns": 163154600
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 52085900,
+        "median_ns": 56757400.0,
+        "p95_ns": 184658600,
+        "p99_ns": 220391700,
+        "max_ns": 220391700
+      }
+    },
+    {
+      "scale": "huge-dense",
+      "lane": "native",
+      "variant": "shared",
+      "cold": {
+        "n": 4,
+        "min_ns": 138066400,
+        "median_ns": 141800400.0,
+        "p95_ns": 144997000,
+        "p99_ns": 144997000,
+        "max_ns": 144997000
+      },
+      "moving": {
+        "n": 32,
+        "min_ns": 48644400,
+        "median_ns": 54783700.0,
+        "p95_ns": 73332700,
+        "p99_ns": 83475600,
+        "max_ns": 83475600
+      }
+    }
+  ]
+}
