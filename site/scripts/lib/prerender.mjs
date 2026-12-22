@@ -74,7 +74,7 @@ function articleVariant(templateHtml, page, site) {
   html = html.replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${site}${page.path}$2`);
   html = setMeta(html, 'property', 'og:url', `${site}${page.path}`);
   html = setCard(html, `${site}/${page.card}`, page.cardAlt);
-  html = addHead(html, [ldJson(page.jsonLd), page.path.startsWith('/guides/') && page.path !== '/guides/' ? markdownLink(`${site}${page.path.slice(0, -1)}.md`) : '']);
+  html = addHead(html, [page.noindex ? '<meta name="robots" content="noindex" />' : '', ldJson(page.jsonLd), page.path.startsWith('/guides/') && page.path !== '/guides/' ? markdownLink(`${site}${page.path.slice(0, -1)}.md`) : '']);
   if (page.path.split('/').length > 3) html = html.replace('<base href="../" />', '<base href="../../" />');
   const section = page.path.split('/')[1];
   html = html.replace(`href="../${section}/">`, `href="../${section}/" aria-current="page">`);

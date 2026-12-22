@@ -108,6 +108,8 @@ export interface ArticlePage {
   cardAlt: string;
   html: string;
   jsonLd: object;
+  /** Not for search engines: a page only a link from elsewhere leads to. */
+  noindex?: boolean;
 }
 
 export const breadcrumbs = (...trail: [name: string, path: string][]) => ({

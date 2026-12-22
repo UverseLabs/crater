@@ -45,5 +45,35 @@ export function supportPages(): ArticlePage[] {
       </div>
     </article>`,
     },
+    // Where PayPal sends people afterwards. The addresses are in the settings of
+    // its donation page, so keep them.
+    after('/support/thank-you/', 'Thank you', 'Your donation helps keep Crater free and open source.', `
+        <p>Your donation helps keep Crater free and open source, and it means a lot to us.</p>
+        <p>The payment service sends you the receipt by email.</p>
+        <p>If you’d like to see your name in the README, or want to tell us what you use Crater for, write to <a href="mailto:${contact}?subject=Donation%20to%20Crater">${contact}</a>. We read everything.</p>
+        <p class="support-ways"><a class="button button--dark" href="./editor/">Open the editor</a>
+        <a class="button button--line" href="${repository}" target="_blank" rel="noopener">Star on GitHub</a></p>`),
+    after('/support/cancelled/', 'No problem', 'The donation was cancelled. Thank you for considering it.', `
+        <p>The donation was cancelled. Thank you for considering it.</p>
+        <p>Crater stays free, whether you donate or not. A star on GitHub helps too, because other people find it that way.</p>
+        <p class="support-ways"><a class="button button--dark" href="${repository}" target="_blank" rel="noopener">Star on GitHub</a>
+        <a class="button button--line" href="./support/">Other ways to help</a></p>`),
   ];
+}
+
+function after(path: string, title: string, description: string, body: string): ArticlePage {
+  return {
+    path,
+    title: `${title} | Crater`,
+    description,
+    card: 'og.jpg',
+    cardAlt: 'Crater: geometry at the speed of light',
+    noindex: true,
+    jsonLd: graph({ '@type': 'WebPage', name: title, description, url: `${site}${path}` }),
+    html: `<article class="wrap guide">
+      <h1>${title}</h1>
+      <div class="guide-body">${body}
+      </div>
+    </article>`,
+  };
 }
