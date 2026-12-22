@@ -178,8 +178,8 @@ Crater is free to use. Your support helps pay for:
 
 - **Test hardware.** The published times come from one RTX 4090. AMD, Intel and
   Apple GPUs are next.
-- **AI subscriptions.** Crater is developed with the help of ChatGPT and
-  Claude, both on paid plans.
+- **Tools.** The software and services Crater is built, tested and hosted with.
+- **Time.** Living costs, food and plenty of coffee while working on it.
 - **Bindings.** JavaScript first, then Python and C++.
 
 **[Donate](https://bunq.me/crater)** by credit card, iDEAL, Wero or

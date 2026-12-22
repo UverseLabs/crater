@@ -14,7 +14,7 @@ const { site, repository, contact, support } = (data as unknown as { project: { 
 export function supportPages(): ArticlePage[] {
   if (!support.length) return [];
   const title = 'Support Crater';
-  const description = 'Crater is free and open source. A donation helps pay for test hardware and the AI subscriptions it is developed with.';
+  const description = 'Crater is free and open source. A donation helps pay for test hardware, tools and the time to work on it.';
   const path = '/support/';
   return [
     {
@@ -33,7 +33,8 @@ export function supportPages(): ArticlePage[] {
         <h2>What it pays for</h2>
         <ul>
           <li><strong>Test hardware.</strong> The published times come from one RTX 4090. AMD, Intel and Apple GPUs are next.</li>
-          <li><strong>AI subscriptions.</strong> Crater is developed with the help of ChatGPT and Claude, both on paid plans.</li>
+          <li><strong>Tools.</strong> The software and services Crater is built, tested and hosted with.</li>
+          <li><strong>Time.</strong> Living costs, food and plenty of coffee while working on it.</li>
         </ul>
         <p>A donation is a gift: it buys no support contract and no extra features. You pay on the page of the payment service, and this site never sees your payment details.</p>
         <h2>Become a sponsor</h2>
