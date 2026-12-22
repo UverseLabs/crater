@@ -27,12 +27,6 @@ engines, CAD, 3D printing and simulation.
   `wgpu`, WebGPU in the browser, and a CPU mode that needs no GPU. No CUDA.
 - **Free to ship.** MIT, commercial use included.
 
-<p align="center">
-  <a href="https://crater.uverse.dev/editor/"><img src=".github/assets/operations.webp" alt="Three operations calculated with Crater. A glowing ball cuts a bronze lion, 4.4 times faster than MeshLib. A horse is simplified from 22,388 to 420 triangles; the method is 2.7 times faster than Trueform. A stone cat is cut open, 1.4 times faster than Trueform." width="100%"></a>
-</p>
-
-<p align="center"><sub>Every step calculated with Crater, playback slowed down. Times: largest test, one RTX 4090 PC. <a href="#benchmarks">Where others win</a></sub></p>
-
 ## Install
 
 ```sh
