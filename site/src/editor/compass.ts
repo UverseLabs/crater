@@ -2,6 +2,7 @@
 // white middle, larger while the pointer is over it. A click on a ball looks
 // along that axis, a drag turns the view. Sizes and colours are the engine's.
 import { Quaternion, Vector3 } from 'three';
+import { endless } from '../live/endless';
 import { element } from '../tools/ui';
 import type { Side, Viewport } from '../tools/viewport';
 
@@ -79,6 +80,7 @@ export function compass(view: Viewport): HTMLElement {
   });
 
   // A drag turns the view, wherever it starts; a ball still counts as clicked without one.
+  endless(box);
   let last: { x: number; y: number; id: number; far: number } | undefined;
   box.addEventListener('pointerdown', (e) => {
     if (e.button === 0) last = { x: e.clientX, y: e.clientY, id: e.pointerId, far: 0 };
@@ -92,7 +94,14 @@ export function compass(view: Viewport): HTMLElement {
     last.x = e.clientX;
     last.y = e.clientY;
     if (last.far < 6) return;
-    if (!box.hasPointerCapture(e.pointerId)) box.setPointerCapture(e.pointerId), box.classList.add('dragged');
+    if (!box.classList.contains('dragged')) {
+      box.classList.add('dragged');
+      try {
+        box.setPointerCapture(e.pointerId);
+      } catch {
+        // Not while the mouse is locked, and not needed then.
+      }
+    }
     view.turn(dx, dy);
   });
   const over = (e: PointerEvent) => {

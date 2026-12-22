@@ -165,6 +165,36 @@ await step('compass: a ball looks along its axis, a drag turns the view', async 
   await page.waitForTimeout(700);
   return expect(Math.hypot(...start.map((v, k) => v - turned[k])) > 0.3 && top[2] > 0.999, JSON.stringify({ start, turned, top }));
 });
+await step('view drags have no end: middle, right and the compass lock the mouse, a right click does not', async () => {
+  const camera = () => page.evaluate(() => { const v = window.editor.view; return [...v.camera.position.toArray(), ...v.controls.target.toArray()]; });
+  const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const start = await camera();
+  const r = await page.locator('canvas').first().boundingBox();
+  const ball = await page.locator('.compass').boundingBox();
+  const out = {};
+  for (const [name, button, x, y] of [['middle', 'middle', r.x + r.width * 0.3, r.y + r.height * 0.8], ['right', 'right', r.x + r.width * 0.3, r.y + r.height * 0.8], ['compass', 'left', ball.x + ball.width / 2, ball.y + ball.height / 2]]) {
+    const before = await camera();
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x + 8, y, { steps: 2 });
+    await page.waitForTimeout(150);
+    await page.mouse.move(x + 60, y + 10, { steps: 8 });
+    await page.waitForTimeout(80);
+    const during = await page.evaluate(() => [getComputedStyle(document.body).cursor, !!document.pointerLockElement]);
+    const moved = far(before, await camera());
+    await page.mouse.up({ button });
+    await page.waitForTimeout(150);
+    const after = await page.evaluate(() => [getComputedStyle(document.body).cursor, !!document.pointerLockElement, document.querySelectorAll('.menu-item').length]);
+    out[name] = { during, moved, after };
+  }
+  await page.mouse.click(r.x + r.width * 0.3, r.y + r.height * 0.8, { button: 'right' });
+  await page.waitForTimeout(150);
+  const click = await page.evaluate(() => [!!document.pointerLockElement, document.querySelectorAll('.menu-item').length]);
+  await page.keyboard.press('Escape');
+  await page.evaluate((c) => { const v = window.editor.view; v.camera.position.fromArray(c); v.controls.target.fromArray(c, 3); v.controls.update(); }, start);
+  const good = Object.values(out).every((o) => o.during[0] === 'none' && (kind === 'webkit' || o.during[1]) && o.moved > 0.1 && o.after[0] !== 'none' && !o.after[1] && !o.after[2]);
+  return expect(good && !click[0] && click[1] > 0, JSON.stringify({ out, click }));
+});
 await step('Shift D duplicates and follows the mouse', async () => {
   await move(0.5, 0.5);
   await key('Shift+D');

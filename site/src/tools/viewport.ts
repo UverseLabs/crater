@@ -37,6 +37,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { endless } from '../live/endless';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { cavity } from '../live/kit';
 import { plaster } from '../lib/plate';
@@ -380,7 +381,21 @@ export class Viewport {
     this.camera = this.perspective;
     this.perspective.up.set(0, 0, 1);
     this.ortho.up.set(0, 0, 1);
+    // Turning and moving the view does not stop at the edge of the screen.
+    // Not while a gizmo or a frame has the mouse: they follow it.
+    let turning = false;
+    endless(canvas, () => turning && this.controls.enabled);
+    const capture = canvas.setPointerCapture.bind(canvas);
+    canvas.setPointerCapture = (id) => {
+      try {
+        capture(id);
+      } catch {
+        // While the last lock is still ending.
+      }
+    };
     this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.addEventListener('start', () => (turning = true));
+    this.controls.addEventListener('end', () => (turning = false));
     this.controls.enableDamping = false;
     this.controls.screenSpacePanning = true;
     this.controls.zoomToCursor = true;
