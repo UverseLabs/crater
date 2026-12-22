@@ -27,6 +27,8 @@ engines, CAD, 3D printing and simulation.
   `wgpu`, WebGPU in the browser, and a CPU mode that needs no GPU. No CUDA.
 - **Free to ship.** MIT, commercial use included.
 
+https://github.com/user-attachments/assets/3ffc6fb7-1ff8-4ec7-9a23-4afc3e2026a2
+
 ## Install
 
 ```sh
