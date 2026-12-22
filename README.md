@@ -207,6 +207,10 @@ your logo and your link.
 | **Gold** | $250 | $2,500 | Large: Homepage, Support page, README |
 | **Silver** | $100 | $1,000 | Medium: Support page, README |
 | **Bronze** | $50 | $500 | Small: Support page |
+
+<p align="center">
+  <a href="https://crater.uverse.dev/support/#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here" height="96"></picture></a>
+</p>
 <!-- sponsors:end -->
 
 Sponsors have no influence on the benchmarks. Everyone who donates can be listed

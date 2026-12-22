@@ -71,7 +71,8 @@ const tiers = [
   '| Sponsor tier | Monthly | Yearly | Your logo |',
   '| --- | ---: | ---: | --- |',
   ...people.tiers.map((t) => `| **${t.name}** | ${price(t.monthly)} | ${price(t.yearly)} | ${t.logo}: ${t.places.replace(/this page/i, 'Support page')} |`),
-  ...(others ? ['', others] : []),
+  // One placeholder until there is a first sponsor.
+  ...(others ? ['', others] : people.sponsors.length ? [] : ['', '<p align="center">', '  <a href="https://crater.uverse.dev/support/#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here" height="96"></picture></a>', '</p>']),
 ].join('\n');
 
 function mark(text, name, content) {

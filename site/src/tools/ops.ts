@@ -275,11 +275,17 @@ export const ops: Record<string, Op> = {
   simplify: {
     params: () => [
       { kind: 'range', key: 'keep', label: 'Keep', hint: 'The share of triangles that stays.', min: 1, max: 100, value: 25, step: 1, unit: '%' },
-      { kind: 'toggle', key: 'fitted', label: 'Closer fit', hint: 'Places the new corners to stay nearer to the original. Slower.', value: false },
+      { kind: 'toggle', key: 'fitted', label: 'Closer fit', hint: 'Places the new corners to stay nearer to the original.', value: false },
     ],
     run: async ({ mesh }, { keep, fitted }) => {
       if (keep === 100) return { mesh, ms: 0 };
-      const { value, ms } = await engine.call('simplify', { mesh, ratio: (keep as number) / 100, fitted: fitted as boolean });
+      const ratio = (keep as number) / 100;
+      const { value, ms } = await engine.call('simplify', { mesh, ratio, fitted: fitted as boolean });
+      // Surface fitting returns the mesh unchanged when it finds no safe way to reduce it.
+      if (fitted && triangles(value) === triangles(mesh)) {
+        const plain = await engine.call('simplify', { mesh, ratio, fitted: false });
+        if (triangles(plain.value) < triangles(mesh)) return { mesh: plain.value, note: `${change(mesh, plain.value)}. Closer fit does not work on this model, so this is the normal result.`, ms: ms + plain.ms };
+      }
       return { mesh: value, note: change(mesh, value), ms };
     },
   },

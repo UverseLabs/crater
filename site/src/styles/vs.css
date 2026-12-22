@@ -318,3 +318,22 @@
   font-size: var(--t-small);
   color: var(--muted);
 }
+
+/* Stands in for the logos until there is a first sponsor. */
+.guide-body .sponsor-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 360px);
+  height: 96px;
+  margin: 16px 0 40px;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.guide-body .sponsor-slot:hover,
+.guide-body .sponsor-slot:focus-visible {
+  border-color: var(--ink);
+  color: var(--ink);
+}

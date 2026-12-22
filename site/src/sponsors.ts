@@ -40,7 +40,7 @@ export function sponsorSectionHtml(contact: string): string {
   const current = logos(tiers, (t) => `<h3>${t.name}</h3>`);
   return `<h2 id="sponsors">Sponsors</h2>
         <p>For companies and people who want to help regularly. We thank them with their logo: the higher the tier, the larger it is.</p>
-        ${current || '<p>There are none yet. Be the first!</p>'}
+        ${current || `<p>There are none yet. Be the first!</p><a class="sponsor-slot" href="${mail('Sponsoring Crater')}">Your logo here</a>`}
         <div class="table-scroll"><table class="tiers">
           <thead><tr><th scope="col">Tier</th><th scope="col">Monthly</th><th scope="col">Yearly</th><th scope="col">Your logo</th></tr></thead>
           <tbody>${tiers

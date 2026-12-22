@@ -5,7 +5,7 @@ games and game engines, CAD, 3D printing and simulation, written in Rust.
 It runs on the CPU, on GPUs through `wgpu` (Metal, Vulkan, DirectX 12) and
 in the browser through WebGPU. No CUDA required.
 
-- **Try it on your own mesh, in the browser:** <https://crater.uverse.dev/try/>
+- **Try it on your own mesh, in the browser:** <https://crater.uverse.dev/tools/>
 - **Docs:** <https://crater.uverse.dev/docs/>
 - **Guides:** <https://crater.uverse.dev/guides/>
 - **Source, benchmarks and live workbench:** <https://github.com/UverseLabs/crater>
