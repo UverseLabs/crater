@@ -949,6 +949,10 @@ html:has(.page-editor) {
   flex: none;
 }
 
+.editor-bar .github-link {
+  margin-right: 0;
+}
+
 .editor-status .grid-size {
   flex: none;
   padding: 0;
@@ -1131,7 +1135,7 @@ html:has(.page-editor) {
   }
 
   .editor-project,
-  .editor-bar .theme-toggle {
+  .editor-bar :is(.theme-toggle, .github-link) {
     display: none;
   }
 

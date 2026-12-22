@@ -559,7 +559,7 @@ html:not(.js) [data-doc-page] + [data-doc-page] {
 }
 
 @media (max-width: 560px) {
-  .docs-header .site-nav a:not(:first-child) {
+  .docs-header .site-nav a:not(:first-child):not(.github-link) {
     display: none;
   }
 }

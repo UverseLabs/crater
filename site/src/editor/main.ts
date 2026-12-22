@@ -423,6 +423,7 @@ class Editor {
       'line',
       { label: 'All free tools', run: () => (location.href = './tools/') },
       { label: 'About Crater', run: () => (location.href = './') },
+      { label: 'Source on GitHub', run: () => void $<HTMLAnchorElement>('.github-link', this.bar).click() },
     ];
   }
 

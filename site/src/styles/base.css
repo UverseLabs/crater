@@ -191,7 +191,9 @@ pre {
 
 /* Keep the 40px target aligned with the text links. Reserve its space while
    the page script starts, without offering an inert control without JS. */
-.theme-toggle {
+.theme-toggle,
+.site-nav .github-link,
+.editor-bar .github-link {
   display: grid;
   place-items: center;
   width: 40px;
@@ -210,12 +212,12 @@ pre {
   visibility: hidden;
 }
 
-.theme-toggle:active {
+:is(.theme-toggle, .github-link):active {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 @media (hover: hover) {
-  .theme-toggle:hover {
+  :is(.theme-toggle, .github-link):hover {
     background: color-mix(in srgb, currentColor 10%, transparent);
   }
 }
@@ -223,6 +225,11 @@ pre {
 .theme-toggle[aria-pressed='false'] .theme-sun,
 .theme-toggle[aria-pressed='true'] .theme-moon {
   display: none;
+}
+
+/* Two icons side by side need no more room than one word. */
+.site-nav .github-link {
+  margin-right: calc(-8px - clamp(8px, 1.6vw, 24px));
 }
 
 @media (max-width: 420px) {
@@ -246,6 +253,13 @@ pre {
   .site-header .logo,
   .docs-header .logo {
     --logo-h: 20px;
+  }
+}
+
+/* The smallest phones: the footer has the link too. */
+@media (max-width: 345px) {
+  .site-header .github-link {
+    display: none;
   }
 }
 
