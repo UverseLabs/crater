@@ -140,7 +140,7 @@ const read = async (url: string, color = false) => {
 };
 /** A model with its surface images. `skin` finds a point of it again after any cut. */
 export interface Model { mesh: MeshData; skin: T.Material; paint(mesh: MeshData, normals: Float32Array): { uv: Float32Array; on: Uint8Array } }
-export async function model(id: string, { size = 100, turn = 0, tint = 0xffffff, bump = 1 } = {}): Promise<Model> {
+export async function model(id: string, { size = 100, turn = 0, tint = 0xffffff, bump = 1, parts = undefined as number[] | undefined } = {}): Promise<Model> {
   const base = `/film-assets/${id}/`;
   const gltf = await (await fetch(`${base}${id}.gltf`)).json();
   const bin = await (await fetch(base + gltf.buffers[0].uri)).arrayBuffer();
@@ -152,7 +152,8 @@ export async function model(id: string, { size = 100, turn = 0, tint = 0xffffff,
   const P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [];
   const [cs, sn] = [Math.cos(turn), Math.sin(turn)];
   const up = (v: ArrayLike<number>, i: number) => { const [x, y, z] = [v[i], -v[i + 2], v[i + 1]]; return [x * cs - y * sn, x * sn + y * cs, z]; };
-  for (const part of gltf.meshes[0].primitives) {
+  for (const [k, part] of gltf.meshes[0].primitives.entries()) {
+    if (parts && !parts.includes(k)) continue;
     const [p, n, u, ix] = [get(part.attributes.POSITION), get(part.attributes.NORMAL), get(part.attributes.TEXCOORD_0), get(part.indices)];
     const from = P.length / 3;
     for (let i = 0; i < p.length; i += 3) P.push(...up(p, i)), N.push(...up(n, i));
@@ -251,7 +252,10 @@ export function wires(positions: Float32Array, indices: ArrayLike<number>, angle
   g.setAttribute('position', new T.BufferAttribute(positions, 3));
   g.setIndex([...(indices as number[])]);
   const edges = new T.EdgesGeometry(g, angle);
-  const line = new LineSegments2(new LineSegmentsGeometry().setPositions(edges.attributes.position.array as Float32Array), new LineMaterial({ linewidth: width, color: 0xffffff }));
+  return strokes(edges.attributes.position.array as Float32Array, width, color);
+}
+export function strokes(points: Float32Array, width: number, color: number[]) {
+  const line = new LineSegments2(new LineSegmentsGeometry().setPositions(points), new LineMaterial({ linewidth: width, color: 0xffffff }));
   line.material.color.setRGB(color[0], color[1], color[2]);
   line.frustumCulled = false;
   return line;
@@ -336,7 +340,9 @@ export async function expose(t: number, n: number, shutter: number, pose: (t: nu
   renderer.render(quad, flat);
 }
 import { shots } from './shots';
+import { race } from './race';
+Object.assign(window, { race });
 Object.assign(window, { shots });
-Object.assign(window, { film: { T, scene, camera, model, raw, Body, wires, expose, engine, mix, ease, floor, orb } });
+Object.assign(window, { film: { T, scene, camera, model, raw, Body, wires, strokes, expose, engine, mix, ease, floor, orb } });
 
 mountLogos();

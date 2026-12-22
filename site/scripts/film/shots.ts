@@ -23,75 +23,39 @@ const at = (t: number, keys: [number, V][]): V => {
 };
 const place = (r: number, p: V) => [r, 0, 0, 0, 0, r, 0, 0, 0, 0, r, 0, p[0], p[1], p[2], 1];
 
-/** A figure the ball ploughs through: what it took away stays away. */
-function carved(id: string, options: object, inside: [number, number, number], r: number, path: (t: number) => V, seconds: number, pose: (t: number, ball: V) => any): Shot {
-  let mesh: MeshData, ball: MeshData, body: any, done = 0, trail: V[] = [];
+/** The ball glides through a figure and the hole follows it: every picture is one cut of the whole model. */
+function live(id: string, inside: [number, number, number], r: number, path: (t: number) => V, seconds: number, pose: (t: number, ball: V) => any): Shot {
+  let mesh: MeshData, ball: MeshData, body: any;
   const f = film;
-  const STEP = 1 / 30;
-  // In the groove, normals come from the ball's way: no trace of the steps.
-  const fix = (p: Float32Array, n: Float32Array) => {
-    for (let i = 0; i < p.length; i += 3) {
-      let best = 1e9, q: V = trail[0];
-      for (let k = 1; k < trail.length; k++) {
-        const [a, b] = [trail[k - 1], trail[k]];
-        const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-        const w = [p[i] - a[0], p[i + 1] - a[1], p[i + 2] - a[2]];
-        const u = Math.min(1, Math.max(0, (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1)));
-        const c = [a[0] + u * d[0], a[1] + u * d[1], a[2] + u * d[2]];
-        const e = (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2;
-        if (e < best) (best = e), (q = c);
-      }
-      const l = Math.sqrt(best);
-      if (Math.abs(l - r) > r * 0.006) continue;
-      const m = [(q[0] - p[i]) / l, (q[1] - p[i + 1]) / l, (q[2] - p[i + 2]) / l];
-      // Only the groove's own faces: their flat normal points the same way.
-      if (m[0] * n[i] + m[1] * n[i + 1] + m[2] * n[i + 2] > 0.9) (n[i] = m[0]), (n[i + 1] = m[1]), (n[i + 2] = m[2]);
-    }
-  };
   return {
     seconds,
     async init() {
-      const model = await f().model(id, options);
+      const model = await f().model(id);
       mesh = model.mesh;
-      const { value } = await f().engine.call('primitive', { shape: 'sphere', size: r * 2, detail: 40 });
-      ball = value;
+      const { value } = await f().engine.call('primitive', { shape: 'sphere', size: r * 2, detail: 64 });
+      ball = clean(value);
       body = new (f() as any).Body(model, f().raw(...inside)).set(mesh);
-      done = 0; trail = [path(0)];
     },
     async frame(t, n, shutter) {
-      let cut = false;
-      while (done < t - 1e-6) {
-        const [a, b] = [path(done), path(Math.min(t, done + STEP))];
-        done = Math.min(t, done + STEP);
-        trail.push(b);
-        const l = ball.positions.length, both = new Float32Array(l * 2);
-        for (let i = 0; i < l; i++) (both[i] = ball.positions[i] + a[i % 3]), (both[l + i] = ball.positions[i] + b[i % 3]);
-        const { value: swept } = await f().engine.call('hull', { mesh: { positions: both, indices: new Uint32Array([...ball.indices, ...ball.indices.map((v) => v + l / 3)]) } });
-        const { value } = await f().engine.call('boolean', { mesh, tool: { positions: swept.positions, indices: swept.indices }, operation: 'difference' });
-        mesh = { positions: value.positions, indices: value.indices };
-        cut = true;
-      }
-      if (cut) {
-        // Tufts that hang in the air are swept away.
-        const { value: c } = await f().engine.call('components', { mesh });
-        if (c.count > 1) {
-          const sizes = new Map<number, number>();
-          for (const id of c.ids) sizes.set(id, (sizes.get(id) ?? 0) + 1);
-          const largest = [...sizes].sort((a, b) => b[1] - a[1])[0][0];
-          const kept = await f().engine.call('weld', { mesh: { positions: mesh.positions, indices: mesh.indices.filter((_, i) => c.ids[Math.floor(i / 3)] === largest) } });
-          mesh = { positions: kept.value.positions, indices: kept.value.indices };
-        }
-      }
-      if (cut) body.set(mesh, fix);
-      await f().expose(t, n, shutter, (s: number) => pose(s, path(s)));
+      await f().expose(t, n, shutter, (s: number) => pose(s, path(s)), async (s: number) => {
+        const c = path(s);
+        const { value } = await f().engine.call('boolean', { mesh, tool: ball, operation: 'difference', matrix: place(1, c) });
+        // The new faces lie on the ball: its own normals, turned inwards.
+        body.set(clean(value), (p: Float32Array, m: Float32Array) => {
+          for (let i = 0; i < p.length; i += 3) {
+            const d = [c[0] - p[i], c[1] - p[i + 1], c[2] - p[i + 2]], l = Math.hypot(...d);
+            if (Math.abs(l - r) < r * 0.006 && (d[0] * m[i] + d[1] * m[i + 1] + d[2] * m[i + 2]) / l > 0.9) for (let k = 0; k < 3; k++) m[i + k] = d[k] / l;
+          }
+        });
+      }, 2);
     },
     end() { body.end(); },
   };
 }
-// In from the right, through the mane, behind the head and out through the beard.
-const round = (t: number): V => at(t, [[0, [110, -50, 88]], [1.4, [33, -14, 80]], [2.1, [20, 15, 86]], [2.8, [-15, 15, 84]], [3.5, [-35, -5, 62]], [3.9, [-37, -16, 50]], [4.3, [-21, -24.5, 37]], [5, [14, -24, 31]], [5.6, [48, -34, 40]], [6.2, [120, -70, 70]]]);
+// In from the right, across the face, round the mane and out through the beard.
+const through = (t: number): V => at(t, [[0, [120, -50, 96]], [1.7, [44, -12, 84]], [2.5, [19, -9, 80]], [3.3, [-17, -7, 84]], [4.1, [-31, -6, 58]], [4.9, [-8, -17, 34]], [5.6, [28, -18, 34]], [6.4, [120, -60, 60]]]);
 
-const word = { rim: 1.6, fill: 0.05, keyAt: [-160, -120, 240] };
+const word = { tall: 1.62, lift: 0.36, rim: 1.6, fill: 0.05, keyAt: [-160, -120, 240] };
 const clean = (v: any): MeshData => ({ positions: v.positions, indices: v.indices });
 /** A box with these corners. */
 async function box(lo: V, hi: V): Promise<MeshData> {
@@ -100,9 +64,9 @@ async function box(lo: V, hi: V): Promise<MeshData> {
 }
 
 export const shots: Record<string, Shot> = {
-  lion: carved('lion_head', {}, [0xffb04a, 0.6, 0.3], 9, round, 5.6, (t, ball) => ({
-    ...word, eye: [mixed(70, 10, t / 6), mixed(-190, -178, t / 6), mixed(50, 68, t / 6)], look: [0, 0, 64], fov: 32, lens: 1.6, focus: [0, -20, 66],
-    key: 1.6, rimAt: [-120, 150, 40], env: 0.55, orb: { at: ball, r: 7, power: 1, light: 1500 },
+  lion: live('lion_head', [0xffb04a, 0.6, 0.3], 21, through, 6.2, (t, ball) => ({
+    ...word, eye: [mixed(60, -10, t / 6.2), mixed(-196, -184, t / 6.2), mixed(52, 66, t / 6.2)], look: [0, 0, 60], fov: 32, lens: 1.6, focus: [0, -20, 62],
+    key: 1.6, rimAt: [-120, 150, 40], env: 0.55, orb: { at: ball, r: 4.5, power: 1, light: 1500 },
   })),
   bull: (() => {
     let parts: any[] = [];
@@ -115,13 +79,16 @@ export const shots: Record<string, Shot> = {
         let rest = model.mesh;
         parts = [];
         for (let i = 1; i <= N; i++) {
-          let piece = rest;
+          let piece = rest, rim: any;
           if (i < N) {
+            const { value: cut } = await f().engine.call('slice', { mesh: model.mesh, point: [0, 0, (i / N) * 100 + 0.137], normal: [0, 0, 1] });
+            rim = (f() as any).strokes(cut.segments, 3, [1.3, 0.3, 0.01]);
             const tool = await box([-150, -150, (i / N) * 100 + 0.137], [150, 150, 300]);
             piece = clean((await f().engine.call('boolean', { mesh: rest, tool, operation: 'difference' })).value);
             rest = clean((await f().engine.call('boolean', { mesh: rest, tool, operation: 'intersection' })).value);
           }
           parts.push(new (f() as any).Body(model, f().raw(0xffb04a, 0.55, 0.3)).set(piece));
+          if (rim) parts[i - 1].group.add(rim);
         }
       },
       async frame(t, n, shutter) {
@@ -141,50 +108,141 @@ export const shots: Record<string, Shot> = {
     } as Shot;
   })(),
   horse: (() => {
-    let layers: any[] = [], top: any, low: any;
+    let bodies: any[] = [], wrong: any, up: any, down: any;
     const f = film;
-    const height = (t: number) => 104 - 112 * f().ease(0.3, 2.9, t);
-    const ball = (t: number): V => { const a = -1.9 + t * 3.1; return [Math.cos(a) * 46, Math.sin(a) * 40, height(t)]; };
+    const height = (t: number) => 106 - 116 * f().ease(0.7, 3.3, t);
+    const ball = (t: number): V => { const a = -1.9 + t * 3.1; return [Math.cos(a) * 38, Math.sin(a) * 40, height(t)]; };
     return {
-      seconds: 4,
+      seconds: 4.6,
       async init() {
         const { T } = f();
         const model = await f().model('horse_statue_01');
-        top = new T.Plane(new T.Vector3(0, 0, 1), 0);
-        low = new T.Plane(new T.Vector3(0, 0, -1), 0);
-        const body = new (f() as any).Body(model, f().raw(0x8a8178)).set(model.mesh);
-        (model.skin as any).clippingPlanes = [low];
-        (model.skin as any).clipShadows = true;
-        const { value } = await f().engine.call('simplify', { mesh: model.mesh, ratio: 0.03, fitted: false });
+        up = new T.Plane(new T.Vector3(0, 0, 1), 0);
+        down = new T.Plane(new T.Vector3(0, 0, -1), 0);
+        const { positions: p, indices } = model.mesh as MeshData;
+        // A third of the faces turned inside out, in patches.
+        const noise = Array.from({ length: indices.length / 3 }, (_, t) => {
+          const [x, y, z] = [0, 1, 2].map((k) => (p[indices[t * 3] * 3 + k] + p[indices[t * 3 + 1] * 3 + k] + p[indices[t * 3 + 2] * 3 + k]) / 3);
+          return Math.sin(x * 0.31 + 2 * Math.sin(z * 0.13)) + Math.sin(y * 0.37 + 1.7 * Math.sin(x * 0.17)) + Math.sin(z * 0.29 + 1.5 * Math.sin(y * 0.19 + 1));
+        });
+        const limit = [...noise].sort((a, b) => b - a)[Math.floor(noise.length / 3)];
+        const turned = Uint32Array.from(indices), good: number[] = [], bad: number[] = [];
+        noise.forEach((v, t) => {
+          const [a, b, c] = indices.slice(t * 3, t * 3 + 3);
+          if (v > limit) (turned[t * 3 + 1] = c), (turned[t * 3 + 2] = b), bad.push(a, b, c);
+          else good.push(a, b, c);
+        });
+        const { value } = await f().engine.call('orient', { mesh: { positions: p, indices: turned } });
+        if (value.flipped !== bad.length / 3 || value.indices.some((v: number, i: number) => v !== indices[i])) throw new Error(`horse: ${value.flipped} of ${bad.length / 3} faces turned back`);
+        const skin = (plane: any) => { const m = (model.skin as any).clone(); m.clippingPlanes = [plane]; m.clipShadows = true; return m; };
+        const make = (plane: any, mesh: MeshData) => new (f() as any).Body({ ...model, skin: skin(plane) }, f().raw(0x8a8178)).set(mesh);
+        bodies = [make(up, clean(value)), make(down, { positions: p, indices: Uint32Array.from(good) })];
         const g = new T.BufferGeometry();
-        g.setAttribute('position', new T.BufferAttribute(value.positions, 3));
-        g.setIndex([...value.indices]);
-        const facets = new T.Mesh(g.toNonIndexed(), new T.MeshStandardMaterial({ color: 0x9a8f82, metalness: 0.15, roughness: 0.42, flatShading: true, side: T.DoubleSide, clippingPlanes: [top], clipShadows: true }));
-        facets.castShadow = facets.receiveShadow = true;
-        const lines = (f() as any).wires(value.positions, value.indices, 0.1, 1.7, [1.2, 0.24, 0.01]);
-        lines.material.clipping = true;
-        lines.material.clippingPlanes = [top];
-        f().scene.add(facets, lines);
-        layers = [facets, lines, body];
+        g.setAttribute('position', new T.BufferAttribute(p, 3));
+        g.setIndex(bad);
+        g.computeVertexNormals();
+        wrong = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xff5a0a, emissive: 0xff4a00, emissiveIntensity: 0.25, roughness: 0.5, side: T.DoubleSide, clippingPlanes: [down], clipShadows: true }));
+        wrong.castShadow = wrong.receiveShadow = true;
+        f().scene.add(wrong);
       },
       async frame(t, n, shutter) {
         await f().expose(t, n, shutter, (s: number) => {
-          top.constant = -height(s);
-          low.constant = height(s);
-          const glow = mixed(1, 0.6, f().ease(2.6, 3.8, s));
-          layers[1].material.color.setRGB(1.2 * glow, 0.24 * glow, 0.01 * glow);
-          return { ...word, eye: [mixed(60, -40, s / 4), mixed(-215, -205, s / 4), mixed(66, 58, s / 4)], look: [0, 0, 51], fov: 32, lens: 1.4, focus: [0, -8, 60], key: 1, rimAt: [150, 140, 40], env: 0.25, orb: { at: ball(s), r: 5.5, power: 1, light: 1100 } };
+          up.constant = -height(s);
+          down.constant = height(s);
+          return { ...word, eye: [mixed(60, -40, s / 4.6), mixed(-215, -205, s / 4.6), mixed(66, 58, s / 4.6)], look: [0, 0, 51], fov: 32, lens: 1.4, focus: [0, -8, 60], key: 1, rimAt: [150, 140, 40], env: 0.3, orb: { at: ball(s), r: 5.5, power: 1, light: 1100 } };
         });
       },
-      end() { layers[2].end(); f().scene.remove(layers[0], layers[1]); },
+      end() { bodies.forEach((b) => b.end()); f().scene.remove(wrong); },
+    } as Shot;
+  })(),
+  simple: (() => {
+    // From every triangle to a few hundred, each step simplified by Crater from the original.
+    const STEPS = 60;
+    let levels: { count: number; facets: any; lines: any }[] = [], body: any, all = 0;
+    const f = film;
+    const level = (t: number) => (t < 1.2 ? f().ease(0.4, 1.2, t) : 1 + (STEPS - 1) * Math.min(1, (t - 1.2) / 2.9) ** 0.9);
+    return {
+      seconds: 5.2,
+      async init() {
+        const { T } = f();
+        const model = await f().model('horse_statue_01');
+        body = new (f() as any).Body(model, f().raw(0x8a8178)).set(model.mesh);
+        all = model.mesh.indices.length / 3;
+        // The colour and the direction of the original at its nearest corner.
+        const from = body.skin.geometry.attributes, P = from.position.array, N = from.normal.array, U = from.uv.array;
+        const image = (model.skin as any).map.image, SIZE = 1024;
+        const g2 = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }).getContext('2d', { willReadFrequently: true })!;
+        g2.drawImage(image, 0, 0, SIZE, SIZE);
+        const texels = g2.getImageData(0, 0, SIZE, SIZE).data;
+        const flip = (model.skin as any).map.flipY;
+        const CELL = 3, cells = new Map<string, number[]>();
+        const cell = (v: number) => Math.floor(v / CELL);
+        for (let i = 0; i < P.length; i += 3) { const k = `${cell(P[i])},${cell(P[i + 1])},${cell(P[i + 2])}`; const c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+        const nearest = (x: number, y: number, z: number, n: number[]) => {
+          let best = 1e9, hit = 0;
+          for (let r = 1; r < 5 && best === 1e9; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) for (const i of cells.get(`${cell(x) + a},${cell(y) + b},${cell(z) + c}`) ?? []) {
+            // On thin parts, the side that faces the same way.
+            const d = (P[i] - x) ** 2 + (P[i + 1] - y) ** 2 + (P[i + 2] - z) ** 2 + (N[i] * n[0] + N[i + 1] * n[1] + N[i + 2] * n[2] < 0 ? 100 : 0);
+            if (d < best) (best = d), (hit = i);
+          }
+          return hit / 3;
+        };
+        const c = new T.Color();
+        levels = [];
+        for (let i = 1; i <= STEPS; i++) {
+          const { value } = await f().engine.call('simplify', { mesh: model.mesh, ratio: (420 / all) ** (i / STEPS), fitted: true });
+          const g = new T.BufferGeometry();
+          g.setAttribute('position', new T.BufferAttribute(value.positions, 3));
+          g.setIndex([...value.indices]);
+          const flat = g.toNonIndexed();
+          flat.computeVertexNormals();
+          const q = flat.attributes.position.array, m = flat.attributes.normal.array, colors = new Float32Array(q.length);
+          const hard = f().ease(0.02, 0.5, i / STEPS);
+          for (let v = 0; v < q.length; v += 3) {
+            const own = [m[v], m[v + 1], m[v + 2]], k = nearest(q[v], q[v + 1], q[v + 2], own);
+            const x = Math.floor((((U[k * 2] % 1) + 1) % 1) * SIZE), y = Math.floor((((U[k * 2 + 1] % 1) + 1) % 1) * SIZE), at = ((flip ? SIZE - 1 - y : y) * SIZE + x) * 4;
+            c.setRGB(texels[at] / 255, texels[at + 1] / 255, texels[at + 2] / 255, T.SRGBColorSpace);
+            colors.set([c.r, c.g, c.b], v);
+            const n = own.map((o, e) => mixed(N[k * 3 + e], o, hard)), l = Math.hypot(...n) || 1;
+            m.set(n.map((o) => o / l), v);
+          }
+          // Hard faces have one colour each.
+          for (let v = 0; v < q.length; v += 9) for (let e = 0; e < 3; e++) { const mean = (colors[v + e] + colors[v + 3 + e] + colors[v + 6 + e]) / 3; for (const o of [0, 3, 6]) colors[v + o + e] = mixed(colors[v + o + e], mean, hard); }
+          flat.setAttribute('color', new T.BufferAttribute(colors, 3));
+          const facets = new T.Mesh(flat, new T.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.36, side: T.DoubleSide }));
+          facets.castShadow = facets.receiveShadow = true;
+          const seen = f().ease(0.12, 0.85, i / STEPS);
+          const lines = (f() as any).wires(value.positions, value.indices, 0.1, mixed(0.5, 1.8, seen), [1.2, 0.24, 0.01]);
+          lines.material.transparent = true;
+          lines.material.opacity = seen;
+          facets.visible = lines.visible = false;
+          f().scene.add(facets, lines);
+          levels.push({ count: value.indices.length / 3, facets, lines });
+        }
+        (window as any).triangles = all;
+      },
+      async frame(t, n, shutter) {
+        const now = Math.round(level(t));
+        (window as any).triangles = now ? levels[now - 1].count : all;
+        let sample = 0;
+        await f().expose(t, n, shutter, (s: number) => {
+          // Between two steps a part of the samples already shows the next one, so one melts into the other.
+          const l = level(t), show = Math.floor(l) + ((sample++ * 0.618034) % 1 < l % 1 ? 1 : 0);
+          body.group.visible = show === 0;
+          levels.forEach((x, i) => (x.facets.visible = x.lines.visible = i === show - 1));
+          const a = -1.6 + s * 1.45;
+          return { ...word, eye: [mixed(-60, 50, s / 5.2), -210, mixed(56, 64, s / 5.2)], look: [0, 0, 51], fov: 32, lens: 1.4, focus: [0, -8, 56], key: 1.2, rimAt: [150, 140, 40], env: 0.3, orb: { at: [Math.cos(a) * 62, Math.sin(a) * 50, mixed(96, 34, s / 5.2)], r: 5.5, power: 1, light: 1100 } };
+        });
+      },
+      end() { body.end(); for (const l of levels) f().scene.remove(l.facets, l.lines); },
     } as Shot;
   })(),
   cat: (() => {
     let body: any, shell: MeshData, tool: MeshData;
     const f = film;
-    const open = (t: number) => mixed(40, 1.5, f().ease(0.3, 2.6, t));
+    const open = (t: number) => mixed(40, 1.5, f().ease(0.4, 2.7, t));
     return {
-      seconds: 3.8,
+      seconds: 4.2,
       async init() {
         const model = await f().model('concrete_cat_statue');
         shell = clean((await f().engine.call('hollow', { mesh: model.mesh, thickness: 3.2 })).value);
@@ -194,7 +252,7 @@ export const shots: Record<string, Shot> = {
       async frame(t, n, shutter) {
         const { value } = await f().engine.call('boolean', { mesh: shell, tool, operation: 'difference', matrix: place(1, [open(t), 0, 0]) });
         body.set(clean(value));
-        await f().expose(t, n, shutter, (s: number) => ({ ...word, eye: [mixed(130, 185, s / 3.8), mixed(-190, -120, s / 3.8), mixed(64, 70, s / 3.8)], look: [0, 0, 49], fov: 30, lens: 1.4, focus: [2, 0, 50], key: 0.9, keyAt: [240, -160, 200], rimAt: [-60, 170, 40], env: 0.3, orb: { at: [-3, mixed(4, -2, s / 3.8), mixed(24, 44, f().ease(0.6, 3.6, s))], r: 5, power: 1, light: 520 } }));
+        await f().expose(t, n, shutter, (s: number) => ({ ...word, eye: [mixed(130, 185, s / 4.2), mixed(-190, -120, s / 4.2), mixed(64, 70, s / 4.2)], look: [0, 0, 49], fov: 30, lens: 1.4, focus: [2, 0, 50], key: 0.9, keyAt: [240, -160, 200], rimAt: [-60, 170, 40], env: 0.3, orb: { at: [-3, mixed(4, -2, s / 4.2), mixed(24, 44, f().ease(0.6, 3.6, s))], r: 5, power: 1, light: 520 } }));
       },
       end() { body.end(); },
     } as Shot;
@@ -203,6 +261,7 @@ export const shots: Record<string, Shot> = {
     let body: any, mesh: MeshData, group: any;
     const f = film;
     const front = (t: number) => mixed(-54, 54, f().ease(0.3, 2.7, t));
+    const shark = (s: number) => ({ ...word, eye: [mixed(-90, 30, s / 3.8), -215, mixed(70, 52, s / 3.8)], look: [0, 0, 29], fov: 27, tall: 1.75, lens: 1.4, focus: [0, -8, 30], key: 2.2, rimAt: [150, 140, 40], env: 0.8, orb: { at: [front(s) + 4, -34, 44], r: 5, power: 1, light: 1100 } });
     return {
       seconds: 3.8,
       async init() {
@@ -226,35 +285,54 @@ export const shots: Record<string, Shot> = {
           const flat = g.toNonIndexed();
           flat.computeVertexNormals();
           group.add(new T.Mesh(flat, new T.MeshPhysicalMaterial({ color: 0xff7a28, transparent: true, opacity: 0.07, roughness: 0.4, metalness: 0, side: T.DoubleSide, depthWrite: false })), (f() as any).wires(value.positions, value.indices, 14, 3, [0.95, 0.17, 0.005]));
+          // The outline as the camera sees it, always closed: between a face turned to it and one turned away.
+          const p = value.positions, ix = value.indices, eye = shark(t).eye, sides = new Map<string, { front: boolean; a: number; b: number }>(), outline: number[] = [];
+          const P = (v: number) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]];
+          let out = 0;
+          for (let i = 0; i < ix.length; i += 3) {
+            const [a, b, c] = [P(ix[i]), P(ix[i + 1]), P(ix[i + 2])];
+            const [u, w] = [b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])];
+            const nor = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...nor) || 1;
+            const side = (q: ArrayLike<number>, o = 0) => ((q[o] - a[0]) * nor[0] + (q[o + 1] - a[1]) * nor[1] + (q[o + 2] - a[2]) * nor[2]) / l;
+            if (l > 1e-3) for (const v of ids) out = Math.max(out, side(mesh.positions, v * 3));
+            for (const [x, y] of [[ix[i], ix[i + 1]], [ix[i + 1], ix[i + 2]], [ix[i + 2], ix[i]]]) {
+              const k = x < y ? `${x},${y}` : `${y},${x}`, front = side(eye) > 0, other = sides.get(k);
+              if (!other) sides.set(k, { front, a: x, b: y });
+              else if (other.front !== front) outline.push(...P(x), ...P(y));
+            }
+          }
+          (window as any).outside = out;
+          if (out > 0.01) throw new Error(`shark: ${out} outside of the shell`);
+          group.add((f() as any).strokes(Float32Array.from(outline), 3, [0.95, 0.17, 0.005]));
         }
-        await f().expose(t, n, shutter, (s: number) => ({ ...word, eye: [mixed(-90, 30, s / 3.8), -215, mixed(70, 52, s / 3.8)], look: [0, 0, 29], fov: 27, tall: 1.75, lens: 1.4, focus: [0, -8, 30], key: 2.2, rimAt: [150, 140, 40], env: 0.8, orb: { at: [front(s) + 4, -34, 44], r: 5, power: 1, light: 1100 } }));
+        await f().expose(t, n, shutter, shark);
       },
       end() { body.end(); f().scene.remove(group); },
     } as Shot;
   })(),
-  gnome: (() => {
-    let parts: any[] = [];
+  more: {
+    seconds: 4.2,
+    async init() {},
+    async frame(t, n, shutter) {
+      await film().expose(t, n, shutter, (s: number) => ({ ...word, eye: [0, -200, 50], look: [0, 0, 50], fov: 32, lens: 1, key: 1, env: 0.3, orb: { at: at(s, [[0, [-170, 40, innerWidth < innerHeight ? -74 : 18]], [4.2, [170, 40, innerWidth < innerHeight ? -74 : 18]]]), r: 6, power: 1, light: 900 } }));
+    },
+    end() {},
+  },
+  lamp: (() => {
+    let body: any;
     const f = film;
-    const inside = [-14.4, -10.5, 35];
-    // The ball gets small, slips in through a window and becomes the lamp's light.
-    const way: [number, V][] = [[0, [-95, -75, 78, 6]], [1.2, [-44, -52, 50, 4]], [2, [-23, -28, 38, 1.7]], [2.6, [-15.5, -12.5, 37, 1.3]], [3.2, [...inside, 2.3]], [9, [...inside, 2.3]]];
+    // The lamp stands deep below the picture: only its head shows, with the light at this height.
+    const DOWN = 200, inside = [0, 0, 53.5];
+    // The ball gets small, slips in through a pane and becomes the light.
+    const way: [number, V][] = [[0, [-112, -80, 92, 7]], [1.2, [-52, -66, 68, 5]], [2, [-20, -36, 57, 3.4]], [2.6, [-4, -11, 54, 2.8]], [3.2, [...inside, 4.2]], [9, [...inside, 4.2]]];
     return {
       seconds: 6.5,
       async init() {
-        const model = await f().model('garden_gnome');
-        const mesh = model.mesh;
-        const { value: ids } = await f().engine.call('components', { mesh });
-        const part = (keep: (k: number) => boolean) => f().engine.call('weld', { mesh: { positions: mesh.positions, indices: mesh.indices.filter((_: number, i: number) => keep(ids.ids[Math.floor(i / 3)])) } }).then((r: any) => ({ positions: r.value.positions, indices: r.value.indices }));
-        let lamp = await part((k) => k === 2);
-        const { value: cube } = await f().engine.call('primitive', { shape: 'cube', size: 2, detail: 1 });
-        const box = async (c: V, h: V) => {
-          const tool = { positions: cube.positions.map((v: number, i: number) => v * h[i % 3] + c[i % 3]) as Float32Array, indices: cube.indices };
-          const { value } = await f().engine.call('boolean', { mesh: lamp, tool, operation: 'difference' });
-          lamp = { positions: value.positions, indices: value.indices };
-        };
-        await box([inside[0], inside[1], 35.4], [5, 5, 4.1]);
-        for (const z of [33, 37.3]) for (const o of [-2.62, 2.62]) { await box([inside[0] + o, inside[1], z], [2, 7, 1.6]); await box([inside[0], inside[1] + o, z], [7, 2, 1.6]); }
-        parts = [new (f() as any).Body(model, f().raw(0x3a3632)).set(await part((k) => k !== 2)), new (f() as any).Body(model, f().raw(0x3a3632, 0.4)).set(lamp)];
+        const model = await f().model('street_lamp_01', { size: 300, parts: [0] });
+        (model.skin as any).side = f().T.DoubleSide;
+        body = new (f() as any).Body(model, f().raw(0x3a3632)).set(model.mesh);
+        body.group.position.z = -DOWN;
+        (f() as any).floor.visible = false;
       },
       async frame(t: number, n: number, shutter: number) {
         const tall = innerWidth < innerHeight;
@@ -263,10 +341,10 @@ export const shots: Record<string, Shot> = {
           const [x, y, z, r] = at(s, way);
           const lit = f().ease(2.5, 3.6, s);
           const night = f().ease(1.7, 3.3, s);
-          return { eye: [mixed(-70, -34, e(s)), mixed(-150, -205, e(s)), mixed(40, 44, e(s))], look: tall ? [mixed(-8, -1, e(s)), 0, mixed(47, 38, e(s))] : [mixed(0, 36, e(s)), 0, mixed(51, 50, e(s))], fov: 30, tall: 1.3, lift: 0, night, lens: 1.1, focus: [-13, -14, 40], key: mixed(0.3, 0.55, lit), keyAt: [-160, -120, 240], rim: 1.8, rimAt: [120, 150, 40], fill: 0.05, orb: { at: [x, y, z], r, power: mixed(1, 1.7, night), light: mixed(420, 760, lit) } };
+          return { eye: [mixed(-80, -40, e(s)), mixed(-160, -205, e(s)), mixed(30, 40, e(s))], look: tall ? [mixed(-10, -40, e(s)), 0, mixed(40, 37, e(s))] : [mixed(0, 38, e(s)), 0, mixed(56, 52, e(s))], fov: 30, tall: 1.45, lift: 0, night, lens: 1.1, focus: [0, -8, 54], key: mixed(1.2, 0.8, night), keyAt: [-160, -120, 240], rim: mixed(1.8, 3, night), rimAt: [120, 150, 60], fill: 0.05, env: mixed(0.5, 0.25, night), orb: { at: [x, y, z], r, power: mixed(1, 1.7, night), light: mixed(500, 2600, lit) } };
         });
       },
-      end() { parts.forEach((m) => m.end()); },
+      end() { body.end(); (f() as any).floor.visible = true; },
     } as Shot;
   })(),
 };
