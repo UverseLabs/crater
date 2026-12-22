@@ -2,6 +2,8 @@
 //
 //   CHROMIUM_PATH=… node scripts/make-film.mjs http://127.0.0.1:5180 out.mp4 1920x1080
 //
+// ASSETS: a folder with the 4k glTF downloads of the models from polyhaven.com
+// (CC0): lion_head/lion_head.gltf and so on, with their textures.
 // Needs a running dev server, a Chromium with a GPU, and ffmpeg. ONLY=lion:1.2,3
 // writes single pictures next to the film instead.
 import { chromium } from 'playwright-core';
@@ -14,13 +16,14 @@ const [base = 'http://127.0.0.1:5180', out = 'film.mp4', size = '1920x1080'] = p
 const [width, height] = size.split('x').map(Number);
 const FPS = 30;
 const SAMPLES = 64;
-const ORDER = ['lion', 'cat', 'slabs', 'gnome'];
+const ORDER = ['lion', 'bull', 'horse', 'cat', 'shark', 'gnome'];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-angle=metal'] });
 const folder = mkdtempSync(join(tmpdir(), 'crater-film-'));
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => console.log('ERROR', e.message));
+  await page.route('**/film-assets/**', (route) => route.fulfill({ path: join(process.env.ASSETS, new URL(route.request().url()).pathname.replace('/film-assets/', '')) }));
   await page.goto(`${base}/scripts/film/`);
   await page.waitForFunction(() => window.film && window.shots);
   await page.evaluate(() => document.fonts.load('500 40px "Geologica Variable"'));
@@ -28,7 +31,7 @@ try {
     const { ease } = window.film, shot = window.shots[name], end = shot.seconds;
     await shot.frame(t, n, 0.5 / fps);
     const last = name === 'gnome';
-    const dark = (name === 'lion' ? 1 : ease(0, 0.35, t)) * (1 - ease(end - (last ? 0.5 : 0.35), end - 0.02, t));
+    const dark = (name === 'lion' ? 1 : ease(0, 0.35, t)) * (last ? 1 : 1 - ease(end - 0.35, end - 0.02, t));
     document.querySelector('canvas').style.opacity = dark;
     for (const w of document.querySelectorAll('.words')) w.style.opacity = w.dataset.w !== name ? 0 : last ? ease(3.2, 4.2, t) * dark : ease(0.35, 1, t) * (1 - ease(end - 0.8, end - 0.3, t));
   }, [name, t, SAMPLES, FPS]);
