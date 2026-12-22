@@ -1213,3 +1213,24 @@ html:has(.page-editor) {
     display: none;
   }
 }
+
+/* How long the last calculation took, while something is dragged. */
+.editor-pace {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  margin: 0;
+  padding: 5px 12px;
+  translate: -50% 0;
+  background: var(--ink);
+  color: var(--inverse);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.editor-pace.on {
+  opacity: 1;
+}

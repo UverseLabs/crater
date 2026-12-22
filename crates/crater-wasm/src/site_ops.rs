@@ -723,12 +723,24 @@ impl WasmSiteBoolean {
     /// the tool translated to (x, y, z). Returns `{ positions, indices, tool }`;
     /// `tool` holds 1 for every output triangle that comes from the tool.
     pub fn compute(&self, operation: &str, x: f32, y: f32, z: f32) -> Result<JsValue, JsValue> {
+        self.placed(operation, Mat4::from_translation(Vec3::new(x, y, z)))
+    }
+
+    /// The same with the tool placed by a column-major 4x4 matrix. What was
+    /// prepared for the part and the tool is used again wherever the tool is.
+    #[wasm_bindgen(js_name = computeAt)]
+    pub fn compute_at(&self, operation: &str, matrix: &[f32]) -> Result<JsValue, JsValue> {
+        let matrix: &[f32; 16] = matrix.try_into().map_err(|_| JsValue::from_str("a matrix has 16 numbers"))?;
+        self.placed(operation, Mat4::from_cols_array(matrix))
+    }
+
+    fn placed(&self, operation: &str, tool: Mat4) -> Result<JsValue, JsValue> {
         let operation = parse_operation(operation)?;
         let result = self
             .engine
             .boolean_instances(
                 MeshInstance::new(&self.part),
-                MeshInstance::translated(&self.tool, Vec3::new(x, y, z)),
+                MeshInstance::with_transform(&self.tool, tool),
                 BooleanRequest {
                     algorithm: BooleanAlgorithm::Surface,
                     operation,

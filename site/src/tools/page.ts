@@ -16,6 +16,8 @@ import { Working } from './working';
 import { ACCEPT, download, FORMATS, onDrop, readFile, readSample, saveAs, shadedPly, type Format, type NamedMesh } from './files';
 import { styleGizmo } from './gizmo';
 import { icon } from './icons';
+import { frame, isIdentity, tidy } from './frame';
+import { keepLook, wantsLook } from './look';
 import { extent, merged, transformed } from './mesh';
 import { duration, ops, plural, toneOf, toSvg, type Op, type Outcome } from './ops';
 import { carried, carry } from './store';
@@ -383,7 +385,12 @@ class ToolPage {
     });
     try {
       const moved = (s: Slot) => (s.matrix.equals(new Matrix4()) ? s.mesh! : transformed(s.mesh!, s.matrix.elements));
-      const outcome = await this.op.run({ mesh: moved(a), facts: a.facts!, other: b && { mesh: moved(b), facts: b.facts! } }, { ...this.options!.values });
+      // The Boolean places its tool itself: much faster while only the place changes.
+      const own = b && this.tool.id === 'boolean' ? frame(b.matrix.elements) : undefined;
+      const other = b && { ...(own && isIdentity(own.size) ? { mesh: b.mesh!, source: b.mesh!, matrix: tidy(own.rigid) } : { mesh: moved(b) }), facts: b.facts! };
+      const outcome = await this.op.run({ mesh: moved(a), facts: a.facts!, other }, { ...this.options!.values });
+      const seen = outcome.preview ?? outcome.mesh;
+      if (seen && generation === this.generation && wantsLook(seen)) keepLook(seen, (await engine.call('look', { mesh: seen })).value);
       work.end(outcome.ms);
       if (generation === this.generation) {
         if (outcome.pose) {

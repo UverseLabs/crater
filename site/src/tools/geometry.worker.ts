@@ -3,6 +3,7 @@
 // pages. Meshes arrive once and are kept by id (the page decides which to
 // drop), so moving a slider does not copy a model again. Nothing here talks to
 // a server, except to load the wasm itself.
+import { lookOf } from './look';
 import type { CallName, Calls, Facts, MeshData, Shape } from './types';
 
 export type WorkerRequest =
@@ -15,6 +16,9 @@ export type WorkerReply = { id: number; ms: number; value: unknown } | { id: num
 let wasm: any;
 let ready: Promise<void> | undefined;
 const meshes = new Map<number, MeshData>();
+/** The models cut last, prepared: moving the tool then takes about a tenth of the time. */
+let cutters: { mesh: MeshData; tool?: MeshData; engine: any }[] = [];
+const CUTTERS = 2;
 /** The prepared form of the mesh used last: a slider asks for the same one again and again. */
 let prepared: { mesh: MeshData; site: any; smoothing?: boolean } | undefined;
 
@@ -49,25 +53,49 @@ function soup({ positions, indices }: MeshData): Float32Array {
 /** Visits every edge once with the number of faces on it and whether those faces agree. */
 function eachEdge({ positions, indices }: MeshData, visit: (a: number, b: number, faces: number, agree: boolean) => void) {
   const n = positions.length / 3;
-  const keys = new Float64Array(indices.length);
-  for (let t = 0; t < indices.length; t += 3) {
+  const corners = indices.length;
+  // Every edge goes to its lower vertex, with the other one and a last bit for the direction.
+  const start = new Uint32Array(n + 1);
+  for (let t = 0; t < corners; t += 3) {
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2];
+    start[(a < b ? a : b) + 1]++;
+    start[(b < c ? b : c) + 1]++;
+    start[(c < a ? c : a) + 1]++;
+  }
+  for (let v = 1; v <= n; v++) start[v] += start[v - 1];
+  const at = start.slice();
+  const ends = new Uint32Array(corners);
+  for (let t = 0; t < corners; t += 3) {
+    let a = indices[t + 2];
     for (let k = 0; k < 3; k++) {
-      const a = indices[t + k];
-      const b = indices[t + ((k + 1) % 3)];
-      // The last bit is the direction, so equal edges sort together.
-      keys[t + k] = (a < b ? a * n + b : b * n + a) * 2 + (a < b ? 0 : 1);
+      const b = indices[t + k];
+      if (a < b) ends[at[a]++] = b * 2;
+      else ends[at[b]++] = a * 2 + 1;
+      a = b;
     }
   }
-  keys.sort();
-  for (let i = 0; i < keys.length; ) {
-    const edge = Math.floor(keys[i] / 2);
-    let faces = 0;
-    let balance = 0;
-    for (; i < keys.length && Math.floor(keys[i] / 2) === edge; i++) {
-      faces++;
-      balance += keys[i] % 2 ? -1 : 1;
+  for (let v = 0; v < n; v++) {
+    const [from, to] = [start[v], start[v + 1]];
+    // A handful of edges, except at the tip of a cone.
+    if (to - from > 32) ends.subarray(from, to).sort();
+    else {
+      for (let i = from + 1; i < to; i++) {
+        const e = ends[i];
+        let k = i;
+        for (; k > from && ends[k - 1] > e; k--) ends[k] = ends[k - 1];
+        ends[k] = e;
+      }
     }
-    visit(Math.floor(edge / n), edge % n, faces, balance === 0);
+    for (let i = from; i < to; ) {
+      const end = ends[i] >>> 1;
+      let faces = 0;
+      let balance = 0;
+      for (; i < to && ends[i] >>> 1 === end; i++) {
+        faces++;
+        balance += ends[i] & 1 ? -1 : 1;
+      }
+      visit(v, end, faces, balance === 0);
+    }
   }
 }
 
@@ -213,15 +241,22 @@ const handlers: Handlers = {
   },
   components: ({ mesh }) => dense(site(mesh).components(mesh.indices)),
   segment: ({ mesh, angle }) => dense(site(mesh).segment(angle)),
-  boolean: ({ mesh, tool, operation }) => {
-    const engine = new wasm.SiteBoolean(mesh.positions, mesh.indices, 1, 8, 4);
-    try {
-      engine.setToolMesh(tool.positions, tool.indices);
-      const out = engine.compute(operation, 0, 0, 0);
-      return { ...pick(out), tool: out.tool };
-    } finally {
-      engine.free();
+  look: ({ mesh }) => lookOf(mesh),
+  boolean: ({ mesh, tool, operation, matrix }) => {
+    let cutter = cutters.find((c) => c.mesh === mesh);
+    if (!cutter) {
+      for (const old of cutters.splice(CUTTERS - 1)) old.engine.free();
+      cutter = { mesh, engine: new wasm.SiteBoolean(mesh.positions, mesh.indices, 1, 8, 4) };
     }
+    // The one used last is first.
+    cutters = [cutter, ...cutters.filter((c) => c !== cutter)];
+    if (cutter.tool !== tool) {
+      cutter.tool = undefined;
+      cutter.engine.setToolMesh(tool.positions, tool.indices);
+      cutter.tool = tool;
+    }
+    const out = matrix ? cutter.engine.computeAt(operation, new Float32Array(matrix)) : cutter.engine.compute(operation, 0, 0, 0);
+    return { ...pick(out), tool: out.tool };
   },
   hull: ({ mesh }) => pick(wasm.siteHull(mesh.positions)),
   minkowski: ({ mesh, tool }) => pick(wasm.minkowskiSum(mesh.positions, tool.positions)),
@@ -268,6 +303,11 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
         prepared.site.free();
         prepared = undefined;
       }
+      const cutter = cutters.find((c) => c.mesh === meshes.get(key));
+      if (cutter) {
+        cutter.engine.free();
+        cutters = cutters.filter((c) => c !== cutter);
+      }
       meshes.delete(key);
     }
     return;
@@ -289,6 +329,7 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     if (error instanceof WebAssembly.RuntimeError) {
       ready = undefined;
       prepared = undefined;
+      cutters = [];
     }
     self.postMessage({ id, error: error instanceof Error ? error.message : String(error) } satisfies WorkerReply);
   }

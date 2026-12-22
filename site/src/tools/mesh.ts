@@ -11,9 +11,11 @@ export function transformed(mesh: MeshData, m: ArrayLike<number>): MeshData {
     positions[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
     positions[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
   }
-  const det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
-  return { positions, indices: det < 0 ? flipped(mesh.indices) : mesh.indices.slice() };
+  return { positions, indices: mirrors(m) ? flipped(mesh.indices) : mesh.indices.slice() };
 }
+
+/** Whether a matrix turns left into right. */
+const mirrors = (m: ArrayLike<number>) => m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0;
 
 export function flipped(indices: Uint32Array): Uint32Array {
   const out = indices.slice();

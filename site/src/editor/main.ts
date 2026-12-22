@@ -83,7 +83,8 @@ class Editor {
   private clipboard: SceneObject[] = [];
   private pointer = { x: 0, y: 0 };
   /** Ours, untouched: the first file a visitor opens takes its place. */
-  private sample = false;
+  /** The scene of a first visit; the first model of one's own takes its place. */
+  private sample?: readonly SceneObject[];
 
   private bar = $('.editor-bar');
   private side = $('.editor-side');
@@ -158,6 +159,7 @@ class Editor {
     this.buildStage();
     this.side.append(this.outliner, this.panel);
     this.scene.onChange = (content) => this.refresh(content);
+    this.stage.append(this.pace);
     this.pointers();
     window.addEventListener('keydown', (e) => this.keydown(e));
     window.addEventListener('keyup', (e) => (this.transformer.snap = e.ctrlKey || e.metaKey));
@@ -179,8 +181,19 @@ class Editor {
         // On the grid, in the middle.
         const { min, max } = boxOf(cat.mesh);
         const matrix = new Matrix4().makeTranslation(-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2, -min[2]).elements;
-        this.scene.reset([{ name: 'Cat', mesh: transformed(cat.mesh, matrix), matrix: IDENTITY, visible: true }], 1);
-        this.sample = true;
+        const mesh = transformed(cat.mesh, matrix);
+        // A ball cuts it, ready to be dragged through.
+        const { min: low, max: high } = boxOf(mesh);
+        const size = high.map((v, k) => v - low[k]);
+        const ball = (await engine.call('primitive', { shape: 'sphere', size: Math.max(...size) * 0.42, detail: 32 })).value;
+        const place = new Matrix4().makeTranslation(high[0] - size[0] * 0.2, low[1] + size[1] * 0.3, high[2] - size[2] * 0.2).elements;
+        this.scene.reset([
+          { id: 2, name: 'Ball', mesh: ball, matrix: place, visible: true },
+          { id: 1, name: 'Cat', mesh, matrix: IDENTITY, visible: true, modifiers: [{ id: 1, op: 'boolean', on: true, target: 2, values: { operation: 'difference' } }] },
+        ], 1);
+        this.sample = this.scene.objects;
+        this.setTool('move');
+        this.say('');
       }
     }
     this.name.textContent = this.project.name;
@@ -348,6 +361,7 @@ class Editor {
     if (!this.scene.objects.length) return 'Drop a file into the view, or add a shape.';
     if (this.edit && !this.edit.chosen.size && active(this.edit.object).length) return 'This is the mesh without its modifiers. They are back when you leave edit mode.';
     if (this.edit) return this.edit.chosen.size ? 'G move, R rotate, S scale, E extrude. Right-click for more.' : `Click ${{ vertex: 'a vertex', edge: 'an edge', face: 'a face' }[this.edit.mode]} to select it, Shift adds.`;
+    if (this.sample && this.scene.selection.length) return 'Drag an arrow: the cut follows. Drop a file to start with your own model.';
     if (this.tool === 'box') return 'Drag a frame around what you want to select.';
     return this.scene.selection.length ? 'Double-click a model to edit its mesh. Right-click for more.' : 'Click a model to select it. Drag turns the view, right drag moves it.';
   }
@@ -460,7 +474,9 @@ class Editor {
   /** Brings the view and the panels in line with the scene. */
   private refresh(content = true) {
     if (content) {
-      this.sample = false;
+      // Moved is still the sample; anything more is the visitor's own work.
+      const { objects } = this.scene;
+      if (this.sample?.length !== objects.length || this.sample.some((o, i) => o.mesh !== objects[i].mesh || o.modifiers !== objects[i].modifiers)) this.sample = undefined;
       if (this.op) this.closeOp();
       this.project.unit = this.view.unit = this.scene.state.unit;
       const seen = new Set<number>();
@@ -520,6 +536,7 @@ class Editor {
   /** The stack has something new, or came to rest. */
   private recalculated() {
     this.meshes();
+    this.showPace();
     const o = this.scene.active;
     if (o && !this.op && !this.edit) {
       this.modifiers.show(o);
@@ -531,6 +548,18 @@ class Editor {
     }
     this.count();
     this.transformer.refresh();
+  }
+
+  /** How fast the result follows, while something is dragged. */
+  private pace = element('p', 'editor-pace');
+  private paceEnds = 0;
+  private showPace() {
+    const { ms, ops: done } = this.stack.spent;
+    if (!this.stack.dragging || !done.length) return;
+    this.pace.textContent = `${done.length > 1 ? plural(done.length, 'operation') : toolById.get(done[0])!.name} in ${duration(ms)}`;
+    this.pace.classList.add('on');
+    clearTimeout(this.paceEnds);
+    this.paceEnds = window.setTimeout(() => this.pace.classList.remove('on'), 1500);
   }
 
   private boxes = new WeakMap<MeshData, Box>();

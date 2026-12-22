@@ -4,10 +4,12 @@
 //
 // The steps see the object at its size in the scene but without its place and
 // turn: lengths mean what they say, and moving an object costs nothing.
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4 } from 'three';
+import { frame, isIdentity, tidy } from '../tools/frame';
 import type { ParamSpec } from '../live/params';
 import { toolById } from '../tools/catalog';
 import { Cancelled, engine, friendly } from '../tools/engine';
+import { keepLook, wantsLook } from '../tools/look';
 import { transformed } from '../tools/mesh';
 import { ops, type Input } from '../tools/ops';
 import { isClosed, type Facts, type MeshData } from '../tools/types';
@@ -32,9 +34,13 @@ interface Need {
   object: number;
   modifier: Modifier;
   mesh: MeshData;
+  /** The second object where it is; not made for an operation that places it itself. */
   other?: MeshData;
   /** The second object before it was moved into place: the same facts, already known. */
   source?: MeshData;
+  /** For an operation that places it: the object at its size, and place and turn. */
+  tool?: MeshData;
+  at?: number[];
   key: string;
 }
 
@@ -64,25 +70,6 @@ class Kept<T> {
   }
 }
 
-/** Nine digits: more than a mesh has, and the noise of a rotation is gone. */
-const tidy = (m: Matrix4): number[] => {
-  const e = m.elements;
-  const top = Math.max(...[0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => Math.abs(e[i])));
-  return e.map((v) => (Math.abs(v) < top * 1e-9 ? 0 : Number(v.toPrecision(9)) + 0));
-};
-const isIdentity = (m: number[]) => m.every((v, i) => v === (i % 5 ? 0 : 1));
-
-/** Place and turn on one side, size (and skew, if any) on the other. */
-function frame(matrix: number[]) {
-  const all = new Matrix4().fromArray(matrix);
-  const [position, turn] = [new Vector3(), new Quaternion()];
-  all.decompose(position, turn, new Vector3());
-  const rigid = new Matrix4().compose(position, turn, new Vector3(1, 1, 1));
-  const inverse = rigid.clone().invert();
-  const size = tidy(inverse.clone().multiply(all));
-  return { inverse, size, back: () => new Matrix4().fromArray(size).invert().elements };
-}
-
 export const active = (o: SceneObject) => (o.modifiers ?? []).filter((m) => m.on);
 
 export class Stack {
@@ -99,6 +86,8 @@ export class Stack {
   private waiting: (() => void)[] = [];
   /** What is being calculated now. */
   running?: Need & { since: number };
+  /** How long the operations of the last round took, and which they were. */
+  spent = { ms: 0, ops: [] as string[] };
   /** Where objects are while the pointer still moves them. */
   private live?: Map<number, number[]>;
 
@@ -157,6 +146,10 @@ export class Stack {
     });
   }
 
+  get dragging() {
+    return !!this.live;
+  }
+
   settled(): Promise<void> {
     return this.busy ? new Promise((resolve) => this.waiting.push(resolve)) : Promise.resolve();
   }
@@ -201,11 +194,16 @@ export class Stack {
       // already, and then nothing below would show it.
       if (again) this.publish(all);
       const start = performance.now();
+      const spent = { ms: 0, ops: [] as string[] };
       for (;;) {
         const need = all.map((o) => this.walk(o, all).need).find(Boolean);
         if (!need) break;
         try {
           await this.calculate(need);
+          await this.look(all);
+          spent.ms += this.steps.get(need.mesh, need.key, this.pass)?.ms ?? 0;
+          spent.ops.push(need.modifier.op);
+          this.spent = spent;
         } catch {
           // Only a stop gets here. Whoever asked for something else gets it in the next round.
           this.stale = true;
@@ -221,6 +219,16 @@ export class Stack {
     this.busy = false;
     for (const resolve of this.waiting.splice(0)) resolve();
     this.tell.changed();
+  }
+
+  /** What the view draws for new results, made in the worker while the page goes on. */
+  private async look(all: readonly SceneObject[]) {
+    for (const o of all) {
+      if (!active(o).length) continue;
+      const view = this.walk(o, all).result?.view;
+      if (!view || view === this.results.get(o.id)?.view || !wantsLook(view)) continue;
+      keepLook(view, (await engine.call('look', { mesh: view })).value);
+    }
   }
 
   private publish(all: readonly SceneObject[]) {
@@ -249,6 +257,9 @@ export class Stack {
     for (const m of active(o)) {
       let other: MeshData | undefined;
       let source: MeshData | undefined;
+      let between: number[] | undefined;
+      let tool: MeshData | undefined;
+      let at: number[] | undefined;
       if (toolById.get(m.op)!.pair) {
         const t = all.find((x) => x.id === m.target);
         if (!t || t.id === o.id || trail.includes(t.id)) {
@@ -258,12 +269,20 @@ export class Stack {
         const inner = this.walk(t, all, [...trail, o.id]);
         if (!inner.result) return { need: inner.need, steps };
         source = inner.result.mesh;
-        const between = tidy(inverse.clone().multiply(new Matrix4().fromArray(t.matrix)));
-        other = isIdentity(between) ? source : this.place(source, between);
+        between = tidy(inverse.clone().multiply(new Matrix4().fromArray(t.matrix)));
+        if (isIdentity(between)) other = source;
+        else if (m.op !== 'boolean') other = this.place(source, between);
+        else {
+          // A Boolean places its tool itself, and is much faster when only place and turn
+          // are new. A stretch it cannot do; that one stays the same during a move.
+          const own = frame(t.matrix);
+          tool = isIdentity(own.size) ? source : this.place(source, own.size);
+          at = tidy(inverse.clone().multiply(own.rigid));
+        }
       }
-      const key = `${m.op} ${JSON.stringify(m.values)} ${this.id(mesh)} ${other ? this.id(other) : ''}`;
+      const key = `${m.op} ${JSON.stringify(m.values)} ${this.id(mesh)} ${source ? `${this.id(source)} ${between}` : ''}`;
       const step = this.steps.get(mesh, key, this.pass);
-      if (!step) return { need: { object: o.id, modifier: m, mesh, other, source, key }, steps };
+      if (!step) return { need: { object: o.id, modifier: m, mesh, other, source, tool, at, key }, steps };
       steps.set(m.id, step);
       mesh = step.mesh;
       preview = step.preview;
@@ -284,14 +303,14 @@ export class Stack {
   }
 
   private async calculate(need: Need) {
-    const { mesh, other, source, modifier, object, key } = need;
+    const { mesh, other, source, tool, at, modifier, object, key } = need;
     this.running = { ...need, since: performance.now() };
     const def = ops[modifier.op];
-    const work = new Working(modifier.op, other ? [mesh, other] : [mesh], (text, bar) => this.tell.progress(object, modifier.id, text, bar));
+    const work = new Working(modifier.op, source ? [mesh, source] : [mesh], (text, bar) => this.tell.progress(object, modifier.id, text, bar));
     let step: Step = { mesh, specs: [], ms: 0 };
     try {
       const input: Input = { mesh, facts: await this.factsOf(mesh) };
-      if (other) input.other = { mesh: other, facts: await this.factsOf(source!) };
+      if (source) input.other = { mesh: other ?? source, facts: await this.factsOf(source), ...(tool ? { source: tool, matrix: at } : {}) };
       step.specs = def.params(input);
       const open = def.closed && !isClosed(input.facts) ? 'first' : def.closed === 'both' && !isClosed(input.other!.facts) ? 'second' : undefined;
       if (open) step = { ...step, open, error: 'needs a watertight model.' };

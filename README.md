@@ -182,6 +182,9 @@ Crater is free to use. Your support helps pay for:
 - **Time.** Living costs, food and plenty of coffee while working on it.
 - **Bindings.** JavaScript first, then Python and C++.
 
+The more help there is, the more we can give away: we would love to publish more
+free tools and open-source libraries for 3D work, also beyond Crater.
+
 **Donate** with [PayPal](https://www.paypal.com/donate/?hosted_button_id=U4RT5BQWNBTRC)
 (once, monthly or yearly) or [bunq](https://bunq.me/crater) (credit card, iDEAL,
 Wero or Bancontact, no account needed).

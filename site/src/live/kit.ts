@@ -15,57 +15,12 @@ import {
 } from 'three';
 import type { InkOptions, Plate } from '../lib/plate';
 import { InkLines, type InkKind } from '../lib/render/ink';
+import { cavity } from './cavity';
 import { crater, meshArrays } from './client';
 
-const INK = 0x050505;
+export { cavity };
 
-/**
- * A cheap cavity term per vertex, for the studio material's occlusion: how far
- * the edge-adjacent neighbours rise above the vertex's tangent plane (mean
- * cosine of the edge against the area-weighted normal). Creases and folds
- * (neighbours above the plane) darken; convex and flat vertices stay at 1.
- * Scale-free, O(triangles), recomputed with each new shape.
- */
-export function cavity(positions: Float32Array, indices: Uint32Array): Float32Array {
-  const n = positions.length / 3;
-  const normal = new Float32Array(n * 3);
-  for (let f = 0; f < indices.length; f += 3) {
-    const a = indices[f] * 3, b = indices[f + 1] * 3, c = indices[f + 2] * 3;
-    const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
-    const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const v of [a, b, c]) {
-      normal[v] += nx;
-      normal[v + 1] += ny;
-      normal[v + 2] += nz;
-    }
-  }
-  const sum = new Float32Array(n);
-  const count = new Uint16Array(n);
-  for (let f = 0; f < indices.length; f += 3) {
-    for (let k = 0; k < 3; k++) {
-      const i = indices[f + k] * 3;
-      const j = indices[f + ((k + 1) % 3)] * 3;
-      const dx = positions[j] - positions[i], dy = positions[j + 1] - positions[i + 1], dz = positions[j + 2] - positions[i + 2];
-      const len = Math.hypot(dx, dy, dz) || 1;
-      // Edge i→j counted from both ends (the opposite edge sign).
-      const di = (normal[i] * dx + normal[i + 1] * dy + normal[i + 2] * dz) / len;
-      const dj = -(normal[j] * dx + normal[j + 1] * dy + normal[j + 2] * dz) / len;
-      const ni = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
-      const nj = Math.hypot(normal[j], normal[j + 1], normal[j + 2]) || 1;
-      sum[i / 3] += di / ni;
-      sum[j / 3] += dj / nj;
-      count[i / 3]++;
-      count[j / 3]++;
-    }
-  }
-  const out = new Float32Array(n);
-  for (let v = 0; v < n; v++) {
-    const c = count[v] ? sum[v] / count[v] : 0;
-    out[v] = Math.max(0.42, 1 - Math.max(0, c) * 2.2);
-  }
-  return out;
-}
+const INK = 0x050505;
 
 const arrays = new Map<string, Promise<{ positions: Float32Array; indices: Uint32Array }>>();
 

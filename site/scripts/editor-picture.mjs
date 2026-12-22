@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.25 });
 await page.goto(`${process.argv[2] ?? 'http://127.0.0.1:5180'}/editor/`);
-await page.waitForFunction(() => window.editor?.scene.objects.length === 1, undefined, { timeout: 15_000 });
+await page.waitForFunction(() => window.editor?.scene.objects.length > 0, undefined, { timeout: 15_000 });
 await page.click('.editor-tools [aria-label="Move"]');
 await page.mouse.move(600, 700);
 await page.waitForTimeout(1500);

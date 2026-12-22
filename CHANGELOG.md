@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — 0.9.0
+## [0.9.0] - 2026-12-22
 
 During the 0.x series, breaking public API changes advance the minor version.
 

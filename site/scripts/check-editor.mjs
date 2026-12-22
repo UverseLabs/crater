@@ -89,8 +89,28 @@ const click = async (x, y, options) => page.mouse.click(...(await at(x, y)), opt
 const move = async (x, y) => page.mouse.move(...(await at(x, y)), { steps: 5 });
 
 await page.goto(`${base}/editor/`, { waitUntil: 'domcontentloaded' });
-await page.waitForFunction(() => window.editor?.scene.objects.length === 1, undefined, { timeout: 15_000 });
+await page.waitForFunction(() => window.editor?.scene.objects.length === 2, undefined, { timeout: 15_000 });
 await page.waitForTimeout(900);
+
+await step('starts with a live cut: the ball is dragged, the cat follows, the time shows', async () => {
+  await page.evaluate(() => window.editor.stack.settled());
+  const cut = () => page.evaluate(() => { const e = window.editor; const cat = e.scene.objects[1]; const m = e.stack.mesh(cat); return { name: cat.name, own: cat.mesh.indices.length, cut: m.indices.length, sum: m.positions.reduce((t, v, i) => t + v * (1 + (i % 7)), 0), error: e.stack.step(cat, cat.modifiers[0])?.error, sample: !!e.sample, selected: e.scene.selection[0]?.name }; });
+  const before = await cut();
+  await shot('start');
+  await page.evaluate(() => { const e = window.editor; const ball = e.scene.objects[0]; const m = [...ball.matrix]; m[12] -= 6; e.stack.drag(new Map([[ball.id, m]])); });
+  await page.waitForFunction(() => document.querySelector('.editor-pace.on'), undefined, { timeout: 5000 });
+  await page.evaluate(() => window.editor.stack.settled());
+  const during = await cut();
+  const pace = await page.textContent('.editor-pace');
+  await shot('pace');
+  await page.evaluate(() => window.editor.stack.drag());
+  await page.evaluate(() => window.editor.stack.settled());
+  const after = await cut();
+  // The rest works on the cat alone.
+  await page.evaluate(() => { const e = window.editor; const { modifiers, id, ...cat } = e.scene.objects[1]; e.scene.reset([cat], 1); e.setTool('select'); e.view.look('home', undefined, false); });
+  await page.waitForTimeout(300);
+  return expect(before.name === 'Cat' && before.selected === 'Ball' && before.sample && !before.error && before.cut !== before.own && during.sum !== before.sum && after.sum === before.sum && /^Boolean in [\d.]+ ms$/.test(pace), JSON.stringify({ before, during, after, pace }));
+});
 
 await step('starts with a sample', async () => expect((await state()).objects[0].name === 'Cat', 'no cat'));
 await step('click on nothing deselects, click selects', async () => {
@@ -585,6 +605,35 @@ await step('Boolean stays editable: moving the tool cuts anew, also during the m
   await settled();
   const moved = await shown();
   return expect(!a[0].errors.length && during[0].sum !== a[0].sum && cancelled[0].sum === a[0].sum && moved[0].sum === during[0].sum, JSON.stringify([a, during, cancelled, moved].map((x) => x[0])));
+});
+await step('a tool that is turned, stretched or mirrored cuts like the same shape made there', async () => {
+  const out = await page.evaluate(async () => {
+    const e = window.editor;
+    const volume = ({ positions: p, indices: x }) => { let v = 0; for (let i = 0; i < x.length; i += 3) { const [a, b, c] = [x[i] * 3, x[i + 1] * 3, x[i + 2] * 3]; v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); } return v / 6; };
+    const [cube, tool] = e.scene.objects;
+    const old = { matrix: tool.matrix, mesh: tool.mesh };
+    const [c, s] = [Math.cos(0.5), Math.sin(0.5)];
+    const at = tool.matrix.slice(12, 15);
+    const rows = [];
+    for (const [x, y, z] of [[1, 1, 1], [1.4, 0.8, 1], [-1.2, 0.9, 1.1], [1.3, 1.3, 1.3]]) {
+      const m = [c * x, s * x, 0, 0, -s * y, c * y, 0, 0, 0, 0, z, 0, ...at, 1];
+      e.scene.update('Check', new Map([[tool.id, { matrix: m, mesh: old.mesh }]]));
+      await e.stack.settled();
+      const placed = volume(e.stack.mesh(e.scene.get(cube.id)));
+      const error = e.stack.step(e.scene.get(cube.id), e.scene.get(cube.id).modifiers[0])?.error;
+      const positions = old.mesh.positions.slice();
+      for (let i = 0; i < positions.length; i += 3) { const [a, b, d] = [positions[i], positions[i + 1], positions[i + 2]]; for (let k = 0; k < 3; k++) positions[i + k] = m[k] * a + m[4 + k] * b + m[8 + k] * d + m[12 + k]; }
+      const indices = old.mesh.indices.slice();
+      if (x * y * z < 0) for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
+      e.scene.update('Check', new Map([[tool.id, { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], mesh: { positions, indices } }]]));
+      await e.stack.settled();
+      rows.push({ error, placed, made: volume(e.stack.mesh(e.scene.get(cube.id))), whole: volume(cube.mesh) });
+    }
+    e.scene.update('Check', new Map([[tool.id, old]]));
+    await e.stack.settled();
+    return rows;
+  });
+  return expect(out.every((r) => !r.error && r.placed < r.whole * 0.999 && Math.abs(r.placed - r.made) < r.whole * 1e-5), JSON.stringify(out));
 });
 await step('a tool object says what it cuts, and leads there', async () => {
   await cutCube();

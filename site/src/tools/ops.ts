@@ -11,7 +11,7 @@ export interface Input {
   mesh: MeshData;
   facts: Facts;
   /** The second model, in the frame of the first. */
-  other?: { mesh: MeshData; facts: Facts };
+  other?: { mesh: MeshData; facts: Facts; /** The same before `matrix` moved it into place. */ source?: MeshData; matrix?: number[] };
   /** Around everything that is placed together, when that is more than the mesh. */
   box?: { min: number[]; max: number[] };
   /** What one unit of the model is, where that is known. */
@@ -398,7 +398,7 @@ export const ops: Record<string, Op> = {
       },
     ],
     run: async ({ mesh, other }, { operation }) => {
-      const { value, ms } = await engine.call('boolean', { mesh, tool: other!.mesh, operation: operation as string });
+      const { value, ms } = await engine.call('boolean', { mesh, ...(other!.source ? { tool: other!.source, matrix: other!.matrix } : { tool: other!.mesh }), operation: operation as string });
       if (!value.indices.length) throw new Error('Nothing is left. Move the models so that they overlap.');
       return { mesh: { positions: value.positions, indices: value.indices }, tone: Float32Array.from(value.tool, (t) => (t ? 0.35 : 1)), note: plural(triangles({ positions: value.positions, indices: value.indices }), 'triangle'), ms };
     },

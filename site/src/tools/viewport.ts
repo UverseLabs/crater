@@ -39,83 +39,29 @@ import {
 } from 'three';
 import { endless } from '../live/endless';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { cavity } from '../live/kit';
 import { plaster } from '../lib/plate';
 import { inkPixelRatio, InkLines, type InkKind } from '../lib/render/ink';
 import { Grid } from './grid';
 import { Scale } from './scale';
 import { lengthText, type Unit } from './units';
+import { lookNow, type Look } from './look';
 import { edgesOf } from './mesh';
 import type { MeshData } from './types';
 
 export type Shading = 'solid' | 'edges' | 'wire' | 'xray';
 const PLASTER = 0xdedcd7;
-/** Corners smoother than this share a normal; sharper edges stay sharp. */
-const CREASE = Math.cos((35 * Math.PI) / 180);
 /** Above this many triangles the edge view would be solid ink; it fades. */
 const DENSE = 60_000;
 
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 
-/** Flat triangles with normals that are smooth across soft edges and split at sharp ones. */
-function surfaceGeometry(mesh: MeshData): BufferGeometry {
-  const { positions, indices } = mesh;
-  const faces = indices.length / 3;
-  const flat = new Float32Array(faces * 9);
-  const face = new Float32Array(faces * 3);
-  for (let i = 0; i < indices.length; i++) {
-    const v = indices[i] * 3;
-    flat[i * 3] = positions[v];
-    flat[i * 3 + 1] = positions[v + 1];
-    flat[i * 3 + 2] = positions[v + 2];
-  }
-  // Face normals weighted by area.
-  const unit = new Float32Array(faces * 3);
-  for (let f = 0; f < faces; f++) {
-    const o = f * 9;
-    const [ux, uy, uz] = [flat[o + 3] - flat[o], flat[o + 4] - flat[o + 1], flat[o + 5] - flat[o + 2]];
-    const [vx, vy, vz] = [flat[o + 6] - flat[o], flat[o + 7] - flat[o + 1], flat[o + 8] - flat[o + 2]];
-    const x = uy * vz - uz * vy;
-    const y = uz * vx - ux * vz;
-    const z = ux * vy - uy * vx;
-    const length = Math.hypot(x, y, z) || 1;
-    face.set([x, y, z], f * 3);
-    unit.set([x / length, y / length, z / length], f * 3);
-  }
-  // The corners at each vertex.
-  const start = new Uint32Array(positions.length / 3 + 1);
-  for (const v of indices) start[v + 1]++;
-  for (let v = 1; v < start.length; v++) start[v] += start[v - 1];
-  const at = start.slice();
-  const around = new Uint32Array(indices.length);
-  for (let i = 0; i < indices.length; i++) around[at[indices[i]]++] = (i / 3) | 0;
-  const normals = new Float32Array(faces * 9);
-  for (let i = 0; i < indices.length; i++) {
-    const f = ((i / 3) | 0) * 3;
-    let [x, y, z] = [0, 0, 0];
-    const v = indices[i];
-    // A vertex shared by hundreds of faces (the tip of a cone) costs no more than 64.
-    const end = Math.min(start[v + 1], start[v] + 64);
-    for (let k = start[v]; k < end; k++) {
-      const g = around[k] * 3;
-      if (unit[f] * unit[g] + unit[f + 1] * unit[g + 1] + unit[f + 2] * unit[g + 2] < CREASE) continue;
-      x += face[g];
-      y += face[g + 1];
-      z += face[g + 2];
-    }
-    const length = Math.hypot(x, y, z);
-    normals[i * 3] = length ? x / length : unit[f];
-    normals[i * 3 + 1] = length ? y / length : unit[f + 1];
-    normals[i * 3 + 2] = length ? z / length : unit[f + 2];
-  }
-  const shade = cavity(positions, indices);
-  const ao = new Float32Array(indices.length);
-  for (let i = 0; i < indices.length; i++) ao[i] = shade[indices[i]];
+function surfaceGeometry(look: Look): BufferGeometry {
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(flat, 3));
-  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
-  geometry.setAttribute('aoValue', new BufferAttribute(ao, 1));
-  geometry.computeBoundingSphere();
+  geometry.setAttribute('position', new BufferAttribute(look.positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(look.normals, 3));
+  geometry.setAttribute('aoValue', new BufferAttribute(look.shade, 1));
+  const [x, y, z, radius] = look.sphere;
+  geometry.boundingSphere = new Sphere(new Vector3(x, y, z), radius);
   return geometry;
 }
 
@@ -169,6 +115,7 @@ export class Item {
   private uniforms: Record<string, { value: number }>;
   private edges?: Uint32Array;
   private drawn?: MeshData;
+  private vertexNormals!: Float32Array;
   private shading: Shading = 'solid';
   private toned = false;
   /** Only a faint wire: a part of the work, not of the result. */
@@ -209,7 +156,9 @@ export class Item {
       this.drawn = mesh;
       this.edges = undefined;
       this.surface.geometry.dispose();
-      const geometry = (this.surface.geometry = surfaceGeometry(mesh));
+      const look = lookNow(mesh);
+      this.vertexNormals = look.vertexNormals;
+      const geometry = (this.surface.geometry = surfaceGeometry(look));
       geometry.setAttribute('region', new BufferAttribute(new Float32Array(mesh.indices.length).fill(1), 1));
       this.toned = false;
       // The plaster's grain keeps its look at any size of model.
@@ -243,7 +192,7 @@ export class Item {
       const g = this.hull.geometry;
       g.setAttribute('position', new BufferAttribute(this.mesh.positions, 3));
       g.setIndex(new BufferAttribute(this.mesh.indices, 1));
-      g.computeVertexNormals();
+      g.setAttribute('normal', new BufferAttribute(this.vertexNormals, 3));
     }
     this.view.invalidate();
   }

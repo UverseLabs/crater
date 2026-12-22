@@ -18,6 +18,8 @@ export interface Facts {
 export const isClosed = (f: Facts) => f.openEdges === 0 && f.nonManifoldEdges === 0 && f.flippedEdges === 0;
 export const triangles = (m: MeshData) => m.indices.length / 3;
 
+import type { Look } from './look';
+
 /** Every call the worker answers: the arguments and the reply of each. */
 export interface Calls {
   open: [{ bytes: Uint8Array }, MeshData & { format: string }];
@@ -35,7 +37,10 @@ export interface Calls {
   split: [{ mesh: MeshData; point: number[]; normal: number[]; cap: boolean }, { negative: MeshData; positive: MeshData }];
   components: [{ mesh: MeshData }, { ids: Uint32Array; count: number }];
   segment: [{ mesh: MeshData; angle: number }, { ids: Uint32Array; count: number }];
-  boolean: [{ mesh: MeshData; tool: MeshData; operation: string }, MeshData & { tool: Uint8Array }];
+  /** What the view draws for a mesh. */
+  look: [{ mesh: MeshData }, Look];
+  /** `matrix` places the tool; the same tool elsewhere is much faster than another one. */
+  boolean: [{ mesh: MeshData; tool: MeshData; operation: string; matrix?: number[] }, MeshData & { tool: Uint8Array }];
   hull: [{ mesh: MeshData }, MeshData];
   minkowski: [{ mesh: MeshData; tool: MeshData }, MeshData];
   align: [{ mesh: MeshData; target: MeshData; iterations: number }, { pose: Float32Array; iterations: number }];
