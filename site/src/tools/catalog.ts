@@ -86,13 +86,14 @@ export const tools: Tool[] = [
   },
   {
     id: 'units', slug: 'convert-units', name: 'Units and origin', icon: 'units', group: 'Fix',
-    tip: 'Changes inches to millimetres and puts the model at zero.',
+    tip: 'Changes inches to millimetres, sets an exact size and moves zero to where you want it.',
     title: 'Change units and origin',
     search: 'Convert STL units online: inches to mm, and reset the origin',
-    description: 'Scale an STL, OBJ, PLY or GLB from inches, metres or centimetres to millimetres, and move its origin to the middle or the bottom. Free, no upload.',
+    description: 'Scale an STL, OBJ, PLY or GLB from inches, metres or centimetres to millimetres, set an exact size, and drag its origin anywhere. Free, no upload.',
     samples: ['meshops', 'signed'],
     faq: [
       ['Why is my model tiny or huge?', 'STL and OBJ files hold numbers without a unit. A part drawn in inches opens 25.4 times too small in a program that reads millimetres.'],
+      ['Can I type an exact size?', 'Yes. Type the width, depth or height you need, and the other two follow. The lengths along the grid show how large the model really is.'],
       ['What does a new origin change?', 'Only where zero is. A model far from zero opens off to the side in many programs, and turns around a point outside itself.'],
     ],
     docs: 'meshops',

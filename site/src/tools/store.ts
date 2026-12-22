@@ -10,6 +10,8 @@ export interface StoredObject {
 }
 export interface StoredScene {
   objects: StoredObject[];
+  /** What one unit is; older projects do not say. */
+  unit?: string;
 }
 export interface ProjectInfo {
   id: string;

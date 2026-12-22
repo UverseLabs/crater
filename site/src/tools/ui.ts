@@ -1,6 +1,6 @@
 // The few interface parts the tools share: tooltips, menus, dialogs and
 // option rows. Styles in styles/tools.css, all from the site's tokens.
-import { ParamModel, ParamPanel, type ParamSpec, type ParamValues } from '../live/params';
+import { ParamModel, ParamPanel, type ParamSpec, type ParamValues, type ParamValue } from '../live/params';
 import { icon, type IconName } from './icons';
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!;
@@ -134,13 +134,17 @@ export class Options {
   readonly el: HTMLElement;
   private panel: ParamPanel;
 
-  constructor(specs: ParamSpec[], onInput: (values: ParamValues) => void) {
+  /** `link`: what else changes with one setting. */
+  constructor(specs: ParamSpec[], private onInput: (values: ParamValues) => void, private link?: (values: ParamValues, key: string) => ParamValues) {
     this.model = new ParamModel(specs.map((s) => ({ ...s, period: 0 })));
-    this.panel = new ParamPanel(this.model, () => {
+    this.panel = new ParamPanel(this.model, (key) => {
+      this.follow(key);
       this.panel.sync();
       onInput(this.model.values);
     });
     this.el = this.panel.el;
+    // The first values may already hang together.
+    if (link && specs.length) this.follow(specs[0].key);
     this.el.hidden = !specs.length;
     this.el.querySelectorAll('.control').forEach((row, i) => {
       row.querySelector('.control-hint')?.remove();
@@ -152,8 +156,19 @@ export class Options {
     return this.model.values;
   }
 
-  set(key: string, value: number | boolean | string) {
+  /** A change from outside the panel, by a handle in the view. */
+  move(key: string, value: ParamValue) {
+    this.set(key, value);
+    this.onInput(this.model.values);
+  }
+
+  private follow(key: string) {
+    if (this.link) for (const [k, v] of Object.entries(this.link(this.model.values, key))) this.model.set(k, v);
+  }
+
+  set(key: string, value: ParamValue) {
     this.model.set(key, value);
+    this.follow(key);
     this.panel.sync();
   }
 }

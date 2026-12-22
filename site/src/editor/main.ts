@@ -20,6 +20,8 @@ import { carried, deleteProject, listProjects } from '../tools/store';
 import { isClosed, triangles, type Facts, type MeshData, type Shape } from '../tools/types';
 import { $, dialog, element, folding, iconButton, menuOpen, mountTips, Options, pickFiles, sayIn, showMenu, type MenuEntry } from '../tools/ui';
 import { type Item, type Shading, type Side, Viewport } from '../tools/viewport';
+import { OriginHandle } from '../tools/origin';
+import { UNIT_NAMES, type Unit } from '../tools/units';
 import { MeshEdit, type Element } from './mesh-edit';
 import { Modifiers } from './modifiers';
 import { Numbers } from './numbers';
@@ -50,6 +52,8 @@ interface Running {
   stale: boolean;
   preview?: Item;
   keepTool: boolean;
+  /** The scale the view was last framed for. */
+  framed?: number;
   closed: boolean;
 }
 
@@ -59,6 +63,8 @@ class Editor {
   private items = new Map<number, Item>();
   private project: Project;
   private transformer: Transformer;
+  /** The arrows that move the origin. */
+  private zero: OriginHandle;
   private tool: Tool = 'select';
   private shading: Shading = 'solid';
   private edit?: MeshEdit;
@@ -138,6 +144,7 @@ class Editor {
       () => this.target(),
       (text) => this.say(text ? `${text}   ·   X Y Z axis, numbers, Enter to keep, Esc to cancel` : ''),
     );
+    this.zero = new OriginHandle(this.view, (point) => this.op?.options.move('point', point));
     this.buildBar();
     this.buildTools();
     this.buildStage();
@@ -157,7 +164,7 @@ class Editor {
       this.project.changed();
     } else {
       const last = await this.project.last();
-      if (last) this.scene.reset(last);
+      if (last) this.scene.reset(last, 0, this.project.unit);
       else {
         this.project.fresh();
         const cat = await readSample('signed');
@@ -269,7 +276,35 @@ class Editor {
     frame.addEventListener('click', () => this.frame());
     top.append(this.modes, this.elements, element('span', 'tool-spacer'), this.shadings, ortho, frame);
     this.stage.append(top, compass(this.view));
+    this.buildGridSize();
     this.setShading('solid');
+  }
+
+  /** The length of a grid square, and what one unit of the numbers is. */
+  private buildGridSize() {
+    const b = element('button', 'grid-size');
+    b.type = 'button';
+    b.setAttribute('aria-haspopup', 'menu');
+    b.dataset.tip = 'The width of a grid square. Click to choose what one unit is.';
+    b.addEventListener('click', () =>
+      showMenu(
+        b,
+        (Object.keys(UNIT_NAMES) as Unit[]).map((unit) => ({
+          label: UNIT_NAMES[unit],
+          checked: this.scene.state.unit === unit,
+          tip: 'Only names the numbers. To convert the model, use Units and origin.',
+          run: () => {
+            if (this.op) this.closeOp(true);
+            if (unit !== this.scene.state.unit) this.scene.commit('Name the unit', { unit });
+          },
+        })),
+      ),
+    );
+    let shown = '';
+    this.view.onFrame.add(() => {
+      if (shown !== this.view.gridText) b.textContent = `Grid ${(shown = this.view.gridText)}`;
+    });
+    $('.editor-status').append(b);
   }
 
   private rename(el: HTMLElement, value: string, done: (value: string) => void) {
@@ -418,6 +453,7 @@ class Editor {
     if (content) {
       this.sample = false;
       if (this.op) this.closeOp();
+      this.project.unit = this.view.unit = this.scene.state.unit;
       const seen = new Set<number>();
       for (const o of this.scene.objects) {
         seen.add(o.id);
@@ -678,9 +714,10 @@ class Editor {
     this.closeOp();
     const asked = (this.asked = {});
     const input = await this.inputOf(objects);
+    if (id === 'units') this.together(input);
     // Meanwhile another one was opened, or an undo took the object away.
     if (asked !== this.asked || objects.some((o) => this.scene.get(o.id) !== o)) return;
-    const options = new Options(ops[id].params(input), () => void this.runOp());
+    const options = new Options(ops[id].params(input), () => void this.runOp(), ops[id].link?.(input));
     const op: Running = (this.op = { id, objects, options, busy: false, stale: false, keepTool: false, closed: false });
     this.transformer.tool = undefined;
     this.drawOp();
@@ -697,6 +734,12 @@ class Editor {
     };
     const [first, other] = await Promise.all(objects.map(one));
     return { ...first, other };
+  }
+
+  /** Units and origin work on the whole selection, and know the unit once it was set. */
+  private together(input: Input) {
+    if (this.scene.selection.length) input.box = this.boxAround(this.scene.selection);
+    if (this.scene.state.unit !== 'mm') input.unit = this.scene.state.unit;
   }
 
   /** Lengths in the settings are lengths in the scene, so operations see the mesh as it stands there. */
@@ -800,6 +843,7 @@ class Editor {
     try {
       const input = await this.inputOf(objects);
       if (op !== this.op) return;
+      if (id === 'units') this.together(input);
       const broken = def.closed && [[objects[0], input.facts] as const, ...(def.closed === 'both' ? [[objects[1], input.other!.facts] as const] : [])].find(([, facts]) => !isClosed(facts));
       if (broken) {
         work.end();
@@ -840,7 +884,12 @@ class Editor {
       // Only another size and place: the objects themselves show it.
       const place = this.placeFor(op);
       for (const x of place.objects) this.items.get(x.id)!.matrix = place.matrix.clone().multiply(new Matrix4().fromArray(x.matrix)).elements;
-      this.view.look('keep', this.view.sphere(place.objects.map((x) => this.items.get(x.id)!)), false);
+      const point = o.place.shift.map((v) => 0 - v);
+      this.view.unit = op.options.values.to as Unit;
+      this.view.origin = this.zero.point = point;
+      // The grid goes to the new zero. Only another size moves the view.
+      if (place.factor !== (op.framed ?? 1)) this.view.look('keep', this.view.sphere(place.objects.map((x) => this.items.get(x.id)!)), false);
+      op.framed = place.factor;
     }
     let mesh = o?.place ? undefined : o?.preview ?? o?.mesh ?? (o?.tone ? input!.mesh : undefined);
     let tone = o?.tone;
@@ -919,7 +968,10 @@ class Editor {
     }
     if (op.outcome?.place) {
       for (const o of this.scene.objects) this.items.get(o.id)!.matrix = o.matrix;
-      if (redraw) this.view.look('keep', this.view.sphere(), false);
+      this.zero.point = undefined;
+      this.view.origin = [0, 0, 0];
+      this.view.unit = this.scene.state.unit;
+      if (redraw && (op.framed ?? 1) !== 1) this.view.look('keep', this.view.sphere(), false);
     }
     this.meshes();
     this.setTool(this.tool);
@@ -936,29 +988,30 @@ class Editor {
     };
     const chosen = this.scene.selection.length ? this.scene.selection : op.objects;
     chosen.forEach(add);
-    const { factor, shift } = placeOf(this.boxAround(chosen), op.options.values);
-    return { objects: [...objects], factor, matrix: new Matrix4().makeScale(factor, factor, factor).setPosition(shift[0], shift[1], shift[2]) };
+    const { factor, shift } = placeOf(op.options.values);
+    return { objects: [...objects], factor, shift, matrix: new Matrix4().makeScale(factor, factor, factor) };
   }
 
   /** The size goes into the mesh, so the scale stays what it was; lengths in modifiers grow along. */
   private applyPlace(op: Running) {
-    const { objects, factor, matrix } = this.placeFor(op);
+    const { objects, factor, shift, matrix } = this.placeFor(op);
+    const unit = op.options.values.to as Unit;
+    matrix.setPosition(shift[0], shift[1], shift[2]);
     const grow = new Matrix4().makeScale(factor, factor, factor);
     const smaller = grow.clone().invert();
-    this.scene.update(
-      'Units and origin',
-      new Map(
-        objects.map((o) => [
-          o.id,
-          {
-            mesh: factor === 1 ? o.mesh : transformed(o.mesh, grow.elements),
-            matrix: matrix.clone().multiply(new Matrix4().fromArray(o.matrix)).multiply(smaller).toArray(),
-            ...(o.modifiers && { modifiers: o.modifiers.map((m) => ({ ...m, values: Object.fromEntries(Object.entries(m.values).map(([k, v]) => [k, LENGTHS.has(k) ? (v as number) * factor : v])) })) }),
-          },
-        ]),
-      ),
+    const changes = new Map<number, Partial<SceneObject>>(
+      objects.map((o) => [
+        o.id,
+        {
+          mesh: factor === 1 ? o.mesh : transformed(o.mesh, grow.elements),
+          matrix: matrix.clone().multiply(new Matrix4().fromArray(o.matrix)).multiply(smaller).toArray(),
+          ...(o.modifiers && { modifiers: o.modifiers.map((m) => ({ ...m, values: Object.fromEntries(Object.entries(m.values).map(([k, v]) => [k, LENGTHS.has(k) ? (v as number) * factor : v])) })) }),
+        },
+      ]),
     );
-    this.view.look('keep', this.view.sphere(), false);
+    this.scene.commit('Units and origin', { objects: this.scene.objects.map((o) => ({ ...o, ...changes.get(o.id) })), unit });
+    // Everything moved to the new zero, and the view with it.
+    this.view.shift(shift);
     this.say('Units and origin done.');
   }
 
@@ -1454,11 +1507,11 @@ class Editor {
     const project = files.find((f) => f.name.endsWith('.crater'));
     try {
       if (project) {
-        const { name, objects } = await unpack(project);
+        const { name, objects, unit } = await unpack(project);
         if (this.edit) this.leaveEdit();
         await this.project.store();
         this.project.fresh(name);
-        this.scene.reset(objects);
+        this.scene.reset(objects, 0, unit);
         this.name.textContent = name;
         return this.view.look('home');
       }
@@ -1512,7 +1565,7 @@ class Editor {
             if (!content) return draw();
             el.close();
             if (this.edit) this.leaveEdit();
-            this.scene.reset(content);
+            this.scene.reset(content, 0, this.project.unit);
             this.name.textContent = this.project.name;
             this.view.look('home', undefined, false);
           });

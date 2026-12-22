@@ -1,7 +1,7 @@
 // The scene grid of the Uverse engine, drawn by one shader without geometry:
-// three levels of lines and small plus marks that step by four as the zoom
-// changes and blend into one another, the axes, and a mark at the origin. The
-// spacing, widths and steps are the engine's defaults.
+// three levels of lines and small plus marks that blend into one another as the
+// zoom changes, the axes, and a mark at the origin. The widths are the engine's
+// defaults; the levels step by ten, so that every line is a round length.
 import { BufferAttribute, BufferGeometry, Color, GLSL3, Matrix4, Mesh, type OrthographicCamera, type PerspectiveCamera, RawShaderMaterial, Vector2, Vector3 } from 'three';
 
 const vertexShader = /* glsl */ `
@@ -26,7 +26,6 @@ in vec3 vNear;
 in vec3 vRay;
 uniform mat4 uToClip;
 uniform vec3 uCamera;
-uniform float uFloor;
 uniform float uRatio;
 uniform vec2 uOrigin;
 uniform bool uOriginSeen;
@@ -39,7 +38,7 @@ uniform vec4 uAxisY;
 uniform vec4 uMiddle;
 out vec4 color;
 
-const float TARGET = 32.0;
+const float TARGET = 100.0; // the widest standard square, in pixels
 const float TINY = 1e-30;
 
 float lines(vec2 uv, vec2 d, float spacing, float thick) {
@@ -49,19 +48,23 @@ float lines(vec2 uv, vec2 d, float spacing, float thick) {
   float w = max(thick * scale * uRatio, 0.01) * 0.5;
   return 1.0 - smoothstep(w - 0.5, w + 0.5, away);
 }
-float level(vec2 uv, vec2 d, float spacing, float thick, float blend) {
-  return mix(lines(uv, d, spacing, thick), lines(uv, d, spacing * 4.0, thick), blend);
+/** Lines of one spacing: the further apart on the screen, the stronger, so a level grows into the next one. */
+vec4 level(vec2 uv, vec2 d, float spacing) {
+  float px = spacing / (max(d.x, d.y) * uRatio);
+  float w = clamp(log(px / 6.0) / log(60.0 / 6.0), 0.0, 1.0);
+  vec4 c = w < 0.5 ? mix(uMicro, uStandard, w * 2.0) : mix(uStandard, uMacro, w * 2.0 - 1.0);
+  return vec4(c.rgb, c.a * smoothstep(4.0, 9.0, px) * lines(uv, d, spacing, mix(0.4, 0.8, w)));
 }
 float box(vec2 p, vec2 half_, vec2 d) {
   vec2 c = 1.0 - smoothstep(vec2(-0.5), vec2(0.5), (abs(p) - half_) / d);
   return c.x * c.y;
 }
-/** Plus marks of 15 by 1 pixels where a mark's cell is 128 wide, flat on the floor. */
+/** Plus marks of 11 by 1 pixels on the crossings, flat on the floor. */
 float marks(vec2 uv, vec2 d, float spacing) {
-  vec2 p = (fract(uv / spacing) - 0.5) * spacing;
-  float px = spacing / (TARGET * 4.0);
-  vec2 s = vec2(7.5, 0.5) * px;
-  return max(box(p, s.xy, d), box(p, s.yx, d));
+  float pixel = max(d.x, d.y) * uRatio;
+  vec2 p = (fract(uv / spacing + 0.5) - 0.5) * spacing;
+  vec2 s = vec2(5.5, 0.5) * pixel;
+  return max(box(p, s.xy, d), box(p, s.yx, d)) * smoothstep(55.0, 95.0, spacing / pixel);
 }
 void over(inout vec4 sum, vec4 c, float cover) {
   float a = clamp(c.a * cover, 0.0, 1.0);
@@ -69,7 +72,7 @@ void over(inout vec4 sum, vec4 c, float cover) {
 }
 
 void main() {
-  float t = (uFloor - uCamera.z - vNear.z) / (abs(vRay.z) < TINY ? TINY : vRay.z);
+  float t = (-uCamera.z - vNear.z) / (abs(vRay.z) < TINY ? TINY : vRay.z);
   vec3 at = vNear + vRay * t; // from the camera
   vec2 uv = at.xy + uCamera.xy;
   vec2 dx = dFdx(uv);
@@ -79,17 +82,13 @@ void main() {
   if (t < 0.0 || clip.w <= 0.0) discard;
 
   // How many units a pixel is here picks the step, so far lines are wider apart.
-  float value = clamp(log(TARGET * max(d.x, d.y) / uRatio / 0.5) / log(4.0), -16.0, 60.0);
-  float s = pow(4.0, floor(value));
-  float part = fract(value);
-  float blend = smoothstep(0.325, 0.675, part);
+  float value = clamp(log(TARGET * max(d.x, d.y) * uRatio) / log(10.0), -12.0, 30.0);
+  float s = pow(10.0, floor(value));
   float seen = smoothstep(0.004, 0.035, abs(normalize(vRay).z));
 
   vec4 sum = vec4(0.0);
-  over(sum, uMicro, level(uv, d, 0.25 * s, 0.1, blend) * seen);
-  over(sum, uStandard, level(uv, d, s, 0.3, blend) * seen);
-  over(sum, uMacro, level(uv, d, 4.0 * s, 0.75, blend) * seen);
-  over(sum, uMarker, mix(marks(uv, d, 2.0 * s), marks(uv, d, 8.0 * s), smoothstep(0.0, 1.0, part)) * seen);
+  for (float step_ = 0.1; step_ < 200.0; step_ *= 10.0) over(sum, level(uv, d, step_ * s), seen);
+  over(sum, uMarker, max(marks(uv, d, s), marks(uv, d, 10.0 * s)) * seen);
   vec2 axis = abs(uv) / max(vec2(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))), vec2(TINY));
   over(sum, uAxisX, 1.0 - smoothstep(0.05, 0.05 + uRatio, axis.y));
   over(sum, uAxisY, 1.0 - smoothstep(0.05, 0.05 + uRatio, axis.x));
@@ -113,8 +112,8 @@ const TONES: Record<'light' | 'dark', Record<'Macro' | 'Standard' | 'Micro' | 'M
 
 export class Grid {
   readonly mesh: Mesh<BufferGeometry, RawShaderMaterial>;
-  /** The height of the floor. */
-  z = 0;
+  /** Where the axes cross; its z is the floor. */
+  readonly origin = new Vector3();
   /** The width of one standard square where the view looks, in units. */
   size = 1;
   private colors = Object.fromEntries(['Macro', 'Standard', 'Micro', 'Marker', 'AxisX', 'AxisY', 'Middle'].map((k) => [`u${k}`, { value: [0, 0, 0, 0] }]));
@@ -122,7 +121,6 @@ export class Grid {
     uFromClip: { value: new Matrix4() },
     uToClip: { value: new Matrix4() },
     uCamera: { value: new Vector3() },
-    uFloor: { value: 0 },
     uRatio: { value: 1 },
     uOrtho: { value: false },
     uOrigin: { value: new Vector2() },
@@ -149,18 +147,17 @@ export class Grid {
   /** `perPixel`: units per CSS pixel where the view looks. */
   update(camera: PerspectiveCamera | OrthographicCamera, width: number, height: number, ratio: number, perPixel: number) {
     const u = this.u;
-    u.uCamera.value.setFromMatrixPosition(camera.matrixWorld);
+    u.uCamera.value.setFromMatrixPosition(camera.matrixWorld).sub(this.origin);
     // Without the camera's place the numbers stay small, however far out it is.
     const turn = new Matrix4().extractRotation(camera.matrixWorld);
     u.uFromClip.value.multiplyMatrices(turn, camera.projectionMatrixInverse);
     u.uToClip.value.multiplyMatrices(camera.projectionMatrix, turn.clone().transpose());
-    u.uFloor.value = this.z;
     u.uRatio.value = ratio;
     u.uOrtho.value = !('isPerspectiveCamera' in camera);
-    const middle = new Vector3(0, 0, this.z).applyMatrix4(camera.matrixWorldInverse);
+    const middle = this.origin.clone().applyMatrix4(camera.matrixWorldInverse);
     u.uOriginSeen.value = u.uOrtho.value || middle.z < 0;
     middle.applyMatrix4(camera.projectionMatrix);
     u.uOrigin.value.set(((middle.x + 1) / 2) * width * ratio, ((middle.y + 1) / 2) * height * ratio);
-    this.size = 4 ** Math.round(Math.log(64 * perPixel) / Math.log(4));
+    this.size = 10 ** Math.floor(Math.log10(100 * perPixel));
   }
 }

@@ -695,6 +695,78 @@ await step('units and origin: the tool and the wall thickness come along', async
   const grown = after[0].size.every((v, k) => Math.abs(v / before[0].size[k] - 25.4) < 0.01) && after[1].size.every((v, k) => Math.abs(v / before[1].size[k] - 25.4) < 0.01);
   return expect(grown && undone && Math.abs(after[0].min[2]) < 1e-3 && Math.abs(s.objects[0].modifiers[1].values.distance - d * 25.4) < 1e-6 && Math.abs(s.objects[0].matrix[0] - 1) < 1e-9 && !after[0].errors.length, JSON.stringify({ before, after, undone, m: s.objects[0].modifiers }));
 });
+await step('units and origin: arrows, typed numbers, and a picture that stays', async () => {
+  const read = () => page.evaluate(() => [...document.querySelectorAll('.tool-settings .fields input')].map((i) => Number(i.value)));
+  const type = async (n, v) => {
+    await page.locator('.tool-settings .fields input').nth(n).fill(String(v));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !window.editor.op.busy);
+  };
+  await page.click('[data-op="units"]');
+  await page.waitForFunction(() => window.editor.op?.outcome && !window.editor.op.busy);
+  const size = (await read()).slice(0, 3);
+  // Twice as wide, then the origin 7 to the side, then an arrow by the mouse.
+  await type(0, size[0] * 2);
+  const twice = await read();
+  await type(4, 7);
+  const typed = await read();
+  const p = await page.evaluate(() => {
+    const { view, zero } = window.editor;
+    const at = zero.at.position.clone();
+    const c = view.project(at);
+    at.x += view.unitsPerPixel(at) * 157;
+    const t = view.project(at);
+    const r = view.canvas.getBoundingClientRect();
+    return { a: [c.x + r.left, c.y + r.top], b: [t.x + r.left, t.y + r.top] };
+  });
+  const on = (t) => [p.a[0] + (p.b[0] - p.a[0]) * t, p.a[1] + (p.b[1] - p.a[1]) * t];
+  await page.mouse.move(...on(0.6));
+  await page.mouse.down();
+  await page.mouse.move(...on(1.2), { steps: 6 });
+  await page.mouse.up();
+  await page.waitForFunction(() => !window.editor.op.busy);
+  const dragged = await read();
+  const chosen = await page.getAttribute('.tool-settings [data-v="custom"]', 'aria-checked');
+  await shot('units-origin');
+  // One corner of the box, in pixels: the same before and after.
+  const seen = () => page.evaluate(() => {
+    const { view, items, scene } = window.editor;
+    const g = items.get(scene.active.id).group;
+    g.updateWorldMatrix(true, true);
+    const box = items.get(scene.active.id).surface.geometry.boundingSphere.center.clone().applyMatrix4(g.matrixWorld);
+    const q = view.project(box);
+    return [q.x, q.y];
+  });
+  const a = await seen();
+  const low = (await shown())[0];
+  await page.click('#op-apply');
+  await settled();
+  await page.waitForTimeout(100);
+  const b = await seen();
+  const after = (await shown())[0];
+  await page.locator('.editor-stage canvas').focus();
+  await key('Control+z');
+  await settled();
+  const back = (await shown())[0];
+  const near = (x, y, e = 0.02) => Math.abs(x - y) < e * Math.max(1, Math.abs(y));
+  return expect(
+    near(twice[1], size[1] * 2) && near(twice[3], 2) && typed[4] === 7 && near(typed[5], twice[5]) && dragged[4] > 7.5 && dragged[5] === typed[5] && chosen === 'true' &&
+      Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5 && after.size.every((v, k) => near(v, low.size[k] * 2)) && near(after.min[0], low.min[0] * 2 - dragged[4]) && near(back.size[0], low.size[0]),
+    JSON.stringify({ size, twice, typed, dragged, chosen, a, b, low, after, back }),
+  );
+});
+await step('the grid says how long it is, in the unit of the project', async () => {
+  const text = () => page.evaluate(() => { const { view } = window.editor; view.draw(); return [document.querySelector('.grid-size').textContent, view.gridSize, view.scale.group.children.filter((s) => s.visible).length]; });
+  const unit = async (label) => { await page.click('.editor-status .grid-size'); await page.click(`.menu-item >> text="${label}"`); await page.waitForTimeout(80); };
+  const mm = await text();
+  await unit('Metres');
+  const m = await text();
+  await unit('Inches');
+  const inch = await text();
+  await unit('Millimetres');
+  const long = (n) => (n >= 1000 ? `${n / 1000} m` : n >= 10 ? `${n / 10} cm` : `${n} mm`);
+  return expect(mm[0] === `Grid ${long(mm[1])}` && m[0] === `Grid ${m[1] >= 1000 ? `${m[1] / 1000} km` : m[1] >= 1 ? `${m[1]} m` : `${m[1] * 100} cm`}` && inch[0] === `Grid ${inch[1]} in` && mm[2] > 2, JSON.stringify([mm, m, inch]));
+});
 await step('export leaves the cutter out', async () => {
   await page.click('.editor-export');
   const note = await page.textContent('.export-note');

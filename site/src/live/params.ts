@@ -48,8 +48,16 @@ export interface ChoiceSpec extends Base {
   value: string;
 }
 
-export type ParamSpec = RangeSpec | StepperSpec | ToggleSpec | ChoiceSpec;
-export type ParamValue = number | boolean | string;
+/** Numbers to type, one or X, Y and Z. Never moves on its own. */
+export interface NumbersSpec extends Base {
+  kind: 'numbers';
+  /** In front of each field; axis letters wear the axis colours. */
+  marks: string[];
+  value: number[];
+}
+
+export type ParamSpec = RangeSpec | StepperSpec | ToggleSpec | ChoiceSpec | NumbersSpec;
+export type ParamValue = number | boolean | string | number[];
 export type ParamValues = Record<string, ParamValue>;
 
 const TAU = Math.PI * 2;
@@ -73,6 +81,8 @@ export function formatValue(spec: ParamSpec, v: ParamValue): string {
       return v ? 'on' : 'off';
     case 'choice':
       return spec.options.find((o) => o.value === v)?.label ?? String(v);
+    case 'numbers':
+      return '';
   }
 }
 
@@ -129,7 +139,7 @@ export class ParamModel {
     if (dt <= 0) return;
     let changed = false;
     for (const s of this.specs) {
-      if (s.period === 0) continue;
+      if (s.period === 0 || s.kind === 'numbers') continue;
       const p = (this.phase[s.key] += dt / this.period(s));
       let v: ParamValue;
       if (s.kind === 'range') {
@@ -173,7 +183,7 @@ export class ParamPanel {
 
   constructor(
     private model: ParamModel,
-    private onInput: () => void,
+    private onInput: (key: string) => void,
     /** Shown above the option rows (the model picker); moved, not copied. */
     header?: HTMLElement,
   ) {
@@ -204,7 +214,7 @@ export class ParamPanel {
     const slot = row.querySelector<HTMLElement>('.control-input')!;
     const commit = (v: ParamValue) => {
       this.model.set(s.key, v);
-      this.onInput();
+      this.onInput(s.key);
       this.sync();
     };
     let sync: () => void;
@@ -248,6 +258,34 @@ export class ParamPanel {
       const b = slot.querySelector<HTMLButtonElement>('button')!;
       b.addEventListener('click', () => commit(!this.model.values[s.key]));
       sync = () => b.setAttribute('aria-checked', String(!!this.model.values[s.key]));
+    } else if (s.kind === 'numbers') {
+      slot.innerHTML = `<div class="fields">${s.marks.map((m, k) => `<label><span${/^[XYZ]$/.test(m) ? ` class="axis-${m.toLowerCase()}"` : ''}>${m}</span><input${k ? '' : ` id="${id}"`} type="text" inputmode="decimal" autocomplete="off" aria-label="${s.marks.length > 1 ? `${s.label} ${m}` : s.label}"></label>`).join('')}</div>`;
+      const inputs = [...slot.querySelectorAll('input')];
+      const shown = (k: number) => String(Number(Number((this.model.values[s.key] as number[])[k].toPrecision(6)).toFixed(6)) + 0);
+      const put = (k: number, v: number) => commit((this.model.values[s.key] as number[]).map((old, i) => (i === k ? v : old)));
+      const write = (all = false) => inputs.forEach((input, k) => (all || input !== document.activeElement) && (input.value = shown(k)));
+      inputs.forEach((input, k) => {
+        input.addEventListener('focus', () => input.select());
+        input.addEventListener('blur', () => write(true));
+        input.addEventListener('change', () => {
+          const v = Number(input.value.replace(',', '.'));
+          if (input.value.trim() && Number.isFinite(v) && input.value !== shown(k)) put(k, v);
+          write(true);
+        });
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') input.blur();
+          else if (e.key === 'Escape') (input.value = shown(k)), input.blur();
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const all = this.model.values[s.key] as number[];
+            const step = 10 ** Math.floor(Math.log10(Math.max(...all.map(Math.abs)) || 1) - 1) * (e.shiftKey ? 10 : 1);
+            put(k, Number((all[k] + (e.key === 'ArrowUp' ? step : -step)).toPrecision(9)));
+            write(true);
+          }
+        });
+      });
+      sync = () => write();
     } else {
       // More than five options wrap onto two rows, so their labels stay whole.
       const rows = s.options.length > 5 ? ` segmented--rows" style="--per-row: ${Math.ceil(s.options.length / 2)}` : '';

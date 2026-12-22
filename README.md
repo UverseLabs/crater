@@ -1,13 +1,5 @@
 <p align="center">
-  <a href="https://crater.uverse.dev"><img src=".github/assets/moon.gif" alt="Craters being cut into a moon by live mesh Booleans, revealing its glowing core" width="400"></a>
-</p>
-
-<h1 align="center">Crater</h1>
-
-<p align="center">
-  <strong>Geometry at the speed of light.</strong><br>
-  Mesh Booleans, repair, simplification, queries and more in Rust,<br>
-  on the CPU, the GPU and in the browser.
+  <a href="https://crater.uverse.dev"><img src=".github/assets/banner.webp" alt="Crater. Geometry at the speed of light. A mesh geometry engine in Rust, on the CPU, the GPU and in the browser. Beside it, a moon being cut open to its glowing core." width="100%"></a>
 </p>
 
 <p align="center">
@@ -24,11 +16,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
 </p>
 
-The moon above is cut by real mesh Booleans, recorded in a browser and
-played back at twice the speed.
+# Crater
 
-Crater is a mesh geometry engine for games and game engines, CAD, 3D printing
-and simulation.
+Mesh Booleans, repair, simplification, queries and more, for games and game
+engines, CAD, 3D printing and simulation.
 
 - **Exact decisions.** Booleans use exact predicates. Closed inputs that do not
   cross themselves give a closed result, with no tolerance to tune.
@@ -182,6 +173,17 @@ as described in [SECURITY.md](.github/SECURITY.md).
 
 Crater is made by [Uverse](https://uverse.dev), where it is the geometry engine
 of a browser-first game engine.
+
+Crater is free to use. Your support helps pay for:
+
+- **Test hardware.** The published times come from one RTX 4090. AMD, Intel and
+  Apple GPUs are next.
+- **AI subscriptions.** Crater is developed with the help of ChatGPT and
+  Claude, both on paid plans.
+- **Bindings.** JavaScript first, then Python and C++.
+
+GitHub Sponsors for UverseLabs is being set up, for monthly support and for
+one-time donations. Until then:
 
 - Star the repository, so other people find it
 - Tell us what you built: open an issue or write to <hello@uverse.dev>

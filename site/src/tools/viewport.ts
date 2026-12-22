@@ -42,6 +42,8 @@ import { cavity } from '../live/kit';
 import { plaster } from '../lib/plate';
 import { inkPixelRatio, InkLines, type InkKind } from '../lib/render/ink';
 import { Grid } from './grid';
+import { Scale } from './scale';
+import { lengthText, type Unit } from './units';
 import { edgesOf } from './mesh';
 import type { MeshData } from './types';
 
@@ -354,6 +356,7 @@ export class Viewport {
   private sun = new DirectionalLight(0xffffff, 2.6);
   private ground: Mesh;
   private grid = new Grid();
+  private scale = new Scale();
   private sheet: Group;
   private sheetFill: MeshBasicMaterial;
   private queued = false;
@@ -399,7 +402,7 @@ export class Viewport {
     const rim = new DirectionalLight(0xffffff, 0.9);
     rim.position.set(2.5, 4.5, 2.2);
     this.rig.add(sun, sun.target, fill, rim);
-    this.scene.add(this.rig, sky, this.grid.mesh);
+    this.scene.add(this.rig, sky, this.grid.mesh, this.scale.group);
 
     this.ground = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ opacity: 0.16, depthWrite: false }));
     this.ground.receiveShadow = true;
@@ -477,7 +480,37 @@ export class Viewport {
 
   /** Where the grid lies (tool pages put it under the model). */
   set floor(z: number) {
-    this.grid.z = this.ground.position.z = z;
+    this.origin = [0, 0, z];
+  }
+
+  /** Where the axes cross, on the floor. */
+  set origin(p: number[]) {
+    this.grid.origin.fromArray(p);
+    this.ground.position.z = p[2];
+    this.invalidate();
+  }
+
+  /** What one unit of the scene is, for the lengths along the axes. */
+  get unit() {
+    return this.scale.unit;
+  }
+  set unit(unit: Unit) {
+    this.scale.unit = unit;
+    this.invalidate();
+  }
+
+  /** The width of one grid square in words. */
+  get gridText() {
+    return lengthText(this.gridSize, this.unit);
+  }
+
+  /** Moves the camera along with everything in the scene, so the picture stays. */
+  shift(by: number[]) {
+    this.flight = undefined;
+    const d = new Vector3().fromArray(by);
+    this.camera.position.add(d);
+    this.controls.target.add(d);
+    this.controls.update();
     this.invalidate();
   }
 
@@ -606,6 +639,15 @@ export class Viewport {
     this.draw();
   }
 
+  /** The colour behind the transparent canvas. */
+  private paper() {
+    for (let el: Element | null = this.canvas; el; el = el.parentElement) {
+      const color = getComputedStyle(el).backgroundColor;
+      if (!/^(transparent|rgba\(.*, 0\))$/.test(color)) return color;
+    }
+    return '#fff';
+  }
+
   private retheme() {
     const dark = isDark();
     outline.uInk.value.set(dark ? 0xffffff : 0x000000);
@@ -613,6 +655,7 @@ export class Viewport {
     (this.ground.material as ShadowMaterial).opacity = dark ? 0.4 : 0.16;
     // The engine's red and green on dark; on light the deeper ones, which stay readable there.
     this.grid.paint(dark, dark ? ['#e63333', '#33e633'] : [axisColor(0), axisColor(1)]);
+    this.scale.paint(dark ? '#a3a3a3' : '#6b6b6b', this.paper());
     for (const item of this.items) item.refreshWire();
     this.invalidate();
   }
@@ -635,7 +678,7 @@ export class Viewport {
   private floorDepth() {
     const [forward, up] = [this.camera.getWorldDirection(new Vector3()), new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1)];
     const k = Math.tan((this.perspective.fov * Math.PI) / 360);
-    const height = this.grid.z - this.camera.position.z;
+    const height = this.grid.origin.z - this.camera.position.z;
     const depths = [-k, k].map((e) => height / (forward.z + up.z * e)).filter((d) => d > 0);
     return Math.min(...depths, Infinity);
   }
@@ -666,6 +709,7 @@ export class Viewport {
     camera.updateMatrixWorld();
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     this.grid.update(camera, this.width, this.height, this.renderer.getPixelRatio(), this.unitsPerPixel(target));
+    this.scale.update(camera, this.grid.origin, target, this.unitsPerPixel(target), this.width, this.height);
 
     // The studio follows the view around the vertical axis and fits its shadow to the scene.
     const away = camera.position.clone().sub(target);

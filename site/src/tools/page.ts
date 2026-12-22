@@ -19,6 +19,8 @@ import { icon } from './icons';
 import { extent, merged, transformed } from './mesh';
 import { duration, ops, plural, toneOf, toSvg, type Op, type Outcome } from './ops';
 import { carried, carry } from './store';
+import type { Unit } from './units';
+import { OriginHandle } from './origin';
 import { isClosed, triangles, type Facts, type MeshData, type Shape } from './types';
 import { $, element, iconButton, mountTips, Options, pickFiles } from './ui';
 import { Item, Viewport } from './viewport';
@@ -141,11 +143,23 @@ class ToolPage {
     const frame = iconButton('frame', 'Fit to view');
     frame.addEventListener('click', () => this.view.look('home'));
     bar.append(frame, this.time);
+    const size = element('span', 'grid-size');
+    size.dataset.tip = 'The width of a grid square. Files hold no unit, so millimetres are assumed.';
+    if (this.tool.id === 'units') size.dataset.tip = 'The width of a grid square, in the new unit.';
+    let shown = '';
+    this.view.onFrame.add(() => {
+      if (shown !== this.view.gridText) size.textContent = `Grid ${(shown = this.view.gridText)}`;
+    });
+    this.root.querySelector('.tool-stage')!.append(size);
     this.root.querySelector('.tool-stage')!.prepend(bar);
   }
 
   /** The second model can be moved where that changes the answer. */
   private placing() {
+    if (this.tool.id === 'units') {
+      this.zero = new OriginHandle(this.view, (point) => this.options?.move('point', point));
+      return;
+    }
     if (!['boolean', 'align'].includes(this.tool.id)) return;
     const slot = () => this.slots[this.tool.id === 'align' ? 0 : 1];
     const gizmo = (this.gizmo = new TransformControls(this.view.camera, this.view.canvas));
@@ -180,6 +194,9 @@ class ToolPage {
     }
     this.root.querySelector('.tool-spacer')!.before(group);
   }
+  /** The arrows that move the origin, and the size the view was framed for. */
+  private zero?: OriginHandle;
+  private framed = 1;
   private handle = new Object3D();
   private fromMiddle = new Matrix4();
 
@@ -232,8 +249,7 @@ class ToolPage {
     if (index === 0 || !this.options) this.setUp();
     this.attach();
     const spheres = this.slots.filter((s) => s.item).map((s) => s.item!);
-    // Where zero is belongs to the picture when the origin is what changes.
-    this.view.floor = this.tool.id === 'units' ? 0 : Math.min(...this.slots.filter((s) => s.facts).map((s) => s.facts!.min[2]));
+    if (this.tool.id !== 'units') this.view.floor = Math.min(...this.slots.filter((s) => s.facts).map((s) => s.facts!.min[2]));
     if (this.result) this.result.group.visible = false;
     this.view.look('home', this.view.sphere(this.tool.id === 'boolean' ? [this.slots[0].item!] : spheres), false);
     this.outcome = undefined;
@@ -316,9 +332,10 @@ class ToolPage {
   private setUp() {
     const [a] = this.slots;
     const kept = this.options?.values;
-    this.options = new Options(this.op.params({ mesh: a.mesh!, facts: a.facts! }), () => this.changed());
+    const input = { mesh: a.mesh!, facts: a.facts! };
+    this.options = new Options(this.op.params(input), () => this.changed(), this.op.link?.(input));
     // Choices survive a new model; lengths follow its size.
-    for (const s of this.options.model.specs) if (kept && s.key in kept && (s.kind !== 'range' || s.unit)) this.options.set(s.key, kept[s.key]);
+    for (const s of this.options.model.specs) if (kept && s.key in kept && s.kind !== 'numbers' && kept[s.key] !== 'custom' && (s.kind !== 'range' || s.unit)) this.options.set(s.key, kept[s.key]);
     this.settings.replaceChildren(this.options.el);
     if (this.op.manual) {
       this.apply = element('button', 'button button--dark tool-run');
@@ -404,6 +421,7 @@ class ToolPage {
 
   /** The model as the page shows it, with a shade per face. */
   private picture(o: Outcome): { mesh: MeshData; tone?: Float32Array } | undefined {
+    if (o.place) return;
     const source = this.slots[0].mesh!;
     if (o.tone) return { mesh: o.mesh ?? source, tone: o.tone };
     if (!o.parts) return o.preview || o.mesh ? { mesh: o.preview ?? o.mesh! } : undefined;
@@ -449,9 +467,22 @@ class ToolPage {
     this.save.disabled = !o;
     this.root.dataset.state = o ? 'ready' : 'empty';
     this.saveLabel();
-    // Twenty-five times larger, or somewhere else: the view goes along.
-    if (this.tool.id === 'units') this.view.look('keep', undefined, false);
+    if (this.zero) this.showPlace(o);
     this.view.invalidate();
+  }
+
+  /** Units and origin: the model grows where it is, and the grid goes to the new zero. */
+  private showPlace(o?: Outcome) {
+    const { factor, shift } = (!this.showOriginal && o?.place) || { factor: 1, shift: [0, 0, 0] };
+    const values = this.options!.values;
+    const point = shift.map((v) => 0 - v);
+    this.slots[0].item!.matrix = new Matrix4().makeScale(factor, factor, factor).elements;
+    this.view.unit = (this.showOriginal ? values.from : values.to) as Unit;
+    this.view.origin = point;
+    this.zero!.point = this.showOriginal || !o ? undefined : point;
+    // Twenty-five times larger: the view goes along.
+    if (factor !== this.framed) this.view.look('keep', undefined, false);
+    this.framed = factor;
   }
 
   // ---------------------------------------------------------------- saving

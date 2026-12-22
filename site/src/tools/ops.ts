@@ -5,12 +5,17 @@ import type { ParamSpec, ParamValues } from '../live/params';
 import { Cancelled, engine } from './engine';
 import { boxOf, extent, partsOf, segments, subset } from './mesh';
 import { isClosed, triangles, type Facts, type MeshData } from './types';
+import { UNITS, type Unit } from './units';
 
 export interface Input {
   mesh: MeshData;
   facts: Facts;
   /** The second model, in the frame of the first. */
   other?: { mesh: MeshData; facts: Facts };
+  /** Around everything that is placed together, when that is more than the mesh. */
+  box?: { min: number[]; max: number[] };
+  /** What one unit of the model is, where that is known. */
+  unit?: Unit;
 }
 
 export interface Outcome {
@@ -49,6 +54,8 @@ export interface Plane {
 
 export interface Op {
   params: (input: Input) => ParamSpec[];
+  /** Settings that follow from others: what else changes when `key` did. */
+  link?: (input: Input) => (values: ParamValues, key: string) => ParamValues;
   run: (input: Input, values: ParamValues) => Promise<Outcome>;
   /** The models that must be watertight. */
   closed?: 'first' | 'both';
@@ -150,45 +157,75 @@ function borders(mesh: MeshData, ids: Uint32Array): Float32Array {
   return segments(mesh, new Uint32Array(out));
 }
 
-/** Millimetres in one of each. */
-const UNITS: Record<string, number> = { mm: 1, cm: 10, m: 1000, in: 25.4, ft: 304.8 };
-const units = [['mm', 'mm'], ['cm', 'cm'], ['m', 'm'], ['in', 'inch'], ['ft', 'foot']].map(([value, label]) => ({ value, label }));
+const units = (['mm', 'cm', 'm', 'in', 'ft'] as const).map((value) => ({ value, label: { mm: 'mm', cm: 'cm', m: 'm', in: 'inch', ft: 'foot' }[value] }));
 
-/** From one unit to another, and zero where the settings say. */
-export function placeOf({ min, max }: { min: number[]; max: number[] }, { from, to, origin }: ParamValues): Place {
-  const factor = from === to ? 1 : UNITS[from as string] / UNITS[to as string];
+const factorOf = ({ from, to, scale }: ParamValues) => (from === to ? 1 : UNITS[from as Unit] / UNITS[to as Unit]) * (scale as number[])[0];
+
+/** From one unit to another, with zero at the point the settings hold (in the new unit). */
+export function placeOf(values: ParamValues): Place {
+  return { factor: factorOf(values), shift: (values.point as number[]).map((v) => 0 - v) };
+}
+
+/** Where a ready choice puts the origin, in the numbers of the file. */
+function zeroOf({ min, max }: { min: number[]; max: number[] }, origin: string) {
   const middle = min.map((v, k) => (v + max[k]) / 2);
-  const zero = origin === 'keep' ? [0, 0, 0] : origin === 'middle' ? middle : [middle[0], middle[1], min[2]];
-  return { factor, shift: zero.map((v) => -v * factor + 0) };
+  return origin === 'middle' ? middle : origin === 'bottom' ? [middle[0], middle[1], min[2]] : [0, 0, 0];
 }
 
 const change = (before: MeshData, after: MeshData) => `${number(triangles(before))} → ${plural(triangles(after), 'triangle')}`;
 
 export const ops: Record<string, Op> = {
   units: {
-    params: ({ mesh }) => {
+    params: (input) => {
+      const box = input.box ?? boxOf(input.mesh);
       // The usual surprise: a part drawn in inches or metres that opens tiny.
-      const size = extent(mesh);
+      const size = Math.max(...box.max.map((v, k) => v - box.min[k]));
+      const from = input.unit ?? (size < 1 ? 'm' : size < 12 ? 'in' : 'mm');
+      const values: ParamValues = { from, to: 'mm', scale: [1] };
+      const factor = factorOf(values);
       return [
-        { kind: 'choice', key: 'from', label: 'Drawn in', hint: 'The unit the model was made in. STL and OBJ files do not say; this is a guess from its size.', value: size < 1 ? 'm' : size < 12 ? 'in' : 'mm', options: units },
+        { kind: 'choice', key: 'from', label: 'Drawn in', hint: 'The unit the model was made in. STL and OBJ files do not say; this is a guess from its size.', value: from, options: units },
         { kind: 'choice', key: 'to', label: 'Change to', hint: 'The unit your next program expects. Slicers and most CAD programs read millimetres.', value: 'mm', options: units },
+        { kind: 'numbers', key: 'size', label: 'Size', hint: 'Width, depth and height afterwards, in the new unit. Type one and the others follow.', marks: ['X', 'Y', 'Z'], value: box.max.map((v, k) => (v - box.min[k]) * factor) },
+        { kind: 'numbers', key: 'scale', label: 'Scale', hint: 'Makes the model larger or smaller, on top of the change of unit. 1 leaves it.', marks: ['×'], value: [1] },
         {
-          kind: 'choice', key: 'origin', label: 'Origin', hint: 'Where zero is afterwards: as in the file, in the middle of the model, or in the middle of its underside, so that it stands on the ground.', value: 'bottom',
-          options: [{ value: 'keep', label: 'Keep' }, { value: 'middle', label: 'Middle' }, { value: 'bottom', label: 'Bottom' }],
+          kind: 'choice', key: 'origin', label: 'Origin', hint: 'Where zero is afterwards: as in the file, in the middle of the model, in the middle of its underside, so that it stands on the ground, or anywhere. Drag the arrows in the view.', value: 'bottom',
+          options: [{ value: 'keep', label: 'Keep' }, { value: 'middle', label: 'Middle' }, { value: 'bottom', label: 'Bottom' }, { value: 'custom', label: 'Custom' }],
         },
+        { kind: 'numbers', key: 'point', label: 'Origin at', hint: 'The place of the new origin, measured from the old one, in the new unit.', marks: ['X', 'Y', 'Z'], value: zeroOf(box, 'bottom').map((v) => v * factor) },
       ];
     },
-    run: async ({ mesh }, values) => {
-      const box = boxOf(mesh);
-      const place = placeOf(box, values);
+    link: (input) => {
+      const box = input.box ?? boxOf(input.mesh);
+      const raw = box.max.map((v, k) => v - box.min[k]);
+      let last: { size: number[]; factor: number } | undefined;
+      return (values, key) => {
+        let scale = (values.scale as number[])[0];
+        if (!(scale > 0)) scale = 1;
+        if (key === 'size' && last) {
+          // The side that was typed sets the scale; a flat one has none to set.
+          const size = values.size as number[];
+          const k = size.findIndex((v, i) => v !== last!.size[i]);
+          if (k >= 0 && size[k] > 0 && raw[k] > 0) scale *= size[k] / last.size[k];
+        }
+        const factor = factorOf({ ...values, scale: [scale] });
+        const origin = key === 'point' ? 'custom' : (values.origin as string);
+        const point = key === 'point' ? (values.point as number[]) : origin === 'custom' ? (values.point as number[]).map((v) => (v * factor) / (last?.factor ?? factor)) : zeroOf(box, origin).map((v) => v * factor);
+        last = { size: raw.map((v) => v * factor), factor };
+        return { scale: [scale], size: last.size, origin, point };
+      };
+    },
+    run: async (input, values) => {
+      const { mesh } = input;
+      const box = input.box ?? boxOf(mesh);
+      const place = placeOf(values);
       const { factor, shift } = place;
       const same = factor === 1 && shift.every((v) => !v);
-      const size = (f: number) => box.max.map((v, k) => figure((v - box.min[k]) * f)).join(' × ');
       const at = (v: number[]) => v.map((n) => figure(Math.abs(n) < 1e-9 ? 0 : n)).join(', ');
       return {
         mesh: same ? mesh : { positions: mesh.positions.map((v, i) => v * factor + shift[i % 3]), indices: mesh.indices },
         place,
-        rows: [['Size before', size(1)], ['Size after', `${size(factor)} ${values.to === 'in' ? 'inches' : values.to === 'ft' ? 'feet' : values.to}`], ['Lowest corner', at(box.min.map((v, k) => v * factor + shift[k]))]],
+        rows: [['Size before', `${box.max.map((v, k) => figure(v - box.min[k])).join(' × ')} ${values.from}`], ['Lowest corner', at(box.min.map((v, k) => v * factor + shift[k]))]],
         note: same ? 'Nothing to change with these settings.' : undefined,
         ms: 0,
       };

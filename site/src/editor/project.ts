@@ -3,13 +3,14 @@
 import { download } from '../tools/files';
 import { deleteProject, listProjects, loadScene, saveProject, type ProjectInfo } from '../tools/store';
 import { MODIFIERS } from '../tools/ops';
+import { isUnit, type Unit } from '../tools/units';
 import type { Loose, Modifier, SceneObject } from './scene';
 
 const MAGIC = 0x52545243; // "CRTR"
 type Content = Loose[];
 
 /** One file: a JSON list of objects, then their numbers as they are in memory. */
-export function pack(name: string, objects: readonly SceneObject[]): Blob {
+export function pack(name: string, objects: readonly SceneObject[], unit: Unit): Blob {
   const place = (id?: number) => {
     const i = objects.findIndex((o) => o.id === id);
     return i < 0 ? undefined : i;
@@ -19,6 +20,7 @@ export function pack(name: string, objects: readonly SceneObject[]): Blob {
     JSON.stringify({
       crater: 1,
       name,
+      unit,
       meshes: meshes.map((m) => [m.positions.length, m.indices.length]),
       objects: objects.map((o) => ({ name: o.name, matrix: o.matrix, visible: o.visible, mesh: meshes.indexOf(o.mesh), modifiers: o.modifiers?.length ? o.modifiers.map((m) => ({ ...m, target: place(m.target) })) : undefined })),
     }),
@@ -31,7 +33,7 @@ export function pack(name: string, objects: readonly SceneObject[]): Blob {
   return new Blob([start, ...meshes.flatMap((m) => [m.positions as BlobPart, m.indices as BlobPart])], { type: 'application/octet-stream' });
 }
 
-export async function unpack(file: File): Promise<{ name: string; objects: Content }> {
+export async function unpack(file: File): Promise<{ name: string; objects: Content; unit: Unit }> {
   const buffer = await file.arrayBuffer();
   const view = new DataView(buffer);
   if (buffer.byteLength < 8 || view.getUint32(0, true) !== MAGIC) throw new Error('This is not a Crater project.');
@@ -46,6 +48,7 @@ export async function unpack(file: File): Promise<{ name: string; objects: Conte
   });
   return {
     name: String(head.name || 'Untitled'),
+    unit: isUnit(head.unit) ? head.unit : 'mm',
     objects: head.objects.map((o: { name: string; matrix: number[]; visible: boolean; mesh: number; modifiers?: Modifier[] }, id: number) => ({
       id,
       name: String(o.name),
@@ -65,6 +68,7 @@ interface FileHandle {
 export class Project {
   id: string = crypto.randomUUID();
   name = 'Untitled';
+  unit: Unit = 'mm';
   private handle?: FileHandle;
   private timer = 0;
   private release?: () => void;
@@ -101,7 +105,7 @@ export class Project {
     }
     const info: ProjectInfo = { id: this.id, name: this.name, updated: Date.now(), objects: objects.length, triangles: objects.reduce((n, o) => n + o.mesh.indices.length / 3, 0), thumbnail: this.thumbnail() };
     try {
-      await saveProject(info, { objects: objects as SceneObject[] });
+      await saveProject(info, { objects: objects as SceneObject[], unit: this.unit });
       localStorage.setItem('crater-project', this.id);
       if (version === this.version) this.say('saved');
     } catch {
@@ -136,6 +140,7 @@ export class Project {
     if (id !== this.id && !(await this.claim(id))) return 'busy';
     this.id = id;
     this.name = info.name;
+    this.unit = isUnit(scene.unit) ? scene.unit : 'mm';
     this.handle = undefined;
     localStorage.setItem('crater-project', id);
     return scene.objects;
@@ -152,7 +157,7 @@ export class Project {
   async saveFile(): Promise<string | undefined> {
     // The browser may clear storage when the disk is full; ask it not to.
     void navigator.storage?.persist?.();
-    const blob = pack(this.name, this.objects());
+    const blob = pack(this.name, this.objects(), this.unit);
     const picker = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<FileHandle & { name: string }> }).showSaveFilePicker;
     if (!picker) {
       download(blob, `${this.name}.crater`);

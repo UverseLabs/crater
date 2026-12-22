@@ -2,6 +2,7 @@
 // keeps old ones and meshes that did not change are shared between them.
 import type { ParamValues } from '../live/params';
 import type { MeshData } from '../tools/types';
+import type { Unit } from '../tools/units';
 
 /** An operation that stays editable: it works on the result of the ones before it. */
 export interface Modifier {
@@ -29,6 +30,8 @@ export interface State {
   objects: readonly SceneObject[];
   /** Ids; the last one is the active object. */
   selected: readonly number[];
+  /** What one unit of the numbers is. */
+  unit: Unit;
 }
 
 /** An object from a file or the clipboard. Its id, if any, is only what targets refer to. */
@@ -39,7 +42,7 @@ const STEPS = 200;
 const BYTES = 768 * 1024 * 1024;
 
 export class Scene {
-  private history: { label: string; state: State; merge?: string; time?: number }[] = [{ label: '', state: { objects: [], selected: [] } }];
+  private history: { label: string; state: State; merge?: string; time?: number }[] = [{ label: '', state: { objects: [], selected: [], unit: 'mm' } }];
   private at = 0;
   private nextId = 1;
   /** Told about every new state; `content` is false when only the selection changed. */
@@ -68,9 +71,9 @@ export class Scene {
   }
 
   /** Starts over with these objects, without a way back. */
-  reset(objects: Loose[], selected = 0) {
+  reset(objects: Loose[], selected = 0, unit: Unit = 'mm') {
     const list = this.adopt(objects, false);
-    this.history = [{ label: '', state: { objects: list, selected: list.slice(0, selected).map((o) => o.id) } }];
+    this.history = [{ label: '', state: { objects: list, selected: list.slice(0, selected).map((o) => o.id), unit } }];
     this.at = 0;
     this.onChange(true);
   }

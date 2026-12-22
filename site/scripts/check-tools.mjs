@@ -35,6 +35,23 @@ const check = async (tool) => {
   }
   const read = () => page.evaluate(() => ({ status: document.querySelector('.tool-status').textContent, time: document.querySelector('.tool-time').textContent, rows: document.querySelector('.tool-rows').innerText.replace(/\s+/g, ' ') }));
   const result = await read();
+  if (tool.id === 'units') {
+    // Type a width, then drag the origin along X.
+    const fields = page.locator('.tool-settings .fields input');
+    const read = () => fields.evaluateAll((all) => all.map((i) => Number(i.value)));
+    const before = await read();
+    await fields.nth(0).fill(String(before[0] * 3));
+    await fields.nth(0).press('Enter');
+    await page.waitForTimeout(200);
+    const larger = await read();
+    if (Math.abs(larger[3] - 3) > 0.001 || Math.abs(larger[2] / before[2] - 3) > 0.001) errors.push(`size: ${before} → ${larger}`);
+    await fields.nth(4).fill('5');
+    await fields.nth(4).press('Enter');
+    await page.waitForTimeout(200);
+    const text = await page.textContent('.tool-rows');
+    if (!text.includes('Lowest corner') || (await page.getAttribute('[data-v="custom"]', 'aria-checked')) !== 'true') errors.push(`origin: ${text}`);
+    if (!/^Grid \d+ (mm|cm|m)$/.test(await page.textContent('.grid-size'))) errors.push('no grid size');
+  }
   let file = '';
   if (tool.id !== 'check') {
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }).catch(() => undefined), page.click('.tool-save .button--dark', { timeout: 5000 }).catch((e) => errors.push(e.message))]);

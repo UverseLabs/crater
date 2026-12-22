@@ -649,18 +649,6 @@ html:has(.page-editor) {
   font-weight: 560;
 }
 
-.axis-x {
-  color: var(--axis-x);
-}
-
-.axis-y {
-  color: var(--axis-y);
-}
-
-.axis-z {
-  color: var(--axis-z);
-}
-
 .numbers-row input {
   width: 100%;
   min-width: 0;
@@ -959,6 +947,19 @@ html:has(.page-editor) {
 
 .editor-status span + span {
   flex: none;
+}
+
+.editor-status .grid-size {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.editor-status .grid-size:hover {
+  color: var(--ink);
 }
 
 /* ------------------------------------------------------------ dialogs */
