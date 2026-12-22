@@ -500,3 +500,75 @@ th {
     padding-block: 8px;
   }
 }
+
+/* Sponsor logos, on the homepage and on /support/. */
+.sponsors {
+  --logo: 24px;
+}
+
+ul.sponsors.sponsors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px 48px;
+  margin: 16px 0 40px;
+  padding: 0;
+  list-style: none;
+}
+
+.sponsors--platinum {
+  --logo: 72px;
+}
+
+.sponsors--gold {
+  --logo: 48px;
+}
+
+.sponsors--silver {
+  --logo: 34px;
+}
+
+.sponsors.sponsors li {
+  margin: 0;
+  max-width: none;
+}
+
+.sponsors a {
+  display: block;
+}
+
+.sponsors img {
+  display: block;
+  width: auto;
+  height: var(--logo);
+  max-width: min(100%, calc(var(--logo) * 5));
+  object-fit: contain;
+  object-position: left center;
+}
+
+.sponsors .on-dark,
+:root[data-theme='dark'] .sponsors .on-light {
+  display: none;
+}
+
+:root[data-theme='dark'] .sponsors .on-dark {
+  display: block;
+}
+
+.home-sponsors {
+  margin-top: 72px;
+}
+
+@media (max-width: 599px) {
+  ul.sponsors.sponsors {
+    gap: 20px 32px;
+  }
+
+  .sponsors--platinum {
+    --logo: 56px;
+  }
+
+  .sponsors--gold {
+    --logo: 40px;
+  }
+}

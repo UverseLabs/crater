@@ -9,7 +9,7 @@
 // the running page cannot diverge; the scripts then only take over.
 //
 //   every page   [data-logo], [data-hardware]
-//   home         [data-compare], [data-compare-notes], [data-small]
+//   home         [data-compare], [data-compare-notes], [data-small], [data-sponsors]
 //   docs         [data-docs-nav], [data-docs-article]: every docs page as a
 //                `[data-doc-page]` section; a boot script in the head shows
 //                one, as the running page does
@@ -103,6 +103,7 @@ function fillPage(html, render) {
   if (/\sdata-compare(?![\w-])/.test(out)) {
     const home = render.home();
     out = fillSlot(fillSlot(fillSlot(fillSlot(out, 'data-compare', home.compare), 'data-compare-notes', home.notes), 'data-small', home.small), 'data-faq', home.faq);
+    out = fillSlot(out, 'data-sponsors', home.sponsors);
   }
   if (/\sdata-docs-article(?![\w-])/.test(out)) {
     for (const attribute of ['data-viewer-modes', 'data-preview-frame', 'data-viewer-status']) {

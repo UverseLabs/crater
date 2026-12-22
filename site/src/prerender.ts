@@ -13,6 +13,7 @@ import { resultsPerSecond } from './data/rates.mjs';
 import { fittedSimplification, pages } from './docs/content';
 import { vsPages as comparisonPages } from './vs';
 import { privacyPage } from './privacy';
+import { homeSponsorsHtml } from './sponsors';
 import { supportPages } from './support';
 import { breadcrumbs, graph, guideMarkdown, guidePages as allGuidePages, guides, techArticle, type ArticlePage } from './guides';
 import { faq, faqHtml } from './faq';
@@ -31,7 +32,7 @@ const githubLink = data.project.published
 export const shared = () => ({ logo: logoHtml(), hardware: HARDWARE, themeBoot, themeButton: githubLink + themeButton });
 
 /** The home page's script-filled blocks. */
-export const home = () => ({ compare: compareTableHtml(), notes: compareNotesHtml(), small: smallTableHtml(), faq: faqHtml() });
+export const home = () => ({ compare: compareTableHtml(), notes: compareNotesHtml(), small: smallTableHtml(), faq: faqHtml(), sponsors: homeSponsorsHtml() });
 
 export interface PrerenderedPage {
   id: string;
@@ -309,7 +310,7 @@ export function sitemapXml(changed: (files: string[]) => string | undefined = ()
     ...pages.map((p): [string, string[]] => [`/docs/${p.id}/`, []]),
     ['/brand/', ['site/brand/index.html']],
     ['/privacy/', ['site/src/privacy.ts']],
-    ...(project.sponsoring ? [['/support/', ['site/src/support.ts']] as [string, string[]]] : []),
+    ...(project.sponsoring ? [['/support/', ['site/src/support.ts', 'site/src/sponsors.ts', 'site/src/data/sponsors.json']] as [string, string[]]] : []),
   ];
   const entry = ([path, files]: [string, string[]]) => {
     const date = files.length ? changed(files) : undefined;

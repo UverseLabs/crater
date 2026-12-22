@@ -1,0 +1,12 @@
+{
+  "$comment": "Who supports Crater. Read by src/sponsors.ts (website) and scripts/readme-figures.mjs (README.md, BACKERS.md): run `npm run readme` after a change. A sponsor: { name, tier, url, logo, logoDark? }, with the files in public/sponsors/. `logoDark` is the version for dark backgrounds. A backer: a name, listed only when they asked for it.",
+  "currency": "$",
+  "tiers": [
+    { "id": "platinum", "name": "Platinum", "monthly": 500, "yearly": 5000, "logo": "Largest", "home": true, "readme": true, "places": "Homepage, this page, top of the README" },
+    { "id": "gold", "name": "Gold", "monthly": 250, "yearly": 2500, "logo": "Large", "home": true, "readme": true, "places": "Homepage, this page, README" },
+    { "id": "silver", "name": "Silver", "monthly": 100, "yearly": 1000, "logo": "Medium", "home": false, "readme": true, "places": "This page, README" },
+    { "id": "bronze", "name": "Bronze", "monthly": 50, "yearly": 500, "logo": "Small", "home": false, "readme": false, "places": "This page" }
+  ],
+  "sponsors": [],
+  "backers": []
+}

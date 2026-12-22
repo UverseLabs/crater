@@ -16,6 +16,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
 </p>
 
+<!-- platinum:start (written by `npm --prefix site run readme`) -->
+<!-- platinum:end -->
+
 # Crater
 
 Mesh Booleans, repair, simplification, queries and more, for games and game
@@ -193,11 +196,21 @@ free tools and open-source libraries for 3D work, also beyond Crater.
 (once, monthly or yearly) or [bunq](https://bunq.me/crater) (credit card, iDEAL,
 Wero or Bancontact, no account needed).
 
-**Become a sponsor:** sponsors support Crater every month, and we thank them
-here and on the [website](https://crater.uverse.dev/support/) with their name
-or logo. There are none yet, so you would be the first. Choose "Monthly" on the
-PayPal page, then write to <hello@uverse.dev>. Sponsors have no influence on the
-benchmarks.
+**Become a sponsor:** the higher the tier, the larger your logo. Yearly means
+twelve months for the price of ten. Write to <hello@uverse.dev> with the tier,
+your logo and your link.
+
+<!-- sponsors:start (written by `npm --prefix site run readme`) -->
+| Sponsor tier | Monthly | Yearly | Your logo |
+| --- | ---: | ---: | --- |
+| **Platinum** | $500 | $5,000 | Largest: Homepage, Support page, top of the README |
+| **Gold** | $250 | $2,500 | Large: Homepage, Support page, README |
+| **Silver** | $100 | $1,000 | Medium: Support page, README |
+| **Bronze** | $50 | $500 | Small: Support page |
+<!-- sponsors:end -->
+
+Sponsors have no influence on the benchmarks. Everyone who donates can be listed
+in [BACKERS.md](BACKERS.md), whatever the amount.
 
 Without money you can help too:
 

@@ -265,3 +265,56 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+
+/* Sponsors: the tier decides the size of the logo. */
+.tiers {
+  width: 100%;
+  margin: 16px 0 8px;
+  border-collapse: collapse;
+  font-size: var(--t-small);
+}
+
+.tiers th,
+.tiers td {
+  padding: 14px 20px 14px 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.tiers thead th {
+  font-size: var(--t-caption);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.tiers tbody th {
+  font-weight: 560;
+}
+
+.tiers td {
+  font-variant-numeric: tabular-nums;
+}
+
+.tiers strong,
+.tiers td span {
+  display: block;
+}
+
+.tiers td span,
+.tiers-note {
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+
+.guide-body .backers {
+  font-size: var(--t-caption);
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.guide-body h3:has(+ .sponsors) {
+  margin: 32px 0 0;
+  font-size: var(--t-small);
+  color: var(--muted);
+}

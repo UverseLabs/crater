@@ -3,6 +3,7 @@
 import data from './data/crater.json';
 import { breadcrumbs, graph, type ArticlePage } from './guides';
 import { escapeHtml } from './lib/common';
+import { sponsorSectionHtml } from './sponsors';
 
 interface Way {
   name: string;
@@ -19,7 +20,7 @@ export function supportPages(): ArticlePage[] {
   return [
     {
       path,
-      title: 'Support Crater with a donation',
+      title: 'Support Crater: donate or become a sponsor',
       description,
       card: 'og.jpg',
       cardAlt: 'Crater: geometry at the speed of light',
@@ -38,9 +39,7 @@ export function supportPages(): ArticlePage[] {
         </ul>
         <p>The more help there is, the more we can give away: we would love to publish more free tools and open-source libraries for 3D work, also beyond Crater.</p>
         <p>A donation is a gift: it buys no support contract and no extra features. You pay on the page of the payment service, and this site never sees your payment details.</p>
-        <h2>Become a sponsor</h2>
-        <p>Sponsors support Crater every month. We thank them with their name or logo on this page and in the README. There are none yet, so you would be the first.</p>
-        <p>Choose “Monthly” on the PayPal page, then send your name or logo to <a href="mailto:${contact}?subject=Sponsoring%20Crater">${contact}</a>. Write to us first if you need an invoice. Sponsors have no influence on the benchmarks or the comparisons.</p>
+        ${sponsorSectionHtml(contact)}
         <h2>Without money</h2>
         <p><a href="${repository}" target="_blank" rel="noopener">Star the repository</a>, so other people find it, or write to the address at the bottom of this page and tell us what you built.</p>
       </div>
@@ -51,7 +50,7 @@ export function supportPages(): ArticlePage[] {
     after('/support/thank-you/', 'Thank you, really!', 'Your donation helps keep Crater free.', `
         <p>You just made my day. Crater is free, so nobody has to do this, and you did it anyway.</p>
         <p>It goes into test hardware, tools and, honestly, a lot of coffee. And it brings the next free 3D tool a bit closer.</p>
-        <p>Want your name in the README, or want to show me what you’re making? Write to <a href="mailto:${contact}?subject=Donation%20to%20Crater">${contact}</a>. I’d love to see it.</p>
+        <p>Want to be listed as a <a href="./support/#backers">backer</a>, or want to show me what you’re making? Write to <a href="mailto:${contact}?subject=Donation%20to%20Crater">${contact}</a>. I’d love to see it.</p>
         <p class="support-ways"><a class="button button--dark" href="./editor/">Back to the editor</a>
         <a class="button button--line" href="${repository}" target="_blank" rel="noopener">Crater on GitHub</a></p>`),
     after('/support/cancelled/', 'No worries!', 'The donation was cancelled, and that is fine.', `
