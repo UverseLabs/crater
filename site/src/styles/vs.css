@@ -68,8 +68,8 @@
 
 .vs-facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 12px 32px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px clamp(16px, 5vw, 32px);
   margin: 0;
   max-width: 48em;
 }
@@ -80,6 +80,7 @@
 
 .vs-facts dd {
   margin: 0;
+  overflow-wrap: break-word;
 }
 
 .vs-list {

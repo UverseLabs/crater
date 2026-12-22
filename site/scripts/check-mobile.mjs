@@ -3,6 +3,7 @@
 // cut off, a control too small to touch, a script error. Needs a served build
 // (dist) and Playwright's own WebKit.
 //
+//   npx playwright install webkit   (once)
 //   node scripts/check-mobile.mjs [url] [part parts]
 import * as pw from 'playwright-core';
 import fs from 'node:fs';
