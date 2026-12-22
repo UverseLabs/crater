@@ -4,7 +4,7 @@
 // (`rival` of each row); the other competitors' figures stay in crater.json
 // and in the benchmark documents the source line names.
 import { mountCompactTable, rowBrief } from './compact-table';
-import { caseTableById, comparisonTime, compareRows, cpuMs, leadBasis, COMPETITOR_LIST, crater, featureById, hostLane, ms, rate, smallRows, times, type Rival, type Size, type Feature, type CaseTable, type TimedComparison } from '../data/bench';
+import { caseTableById, comparisonTime, compareRows, cpuMs, leadBasis, COMPETITOR_LIST, crater, featureById, greedyText, hostLane, ms, rate, smallRows, times, type Rival, type Size, type Feature, type CaseTable, type TimedComparison } from '../data/bench';
 import { inline } from './common';
 import { resultsPerSecond } from '../data/rates.mjs';
 import { lightKm } from './light';
@@ -68,7 +68,8 @@ export function compareTableHtml(): string {
     columns, what was measured against what, the counts, every row's note) sits in a single closed disclosure. */
 export function compareNotesHtml(): string {
   const s = crater.scoreboard;
-  return `<p class="notes-key">≡ same answer in every mode, bit for bit · small figures: results per second, and how far light travels meanwhile · each row’s number leads to its note.</p>
+  return `<p class="notes-key">≡ same answer in every mode, bit for bit · small figures: results per second, and how far light travels meanwhile · each row’s number leads to its note.</p>${greedyText() ? `
+    <p class="notes-key">Simplification is counted by surface fitting. Crater’s <a href="./docs/simplify/">greedy simplification</a> loses: ${greedyText()}.</p>` : ''}
     <details class="notes-fold">
       <summary><span>Notes</span><span class="notes-count">${compareRows.length} rows</span></summary>
       <p class="notes-legend">Lead is the fastest measured time from ${COMPETITOR_LIST} divided by Crater’s best CPU or GPU → CPU time. Below 1×, the competitor wins. GPU-only results stay on the device and are excluded. ${s.awaiting} pending · ${s.onlyCrater} without a direct comparison. Remeshing, distances between meshes, intersection graphs, surface reconstruction and enclosed volumes aren’t in this table: there a competitor is faster, and their pages show by how much.</p>

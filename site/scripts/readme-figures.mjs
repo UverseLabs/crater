@@ -46,6 +46,7 @@ const table = [
   '',
   `Crater is ahead on ${s.ahead} of the ${s.measured} operations in [the full comparison](https://crater.uverse.dev/#compare), each at its largest size. The last row is its narrowest lead.`,
   '',
+  ...(b.greedyText() ? [`Simplification is counted by surface fitting. Crater’s [greedy method](https://crater.uverse.dev/docs/simplify/) loses: ${b.greedyText()}.`, ''] : []),
   'Other libraries are faster at [remeshing](https://crater.uverse.dev/docs/remesh/), [distances between meshes](https://crater.uverse.dev/docs/proximity/), intersection graphs, [surface reconstruction](https://crater.uverse.dev/docs/reconstruction/) and [enclosed volumes](https://crater.uverse.dev/docs/domains/). Those pages show by how much.',
 ].join('\n');
 

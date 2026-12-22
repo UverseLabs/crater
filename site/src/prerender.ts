@@ -7,7 +7,7 @@ import { compareNotesHtml, compareTableHtml, smallTableHtml } from './lib/tables
 import { lightKm } from './lib/light';
 import { logoHtml } from './lib/common';
 import { themeBoot, themeButton } from './lib/theme';
-import { compareRows, COMPETITORS, rateSuffix, HARDWARE, ms, smallRows, times, type Cell } from './data/bench';
+import { compareRows, COMPETITORS, greedyText, rateSuffix, HARDWARE, ms, smallRows, times, type Cell } from './data/bench';
 import data from './data/crater.json';
 import { resultsPerSecond } from './data/rates.mjs';
 import { fittedSimplification, pages } from './docs/content';
@@ -132,7 +132,7 @@ function summary(): string[] {
     '',
     `Medians of repeated calls, with the same meshes on the same machine for every library. ${HARDWARE}`,
     '',
-    `- On the largest inputs, Crater’s best CPU or GPU → CPU time beats the fastest measured competitor on ${board.ahead} of ${board.measured} operations. The comparison covers ${board.field}. Pending comparisons total ${board.awaiting}, and ${board.onlyCrater} operations have no direct comparison. Other libraries are faster at remeshing, distances between meshes, intersection graphs, surface reconstruction and enclosed volumes; those pages show the times.`,
+    `- On the largest inputs, Crater’s best CPU or GPU → CPU time beats the fastest measured competitor on ${board.ahead} of ${board.measured} operations. The comparison covers ${board.field}. Pending comparisons total ${board.awaiting}, and ${board.onlyCrater} operations have no direct comparison. Other libraries are faster at remeshing, distances between meshes, intersection graphs, surface reconstruction and enclosed volumes; those pages show the times.${greedyText() ? ` Simplification is counted by surface fitting; Crater’s greedy method loses: ${greedyText()}.` : ''}`,
     `- Among those wins the median lead is ${times(board.medianLead)}, ranging from ${times(board.minLead)} to ${times(board.maxLead)}. ${board.boolean.name} leads ${board.boolean.rival} by ${times(board.boolean.lead)}.`,
     `- Giant Boolean (a Difference on ${boolean.sizes.Giant}, fixed cutter): CPU ${withRate(g.cpu, g.fps.cpu)}, GPU → CPU ${withRate(g.emit, g.fps.emit)}, GPU ${withRate(g.resident, g.fps.resident)}. ${rival.name} takes ${withRate(rival.ms)} for the same Difference. In the ${withRate(g.resident, g.fps.resident)} of the GPU Boolean, light travels ${lightKm(g.resident)} km.`,
     `- Same answer, any mode: for ${board.sameAnswer} of the ${board.operations} operations, every available mode returns the same answer, bit for bit. See each operation’s docs for other output guarantees.`,

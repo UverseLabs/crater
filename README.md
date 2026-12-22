@@ -126,6 +126,8 @@ and GPU → CPU, with the result back in CPU memory.
 
 Crater is ahead on 40 of the 40 operations in [the full comparison](https://crater.uverse.dev/#compare), each at its largest size. The last row is its narrowest lead.
 
+Simplification is counted by surface fitting. Crater’s [greedy method](https://crater.uverse.dev/docs/simplify/) loses: Trueform is 2.1× faster and MeshLib 1.5×.
+
 Other libraries are faster at [remeshing](https://crater.uverse.dev/docs/remesh/), [distances between meshes](https://crater.uverse.dev/docs/proximity/), intersection graphs, [surface reconstruction](https://crater.uverse.dev/docs/reconstruction/) and [enclosed volumes](https://crater.uverse.dev/docs/domains/). Those pages show by how much.
 <!-- figures:end -->
 

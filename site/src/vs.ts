@@ -6,7 +6,7 @@
 // licence pages (see RIVALS).
 import { inline } from './lib/common';
 import { rowBrief } from './lib/compact-table';
-import { COMPETITORS, HARDWARE, featureById, features, leadBasis, ms, times, type Cell, type LaneRow } from './data/bench';
+import { COMPETITORS, HARDWARE, featureById, features, greedyRow, leadBasis, ms, times, type Cell, type LaneRow } from './data/bench';
 import data from './data/crater.json';
 
 const project = (data as unknown as { project: { published: boolean; site: string; repository: string; install: string; crates: string; license: string } }).project;
@@ -127,12 +127,14 @@ function rivalPage(name: Name): VsPage {
   const s = vsSummary(name);
   const title = `Crater vs ${name}: mesh Boolean and geometry benchmarks`;
   const lead = s.median == null ? '' : `, median lead ${times(s.median)}`;
-  const description = `Same meshes, same machine: Crater is faster than ${name} on ${s.ahead} of ${s.measured} operations measured${lead}. Full table, licenses and method.`;
+  const description = `Same meshes, same machine: Crater is faster than ${name} on ${s.ahead} of ${s.measured} operations compared${lead}. Full table, licenses and method.`;
   const losses = s.measured - s.ahead;
+  const greedy = greedyRow();
+  const greedyRival = greedy.rivals.find((x) => x.name === name);
   const html = `<header class="wrap vs-intro">
       <p class="vs-kicker"><a href="./vs/">Comparisons</a></p>
       <h1>Crater vs ${name}</h1>
-      <p class="vs-lead">Same meshes, same machine, medians of repeated calls. Of the ${s.measured} operations measured against both, Crater is faster on <strong>${s.ahead}</strong>${lead}.${losses > 0 ? ` ${name} is faster on ${losses}; those rows are in the table too.` : ''}${s.missing ? ` ${s.missing} more ${s.missing === 1 ? 'operation has' : 'operations have'} no directly comparable ${name} result in this suite.` : ''}</p>
+      <p class="vs-lead">Same meshes, same machine, medians of repeated calls. Of the ${s.measured} operations measured against both, Crater is faster on <strong>${s.ahead}</strong>${lead}.${losses > 0 ? ` ${name} is faster on ${losses}; those rows are in the table too.` : ''}${greedyRival ? ` The table counts simplification by surface fitting. With <a href="./docs/simplify/">greedy simplification</a>, ${name} is ${times(greedy.crater / greedyRival.ms)} faster.` : ''}${s.missing ? ` ${s.missing} more ${s.missing === 1 ? 'operation has' : 'operations have'} no directly comparable ${name} result in this suite.` : ''}</p>
       ${actions}
     </header>
     <section class="wrap vs-section" aria-labelledby="vs-numbers">

@@ -265,3 +265,21 @@ export function times(value: number): string {
   // A lead below 1 never rounds up to "1.0×": it keeps a second decimal.
   return value < 1 && value.toFixed(1) === '1.0' ? `${value.toFixed(2)}×` : `${value.toFixed(1)}×`;
 }
+
+/** The comparison counts simplification by surface fitting. Crater's other
+    method, greedy, against the libraries that are faster than it. */
+export function greedyRow(): { crater: number; rivals: { name: string; ms: number }[] } {
+  const g = featureById.simplify.rows.Giant;
+  const best = Math.min(...[g.cpu, g.emit].filter((v): v is number => v != null));
+  const rivals = Object.entries(g.competitors)
+    .filter((x): x is [string, number] => typeof x[1] === 'number' && x[1] < best)
+    .map(([name, time]) => ({ name, ms: time }))
+    .sort((a, b) => a.ms - b.ms);
+  return { crater: best, rivals };
+}
+
+/** "Trueform is 2.1× faster and MeshLib 1.5×", or nothing once Crater leads. */
+export function greedyText(): string {
+  const { crater: own, rivals } = greedyRow();
+  return rivals.map((r, i) => `${r.name} ${i ? '' : 'is '}${times(own / r.ms)}${i ? '' : ' faster'}`).join(' and ');
+}
