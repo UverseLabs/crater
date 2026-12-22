@@ -672,7 +672,10 @@ export const project = {
   site: 'https://crater.uverse.dev',
   contact: 'hello@uverse.dev',
   contactSubject: 'Crater',
-  support: [{ name: 'bunq', url: 'https://bunq.me/crater', text: 'credit card, iDEAL, Wero or Bancontact, and Apple Pay on a phone, in euros. You need no bunq account.' }],
+  support: [
+    { name: 'PayPal', url: 'https://www.paypal.com/donate/?hosted_button_id=U4RT5BQWNBTRC', text: 'once, monthly or yearly, with PayPal or a debit or credit card.' },
+    { name: 'bunq', url: 'https://bunq.me/crater', text: 'once, by credit card, iDEAL, Wero or Bancontact, and Apple Pay on a phone. You need no bunq account.' },
+  ],
   license: 'MIT',
   organization: { name: 'Uverse', url: 'https://uverse.dev', description: 'the browser-first game engine' },
 };

@@ -39,7 +39,7 @@ export function supportPages(): ArticlePage[] {
         <p>A donation is a gift: it buys no support contract and no extra features. You pay on the page of the payment service, and this site never sees your payment details.</p>
         <h2>Become a sponsor</h2>
         <p>Sponsors support Crater every month. We thank them with their name or logo on this page and in the README. There are none yet, so you would be the first.</p>
-        <p>Write to <a href="mailto:${contact}?subject=Sponsoring%20Crater">${contact}</a> and tell us what you have in mind. Sponsors have no influence on the benchmarks or the comparisons.</p>
+        <p>Choose “Monthly” on the PayPal page, then send your name or logo to <a href="mailto:${contact}?subject=Sponsoring%20Crater">${contact}</a>. Write to us first if you need an invoice. Sponsors have no influence on the benchmarks or the comparisons.</p>
         <h2>Without money</h2>
         <p><a href="${repository}" target="_blank" rel="noopener">Star the repository</a>, so other people find it, or write to the address at the bottom of this page and tell us what you built.</p>
       </div>

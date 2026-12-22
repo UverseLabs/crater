@@ -182,13 +182,15 @@ Crater is free to use. Your support helps pay for:
 - **Time.** Living costs, food and plenty of coffee while working on it.
 - **Bindings.** JavaScript first, then Python and C++.
 
-**[Donate](https://bunq.me/crater)** by credit card, iDEAL, Wero or
-Bancontact. You need no account.
+**Donate** with [PayPal](https://www.paypal.com/donate/?hosted_button_id=U4RT5BQWNBTRC)
+(once, monthly or yearly) or [bunq](https://bunq.me/crater) (credit card, iDEAL,
+Wero or Bancontact, no account needed).
 
 **Become a sponsor:** sponsors support Crater every month, and we thank them
 here and on the [website](https://crater.uverse.dev/support/) with their name
-or logo. There are none yet, so you would be the first. Write to
-<hello@uverse.dev>. Sponsors have no influence on the benchmarks.
+or logo. There are none yet, so you would be the first. Choose "Monthly" on the
+PayPal page, then write to <hello@uverse.dev>. Sponsors have no influence on the
+benchmarks.
 
 Without money you can help too:
 
