@@ -652,8 +652,10 @@ export const facts = {
  * repository, crates.io, docs.rs or Sponsor link (the build checks this). At
  * launch: set it to true, run `npm run data`, build and deploy.
  *
- * `sponsoring` shows the Sponsor links. Set it to true once GitHub has approved
- * the UverseLabs profile; until then its page only leads to the organization.
+ * `support` lists the ways to donate, the preferred one first: `{ name, url,
+ * text }`. With at least one there is a /support/ page, and every page links to
+ * it. Open each address before adding it; keep README.md and the FUNDING.yml of
+ * UverseLabs/.github in step.
  *
  * `site` is the public origin: canonical URLs, Open Graph and Twitter tags,
  * the JSON-LD block, robots.txt and sitemap.xml all use it.
@@ -666,13 +668,12 @@ export const facts = {
  */
 export const project = {
   published: true,
-  sponsoring: false,
   repository: 'https://github.com/UverseLabs/crater',
   crate: 'crater-mesh',
   site: 'https://crater.uverse.dev',
   contact: 'hello@uverse.dev',
   contactSubject: 'Crater',
-  sponsor: 'https://github.com/sponsors/UverseLabs',
+  support: [{ name: 'bunq', url: 'https://bunq.me/crater', text: 'credit card, iDEAL, Wero or Bancontact, and Apple Pay on a phone, in euros. You need no bunq account.' }],
   license: 'MIT',
   organization: { name: 'Uverse', url: 'https://uverse.dev', description: 'the browser-first game engine' },
 };

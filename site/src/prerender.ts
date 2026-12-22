@@ -13,6 +13,7 @@ import { resultsPerSecond } from './data/rates.mjs';
 import { fittedSimplification, pages } from './docs/content';
 import { vsPages as comparisonPages } from './vs';
 import { privacyPage } from './privacy';
+import { supportPages } from './support';
 import { breadcrumbs, graph, guideMarkdown, guidePages as allGuidePages, guides, techArticle, type ArticlePage } from './guides';
 import { faq, faqHtml } from './faq';
 import { toolPages as allToolPages } from './tools/pages';
@@ -86,7 +87,6 @@ interface Project {
   repository: string;
   install: string;
   crates: string;
-  sponsor: string;
   sponsoring: boolean;
   organization: { name: string; url: string; description: string };
 }
@@ -211,7 +211,7 @@ export function llmsTxt(): string {
       ? [
           `- [Source, MIT](${project.repository}) and [runnable examples](${project.repository}/tree/dev/crates/crater/examples)`,
           `- [Package](${project.crates}) and [API reference](https://docs.rs/crater-mesh)`,
-          ...(project.sponsoring ? [`- [Sponsor](${project.sponsor})`] : []),
+          ...(project.sponsoring ? [`- [Support Crater](${url('/support/')})`] : []),
         ]
       : []),
     `- Contact: ${project.contact}`,
@@ -277,8 +277,8 @@ export const vsPages = (): ArticlePage[] =>
 /** The guides: /guides/ and /guides/<id>/. */
 export const guidePages = () => allGuidePages();
 
-/** /privacy/. */
-export const privacyPages = () => [privacyPage()];
+/** /privacy/, and /support/ when there is a way to donate. */
+export const privacyPages = () => [privacyPage(), ...supportPages()];
 
 /** The free tools: /tools/ and /tools/<slug>/. */
 export const toolPages = () => allToolPages();
@@ -309,6 +309,7 @@ export function sitemapXml(changed: (files: string[]) => string | undefined = ()
     ...pages.map((p): [string, string[]] => [`/docs/${p.id}/`, []]),
     ['/brand/', ['site/brand/index.html']],
     ['/privacy/', ['site/src/privacy.ts']],
+    ...(project.sponsoring ? [['/support/', ['site/src/support.ts']] as [string, string[]]] : []),
   ];
   const entry = ([path, files]: [string, string[]]) => {
     const date = files.length ? changed(files) : undefined;

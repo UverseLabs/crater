@@ -258,3 +258,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.support-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

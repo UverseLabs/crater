@@ -1,0 +1,45 @@
+// /support/: the ways to give money, from `project.support` of the manifest.
+// Without any, there is no page and nothing links to one.
+import data from './data/crater.json';
+import { breadcrumbs, graph, type ArticlePage } from './guides';
+import { escapeHtml } from './lib/common';
+
+interface Way {
+  name: string;
+  url: string;
+  text: string;
+}
+const { site, repository, support } = (data as unknown as { project: { site: string; repository: string; support: Way[] } }).project;
+
+export function supportPages(): ArticlePage[] {
+  if (!support.length) return [];
+  const title = 'Support Crater';
+  const description = 'Crater is free and open source. A donation helps pay for test hardware and the AI subscriptions it is developed with.';
+  const path = '/support/';
+  return [
+    {
+      path,
+      title: 'Support Crater with a donation',
+      description,
+      card: 'og.jpg',
+      cardAlt: 'Crater: geometry at the speed of light',
+      jsonLd: graph({ '@type': 'WebPage', name: title, description, url: `${site}${path}` }, breadcrumbs(['Crater', '/'], [title, path])),
+      html: `<article class="wrap guide">
+      <h1>${title}</h1>
+      <div class="guide-body">
+        <p>Crater is free and open source, also for commercial use. If it helps you, you can help pay for it.</p>
+        <p class="support-ways">${support.map((w, i) => `<a class="button button--${i ? 'line' : 'dark'}" href="${escapeHtml(w.url)}" target="_blank" rel="noopener">${support.length > 1 ? `Donate with ${escapeHtml(w.name)}` : 'Donate'}</a>`).join('\n')}</p>
+        <ul>${support.map((w) => `<li><strong>${escapeHtml(w.name)}:</strong> ${escapeHtml(w.text)}</li>`).join('\n')}</ul>
+        <h2>What it pays for</h2>
+        <ul>
+          <li><strong>Test hardware.</strong> The published times come from one RTX 4090. AMD, Intel and Apple GPUs are next.</li>
+          <li><strong>AI subscriptions.</strong> Crater is developed with the help of ChatGPT and Claude, both on paid plans.</li>
+        </ul>
+        <p>A donation is a gift: it buys no support contract and no extra features. You pay on the page of the payment service, and this site never sees your payment details.</p>
+        <h2>Without money</h2>
+        <p><a href="${repository}" target="_blank" rel="noopener">Star the repository</a>, so other people find it, or write to the address at the bottom of this page and tell us what you built.</p>
+      </div>
+    </article>`,
+    },
+  ];
+}

@@ -182,8 +182,10 @@ Crater is free to use. Your support helps pay for:
   Claude, both on paid plans.
 - **Bindings.** JavaScript first, then Python and C++.
 
-GitHub Sponsors for UverseLabs is being set up, for monthly support and for
-one-time donations. Until then:
+**[Donate](https://bunq.me/crater)** by credit card, iDEAL, Wero or
+Bancontact. You need no account.
+
+Without money you can help too:
 
 - Star the repository, so other people find it
 - Tell us what you built: open an issue or write to <hello@uverse.dev>
