@@ -1,6 +1,7 @@
 // The words of the film: every operation races the fastest competitor measured,
 // slowed down, with the site's own figures.
 import data from '../../src/data/crater.json';
+import { lightKm } from '../../src/lib/light';
 
 const RACES: Record<string, { id: string; variant?: string; word: string; load: string; from: number }> = {
   lion: { id: 'boolean', word: 'Boolean.', load: 'Same cut repeated, 2.68 million triangles', from: 1.9 },
@@ -55,6 +56,7 @@ export function race(name: string, t: number, end: number) {
     lane.querySelector('span')!.innerHTML = `${who} <em>${VERSION[who]}</em>`;
     lane.querySelector('b')!.textContent = `${now.toLocaleString('en-US', { minimumFractionDigits: digits(ms), maximumFractionDigits: digits(ms) })} ms`;
   });
+  q('.light b').textContent = `${past ? lightKm(Math.min(ours, (past / LAST) * rival.ms)) : 0} km`;
   const done = r.from + LAST / rival.lead;
   const lead = q('.lead');
   lead.style.opacity = String(step(done, done + 0.2, t));
