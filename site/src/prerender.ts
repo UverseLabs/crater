@@ -241,6 +241,7 @@ export function llmsTxt(): string {
           ...(project.sponsoring ? [`- [Support Crater](${url('/support/')})`] : []),
         ]
       : []),
+    '- Questions and chat: [Uverse on Discord](https://discord.gg/Rgt3SFs5nD)',
     `- Contact: ${project.contact}`,
     '',
     '## Optional',
