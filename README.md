@@ -32,9 +32,20 @@ engines, CAD, 3D printing and simulation.
 
 https://github.com/user-attachments/assets/3ffc6fb7-1ff8-4ec7-9a23-4afc3e2026a2
 
+## Sponsors
+
 <!-- logos:start (written by `npm --prefix site run readme`) -->
+Crater is free and MIT licensed. Sponsors help keep it that way, and their logos
+stand here.
+
 <p align="center">
-  <a href="https://crater.uverse.dev/support/#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here: become a sponsor" height="64"></picture></a>
+  <a href="https://crater.uverse.dev/support/#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here" height="80"></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://crater.uverse.dev/support/#sponsors"><strong>Become a sponsor</strong></a> ·
+  <a href="https://crater.uverse.dev/support/">Donate</a> ·
+  <a href="BACKERS.md">Backers</a>
 </p>
 <!-- logos:end -->
 

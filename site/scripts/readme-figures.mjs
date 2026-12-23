@@ -63,10 +63,10 @@ const row = (id) => {
   const list = people.sponsors.filter((s) => s.tier === id);
   return list.length ? `<p align="center">\n  ${list.map((s) => image(s, HEIGHT[id])).join('\n  ')}\n</p>` : '';
 };
-// Platinum stands at the top of the README, the other logos below the film. The
-// prices stay under "Support Crater".
+// Platinum also stands at the top of the README. Every tier with a place in the
+// README is in the "Sponsors" section, the prices are under "Support Crater".
 const platinum = row('platinum');
-const others = people.tiers.filter((t) => t.readme && t.id !== 'platinum').map((t) => row(t.id)).filter(Boolean).join('\n\n');
+const withLogos = people.tiers.filter((t) => t.readme && row(t.id));
 const price = (n) => people.currency + n.toLocaleString('en-US');
 const tiers = [
   '| Sponsor tier | Monthly | Yearly | Your logo |',
@@ -74,12 +74,22 @@ const tiers = [
   ...people.tiers.map((t) => `| **${t.name}** | ${price(t.monthly)} | ${price(t.yearly)} | ${t.logo}: ${t.places.replace(/this page/i, 'Support page')} |`),
 ].join('\n');
 
-// One placeholder until there is a first sponsor.
-const logos = others || (people.sponsors.length ? '' : [
+const SUPPORT = 'https://crater.uverse.dev/support/';
+const section = [
+  withLogos.length
+    ? 'Crater is free and MIT licensed. These sponsors help keep it that way:'
+    : 'Crater is free and MIT licensed. Sponsors help keep it that way, and their logos\nstand here.',
+  '',
+  ...(withLogos.length
+    ? withLogos.flatMap((t) => [`<h3 align="center">${t.name}</h3>`, '', row(t.id), ''])
+    // One placeholder until there is a first sponsor.
+    : ['<p align="center">', `  <a href="${SUPPORT}#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here" height="80"></picture></a>`, '</p>', '']),
   '<p align="center">',
-  '  <a href="https://crater.uverse.dev/support/#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here: become a sponsor" height="64"></picture></a>',
+  `  <a href="${SUPPORT}#sponsors"><strong>Become a sponsor</strong></a> ·`,
+  `  <a href="${SUPPORT}">Donate</a> ·`,
+  '  <a href="BACKERS.md">Backers</a>',
   '</p>',
-].join('\n'));
+].join('\n');
 
 function mark(text, name, content) {
   const marked = new RegExp(`(<!-- ${name}:start[^>]*-->\\n)[\\s\\S]*?(<!-- ${name}:end -->)`);
@@ -98,7 +108,7 @@ whatever the amount. We only add you if you ask: write to <hello@uverse.dev>
 with the name to show.
 `;
 const files = [
-  [readme, mark(mark(mark(mark(readFileSync(readme, 'utf8'), 'figures', table), 'platinum', platinum), 'logos', logos), 'sponsors', tiers)],
+  [readme, mark(mark(mark(mark(readFileSync(readme, 'utf8'), 'figures', table), 'platinum', platinum), 'logos', section), 'sponsors', tiers)],
   [fileURLToPath(new URL('../../BACKERS.md', import.meta.url)), backers],
 ];
 for (const [path, next] of files) {
