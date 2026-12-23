@@ -21,6 +21,8 @@ const measured = (id: string, variant?: string) => {
 };
 const times = (lead: number) => `${lead.toFixed(lead < 100 ? 1 : 0)}×`;
 list.querySelector('div')!.innerHTML = MORE.map(([id, word]) => `<p><b>${times(measured(id).rival.lead)}</b><span>${word}</span></p>`).join('');
+/** The versions behind the raced figures (benchmarks/reports). */
+const VERSION: Record<string, string> = { Crater: '0.9', MeshLib: '3.2.0', Trueform: '0.9.17' };
 /** Seconds the competitor's bar takes. */
 const LAST = 2;
 const digits = (ms: number) => (ms >= 100 ? 0 : ms >= 10 ? 1 : ms >= 1 ? 2 : 3);
@@ -49,7 +51,8 @@ export function race(name: string, t: number, end: number) {
     const lane = box.querySelectorAll<HTMLElement>('.lane')[i];
     const now = Math.min(ms, (past / LAST) * rival.ms);
     lane.querySelector<HTMLElement>('i')!.style.width = `${(now / rival.ms) * 100}%`;
-    lane.querySelector('span')!.textContent = who;
+    if (!VERSION[who]) throw new Error(`no version for ${who}`);
+    lane.querySelector('span')!.innerHTML = `${who} <em>${VERSION[who]}</em>`;
     lane.querySelector('b')!.textContent = `${now.toLocaleString('en-US', { minimumFractionDigits: digits(ms), maximumFractionDigits: digits(ms) })} ms`;
   });
   const done = r.from + LAST / rival.lead;
