@@ -151,6 +151,10 @@
   line-height: 1.5;
 }
 
+.guide-body .table-scroll + p {
+  margin-top: 20px;
+}
+
 #become-a-sponsor {
   margin: 40px 0 12px;
 }

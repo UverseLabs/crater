@@ -11,4 +11,13 @@ Short, complete answers to common mesh tasks. Every Rust sample here is compiled
 - [GPU mesh processing without CUDA](gpu-mesh-processing-rust.md)
 - [Choosing a mesh Boolean library](choose-mesh-boolean-library.md)
 
+For files, without code:
+
+- [Fix non-manifold edges](fix-non-manifold-edges.md)
+- [Make an STL file smaller](reduce-stl-file-size.md)
+- [Split an STL for printing](split-stl-for-printing.md)
+- [Merge STL files into one](merge-stl-files.md)
+- [STL opens in the wrong size](stl-wrong-size.md)
+- [A Meshmixer alternative in the browser](meshmixer-alternative.md)
+
 They are also on the website: <https://crater.uverse.dev/guides/>.

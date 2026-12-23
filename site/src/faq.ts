@@ -28,7 +28,7 @@ export const faq: { question: string; answer: string }[] = [
   },
   {
     question: 'Is it ready for production?',
-    answer: 'It is version 0.9, with more than 2,000 automated tests, and Uverse builds on it. The API can still change between minor versions. Pin the version and read the changelog when you update.',
+    answer: 'It is version 1.0, with more than 2,000 automated tests, and Uverse builds on it. Breaking API changes only come with a new major version and are listed in the changelog.',
   },
   {
     question: 'How were the benchmarks made?',

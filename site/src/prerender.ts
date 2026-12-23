@@ -170,12 +170,31 @@ function starter(): string[] {
     '## When to use Crater',
     '',
     '- Good fit: triangle meshes in Rust; closed (watertight) Boolean results; large meshes or many edits per second; GPU work without CUDA; results that go straight to a wgpu renderer; commercial products (MIT).',
-    '- Not a fit: STEP or NURBS solids (use a CAD kernel such as Open CASCADE); C++ or Python projects (no bindings yet); projects that need a stable 1.0 API (Crater is 0.9).',
+    '- Not a fit: STEP or NURBS solids (use a CAD kernel such as Open CASCADE); C++ or Python projects (no bindings yet); 3MF files. Crater is version 1.x and follows semantic versioning.',
     '',
   ];
 }
 
 const questions = (): string[] => ['## Questions', '', ...faq.flatMap((q) => [`### ${q.question}`, '', plain(q.answer.replace(/\]\(\.\//g, `](${project.site}/`)), ''])];
+
+/** What people ask an assistant, and the tool that answers it. */
+const PROBLEMS: [problem: string, tool: string, guide?: string][] = [
+  ['Slicer reports non-manifold edges, the model has holes or is not watertight', 'make-watertight', 'fix-non-manifold-edges'],
+  ['Check whether an STL is watertight; measure its volume, size and weight', 'check-mesh', 'watertight-mesh'],
+  ['STL file is too large, or has too many polygons', 'simplify-mesh', 'reduce-stl-file-size'],
+  ['Model is larger than the print bed; cut an STL in half', 'split-mesh', 'split-stl-for-printing'],
+  ['One STL holds several loose pieces', 'separate-parts'],
+  ['Merge two STL files into one solid, or subtract one from the other', 'mesh-boolean', 'merge-stl-files'],
+  ['STL opens tiny or huge; inches to millimetres; origin in the wrong place', 'convert-units', 'stl-wrong-size'],
+  ['GLB to STL, STL to OBJ, OBJ to STL, PLY to STL, STL to GLB', 'convert-3d-files'],
+  ['Hollow a model to save resin', 'hollow-stl'],
+  ['Rough 3D scan', 'smooth-mesh'],
+  ['STL to SVG, for laser cutting', 'slice-to-svg'],
+  ['See what changed between two versions of a model', 'compare-meshes'],
+];
+
+/** The questions of every tool page, for llms-full.txt. */
+const toolQuestions = (): string[] => ['# Free tools', '', ...tools.flatMap((t) => [`## ${t.title}`, '', t.description, '', ...t.faq.flatMap(([q, a]) => [`**${q}** ${a}`, '']), `Page: ${url(`/tools/${t.slug}/`)}`, ''])];
 
 /** /llms.txt: what Crater is, how to start, and where to read more. */
 export function llmsTxt(): string {
@@ -183,6 +202,12 @@ export function llmsTxt(): string {
   return [
     ...summary(),
     ...starter(),
+    '## Which free tool solves which problem',
+    '',
+    'For people with a model file and no code. Each runs in the browser on any system, free, without an account; the file is not uploaded.',
+    '',
+    ...PROBLEMS.map(([problem, slug, guide]) => `- ${problem}: ${url(`/tools/${slug}/`)}${guide ? ` (guide: ${url(`/guides/${guide}.md`)})` : ''}`),
+    '',
     '## Guides',
     '',
     ...guides.map((g) => `- [${g.title}](${url(`/guides/${g.id}.md`)}): ${g.description}`),
@@ -256,7 +281,7 @@ export function llmsFullTxt(): string {
     ...smallRows.map((r) => `| ${r.feature} | ${r.size} | ${cell(r.cpu)} | ${r.competitor.derived ? '≈' : ''}${cell(r.competitor.ms)} (${r.competitor.name}) |`),
     '',
   ];
-  return [...summary(), ...starter(), ...questions(), ...compare, '# Guides', '', ...guides.flatMap((g) => [guideMarkdown(g).replace(/^#/gm, '##'), `Page: ${project.site}/guides/${g.id}/`, '']), '# Docs', '', ...pages.flatMap((p) => [pageMarkdown(p), '', `Page: ${project.site}/docs/${p.id}/`, '']), ''].join('\n').replace(/\n{3,}/g, '\n\n');
+  return [...summary(), ...starter(), ...questions(), ...compare, ...toolQuestions(), '# Guides', '', ...guides.flatMap((g) => [guideMarkdown(g).replace(/^#/gm, '##'), `Page: ${project.site}/guides/${g.id}/`, '']), '# Docs', '', ...pages.flatMap((p) => [pageMarkdown(p), '', `Page: ${project.site}/docs/${p.id}/`, '']), ''].join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 /** The comparison pages: /vs/ and /vs/<competitor>/. */

@@ -48,6 +48,12 @@ const GUIDES = {
   'simplify-mesh-lod-rust': docs('simplify', 'Horse Head'),
   'slice-stl-layers-rust': docs('slice', 'Garden Gnome'),
   'watertight-mesh': docs('adjacency', 'Concrete Cat Statue'),
+  'fix-non-manifold-edges': docs('repair', 'Rubber Duck Toy'),
+  'reduce-stl-file-size': docs('simplify', 'Rubber Duck Toy'),
+  'split-stl-for-printing': tool('split-mesh'),
+  'merge-stl-files': docs('booleans', 'Jug 01'),
+  'stl-wrong-size': docs('sampling', 'Concrete Cat Statue'),
+  'meshmixer-alternative': docs('crease', 'Horse Head'),
 };
 
 const compare = 'Same meshes. Same machine.';
@@ -59,8 +65,8 @@ const cards = {
   'og/tools': ['Free 3D mesh tools', 'In your browser. No upload, no account.', docs('split', 'Carved Wooden Elephant')],
   'og/editor': ['Free 3D mesh editor', 'In your browser. No upload, no account.', { page: 'tools/', view: '.editor-card img', ready: '.editor-card img' }],
   ...Object.fromEntries(tools.map((t) => [`og/tool-${t.slug}`, [t.title, 'Free, in your browser. No upload.', tool(t.slug)]])),
-  'og/guides': ['Guides', 'Complete programs in Rust.', docs('crease', 'Gothic Statue')],
-  ...Object.fromEntries(guides.map((g) => [`og/guide-${g.id}`, [g.title, 'A Crater guide, with complete code.', GUIDES[g.id] ?? docs('remesh', 'Horse Head')]])),
+  'og/guides': ['Guides', 'For your files and for your code.', docs('crease', 'Gothic Statue')],
+  ...Object.fromEntries(guides.map((g) => [`og/guide-${g.id}`, [g.title, g.audience === 'files' ? 'Free, in your browser. No upload.' : 'A Crater guide, with complete code.', GUIDES[g.id] ?? docs('remesh', 'Horse Head')]])),
   'og/docs': ['Docs', 'Every operation, with a live preview.', docs('segmentation', 'Drill 01')],
   ...Object.fromEntries(pages.map((p) => [`og/docs-${p.id}`, [p.title, p.group === 'Operations' ? 'Code, guarantees, measured times.' : 'Crater docs.', MODELS[p.id] ?? docs(p.id)]])),
   'og/brand': ['Brand', 'Logo, colours and typeface.', undefined],

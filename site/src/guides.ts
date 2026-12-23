@@ -46,6 +46,8 @@ export interface Guide {
   description: string;
   order: number;
   markdown: string;
+  /** `files`: for people with a model and no code; otherwise for Rust. */
+  audience: 'rust' | 'files';
 }
 
 function parse(path: string, source: string): Guide | undefined {
@@ -57,7 +59,7 @@ function parse(path: string, source: string): Guide | undefined {
     if (!value) throw new Error(`docs/guides/${id}.md has no "${name}"`);
     return value;
   };
-  return { id, title: field('title'), search: field('search'), description: field('description'), order: Number(field('order')), markdown: forNow(id, source.slice(front[0].length).trim()) };
+  return { id, title: field('title'), search: field('search'), description: field('description'), order: Number(field('order')), audience: /^for: *files$/m.test(front[1]) ? 'files' : 'rust', markdown: forNow(id, source.slice(front[0].length).trim()) };
 }
 
 export const guides: Guide[] = Object.entries(sources)
@@ -132,8 +134,8 @@ export const graph = (...items: object[]) => ({ '@context': 'https://schema.org'
 function guidePage(guide: Guide): ArticlePage {
   const path = `/guides/${guide.id}/`;
   const card = `og/guide-${guide.id}.jpg`;
-  const i = guides.indexOf(guide);
-  const next = guides[(i + 1) % guides.length];
+  const group = guides.filter((g) => g.audience === guide.audience);
+  const next = group[(group.indexOf(guide) + 1) % group.length];
   return {
     path,
     title: guide.search,
@@ -155,11 +157,12 @@ function guidePage(guide: Guide): ArticlePage {
 }
 
 function hubPage(): ArticlePage {
-  const title = 'Mesh processing guides for Rust';
-  const description = 'Short guides with complete Rust code: mesh Booleans, STL repair, watertight checks, simplification and LODs, file conversion, slicing and GPU processing.';
+  const title = 'Mesh guides';
+  const description = 'Fix non-manifold edges, shrink, split and merge STL files in your browser. And mesh Booleans, repair, LODs and slicing in Rust, with complete code.';
+  const list = (audience: Guide['audience']) => guides.filter((g) => g.audience === audience).map((g) => `<li><a href="./guides/${g.id}/"><strong>${escapeHtml(g.title)}</strong></a><span>${escapeHtml(g.description)}</span></li>`).join('\n');
   return {
     path: '/guides/',
-    title: `${title}: Booleans, repair, LODs`,
+    title: `${title}: fix STL files, and mesh processing in Rust`,
     description,
     card: 'og/guides.jpg',
     cardAlt: 'Crater guides',
@@ -169,10 +172,13 @@ function hubPage(): ArticlePage {
     ),
     html: `<header class="wrap vs-intro">
       <h1>Guides</h1>
-      <p class="vs-lead">Common mesh tasks, each with a complete program. Every sample is compiled and run with Crater’s tests.</p>
+      <p class="vs-lead">Common mesh tasks, for your files and for your code.</p>
     </header>
-    <section class="wrap vs-section" aria-label="All guides"><ul class="vs-list guide-list">
-      ${guides.map((g) => `<li><a href="./guides/${g.id}/"><strong>${escapeHtml(g.title)}</strong></a><span>${escapeHtml(g.description)}</span></li>`).join('\n')}
+    <section class="wrap vs-section"><h2>In Rust</h2><p>Each with a complete program. Every sample is compiled and run with Crater’s tests.</p><ul class="vs-list guide-list">
+      ${list('rust')}
+    </ul></section>
+    <section class="wrap vs-section"><h2>For your files</h2><p>No code: free tools in your browser.</p><ul class="vs-list guide-list">
+      ${list('files')}
     </ul></section>`,
   };
 }
