@@ -42,7 +42,7 @@
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "Mesh processing library",
         "operatingSystem": "Windows, macOS, Linux, iOS, Android, and browsers with WebGPU and WebAssembly",
-        "creator": { "@type": "Organization", "name": "{{ text:project.organization.name }}", "url": "{{ text:project.organization.url }}", "description": "{{ text:project.organization.name }} is {{ text:project.organization.description }}." },
+        "creator": { "@type": "Organization", "name": "{{ text:project.organization.name }}", "url": "{{ text:project.organization.url }}", "sameAs": ["https://x.com/uverse_dev", "https://bsky.app/profile/uverse.dev", "https://www.instagram.com/uverse_dev/"], "description": "{{ text:project.organization.name }} is {{ text:project.organization.description }}." },
         "publisher": { "@type": "Organization", "name": "{{ text:project.organization.name }}", "url": "{{ text:project.organization.url }}" },
         "license": "https://opensource.org/licenses/{{ text:project.license }}",
         "isAccessibleForFree": true,
@@ -353,6 +353,7 @@
         <p id="fn-hardware" class="footnote">
           <span aria-hidden="true">* </span><span data-hardware></span>
           <span class="footer-contact">Crater is a <a href="{{ text:project.organization.url }}" target="_blank" rel="noopener">{{ text:project.organization.name }}</a> library. Contact: <a href="{{ text:project.contactHref }}">{{ text:project.contact }}</a></span>
+          <!--footer:social-->
         </p>
         <nav class="footer-nav" aria-label="Footer">
           <a href="./docs/">Docs</a>

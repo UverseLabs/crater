@@ -96,9 +96,9 @@ function setCard(html, card, alt) {
 
 /** The prerendered blocks of whichever page this is (slots that are absent stay untouched). */
 function fillPage(html, render) {
-  const { logo, hardware, themeBoot, themeButton } = render.shared();
+  const { logo, hardware, themeBoot, themeButton, social } = render.shared();
   let out = fillSlot(fillSlot(html, 'data-logo', logo), 'data-hardware', escape(hardware));
-  out = out.replace('<!--theme:boot-->', themeBoot).replace('<!--theme:button-->', themeButton);
+  out = out.replace('<!--theme:boot-->', themeBoot).replace('<!--theme:button-->', themeButton).replace('<!--footer:social-->', social);
   if (out.includes('<!--editor:json-ld-->')) out = out.replace('<!--editor:json-ld-->', ldJson(render.editorJsonLd()));
   if (/\sdata-compare(?![\w-])/.test(out)) {
     const home = render.home();

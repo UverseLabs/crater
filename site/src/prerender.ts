@@ -6,6 +6,7 @@
 import { compareNotesHtml, compareTableHtml, smallTableHtml } from './lib/tables';
 import { lightKm } from './lib/light';
 import { logoHtml } from './lib/common';
+import { socialHtml } from './lib/social';
 import { themeBoot, themeButton } from './lib/theme';
 import { compareRows, COMPETITORS, greedyText, rateSuffix, HARDWARE, ms, smallRows, times, type Cell } from './data/bench';
 import data from './data/crater.json';
@@ -29,7 +30,7 @@ const githubLink = data.project.published
   : '';
 
 /** Shared blocks for every page. */
-export const shared = () => ({ logo: logoHtml(), hardware: HARDWARE, themeBoot, themeButton: githubLink + themeButton });
+export const shared = () => ({ logo: logoHtml(), hardware: HARDWARE, themeBoot, themeButton: githubLink + themeButton, social: socialHtml });
 
 /** The home page's script-filled blocks. */
 export const home = () => ({ compare: compareTableHtml(), notes: compareNotesHtml(), small: smallTableHtml(), faq: faqHtml(), sponsors: homeSponsorsHtml() });
