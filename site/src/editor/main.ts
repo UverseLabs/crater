@@ -18,7 +18,7 @@ import { boxOf, extent, merged, transformed, type Box } from '../tools/mesh';
 import { duration, figure, LENGTHS, MODIFIERS, number, ops, placeOf, plural, toneOf, type Input, type Outcome } from '../tools/ops';
 import { carried, deleteProject, listProjects } from '../tools/store';
 import { isClosed, triangles, type Facts, type MeshData, type Shape } from '../tools/types';
-import { $, dialog, element, folding, iconButton, menuOpen, mountTips, Options, pickFiles, sayIn, showMenu, type MenuEntry } from '../tools/ui';
+import { $, dialog, element, folding, iconButton, menuOpen, mountTips, Options, pickFiles, sayIn, showMenu, starLink, type MenuEntry } from '../tools/ui';
 import { type Item, type Shading, type Side, Viewport } from '../tools/viewport';
 import { OriginHandle } from '../tools/origin';
 import { UNIT_NAMES, type Unit } from '../tools/units';
@@ -360,8 +360,9 @@ class Editor {
     });
   }
 
-  private say(text: string) {
+  private say(text: string, link?: HTMLElement) {
     this.status.textContent = text || this.hint();
+    if (link) this.status.append(' ', link);
   }
 
   /** What the mouse does now: the line to come back to. */
@@ -1695,7 +1696,7 @@ class Editor {
         if (options.values.apart && parts.length > 1) await saveAs(parts, format, name, true);
         else await saveAs(parts.length > 1 && (format === 'stl' || format === 'ply') ? [{ name, mesh: merged(parts.map((p) => p.mesh)) }] : parts, format, name);
         used('Editor: exported');
-        this.say(`Exported ${name}.`);
+        this.say(`Exported ${name}.`, starLink('Star Crater on GitHub'));
       } catch (error) {
         this.say(friendly(error));
       }

@@ -1,5 +1,6 @@
 // The few interface parts the tools share: tooltips, menus, dialogs and
 // option rows. Styles in styles/tools.css, all from the site's tokens.
+import { used } from '../lib/visits';
 import { ParamModel, ParamPanel, type ParamSpec, type ParamValues, type ParamValue } from '../live/params';
 import { icon, type IconName } from './icons';
 
@@ -294,4 +295,14 @@ export function pickFiles(accept: string, multiple = false): Promise<File[]> {
     input.addEventListener('cancel', () => resolve([]));
     input.click();
   });
+}
+
+/** After a save, for someone who may like to give something back: the way to the repository, as in the page's header. */
+export function starLink(text: string) {
+  const link = element('a', 'star-link', text);
+  link.href = document.querySelector<HTMLAnchorElement>('.github-link')?.href ?? 'https://github.com/UverseLabs/crater';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.addEventListener('click', () => used('Star link: opened'));
+  return link;
 }

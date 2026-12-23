@@ -24,7 +24,7 @@ import { carried, carry } from './store';
 import type { Unit } from './units';
 import { OriginHandle } from './origin';
 import { isClosed, triangles, type Facts, type MeshData, type Shape } from './types';
-import { $, element, iconButton, mountTips, Options, pickFiles } from './ui';
+import { $, element, iconButton, mountTips, Options, pickFiles, starLink } from './ui';
 import { Item, Viewport } from './viewport';
 
 mountTheme();
@@ -75,6 +75,7 @@ class ToolPage {
   private time: HTMLElement;
   private settings: HTMLElement;
   private save: HTMLButtonElement;
+  private thanks = element('p', 'tool-thanks');
   private apply?: HTMLButtonElement;
   private generation = 0;
   /** The file opened last: what its format counts in, a remark, and its separate objects. */
@@ -550,7 +551,9 @@ class ToolPage {
     this.save.addEventListener('click', () => void this.download());
     const edit = element('a', 'tool-edit', 'Continue in the editor');
     edit.href = './editor/';
-    foot.append(edit);
+    this.thanks.append('Free and open source. ', starLink('Star Crater on GitHub'), ' to help others find it.');
+    this.thanks.hidden = true;
+    foot.append(edit, this.thanks);
     return foot;
   }
 
@@ -574,10 +577,11 @@ class ToolPage {
     const [a] = this.slots;
     used(`${this.tool.name}: ${a.sample ? 'saved the sample' : 'saved a result'}`);
     try {
-      if (o.layers) return download(toSvg(o.layers, this.options!.values.axis as string), `${a.name}-slice.svg`, 'image/svg+xml');
-      if (['curvature', 'compare'].includes(this.tool.id)) return download(shadedPly(a.mesh!, o.tone!) as BlobPart, `${a.name}-${this.tool.id}.ply`);
-      if (this.tool.id !== 'convert') return await saveAs(parts, this.format, `${a.name}-${this.tool.id}`);
-      await saveAs(holdsObjects(this.format) ? parts : [{ name: a.name, mesh: merged(parts.map((p) => p.mesh)) }], this.format, a.name);
+      if (o.layers) download(toSvg(o.layers, this.options!.values.axis as string), `${a.name}-slice.svg`, 'image/svg+xml');
+      else if (['curvature', 'compare'].includes(this.tool.id)) download(shadedPly(a.mesh!, o.tone!) as BlobPart, `${a.name}-${this.tool.id}.ply`);
+      else if (this.tool.id !== 'convert') await saveAs(parts, this.format, `${a.name}-${this.tool.id}`);
+      else await saveAs(holdsObjects(this.format) ? parts : [{ name: a.name, mesh: merged(parts.map((p) => p.mesh)) }], this.format, a.name);
+      this.thanks.hidden = false;
     } catch (error) {
       this.say(friendly(error));
     }

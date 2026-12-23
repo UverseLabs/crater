@@ -508,6 +508,15 @@
   font-size: var(--t-caption);
 }
 
+/* Appears after a save. */
+.tool-thanks {
+  margin: 0;
+  font-size: var(--t-caption);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--muted);
+}
+
 /* A file over the page: the whole tool turns into the target. */
 .is-drop::after {
   content: 'Drop to open';
