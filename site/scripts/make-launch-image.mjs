@@ -1,12 +1,14 @@
 // The launch picture for posts: the film's lion beside what Crater is and why to use it.
 //
-//   CHROMIUM_PATH=… ASSETS=… node scripts/make-launch-image.mjs http://127.0.0.1:5180 out.png
+//   CHROMIUM_PATH=… ASSETS=… node scripts/make-launch-image.mjs http://127.0.0.1:5180 out.png 4
+//
+// The last number is the second of the lion shot, which decides where the cut is.
 //
 // Needs what make-film.mjs needs, without ffmpeg.
 import { chromium } from 'playwright-core';
 import { join } from 'node:path';
 
-const [base = 'http://127.0.0.1:5180', out = 'launch.png'] = process.argv.slice(2);
+const [base = 'http://127.0.0.1:5180', out = 'launch.png', time = '4'] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-angle=metal'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1440 } });
@@ -14,10 +16,10 @@ try {
   await page.route('**/film-assets/**', (route) => route.fulfill({ path: join(process.env.ASSETS, new URL(route.request().url()).pathname.replace('/film-assets/', '')) }));
   await page.goto(`${base}/scripts/film/`);
   await page.waitForFunction(() => window.film && window.shots);
-  await page.evaluate(async () => {
+  await page.evaluate(async (time) => {
     await document.fonts.load('500 40px "Geologica Variable"');
     await window.shots.lion.init();
-    await window.shots.lion.frame(5, 64, 0.5 / 30);
+    await window.shots.lion.frame(time, 64, 0.5 / 30);
     const logo = document.querySelector('.logo svg').outerHTML;
     document.querySelector('canvas').style.cssText = 'opacity:1;transform:translate(26.5vw,6.8vh) scale(.88);-webkit-mask:linear-gradient(90deg,#0000 12%,#000 30%)';
     for (const el of document.querySelectorAll('.intro,.race,.count,.more,.words')) el.remove();
@@ -41,7 +43,7 @@ try {
         <li><b>Runs everywhere</b>CPU, GPU without CUDA, or your browser</li>
       </ul>
       <div class="foot"><p><b>crater.uverse.dev</b><span>github.com/UverseLabs/crater</span></p></div></div>`);
-  });
+  }, +time);
   await page.screenshot({ path: out });
 } finally {
   await browser.close();
