@@ -901,10 +901,10 @@ class Editor {
       if (broken) {
         work.end();
         this.showOp(op);
-        if (op === this.op) this.sayOp(`${broken[0].name} is not watertight, and this needs a closed model.`, 'Repair it', () => {
+        if (op === this.op) this.sayOp(`${broken[0].name} is not watertight, and this needs a closed model.`, 'Make it watertight', () => {
           this.closeOp();
           this.scene.select([broken[0].id]);
-          void this.openOp('repair');
+          void this.openOp('watertight');
         });
         return;
       }
@@ -1125,9 +1125,9 @@ class Editor {
     const o = this.scene.get(which === 'first' ? id : (modifier.target ?? -1));
     if (!o) return;
     const list = [...(o.modifiers ?? [])];
-    const repair: Modifier = { id: Math.max(0, ...list.map((m) => m.id)) + 1, op: 'repair', values: {}, on: true };
+    const repair: Modifier = { id: Math.max(0, ...list.map((m) => m.id)) + 1, op: 'watertight', values: {}, on: true };
     list.splice(which === 'first' ? list.findIndex((m) => m.id === modifier.id) : list.length, 0, repair);
-    this.scene.update('Add Repair', new Map([[o.id, { modifiers: list }]]));
+    this.scene.update('Add Make watertight', new Map([[o.id, { modifiers: list }]]));
   }
 
   private swapModifier(id: number, modifier: Modifier) {

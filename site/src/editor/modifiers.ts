@@ -255,7 +255,7 @@ export class Modifiers {
     if (!step) return;
     if (step.open) {
       const name = step.open === 'first' ? 'The model is' : `${this.host.partners(o).find((x) => x.id === m.target)?.name ?? 'The second object'} is`;
-      return sayIn(card.status, `${name} not watertight here, and ${t.name} needs a closed one.`, 'Repair it', () => this.host.repair(o.id, m, step.open!));
+      return sayIn(card.status, `${name} not watertight here, and ${t.name} needs a closed one.`, 'Make it watertight', () => this.host.repair(o.id, m, step.open!));
     }
     sayIn(card.status, step.error ?? [step.note, step.ms ? duration(step.ms) : ''].filter(Boolean).join('   '));
   }

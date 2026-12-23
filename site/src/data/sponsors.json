@@ -1,5 +1,6 @@
 {
-  "$comment": "Who supports Crater. Read by src/sponsors.ts (website) and scripts/readme-figures.mjs (README.md, BACKERS.md): run `npm run readme` after a change. A sponsor: { name, tier, url, logo, logoDark? }, with the files in public/sponsors/. `logoDark` is the version for dark backgrounds. A backer: a name, listed only when they asked for it.",
+  "$comment": "Who supports Crater. Read by src/sponsors.ts (website) and scripts/readme-figures.mjs (README.md, BACKERS.md): run `npm run readme` after a change. `pay` is where a sponsor pays, monthly or yearly. A sponsor: { name, tier, url, logo, logoDark? }, with the files in public/sponsors/. `logoDark` is the version for dark backgrounds. A backer: a name, listed only when they asked for it.",
+  "pay": "https://www.paypal.com/donate/?hosted_button_id=U4RT5BQWNBTRC",
   "currency": "$",
   "tiers": [
     { "id": "platinum", "name": "Platinum", "monthly": 500, "yearly": 5000, "logo": "Largest", "home": true, "readme": true, "places": "Homepage, this page, top of the README" },

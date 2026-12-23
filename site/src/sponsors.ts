@@ -48,8 +48,15 @@ export function sponsorSectionHtml(contact: string): string {
             .join('')}</tbody>
         </table></div>
         <p class="tiers-note">Yearly means twelve months for the price of ten.</p>
-        <p><a class="button button--dark" href="${mail('Sponsoring Crater')}">Become a sponsor</a></p>
-        <p>Write to <a href="${mail('Sponsoring Crater')}">${contact}</a> with the tier, your logo and your link. We answer with the payment details and an invoice if you need one.</p>
+        <h3 id="become-a-sponsor">How to become a sponsor</h3>
+        <ol>
+          <li><strong>Choose a tier</strong> from the table.</li>
+          <li><strong>Pay with PayPal.</strong> On the <a href="${escapeHtml(data.pay)}" target="_blank" rel="noopener">payment page</a>, choose Monthly or Yearly and type the amount of your tier. A debit or credit card works too.</li>
+          <li><strong>Send us your logo</strong> and your link: <a href="${mail('Sponsoring Crater')}">${contact}</a>. Tell us the name you paid with.</li>
+        </ol>
+        <p class="support-ways"><a class="button button--dark" href="${escapeHtml(data.pay)}" target="_blank" rel="noopener">Sponsor with PayPal</a>
+        <a class="button button--line" href="${mail('Sponsoring Crater')}">Send your logo</a></p>
+        <p>Does your company need an invoice, or another way to pay? <a href="${mail('Sponsoring Crater: invoice')}">Write to us first</a>.</p>
         <ul>
           <li>Your logo stays for as long as the sponsorship runs. You can stop at any time.</li>
           <li>Sponsors have no influence on the benchmarks or the comparisons.</li>

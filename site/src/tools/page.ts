@@ -373,7 +373,7 @@ class ToolPage {
     if (open) {
       this.outcome = undefined;
       this.show();
-      this.say(`${this.op.closed === 'both' ? `“${open.name}”` : 'This model'} has open edges, and this tool needs a watertight one.`, 'Repair it', 'repair');
+      this.say(`${this.op.closed === 'both' ? `“${open.name}”` : 'This model'} has open edges, and this tool needs a watertight one.`, 'Make it watertight', 'watertight');
       return;
     }
     this.running = true;

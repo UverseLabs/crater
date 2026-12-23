@@ -22,7 +22,7 @@ const card = (t: Tool) => `<li><a class="tool-card" href="./tools/${t.slug}/">${
 
 /** Tools worth a click after this one: the rest of its group, then the usual next steps. */
 const related = (tool: Tool) => {
-  const next = ['repair', 'simplify', 'boolean', 'convert', 'check'].map((id) => toolById.get(id)!);
+  const next = ['watertight', 'repair', 'simplify', 'boolean', 'convert', 'check'].map((id) => toolById.get(id)!);
   return [...new Set([...tools.filter((t) => t.group === tool.group), ...next])].filter((t) => t !== tool).slice(0, 4);
 };
 
@@ -56,7 +56,7 @@ function toolPage(tool: Tool): ArticlePage & { tool: string } {
       <section class="wrap vs-section tool-about">
         <h2>Questions</h2>
         <div class="faq">${faq.map(([q, a]) => `<details class="faq-item"><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('\n')}</div>
-        <p class="tool-more">${tool.id === 'units' ? 'The numbers are changed right on the page. For everything that works on the surface itself there is Crater, our Rust library.' : 'The same operation is a function in Crater, our Rust library.'} See <a href="./docs/${tool.docs}/">the docs</a>${guide ? ` and ${guide}` : ''}, or <a href="${project.repository}" target="_blank" rel="noopener">the source on GitHub</a>.</p>
+        <p class="tool-more">${tool.id === 'watertight' ? 'Crater, our Rust library, finds the problems and closes flat holes with a guarantee; the curved ones are closed right on the page.' : tool.id === 'units' ? 'The numbers are changed right on the page. For everything that works on the surface itself there is Crater, our Rust library.' : 'The same operation is a function in Crater, our Rust library.'} See <a href="./docs/${tool.docs}/">the docs</a>${guide ? ` and ${guide}` : ''}, or <a href="${project.repository}" target="_blank" rel="noopener">the source on GitHub</a>.</p>
       </section>
       <section class="wrap vs-section" aria-labelledby="more-tools">
         <h2 id="more-tools">More free tools</h2>
@@ -68,7 +68,7 @@ function toolPage(tool: Tool): ArticlePage & { tool: string } {
 
 function hub(): ArticlePage {
   const title = 'Free 3D mesh tools in your browser';
-  const description = 'Repair, simplify, cut, hollow, smooth, split, convert and measure STL, OBJ, PLY and GLB files, or edit them in a full 3D editor. Free, no upload, no account.';
+  const description = 'Make watertight, repair, simplify, cut, hollow, smooth, split, convert and measure STL, OBJ, PLY and GLB files, or edit them in a 3D editor. Free, no upload.';
   return {
     path: '/tools/',
     title: `${title}: STL, OBJ, PLY and GLB`,

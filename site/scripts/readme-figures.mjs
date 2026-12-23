@@ -85,7 +85,7 @@ const section = [
     // One placeholder until there is a first sponsor.
     : ['<p align="center">', `  <a href="${SUPPORT}#sponsors"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsor-slot-dark.svg"><img src=".github/assets/sponsor-slot.svg" alt="Your logo here" height="80"></picture></a>`, '</p>', '']),
   '<p align="center">',
-  `  <a href="${SUPPORT}#sponsors"><strong>Become a sponsor</strong></a> ·`,
+  `  <a href="${SUPPORT}#become-a-sponsor"><strong>Become a sponsor</strong></a> ·`,
   `  <a href="${SUPPORT}">Donate</a> ·`,
   '  <a href="BACKERS.md">Backers</a>',
   '</p>',

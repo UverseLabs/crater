@@ -46,12 +46,27 @@ export const tools: Tool[] = [
     docs: 'repair', guide: 'repair-stl-rust',
   },
   {
+    id: 'watertight', slug: 'make-watertight', name: 'Make watertight', icon: 'watertight', group: 'Fix',
+    tip: 'Closes every hole, flat or curved, so the model can be 3D printed.',
+    title: 'Make an STL watertight',
+    search: 'Make an STL watertight online, free, for 3D printing',
+    description: 'Close every hole in an STL, OBJ, PLY or GLB so your slicer sees a solid model. Flat or curved holes, scans without a bottom. Free, no upload, no account.',
+    samples: ['rays', 'repair'],
+    faq: [
+      ['What does watertight mean?', 'The surface has no gaps: every edge joins exactly two faces. Only then does a slicer know what is inside and can fill it.'],
+      ['How is this different from Repair?', 'Repair only closes flat holes, where the right shape is certain. This closes the curved ones as well, with the smallest surface that fits the rim.'],
+      ['Can it close the open bottom of a scan?', 'Yes. The opening gets a cover from rim to rim. For a flat base to print on, cut a thin slice off with Split afterwards.'],
+      ['Will it print for sure?', 'It will be closed, which is what most slicer errors are about. Walls that are too thin, or parts that cross each other, are not changed.'],
+    ],
+    docs: 'repair', guide: 'watertight-mesh',
+  },
+  {
     id: 'check', slug: 'check-mesh', name: 'Check and measure', icon: 'check', group: 'Measure',
     tip: 'Shows open edges, size, volume and surface area.',
     title: 'Check and measure a model',
     search: 'STL volume calculator and mesh checker, in your browser',
     description: 'See if an STL, OBJ or PLY is watertight, and read its volume, surface area, dimensions and weight. Problem edges are drawn on the model. Free, no upload.',
-    samples: ['signed', 'repair'],
+    samples: ['knn', 'repair'],
     faq: [
       ['How is the weight calculated?', 'Volume times the density of the material, for a solid part and a file in millimetres. A printed part with infill weighs less.'],
       ['Why is there no volume for my model?', 'Only a closed model has an inside. Repair it first, then the volume appears.'],
@@ -77,7 +92,7 @@ export const tools: Tool[] = [
     title: 'Convert 3D files',
     search: 'Convert STL, OBJ, PLY and GLB online, free and without upload',
     description: 'Open an STL, OBJ, PLY or GLB and save it in another format: STL to OBJ, OBJ to STL, STL to GLB, PLY to STL. In your browser, no upload.',
-    samples: ['meshops', 'signed'],
+    samples: ['orientation', 'meshops'],
     faq: [
       ['Are colours and textures kept?', 'No. Only the shape is converted.'],
       ['Is my model turned?', 'STL and PLY files usually have Z up, OBJ and GLB have Y up. The converter turns the model so that it stands upright in the new file too.'],
@@ -118,7 +133,7 @@ export const tools: Tool[] = [
     title: 'Split a model in two',
     search: 'Split an STL online: cut a 3D model with a plane',
     description: 'Cut a 3D model into two halves with a plane, close both cuts and save each part. Fits large prints onto small printers. In your browser, no upload.',
-    samples: ['signed', 'meshops'],
+    samples: ['voxels', 'signed'],
     faq: [
       ['Are the halves printable?', 'Yes, with Close the cut on, a watertight model gives two watertight halves.'],
       ['Can I cut more than once?', 'Save a half and open it again, or use the editor, where every part stays in the scene.'],
@@ -144,7 +159,7 @@ export const tools: Tool[] = [
     title: 'Segment a mesh',
     search: 'Mesh segmentation online: split a 3D model by angle',
     description: 'Divide a 3D model into its surfaces along sharp edges, tune the angle live and save each region as its own object. Free, in your browser.',
-    samples: ['segmentation', 'crease'],
+    samples: ['crease', 'segmentation'],
     faq: [
       ['What does the angle do?', 'A region grows across an edge as long as the surface bends less than this angle. A small angle gives many regions.'],
       ['What can I do with the regions?', 'Save as OBJ or GLB: every region is a named object that you can select, colour or edit in another program.'],
@@ -170,7 +185,7 @@ export const tools: Tool[] = [
     title: 'Subdivide a mesh',
     search: 'Subdivide a mesh online: Loop and midpoint subdivision',
     description: 'Add detail to a low-poly model: round it with Loop subdivision or keep its shape with midpoint subdivision. STL, OBJ, PLY, GLB, in your browser.',
-    samples: ['midpoint', 'subdivision'],
+    samples: ['subdivision', 'midpoint'],
     faq: [
       ['Round or keep the shape?', 'Round uses Loop subdivision, which smooths the model as it adds triangles. Keep shape only divides them.'],
       ['Why only a few steps?', 'Every step multiplies the triangles by four.'],
@@ -196,7 +211,7 @@ export const tools: Tool[] = [
     title: 'Offset a mesh',
     search: 'Offset a mesh online: grow or shrink an STL by a distance',
     description: 'Move the surface of a 3D model outward or inward by an exact distance, for tolerances, clearances and moulds. In your browser, free.',
-    samples: ['smoothing', 'meshops'],
+    samples: ['offset', 'smoothing'],
     faq: [
       ['How is this different from scaling?', 'Scaling makes everything larger in proportion. An offset moves every wall by the same distance.'],
       ['Why is there a warning?', 'If the distance is larger than a small detail, walls can cross. The page tells you when that happens.'],
@@ -264,7 +279,7 @@ export const tools: Tool[] = [
     search: 'Compare two STL files online: distance between surfaces',
     description: 'See where two versions of a 3D model differ and by how much, drawn on the surface. For scans, simplified models and revisions. In your browser.',
     pair: { first: 'Model', second: 'Reference' },
-    samples: ['signed', 'icpplane'],
+    samples: ['icpplane', 'signed'],
     faq: [
       ['What do the shades mean?', 'Light is close to the reference, dark is far from it.'],
       ['Do the files have to be aligned?', 'Yes. If they are not, run Align first.'],

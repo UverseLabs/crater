@@ -4,6 +4,7 @@
 // drop), so moving a slider does not copy a model again. Nothing here talks to
 // a server, except to load the wasm itself.
 import { lookOf } from './look';
+import { seal } from './seal';
 import type { CallName, Calls, Facts, MeshData, Shape } from './types';
 
 export type WorkerRequest =
@@ -204,6 +205,14 @@ const handlers: Handlers = {
     const fixed = wasm.repairMesh(welded.positions, welded.indices);
     const { positions, indices, flipped } = orient(pick(fixed));
     return { positions, indices, flipped, holesFilled: fixed.holesFilled, duplicatesRemoved: fixed.duplicatesRemoved };
+  },
+  seal: ({ mesh }) => {
+    const welded = pick(wasm.cleanupSoup(soup(mesh)));
+    const { positions, indices, flipped } = orient(welded);
+    const closed = seal({ positions, indices });
+    // Faces that would not agree before do so once the extra ones are gone.
+    const turned = orient(closed);
+    return { ...closed, indices: turned.indices, flipped: flipped + turned.flipped };
   },
   orient: ({ mesh }) => orient(mesh),
   simplify: ({ mesh, ratio, fitted }) => pick(fitted ? site(mesh).simplifySurface(ratio) : site(mesh).simplify(ratio)),

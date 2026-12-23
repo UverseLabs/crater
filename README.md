@@ -43,7 +43,7 @@ stand here.
 </p>
 
 <p align="center">
-  <a href="https://crater.uverse.dev/support/#sponsors"><strong>Become a sponsor</strong></a> ·
+  <a href="https://crater.uverse.dev/support/#become-a-sponsor"><strong>Become a sponsor</strong></a> ·
   <a href="https://crater.uverse.dev/support/">Donate</a> ·
   <a href="BACKERS.md">Backers</a>
 </p>
@@ -213,9 +213,17 @@ free tools and open-source libraries for 3D work, also beyond Crater.
 (once, monthly or yearly) or [bunq](https://bunq.me/crater) (credit card, iDEAL,
 Wero or Bancontact, no account needed).
 
-**Become a sponsor:** the higher the tier, the larger your logo. Yearly means
-twelve months for the price of ten. Write to <hello@uverse.dev> with the tier,
-your logo and your link.
+**Become a sponsor:** the higher the tier, the larger your logo.
+
+1. Choose a tier from the table. Yearly means twelve months for the price of ten.
+2. Pay with [PayPal](https://www.paypal.com/donate/?hosted_button_id=U4RT5BQWNBTRC):
+   choose **Monthly** or **Yearly** and type the amount of your tier. A debit or
+   credit card works too.
+3. Send your logo and your link to <hello@uverse.dev>, with the name you paid
+   with.
+
+Does your company need an invoice, or another way to pay? Write to
+<hello@uverse.dev> first.
 
 <!-- sponsors:start (written by `npm --prefix site run readme`) -->
 | Sponsor tier | Monthly | Yearly | Your logo |

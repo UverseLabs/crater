@@ -68,7 +68,7 @@ export interface Op {
 }
 
 /** The operations that the editor keeps as modifiers. The others make several objects, move one, or only show something. */
-export const MODIFIERS = new Set(['repair', 'simplify', 'remesh', 'subdivide', 'smooth', 'offset', 'hollow', 'boolean', 'hull', 'minkowski']);
+export const MODIFIERS = new Set(['repair', 'watertight', 'simplify', 'remesh', 'subdivide', 'smooth', 'offset', 'hollow', 'boolean', 'hull', 'minkowski']);
 
 /** Settings that are lengths: they grow with the model when its unit changes. */
 export const LENGTHS = new Set(['distance', 'thickness', 'edge']);
@@ -242,6 +242,28 @@ export const ops: Record<string, Op> = {
       ].filter(Boolean) as string[];
       const note = done.length ? `${done.join(', ').replace(/^./, (c) => c.toUpperCase())}.` : 'Nothing left that can be fixed.';
       return { mesh: { positions: value.positions, indices: value.indices }, note, ms };
+    },
+  },
+  watertight: {
+    params: () => [
+      { kind: 'toggle', key: 'rims', label: 'Show closed holes', hint: 'Draws the rim of every hole that was closed.', value: true },
+    ],
+    run: async ({ mesh, facts }, { rims }) => {
+      const { value, ms } = await engine.call('seal', { mesh });
+      const out = { positions: value.positions, indices: value.indices };
+      if (!out.indices.length) throw new Error('This model is a flat sheet with no inside, so there is nothing to close. Give it a thickness first.');
+      const after = (await engine.call('facts', { mesh: out })).value;
+      const closed = isClosed(after);
+      const done = [
+        value.holes && `closed ${plural(value.holes, 'hole')}`,
+        value.flipped && `turned ${plural(value.flipped, 'face')}`,
+        value.removed && `removed ${plural(value.removed, 'loose or extra face')}`,
+      ].filter(Boolean) as string[];
+      const was = isClosed(facts);
+      const note = !closed ? 'Some edges are still open or have extra faces. They need a hand in the editor.' : was && !done.length ? 'It was watertight already.' : done.length ? `${done.join(', ').replace(/^./, (c) => c.toUpperCase())}.` : undefined;
+      const rows: [string, string][] = [['Before', was ? 'Watertight' : 'Not watertight'], ['Now', closed ? 'Watertight' : 'Not watertight']];
+      if (closed) rows.push(['Size', after.max.map((v, i) => figure(v - after.min[i])).join(' × ')], ['Volume', figure(Math.abs(after.volume))]);
+      return { mesh: out, rows, lines: rims ? segments(out, value.rims) : undefined, note, ms };
     },
   },
   check: {

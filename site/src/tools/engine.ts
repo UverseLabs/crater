@@ -92,6 +92,6 @@ export function friendly(error: unknown, fileSize = Infinity): string {
   // A damaged file can claim billions of triangles; only a large file is truly too large.
   if (fileSize < 20 * 1024 * 1024 && /limit|format|parse|truncated|expected|invalid|detect|token|json/i.test(message)) return 'This file could not be read as a 3D model.';
   if (/limit|too large|memory|unreachable|allocation/i.test(message)) return 'This model is too large for the browser. The Rust library handles it.';
-  if (/closed|watertight|boundary|manifold|orient|self.?intersect|embed/i.test(message)) return 'This needs a watertight model. Try Repair first.';
+  if (/closed|watertight|boundary|manifold|orient|self.?intersect|embed/i.test(message)) return 'This needs a watertight model. Try Make watertight first.';
   return message.charAt(0).toUpperCase() + message.slice(1);
 }

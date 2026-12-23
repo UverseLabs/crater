@@ -12,8 +12,8 @@ export function privacyPage(): ArticlePage {
     path,
     title: 'Privacy: no cookies, no uploads | Crater',
     description,
-    card: 'og.jpg',
-    cardAlt: 'Crater: geometry at the speed of light',
+    card: 'og/privacy.jpg',
+    cardAlt: 'Crater privacy: no cookies, no uploads',
     jsonLd: graph({ '@type': 'WebPage', name: title, description, url: `${site}${path}` }, breadcrumbs(['Crater', '/'], [title, path])),
     html: `<article class="wrap guide">
       <h1>${title}</h1>

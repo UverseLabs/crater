@@ -22,8 +22,8 @@ export function supportPages(): ArticlePage[] {
       path,
       title: 'Support Crater: donate or become a sponsor',
       description,
-      card: 'og.jpg',
-      cardAlt: 'Crater: geometry at the speed of light',
+      card: 'og/support.jpg',
+      cardAlt: 'Support Crater',
       jsonLd: graph({ '@type': 'WebPage', name: title, description, url: `${site}${path}` }, breadcrumbs(['Crater', '/'], [title, path])),
       html: `<article class="wrap guide">
       <h1>${title}</h1>
@@ -67,8 +67,8 @@ function after(path: string, title: string, description: string, body: string): 
     path,
     title: `${title} | Crater`,
     description,
-    card: 'og.jpg',
-    cardAlt: 'Crater: geometry at the speed of light',
+    card: `og${path.replace(/\/$/, '').replace('/support/', '/support-')}.jpg`,
+    cardAlt: title,
     noindex: true,
     jsonLd: graph({ '@type': 'WebPage', name: title, description, url: `${site}${path}` }),
     html: `<article class="wrap guide">

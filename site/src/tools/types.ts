@@ -27,6 +27,8 @@ export interface Calls {
   facts: [{ mesh: MeshData }, Facts];
   problems: [{ mesh: MeshData }, { edges: Uint32Array }];
   repair: [{ mesh: MeshData }, MeshData & { holesFilled: number; duplicatesRemoved: number; flipped: number }];
+  /** Repair, then every other hole too. `rims` are the edges around what was closed. */
+  seal: [{ mesh: MeshData }, MeshData & { holes: number; removed: number; flipped: number; rims: Uint32Array }];
   orient: [{ mesh: MeshData }, MeshData & { flipped: number }];
   simplify: [{ mesh: MeshData; ratio: number; fitted: boolean }, MeshData];
   remesh: [{ mesh: MeshData; edge: number; iterations: number }, MeshData];

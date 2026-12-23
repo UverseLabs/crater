@@ -343,7 +343,7 @@ await page.evaluate(() => { const e = window.editor; const [duck, ball] = e.scen
 await page.waitForTimeout(600);
 const ids = await page.evaluate(() => { const e = window.editor; e.scene.select([e.scene.objects[0].id]); return [...document.querySelectorAll('[data-op]')].map((b) => b.dataset.op); });
 const shows = ['check', 'curvature', 'compare', 'slice'];
-const kept = ['repair', 'simplify', 'remesh', 'subdivide', 'smooth', 'offset', 'hollow', 'boolean', 'hull', 'minkowski'];
+const kept = ['repair', 'watertight', 'simplify', 'remesh', 'subdivide', 'smooth', 'offset', 'hollow', 'boolean', 'hull', 'minkowski'];
 for (const id of ids.filter((x) => kept.includes(x))) {
   await step(`modifier: ${id}, applied, undone`, async () => {
     await pick(0);
@@ -361,7 +361,7 @@ for (const id of ids.filter((x) => kept.includes(x))) {
     const changed = with_[1][0].sum !== before[1][0].sum;
     const same = after[0].objects[0].sum === with_[1][0].sum && !after[0].objects[0].modifiers.length && after[0].objects.length === (id === 'boolean' ? 1 : 2);
     const undone = JSON.stringify([back[0].objects, back[1]]) === JSON.stringify([before[0].objects, before[1]]);
-    return expect(!with_[1][0].errors.length && base && (changed || id === 'repair') && same && undone, JSON.stringify({ errors: with_[1][0].errors, base, changed, same, undone, status: after[0].status }));
+    return expect(!with_[1][0].errors.length && base && (changed || ['repair', 'watertight'].includes(id)) && same && undone, JSON.stringify({ errors: with_[1][0].errors, base, changed, same, undone, status: after[0].status }));
   });
 }
 await tab('tools');
@@ -393,7 +393,7 @@ for (const id of ids.filter((x) => !kept.includes(x) && x !== 'units')) {
     await page.locator('.editor-stage canvas').focus();
     await key('Control+z');
     const back = await state();
-    return expect((changed || id === 'repair') && JSON.stringify(back.objects) === JSON.stringify(before.objects), `changed ${changed}, undone ${JSON.stringify(back.objects) === JSON.stringify(before.objects)}: ${s.status}`);
+    return expect((changed || ['repair', 'watertight'].includes(id)) && JSON.stringify(back.objects) === JSON.stringify(before.objects), `changed ${changed}, undone ${JSON.stringify(back.objects) === JSON.stringify(before.objects)}: ${s.status}`);
   });
 }
 
@@ -814,7 +814,7 @@ await step('an open model: the card offers the repair and puts it first', async 
   await page.click('[data-modifier="hollow"] .tool-link');
   await settled();
   const s = await state();
-  return expect(text.includes('not watertight') && s.objects[0].modifiers.map((m) => m.op).join() === 'repair,hollow' && !(await shown())[0].errors.length, `${text} ${JSON.stringify(s.objects[0].modifiers)} ${JSON.stringify(await shown())}`);
+  return expect(text.includes('not watertight') && s.objects[0].modifiers.map((m) => m.op).join() === 'watertight,hollow' && !(await shown())[0].errors.length, `${text} ${JSON.stringify(s.objects[0].modifiers)} ${JSON.stringify(await shown())}`);
 });
 await step('units and origin: the tool and the wall thickness come along', async () => {
   await cutCube();
