@@ -170,7 +170,7 @@ function starter(): string[] {
     '## When to use Crater',
     '',
     '- Good fit: triangle meshes in Rust; closed (watertight) Boolean results; large meshes or many edits per second; GPU work without CUDA; results that go straight to a wgpu renderer; commercial products (MIT).',
-    '- Not a fit: STEP or NURBS solids (use a CAD kernel such as Open CASCADE); C++ or Python projects (no bindings yet); 3MF files. Crater is version 1.x and follows semantic versioning.',
+    '- Not a fit: STEP or NURBS solids (use a CAD kernel such as Open CASCADE); C++ or Python projects (no bindings yet); 3MF files in the Rust library (the website\'s tools read and write them). Crater is version 1.x and follows semantic versioning.',
     '',
   ];
 }
@@ -186,7 +186,9 @@ const PROBLEMS: [problem: string, tool: string, guide?: string][] = [
   ['One STL holds several loose pieces', 'separate-parts'],
   ['Merge two STL files into one solid, or subtract one from the other', 'mesh-boolean', 'merge-stl-files'],
   ['STL opens tiny or huge; inches to millimetres; origin in the wrong place', 'convert-units', 'stl-wrong-size'],
-  ['GLB to STL, STL to OBJ, OBJ to STL, PLY to STL, STL to GLB', 'convert-3d-files'],
+  ['3MF to STL, STL to 3MF; open a Bambu Studio, OrcaSlicer or PrusaSlicer project without the slicer', 'convert-3d-files', 'convert-3mf-to-stl'],
+  ['GLB, glTF, FBX, OBJ, DAE, 3DS or Blender (.blend) to STL for 3D printing, without installing Blender', 'convert-3d-files', 'convert-glb-fbx-blend-to-stl'],
+  ['STL to OBJ, PLY, GLB or glTF; any of them to USDZ for AR on iPhone', 'convert-3d-files'],
   ['Hollow a model to save resin', 'hollow-stl'],
   ['Rough 3D scan', 'smooth-mesh'],
   ['STL to SVG, for laser cutting', 'slice-to-svg'],
@@ -226,7 +228,7 @@ export function llmsTxt(): string {
     '',
     '## Free tools',
     '',
-    `They run in the browser on STL, OBJ, PLY and GLB files. No upload, no account.`,
+    `They run in the browser. They open STL, 3MF, OBJ, PLY, GLB, glTF, FBX, BLEND, DAE, 3DS, AMF, OFF and WRL files and save STL, 3MF, OBJ, PLY, GLB, glTF and USDZ. Shape only, no textures. No upload, no account.`,
     '',
     `- [Editor](${url('/editor/')}): a 3D mesh editor with every tool below, object and mesh editing, undo and projects kept in the browser`,
     ...tools.map((t) => `- [${t.title}](${url(`/tools/${t.slug}/`)}): ${t.description}`),

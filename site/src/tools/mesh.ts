@@ -1,4 +1,5 @@
 // Small mesh helpers that need no engine.
+import { ShapeUtils, Vector2 } from 'three';
 import type { MeshData } from './types';
 
 /** `m` (column-major 4x4) applied to every position; a mirror also turns the faces. */
@@ -20,6 +21,41 @@ const mirrors = (m: ArrayLike<number>) => m[0] * (m[5] * m[10] - m[6] * m[9]) - 
 export function flipped(indices: Uint32Array): Uint32Array {
   const out = indices.slice();
   for (let i = 0; i < out.length; i += 3) [out[i + 1], out[i + 2]] = [out[i + 2], out[i + 1]];
+  return out;
+}
+
+/** Triangles for faces with any number of corners; `starts` holds where each face begins, and the end. */
+export function triangulate(positions: Float32Array, corners: Uint32Array, starts: Uint32Array): Uint32Array {
+  const faces = starts.length - 1;
+  let total = 0;
+  for (let f = 0; f < faces; f++) total += Math.max(0, starts[f + 1] - starts[f] - 2);
+  const out = new Uint32Array(total * 3);
+  let at = 0;
+  for (let f = 0; f < faces; f++) {
+    const [from, n] = [starts[f], starts[f + 1] - starts[f]];
+    if (n === 3) {
+      out.set(corners.subarray(from, from + 3), at);
+      at += 3;
+    } else if (n > 3) {
+      // Seen along the face's own normal, so that a dent in the outline stays a dent.
+      const normal = [0, 0, 0];
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [corners[from + i] * 3, corners[from + ((i + 1) % n)] * 3];
+        for (let k = 0; k < 3; k++) {
+          const [u, v] = [(k + 1) % 3, (k + 2) % 3];
+          normal[k] += (positions[a + u] - positions[b + u]) * (positions[a + v] + positions[b + v]);
+        }
+      }
+      const size = normal.map(Math.abs);
+      const drop = size[0] > size[1] && size[0] > size[2] ? 0 : size[1] > size[2] ? 1 : 2;
+      const [u, v] = normal[drop] < 0 ? [(drop + 2) % 3, (drop + 1) % 3] : [(drop + 1) % 3, (drop + 2) % 3];
+      const outline = Array.from({ length: n }, (_, i) => new Vector2(positions[corners[from + i] * 3 + u], positions[corners[from + i] * 3 + v]));
+      let cut = ShapeUtils.triangulateShape(outline, []);
+      // A face folded onto itself has no clean cut: use a fan and keep the surface closed.
+      if (cut.length !== n - 2) cut = Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]);
+      for (const triangle of cut) for (const i of triangle) out[at++] = corners[from + i];
+    }
+  }
   return out;
 }
 

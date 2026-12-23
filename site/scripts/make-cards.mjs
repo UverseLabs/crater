@@ -53,6 +53,8 @@ const GUIDES = {
   'split-stl-for-printing': tool('split-mesh'),
   'merge-stl-files': docs('booleans', 'Jug 01'),
   'stl-wrong-size': docs('sampling', 'Concrete Cat Statue'),
+  'convert-3mf-to-stl': tool('convert-3d-files'),
+  'convert-glb-fbx-blend-to-stl': docs('crease', 'Bull Head'),
   'meshmixer-alternative': docs('crease', 'Horse Head'),
 };
 

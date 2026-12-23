@@ -23,7 +23,7 @@ Slicers often count both of the first two as "non-manifold edges".
 
 ## Fix it step by step
 
-1. Open [Make watertight](https://crater.uverse.dev/tools/make-watertight/) and drop your STL, OBJ, PLY or GLB on it.
+1. Open [Make watertight](https://crater.uverse.dev/tools/make-watertight/) and drop your STL, 3MF, OBJ, PLY or GLB on it.
 2. Look at the result. The page draws the rim of every hole it closed, so you can see where the problem was.
 3. Turn the model around. A closed hole gets the smallest surface that fits its rim. For a missing piece with detail, such as half an ear, that is a plain patch.
 4. Save as STL and open the new file in your slicer.
@@ -34,7 +34,7 @@ To see the problems without changing anything, use [Check](https://crater.uverse
 
 Bambu Studio has a repair of its own, but [Mac users report](https://forum.bambulab.com/t/non-manifold-edges-on-mac/152944) a message that it only works on Windows. In that case, fix the STL in the browser and import it again.
 
-If your project is a 3MF file, export the model from the slicer as STL first. Our tools do not read 3MF.
+A 3MF project from your slicer works too: drop the .3mf file on the page.
 
 ## When the warning comes back
 

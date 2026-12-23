@@ -18,6 +18,8 @@ For files, without code:
 - [Split an STL for printing](split-stl-for-printing.md)
 - [Merge STL files into one](merge-stl-files.md)
 - [STL opens in the wrong size](stl-wrong-size.md)
+- [Convert 3MF to STL](convert-3mf-to-stl.md)
+- [Convert GLB, FBX or Blender files to STL](convert-glb-fbx-blend-to-stl.md)
 - [A Meshmixer alternative in the browser](meshmixer-alternative.md)
 
 They are also on the website: <https://crater.uverse.dev/guides/>.

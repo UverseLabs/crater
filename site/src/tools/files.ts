@@ -1,62 +1,114 @@
 // Reading and writing model files, in the page. STL, OBJ and PLY go through
-// Crater; GLB through three's glTF classes, loaded when first needed.
+// Crater; every other format has its own reader, loaded when first needed.
 import { loadModelAsset, modelEntry } from '../models';
 import { engine } from './engine';
-import { layDown, merged, standUp, transformed } from './mesh';
+import { layDown, merged, standUp } from './mesh';
 import type { MeshData } from './types';
+import type { Unit } from './units';
 
-export const ACCEPT = '.stl,.obj,.ply,.glb,.gltf';
+/** What can be opened. `unit`: what one unit is, where the format says so. */
+const READS: Record<string, { unit?: Unit }> = {
+  stl: {}, '3mf': { unit: 'mm' }, obj: {}, ply: {}, glb: { unit: 'm' }, gltf: { unit: 'm' }, fbx: { unit: 'm' }, blend: { unit: 'm' },
+  dae: { unit: 'm' }, '3ds': {}, amf: { unit: 'mm' }, off: {}, wrl: {},
+};
+export const READABLE = 'STL, 3MF, OBJ, PLY, GLB, glTF, FBX, BLEND, DAE, 3DS, AMF, OFF or WRL';
+/** Also what belongs to a model: the .bin of a .gltf, and a ZIP around any of them. */
+export const ACCEPT = [...Object.keys(READS), 'bin', 'zip'].map((e) => `.${e}`).join(',');
 export const FILE_LIMIT = 256 * 1024 * 1024;
 
 export interface NamedMesh {
   name: string;
   mesh: MeshData;
 }
+export interface Opened {
+  objects: NamedMesh[];
+  unit?: Unit;
+  /** What the visitor should know about this file. */
+  note?: string;
+}
 
 export const FORMATS = [
   { id: 'stl', label: 'STL', tip: '3D printing. Triangles only.' },
+  { id: '3mf', label: '3MF', tip: 'Slicers: Bambu Studio, Orca, Prusa, Cura. Keeps objects and millimetres.' },
   { id: 'obj', label: 'OBJ', tip: 'Most 3D programs.' },
   { id: 'ply', label: 'PLY', tip: 'Scans and research. Compact and connected.' },
-  { id: 'glb', label: 'GLB', tip: 'Web, games and AR.' },
+  { id: 'glb', label: 'GLB', tip: 'Web, games and AR, in one compact file.' },
+  { id: 'gltf', label: 'glTF', tip: 'The same as GLB, as readable text.' },
+  { id: 'usdz', label: 'USDZ', tip: 'Opens in AR on iPhone and iPad.' },
 ] as const;
 export type Format = (typeof FORMATS)[number]['id'];
+/** Formats that keep several named objects in one file. */
+export const holdsObjects = (format: Format) => format !== 'stl' && format !== 'ply';
 
-export const stem = (file: string) => file.replace(/(-crater)?\.[^.]+$/, '') || 'model';
+const extensionOf = (name: string) => name.split('.').pop()!.toLowerCase();
+export const stem = (file: string) => file.split('/').pop()!.replace(/(-crater)?\.[^.]+$/, '') || 'model';
+/** The models among files opened together; the rest only belongs to them. */
+export const modelsIn = (files: File[]) => {
+  const models = files.filter((f) => !/^(bin|mtl|png|jpe?g|webp|txt|ktx2)$/.test(extensionOf(f.name)));
+  return models.length ? models : files;
+};
 
-export async function readFile(file: File): Promise<NamedMesh[]> {
+export async function readFile(file: File, beside: File[] = []): Promise<Opened> {
   if (file.size > FILE_LIMIT) throw new Error('limit');
-  const extension = file.name.split('.').pop()!.toLowerCase();
-  if (extension === 'glb' || extension === 'gltf') return readGltf(file);
-  const { value } = await engine.call('open', { bytes: new Uint8Array(await file.arrayBuffer()) });
-  if (!value.indices.length) throw new Error('This file has no triangles.');
-  const mesh = { positions: value.positions, indices: value.indices };
-  return [{ name: stem(file.name), mesh: value.format.startsWith('obj') ? standUp(mesh) : mesh }];
+  const extension = extensionOf(file.name);
+  if (extension === 'zip') return readZip(file);
+  if (/^(step|stp|iges|igs)$/.test(extension)) throw new Error('STEP and IGES hold curved surfaces, not triangles. Save the part as 3MF or STL in your CAD program first.');
+  if (/^usd[zac]?$/.test(extension)) throw new Error('USDZ can be saved here, but not opened yet.');
+  if (extension === 'bin') throw new Error('A .bin belongs to a .gltf file. Open both together.');
+  const opened = await read(file, extension, beside);
+  opened.objects = opened.objects.map((o) => ({ name: o.name || stem(file.name), mesh: o.mesh }));
+  if (!opened.objects.length) throw new Error('This file has no triangles.');
+  return { unit: READS[extension]?.unit, ...opened };
 }
 
-async function readGltf(file: File): Promise<NamedMesh[]> {
-  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-  const { MeshoptDecoder } = await import('meshoptimizer/decoder');
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const { scene } = await loader.parseAsync(await file.arrayBuffer(), '');
-  scene.updateMatrixWorld(true);
-  const found: { name: string; mesh: MeshData }[] = [];
-  scene.traverse((node) => {
-    const mesh = node as import('three').Mesh;
-    if (!mesh.isMesh) return;
-    const at = mesh.geometry.getAttribute('position');
-    const positions = new Float32Array(at.count * 3);
-    for (let i = 0; i < at.count; i++) positions.set([at.getX(i), at.getY(i), at.getZ(i)], i * 3);
-    const index = mesh.geometry.index;
-    const indices = index ? Uint32Array.from(index.array) : Uint32Array.from({ length: at.count }, (_, i) => i);
-    if (indices.length) found.push({ name: mesh.name || stem(file.name), mesh: standUp(transformed({ positions, indices }, mesh.matrixWorld.elements)) });
-  });
-  if (!found.length) throw new Error('This file has no triangles.');
-  return Promise.all(found.map(async (f) => ({ name: f.name, mesh: (await engine.call('weld', { mesh: f.mesh })).value })));
+async function read(file: File, extension: string, beside: File[]): Promise<Opened> {
+  // Corners stored once for every face become one corner again.
+  const welded = async (objects: NamedMesh[]) => ({ objects: await Promise.all(objects.map(async (o) => ({ name: o.name, mesh: (await engine.call('weld', { mesh: o.mesh })).value }))) });
+  if (extension === '3mf') return { objects: (await import('./threemf')).read3mf(new Uint8Array(await file.arrayBuffer())) };
+  if (extension === 'blend') {
+    const { objects, modifiers, skipped } = await (await import('./blend')).readBlend(new Uint8Array(await file.arrayBuffer()));
+    if (!objects.length && skipped) throw new Error('This Blender file has curves or text, but no mesh. Convert them to a mesh in Blender first.');
+    const missing = [modifiers && 'modifiers', skipped && 'curves and text'].filter(Boolean).join(', ');
+    return { objects, note: missing && `Without ${missing}: apply or convert them in Blender to include them.` };
+  }
+  if (extension in READS && !/^(stl|obj|ply)$/.test(extension)) {
+    const scenes = await import('./scenes');
+    if (extension === 'glb' || extension === 'gltf') return welded(await scenes.readGltf(await file.arrayBuffer(), beside));
+    if (extension === 'fbx') return welded(await scenes.readFbx(await file.arrayBuffer()));
+    if (extension === '3ds') return welded(await scenes.read3ds(await file.arrayBuffer()));
+    if (extension === 'amf') return welded(await scenes.readAmf(await file.arrayBuffer()));
+    const text = await file.text();
+    if (extension === 'dae') return welded(await scenes.readDae(text));
+    if (extension === 'wrl') return welded(await scenes.readWrl(text));
+    return { objects: scenes.readOff(text) };
+  }
+  const { value } = await engine.call('open', { bytes: new Uint8Array(await file.arrayBuffer()) });
+  const mesh = { positions: value.positions, indices: value.indices };
+  return { objects: value.indices.length ? [{ name: stem(file.name), mesh: value.format.startsWith('obj') ? standUp(mesh) : mesh }] : [] };
+}
+
+/** A download as it comes: the models inside, in one format when there are several. */
+async function readZip(file: File): Promise<Opened> {
+  const { unzipSync } = await import('three/examples/jsm/libs/fflate.module.js');
+  const wanted = (name: string) => !/(^|\/)(__MACOSX|\.)/.test(name) && (extensionOf(name) in READS || extensionOf(name) === 'bin');
+  const packed = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => wanted(f.name) && f.originalSize <= FILE_LIMIT });
+  const files = Object.entries(packed).map(([name, bytes]) => new File([bytes as BlobPart], name));
+  const best = Object.keys(READS).find((e) => files.some((f) => extensionOf(f.name) === e));
+  if (!best) throw new Error('There is no 3D model in this ZIP.');
+  const models = files.filter((f) => extensionOf(f.name) === best);
+  const all: Opened = { objects: [], unit: READS[best].unit };
+  for (const model of models) {
+    const { objects, note } = await readFile(model, files);
+    all.objects.push(...objects);
+    all.note ||= note;
+  }
+  return all;
 }
 
 export async function writeFile(parts: NamedMesh[], format: Format): Promise<Uint8Array> {
-  if (format === 'glb') {
-    const [{ GLTFExporter }, { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, Scene }] = await Promise.all([import('three/examples/jsm/exporters/GLTFExporter.js'), import('three')]);
+  if (format === '3mf') return (await import('./threemf')).write3mf(parts);
+  if (format === 'glb' || format === 'gltf' || format === 'usdz') {
+    const { BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, Scene } = await import('three');
     const scene = new Scene();
     const material = new MeshStandardMaterial({ color: '#d4d4d1', roughness: 0.9, metalness: 0 });
     for (const part of parts) {
@@ -68,7 +120,14 @@ export async function writeFile(parts: NamedMesh[], format: Format): Promise<Uin
       node.name = part.name;
       scene.add(node);
     }
-    return new Uint8Array((await new GLTFExporter().parseAsync(scene, { binary: true })) as ArrayBuffer);
+    if (format === 'usdz') {
+      const { USDZExporter } = await import('three/examples/jsm/exporters/USDZExporter.js');
+      for (const node of scene.children) (node as import('three').Mesh).geometry.computeVertexNormals();
+      return new Uint8Array(await new USDZExporter().parseAsync(scene));
+    }
+    const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
+    const written = await new GLTFExporter().parseAsync(scene, { binary: format === 'glb' });
+    return written instanceof ArrayBuffer ? new Uint8Array(written) : new TextEncoder().encode(JSON.stringify(written));
   }
   if (format === 'obj' && parts.length > 1) return groupedObj(parts);
   const whole = parts.length === 1 ? parts[0].mesh : merged(parts.map((p) => p.mesh));
@@ -207,7 +266,7 @@ export function zip(files: { name: string; bytes: Uint8Array }[]): Blob {
 }
 
 /** Saves objects under `name`: one file, or a ZIP where the format holds only one object. */
-export async function saveAs(parts: NamedMesh[], format: Format, name: string, apart = format === 'stl' || format === 'ply') {
+export async function saveAs(parts: NamedMesh[], format: Format, name: string, apart = !holdsObjects(format)) {
   const single = parts.length === 1 || !apart;
   if (single) return download((await writeFile(parts, format)) as BlobPart, `${name}.${format}`);
   const files = [];

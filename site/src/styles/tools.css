@@ -500,6 +500,7 @@
 
 .tool-save .segmented button {
   min-height: 32px;
+  padding: 0 2px;
 }
 
 .tool-edit {

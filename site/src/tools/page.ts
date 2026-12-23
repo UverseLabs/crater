@@ -13,13 +13,13 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { toolById, type Tool } from './catalog';
 import { Cancelled, engine, friendly } from './engine';
 import { Working } from './working';
-import { ACCEPT, download, FORMATS, onDrop, readFile, readSample, saveAs, shadedPly, type Format, type NamedMesh } from './files';
+import { ACCEPT, download, FORMATS, holdsObjects, modelsIn, onDrop, READABLE, readFile, readSample, saveAs, shadedPly, type Format, type NamedMesh } from './files';
 import { styleGizmo } from './gizmo';
 import { icon } from './icons';
 import { frame, isIdentity, tidy } from './frame';
 import { keepLook, wantsLook } from './look';
 import { extent, merged, transformed } from './mesh';
-import { duration, ops, plural, toneOf, toSvg, type Op, type Outcome } from './ops';
+import { duration, figure, number, ops, plural, toneOf, toSvg, type Op, type Outcome } from './ops';
 import { carried, carry } from './store';
 import type { Unit } from './units';
 import { OriginHandle } from './origin';
@@ -43,7 +43,19 @@ interface Slot {
   sample: boolean;
 }
 
-const convert: Op = { params: () => [], run: async ({ mesh }) => ({ mesh, ms: 0 }) };
+const convert: Op = {
+  params: () => [
+    {
+      kind: 'choice', key: 'unit', label: 'Unit', value: '1',
+      hint: 'Slicers read millimetres. GLB, glTF, FBX, DAE and Blender files usually count in metres, so a part from there opens a thousand times too small.',
+      options: [{ value: '1', label: 'Keep' }, { value: '1000', label: 'm → mm' }, { value: '10', label: 'cm → mm' }, { value: '25.4', label: 'in → mm' }],
+    },
+  ],
+  run: async ({ mesh, facts }, { unit }) => ({
+    mesh, ms: 0,
+    rows: [['Triangles', number(triangles(mesh))], ['New size', facts.max.map((v, k) => figure((v - facts.min[k]) * Number(unit))).join(' × ')]],
+  }),
+};
 const SHAPES: [Shape, string][] = [['sphere', 'Sphere'], ['cube', 'Cube'], ['cylinder', 'Cylinder'], ['cone', 'Cone'], ['torus', 'Torus']];
 
 class ToolPage {
@@ -65,6 +77,10 @@ class ToolPage {
   private save: HTMLButtonElement;
   private apply?: HTMLButtonElement;
   private generation = 0;
+  /** The file opened last: what its format counts in, a remark, and its separate objects. */
+  private unit?: Unit;
+  private note?: string;
+  private objects?: NamedMesh[];
 
   constructor(
     private root: HTMLElement,
@@ -80,10 +96,10 @@ class ToolPage {
       const open = element('button', `button ${i ? 'button--line' : 'button--dark'}`);
       open.type = 'button';
       open.textContent = tool.pair ? 'Open' : 'Open a file';
-      open.dataset.tip = 'STL, OBJ, PLY or GLB, up to 256 MB. You can also drop it on the page.';
+      open.dataset.tip = `${READABLE}, up to 256 MB. You can also drop it on the page.`;
       open.addEventListener('click', async () => {
-        const [file] = await pickFiles(ACCEPT);
-        if (file) void this.open(file, i);
+        const files = await pickFiles(ACCEPT, true);
+        if (files.length) void this.open(modelsIn(files)[0], i, files);
       });
       row.append(open);
       files.append(row);
@@ -99,7 +115,10 @@ class ToolPage {
     panel.append(files, this.settings, this.rows, this.status, this.saving());
     this.toolbar();
     this.placing();
-    onDrop(root, (list) => list.slice(0, this.slots.length).forEach((file, i) => void this.open(file, list.length === 1 && this.slots[1] && !this.slots[0].sample ? 1 : i)));
+    onDrop(root, (files) => {
+      const list = modelsIn(files);
+      list.slice(0, this.slots.length).forEach((file, i) => void this.open(file, list.length === 1 && this.slots[1] && !this.slots[0].sample ? 1 : i, files));
+    });
     this.rememberOnLeave();
   }
 
@@ -219,15 +238,17 @@ class ToolPage {
   async start() {
     const given = await carried().catch(() => undefined);
     if (given?.length) {
+      this.objects = given;
       const mesh = given.length === 1 ? given[0].mesh : merged(given.map((g) => g.mesh));
       await this.fill(0, { name: given[0].name, mesh }, false);
     } else await this.fill(0, await readSample(this.tool.samples[0]), true);
   }
 
-  private async open(file: File, index: number) {
+  private async open(file: File, index: number, beside: File[] = []) {
     this.say(`Reading ${file.name}…`);
     try {
-      const objects = await readFile(file);
+      const { objects, unit, note } = await readFile(file, beside);
+      if (index === 0) Object.assign(this, { unit, note, objects });
       const name = objects.length === 1 ? objects[0].name : file.name.replace(/\.[^.]+$/, '');
       used(`${this.tool.name}: opened a file`);
       await this.fill(index, { name, mesh: objects.length === 1 ? objects[0].mesh : merged(objects.map((o) => o.mesh)) }, false);
@@ -400,7 +421,7 @@ class ToolPage {
         }
         this.outcome = outcome;
         this.show();
-        this.say(outcome.note ?? '');
+        this.say(outcome.note || this.hint());
       }
     } catch (error) {
       if (generation === this.generation) {
@@ -421,6 +442,11 @@ class ToolPage {
     const [a] = this.slots;
     const o = this.outcome;
     if (!a.mesh || !o) return;
+    if (this.tool.id === 'convert') {
+      const k = Number(this.options!.values.unit);
+      const list = a.sample || !this.objects ? [{ name: a.name, mesh: a.mesh }] : this.objects;
+      return k === 1 ? list : list.map((part) => ({ name: part.name, mesh: transformed(part.mesh, new Matrix4().makeScale(k, k, k).elements) }));
+    }
     if (o.parts && o.parts.length > 1) return o.parts.map((mesh, i) => ({ name: `${a.name} ${i + 1}`, mesh }));
     const mesh = o.mesh ?? o.parts?.[0] ?? (this.tool.id === 'align' ? transformed(a.mesh, a.matrix.elements) : a.mesh);
     return [{ name: a.name, mesh }];
@@ -511,6 +537,7 @@ class ToolPage {
         b.setAttribute('aria-checked', String(f.id === this.format));
         b.addEventListener('click', () => {
           this.format = f.id;
+          if (!this.running && this.outcome && this.hint()) this.say(this.hint());
           formats.querySelectorAll('button').forEach((o) => o.setAttribute('aria-checked', String(o === b)));
           this.saveLabel();
         });
@@ -530,7 +557,14 @@ class ToolPage {
   private saveLabel() {
     const n = this.outcome?.parts?.length ?? 1;
     if (['slice', 'curvature', 'compare', 'check'].includes(this.tool.id)) return;
-    this.save.textContent = n > 1 ? `Save ${plural(n, 'part')}${this.format === 'obj' || this.format === 'glb' ? '' : ' (ZIP)'}` : `Save ${this.format.toUpperCase()}`;
+    this.save.textContent = n > 1 ? `Save ${plural(n, 'part')}${holdsObjects(this.format) ? '' : ' (ZIP)'}` : `Save ${this.format.toUpperCase()}`;
+  }
+
+  /** What to know about the open file, when there is nothing to say about the result. */
+  private hint(): string {
+    if (this.slots[0].sample) return '';
+    const small = this.tool.id === 'convert' && this.unit === 'm' && ['stl', '3mf'].includes(this.format) && this.options?.values.unit === '1';
+    return [this.note, small && 'This file counts in metres. For 3D printing, choose m → mm.'].filter(Boolean).join(' ');
   }
 
   private async download() {
@@ -542,7 +576,8 @@ class ToolPage {
     try {
       if (o.layers) return download(toSvg(o.layers, this.options!.values.axis as string), `${a.name}-slice.svg`, 'image/svg+xml');
       if (['curvature', 'compare'].includes(this.tool.id)) return download(shadedPly(a.mesh!, o.tone!) as BlobPart, `${a.name}-${this.tool.id}.ply`);
-      await saveAs(parts, this.format, this.tool.id === 'convert' ? a.name : `${a.name}-${this.tool.id}`);
+      if (this.tool.id !== 'convert') return await saveAs(parts, this.format, `${a.name}-${this.tool.id}`);
+      await saveAs(holdsObjects(this.format) ? parts : [{ name: a.name, mesh: merged(parts.map((p) => p.mesh)) }], this.format, a.name);
     } catch (error) {
       this.say(friendly(error));
     }

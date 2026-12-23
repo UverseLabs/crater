@@ -68,10 +68,10 @@ function toolPage(tool: Tool): ArticlePage & { tool: string } {
 
 function hub(): ArticlePage {
   const title = 'Free 3D mesh tools in your browser';
-  const description = 'Make watertight, repair, simplify, cut, hollow, smooth, split, convert and measure STL, OBJ, PLY and GLB files, or edit them in a 3D editor. Free, no upload.';
+  const description = 'Make watertight, repair, simplify, cut, hollow, smooth, split, convert and measure STL, 3MF, OBJ and GLB files, or edit them in a 3D editor. Free, no upload.';
   return {
     path: '/tools/',
-    title: `${title}: STL, OBJ, PLY and GLB`,
+    title: `${title}: STL, 3MF, OBJ and GLB`,
     description,
     card: 'og/tools.jpg',
     cardAlt: 'Crater free tools',

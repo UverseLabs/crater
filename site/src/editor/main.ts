@@ -12,7 +12,7 @@ import { used } from '../lib/visits';
 import { GROUPS, tools, toolById } from '../tools/catalog';
 import { Cancelled, engine, friendly } from '../tools/engine';
 import { Working } from '../tools/working';
-import { ACCEPT, FORMATS, onDrop, readFile, readSample, saveAs, stem, type Format, type NamedMesh } from '../tools/files';
+import { ACCEPT, FORMATS, modelsIn, onDrop, READABLE, readFile, readSample, saveAs, stem, type Format, type NamedMesh } from '../tools/files';
 import { icon, type IconName } from '../tools/icons';
 import { boxOf, extent, merged, transformed, type Box } from '../tools/mesh';
 import { duration, figure, LENGTHS, MODIFIERS, number, ops, placeOf, plural, toneOf, type Input, type Outcome } from '../tools/ops';
@@ -247,7 +247,7 @@ class Editor {
     this.redoButton.addEventListener('click', () => this.redo());
     const save = element('button', 'button button--dark editor-export', 'Export');
     save.type = 'button';
-    save.dataset.tip = 'Save as STL, OBJ, PLY or GLB';
+    save.dataset.tip = 'Save as STL, 3MF, OBJ, PLY, GLB, glTF or USDZ';
     save.dataset.key = key('Ctrl E');
     save.addEventListener('click', () => this.export());
     $('.theme-toggle', this.bar).after(save);
@@ -380,7 +380,7 @@ class Editor {
   private fileMenu(): (MenuEntry | 'line')[] {
     return [
       { label: 'New project', icon: 'file', run: () => this.newProject() },
-      { label: 'Open…', icon: 'folder', key: key('Ctrl O'), tip: 'STL, OBJ, PLY, GLB or a .crater project', run: () => void this.openFiles() },
+      { label: 'Open…', icon: 'folder', key: key('Ctrl O'), tip: `${READABLE.replace(' or ', ', ')}, or a .crater project`, run: () => void this.openFiles() },
       { label: 'Projects in this browser…', run: () => void this.projects() },
       'line',
       { label: 'Save project file', icon: 'save', key: key('Ctrl S'), tip: 'A .crater file on your disk, with every object. Good for a backup or another computer.', run: () => void this.saveFile() },
@@ -1569,13 +1569,16 @@ class Editor {
         return this.view.look('home');
       }
       const list: NamedMesh[] = [];
-      for (const file of files) {
+      let hint = '';
+      for (const file of modelsIn(files)) {
         this.say(`Reading ${file.name}…`);
-        list.push(...(await readFile(file)));
+        const { objects, note } = await readFile(file, files);
+        list.push(...objects);
+        hint ||= note ?? '';
       }
       this.addMeshes(list);
       used('Editor: opened a file');
-      this.say(files.length === 1 ? `Opened ${files[0].name}.` : `Opened ${files.length} files.`);
+      this.say(`${files.length === 1 ? `Opened ${files[0].name}.` : `Opened ${files.length} files.`} ${hint}`.trim());
     } catch (error) {
       this.say(friendly(error, Math.max(...files.map((f) => f.size))));
     }
@@ -1660,7 +1663,7 @@ class Editor {
     const options = new Options(
       [
         { kind: 'toggle', key: 'selected', label: 'Only the selection', hint: 'Off saves every visible object, but not the ones that only cut another.', value: chosen > 0 && whole.some((o) => !this.scene.state.selected.includes(o.id)) },
-        { kind: 'toggle', key: 'apart', label: 'One file for each object', hint: 'OBJ and GLB can also keep several objects in one file.', value: false },
+        { kind: 'toggle', key: 'apart', label: 'One file for each object', hint: 'Only STL and PLY cannot keep several objects in one file.', value: false },
       ],
       () => draw(),
     );

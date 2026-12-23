@@ -31,4 +31,4 @@ Autodesk [no longer develops Meshmixer](https://instituteofdigitaldentistry.com/
 
 ## What our tools do not do
 
-No sculpting brushes, no supports, no textures or colours, and no 3MF files. They read and write STL, OBJ, PLY and GLB.
+No sculpting brushes, no supports, no textures or colours, and no STEP files. They open STL, 3MF, OBJ, PLY, GLB, FBX, Blender files and more, and save STL, 3MF, OBJ, PLY, GLB, glTF and USDZ.
