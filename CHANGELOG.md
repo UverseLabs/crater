@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.0] - 2026-12-23
+
+The first stable release. The library code is the same as in 0.9.0. From here on, breaking public API changes advance the major version.
+
 ## [0.9.0] - 2026-12-22
 
 During the 0.x series, breaking public API changes advance the minor version.

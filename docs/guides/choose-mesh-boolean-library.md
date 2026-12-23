@@ -38,5 +38,4 @@ That should make you suspicious, because authors pick their own meshes. [One scr
 ## When not to choose Crater
 
 - You need curved CAD surfaces (STEP, NURBS). Crater works on triangles; look at Open CASCADE.
-- You need a stable 1.0 API. Crater is at 0.9 and still changes between minor versions.
 - You work in C++ or Python. Crater has no bindings for them yet.

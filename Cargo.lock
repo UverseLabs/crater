@@ -172,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "crater-bench"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "crater-mesh",
  "gltf",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "crater-doc-samples"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "crater-mesh",
  "wgpu",
@@ -196,7 +196,7 @@ dependencies = [
 
 [[package]]
 name = "crater-mesh"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "approx",
  "bytemuck",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "crater-wasm"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "bytemuck",
  "console_error_panic_hook",

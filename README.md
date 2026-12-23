@@ -173,8 +173,8 @@ compares the options.
 
 ## Status
 
-Version 0.9. The API can still change between 0.x releases; breaking changes
-raise the minor version and are listed in the [changelog](CHANGELOG.md).
+Version 1.0. Crater follows semantic versioning: breaking API changes raise the
+major version and are listed in the [changelog](CHANGELOG.md).
 
 ## Repository
 

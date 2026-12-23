@@ -1,4 +1,4 @@
-# Publishes crater-mesh to crates.io when a version tag (v0.9.0, ...) is pushed.
+# Publishes crater-mesh to crates.io when a version tag (v1.0.0, ...) is pushed.
 # Uses crates.io Trusted Publishing: no API token is stored in GitHub.
 # One-time setup on crates.io, after the first manual publish:
 #   crates.io -> crater-mesh -> Settings -> Trusted Publishing -> Add
