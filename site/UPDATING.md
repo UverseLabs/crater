@@ -466,7 +466,7 @@ previews), or a device still over budget after degrading.
 | Sampled surface fidelity | `fidelity` | `src/live/fidelity.ts` | live, every frame | A copy of a sweet-potato scan ripples; every frame Crater measures how far it is from the original: Chamfer mean and RMS and the Hausdorff bounds, drawn as a ruler to scale |
 | Plane splitting | `split` | `src/live/split.ts` | live, every frame | A plane sweeps and tilts through a rubber duck; every frame Crater splits it into the two sides, drawn apart with the cut contour in ink, capped on request |
 | Similarity registration | `similarity` | `src/live/similarity.ts` | live, every frame | A scan starts out of place and at the wrong size; every frame reruns similarity ICP with one more iteration allowed, and the points walk onto a ceramic pot and scale to fit |
-| Harmonic deformation | `deformation` | `src/live/deformation.ts` | live, every frame | One end of a carved elephant is pinned and the other is a handle that moves; every frame Crater solves the harmonic displacement of every other vertex again |
+| Harmonic deformation | `deformation` | `src/live/deformation.ts` | live, every frame | The bottom of a rubber duck is pinned and its top is a handle that moves; every frame Crater solves the harmonic displacement of every other vertex again |
 | Radius outliers | `radius` | `src/live/radius.ts` | live, every frame | Stray samples drift around a rock’s cloud; every frame Crater counts each sample’s neighbours within the radius and flags the sparse ones, drawn large and faint |
 | Euclidean vertex neighbourhoods | `neighbourhoods` | `src/live/neighbourhoods.ts` | live, every frame | The radius sweeps over a torus knot; every frame Crater returns every vertex’s neighbours within it, and walking probes show their rows as ink ties inside the ball |
 | Oriented bounds | `obb` | `src/live/obb.ts` | live, every frame | A drill tumbles; every frame Crater bounds its vertices again, by the world axes, the principal axes or every hull facet frame, drawn as an ink cage |
@@ -485,10 +485,10 @@ the CPU (the library has no GPU form of them):
 | Triangulation | `src/live/triangulation.ts` | A polygon with orbiting holes is triangulated again every frame: constrained Delaunay, or the quality refinement with its Steiner points |
 | Per-side domains | `src/live/domains.ts` | A shared divider moves through a box. Crater labels the two sides and extracts the selected chamber or exterior shell. |
 
-The previews of fidelity, splitting, similarity, oriented bounds,
-deformation and interchange start on a real model that another feature
-already ships (`'model:<feature>'` as the fallback in the registry), so
-they add no asset. Give one its own model with `convert-model.mjs`.
+The previews of fidelity, splitting, similarity, oriented bounds and
+interchange start on a real model that another feature already ships
+(`'model:<feature>'` as the fallback in the registry), so they add no
+asset. Give one its own model with `convert-model.mjs`.
 
 To add a live operation:
 

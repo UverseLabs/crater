@@ -2122,7 +2122,7 @@ export const features = [
     id: 'deformation',
     name: 'Harmonic deformation',
     plate: 'remesh',
-    animation: { module: 'deformation', cadence: 'frame', visual: 'One end of a carved elephant is pinned and the other is a handle that moves; every frame Crater solves the harmonic displacement of every other vertex again' },
+    animation: { module: 'deformation', cadence: 'frame', visual: 'The bottom of a rubber duck is pinned and its top is a handle that moves; every frame Crater solves the harmonic displacement of every other vertex again' },
     gpuBitExact: false,
     workload: 'Harmonic displacement solve, default options',
     caption: 'One harmonic solve per call; GPU positions agree with the CPU within 2e-6.',
