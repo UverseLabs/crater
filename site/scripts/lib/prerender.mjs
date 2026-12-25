@@ -18,6 +18,7 @@
 //                so every relative URL and every `#id` link resolves against
 //                /docs/ (a contents link there opens /docs/#id, the running page)
 //   /vs/, /guides/  one HTML file per comparison and guide, from vs/index.html
+//   /tools/, /es/, /pt/, /de/, /ja/  the tool pages, in English and the other languages
 //   /docs/<id>.md, /guides/<id>.md   the same pages as plain Markdown
 //   /llms.txt, /llms-full.txt, /sitemap.xml
 //
@@ -68,14 +69,15 @@ const pageHref = (id) => `./${id}/`;
 /** A comparison, guide or tool page (`ArticlePage` in src/guides.ts) from the (filled)
     vs/index.html or tools/index.html template. The template sits one level deep; a page two levels
     deep gets `<base href="../../">`. */
-function articleVariant(templateHtml, page, site) {
+function articleVariant(templateHtml, page, site, render) {
   let html = templateHtml.split('__VS_TITLE__').join(escape(page.title)).split('__VS_DESCRIPTION__').join(escape(page.description));
   html = fillSlot(html, 'data-vs-article', page.html);
   html = html.replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${site}${page.path}$2`);
   html = setMeta(html, 'property', 'og:url', `${site}${page.path}`);
   html = setCard(html, `${site}/${page.card}`, page.cardAlt);
-  html = addHead(html, [page.noindex ? '<meta name="robots" content="noindex" />' : '', ldJson(page.jsonLd), page.path.startsWith('/guides/') && page.path !== '/guides/' ? markdownLink(`${site}${page.path.slice(0, -1)}.md`) : '']);
+  html = addHead(html, [render.alternates(page.path), page.noindex ? '<meta name="robots" content="noindex" />' : '', ldJson(page.jsonLd), page.path.startsWith('/guides/') && page.path !== '/guides/' ? markdownLink(`${site}${page.path.slice(0, -1)}.md`) : '']);
   if (page.path.split('/').length > 3) html = html.replace('<base href="../" />', '<base href="../../" />');
+  if (page.locale) html = render.localFrame(html, page.locale);
   const section = page.path.split('/')[1];
   html = html.replace(`href="../${section}/">`, `href="../${section}/" aria-current="page">`);
   return html.replace('href="#main"', `href=".${page.path}#main"`);
@@ -99,7 +101,7 @@ function fillPage(html, render) {
   const { logo, hardware, themeBoot, themeButton, social } = render.shared();
   let out = fillSlot(fillSlot(html, 'data-logo', logo), 'data-hardware', escape(hardware));
   out = out.replace('<!--theme:boot-->', themeBoot).replace('<!--theme:button-->', themeButton).replace('<!--footer:social-->', social);
-  if (out.includes('<!--editor:json-ld-->')) out = out.replace('<!--editor:json-ld-->', ldJson(render.editorJsonLd()));
+  if (out.includes('<!--editor:json-ld-->')) out = out.replace('<!--editor:json-ld-->', `${render.alternates('/editor/')}\n    ${ldJson(render.editorJsonLd())}`);
   if (/\sdata-compare(?![\w-])/.test(out)) {
     const home = render.home();
     out = fillSlot(fillSlot(fillSlot(fillSlot(out, 'data-compare', home.compare), 'data-compare-notes', home.notes), 'data-small', home.small), 'data-faq', home.faq);
@@ -233,11 +235,11 @@ export default function craterPrerender({ root }) {
           if (path === '/llms.txt') return send(res, 'text/plain; charset=utf-8', r.llmsTxt());
           if (path === '/llms-full.txt') return send(res, 'text/plain; charset=utf-8', r.llmsFullTxt());
           if (path === '/sitemap.xml') return send(res, 'application/xml', r.sitemapXml());
-          const article = [...r.vsPages(), ...r.guidePages(), ...r.toolPages(), ...r.privacyPages()].find((p) => p.path === path || p.path === `${path}/`);
+          const article = [...r.vsPages(), ...r.guidePages(), ...r.toolPages(), ...r.localPages(), ...r.privacyPages()].find((p) => p.path === path || p.path === `${path}/`);
           if (article) {
             const from = article.tool ? 'tools/index.html' : 'vs/index.html';
             const template = await server.transformIndexHtml(`/${from}`, readFileSync(join(root, from), 'utf8'));
-            return send(res, 'text/html; charset=utf-8', articleVariant(template, article, site()));
+            return send(res, 'text/html; charset=utf-8', articleVariant(template, article, site(), r));
           }
           if (path.endsWith('.md')) {
             const file = r.markdownFiles().find((f) => f.path === path);
@@ -273,10 +275,10 @@ export default function craterPrerender({ root }) {
         writeFileSync(join(out, 'docs/measurements.json'), measurements());
         const vsTemplate = readFileSync(join(out, 'vs/index.html'), 'utf8');
         const toolTemplate = readFileSync(join(out, 'tools/index.html'), 'utf8');
-        const articles = [...r.vsPages(), ...r.guidePages(), ...r.toolPages(), ...r.privacyPages()];
+        const articles = [...r.vsPages(), ...r.guidePages(), ...r.toolPages(), ...r.localPages(), ...r.privacyPages()];
         for (const page of articles) {
           mkdirSync(join(out, page.path), { recursive: true });
-          writeFileSync(join(out, page.path, 'index.html'), articleVariant(page.tool ? toolTemplate : vsTemplate, page, site()));
+          writeFileSync(join(out, page.path, 'index.html'), articleVariant(page.tool ? toolTemplate : vsTemplate, page, site(), r));
         }
         const markdown = r.markdownFiles();
         for (const file of markdown) writeFileSync(join(out, file.path), file.text);

@@ -606,3 +606,11 @@ npm run check:samples            # add `-- --offline` to keep cargo offline
   any mode" only where `gpuBitExact` is true. Geodesics are "edge-graph"
   distances. Do not feature deformation speedups at Huge and Giant (the
   solver hits its iteration cap there).
+
+## Pages in other languages
+
+`/es/`, `/pt/`, `/de/` and `/ja/` hold the most-searched tools. The page texts
+are in `src/tools/locales.ts`, the words inside a running tool in
+`src/tools/interface-text.ts`, keyed by the English text. After changing an
+English text of one of these tools, run `node scripts/check-languages.mjs`
+against `npm run dev`: it names every text that is still English.

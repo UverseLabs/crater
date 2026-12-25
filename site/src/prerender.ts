@@ -20,8 +20,10 @@ import { breadcrumbs, graph, guideMarkdown, guidePages as allGuidePages, guides,
 import { faq, faqHtml } from './faq';
 import { toolPages as allToolPages } from './tools/pages';
 import { tools } from './tools/catalog';
+import { alternates, localFrame, localPages as allLocalPages, localPaths } from './tools/local-pages';
 
 export { editorJsonLd } from './tools/pages';
+export { alternates, localFrame };
 import { articleHtml, navHtml, pageDescription, pageMarkdown, pageTitle, plain } from './docs/render';
 
 /** The repository, in the header of every page: GitHub's own mark, left of the theme button. */
@@ -313,6 +315,9 @@ export const privacyPages = () => [privacyPage(), ...supportPages()];
 /** The free tools: /tools/ and /tools/<slug>/. */
 export const toolPages = () => allToolPages();
 
+/** Some of them in other languages: /es/, /pt/, /de/ and /ja/. */
+export const localPages = () => allLocalPages();
+
 /** Plain Markdown beside the pages, by path: /docs/<id>.md and /guides/<id>.md. */
 export function markdownFiles(): { path: string; text: string }[] {
   return [
@@ -330,6 +335,7 @@ export function sitemapXml(changed: (files: string[]) => string | undefined = ()
     ['/editor/', ['site/editor/index.html', 'site/src/editor']],
     ['/tools/', ['site/src/tools/pages.ts', 'site/src/tools/catalog.ts']],
     ...tools.map((t): [string, string[]] => [`/tools/${t.slug}/`, ['site/src/tools/catalog.ts']]),
+    ...localPaths.map((path): [string, string[]] => [path, ['site/src/tools/locales.ts', 'site/src/tools/local-pages.ts']]),
     ['/guides/', ['docs/guides']],
     ...guides.map((g): [string, string[]] => [`/guides/${g.id}/`, [`docs/guides/${g.id}.md`]]),
     ['/vs/', ['site/src/vs.ts', bench]],

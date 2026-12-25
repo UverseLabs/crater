@@ -16,6 +16,7 @@ import { Working } from './working';
 import { ACCEPT, download, FORMATS, holdsObjects, modelsIn, onDrop, READABLE, readFile, readSample, saveAs, shadedPly, type Format, type NamedMesh } from './files';
 import { styleGizmo } from './gizmo';
 import { icon } from './icons';
+import type { LocaleCode } from './locales';
 import { frame, isIdentity, tidy } from './frame';
 import { keepLook, wantsLook } from './look';
 import { extent, merged, transformed } from './mesh';
@@ -319,6 +320,9 @@ class ToolPage {
     for (const [i, slot] of this.slots.entries()) {
       if (!slot.mesh) continue;
       const name = $('b', slot.row);
+      // Not for translating, neither by us nor by the browser.
+      if (slot.sample) name.removeAttribute('translate');
+      else name.setAttribute('translate', 'no');
       name.textContent = slot.name;
       name.title = slot.name;
       $('small', slot.row).textContent = `${this.tool.pair ? `${slot.label}, ` : slot.sample ? 'Sample, ' : ''}${plural(triangles(slot.mesh), 'triangle')}`;
@@ -333,12 +337,13 @@ class ToolPage {
           b.type = 'button';
           b.setAttribute('aria-label', label);
           b.dataset.tip = label;
+          b.dataset.shape = label;
           b.addEventListener('click', () => void this.shape(shape, label));
           select.append(b);
         }
         slot.row.after(select);
       }
-      select.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(slot.sample && b.getAttribute('aria-label') === slot.name)));
+      select.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(slot.sample && b.dataset.shape === slot.name)));
     }
   }
 
@@ -629,6 +634,11 @@ class ToolPage {
 }
 
 const root = $('[data-tool-app]');
+const language = document.documentElement.lang;
+if (language !== 'en') {
+  // Without its words the tool still works, in English.
+  await import('./interface-text').then((m) => m.translate(root, language as LocaleCode)).catch(() => {});
+}
 try {
   const page = new ToolPage(root, toolById.get(root.dataset.toolApp!)!);
   page.start().catch((error) => ($('.tool-status', root).textContent = friendly(error)));

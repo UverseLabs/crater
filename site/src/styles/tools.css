@@ -519,7 +519,7 @@
 
 /* A file over the page: the whole tool turns into the target. */
 .is-drop::after {
-  content: 'Drop to open';
+  content: var(--drop-text, 'Drop to open');
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -538,6 +538,24 @@
 
 .tool-more {
   margin: 28px 0 0;
+}
+
+.tool-steps {
+  max-width: 44rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+.tool-steps li + li {
+  margin-top: 0.4rem;
+}
+/* The same page in the other languages. */
+.languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  padding-block: 1rem 3rem;
+  font-size: 0.875rem;
 }
 
 .tool-cards {
@@ -815,4 +833,16 @@
   position: absolute;
   left: 14px;
   bottom: 12px;
+}
+
+/* Pages in other languages start with the contact line. */
+.footer-contact:first-child {
+  margin-top: 0;
+}
+
+/* Their menus are longer than the English one. */
+@media (max-width: 820px) {
+  html:not([lang='en']) .site-nav .nav-wide {
+    display: none;
+  }
 }
