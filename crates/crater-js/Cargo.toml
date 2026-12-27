@@ -1,0 +1,22 @@
+[package]
+name = "crater-js"
+description = "WebAssembly half of the @uverse/crater npm package (packages/js)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Without the default `gpu` feature: no wgpu in the download.
+crater = { package = "crater-mesh", path = "../crater", default-features = false }
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O3", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue"]

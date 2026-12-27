@@ -83,10 +83,13 @@ function rimsOf(indices: number[], open: Set<number>, n: number): number[][] {
   return rims;
 }
 
+/** Math.hypot rounds differently in every browser; a square root does not. */
+const lengthOf = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+
 function areaOf(p: ArrayLike<number>, a: number, b: number, c: number): number {
   const [ux, uy, uz] = [p[b * 3] - p[a * 3], p[b * 3 + 1] - p[a * 3 + 1], p[b * 3 + 2] - p[a * 3 + 2]];
   const [vx, vy, vz] = [p[c * 3] - p[a * 3], p[c * 3 + 1] - p[a * 3 + 1], p[c * 3 + 2] - p[a * 3 + 2]];
-  return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+  return lengthOf(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
 }
 
 /** The triangles of least area across a rim, without an edge the mesh already has. */
@@ -124,7 +127,7 @@ function smallest(rim: number[], p: ArrayLike<number>, taken: (a: number, b: num
 function shorten(rim: number[], p: ArrayLike<number>, taken: (a: number, b: number) => boolean, add: (a: number, b: number) => void): { rim: number[]; faces: number[] } {
   const faces: number[] = [];
   let left = rim;
-  const length = (a: number, b: number) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
+  const length = (a: number, b: number) => lengthOf(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
   while (left.length > EXACT_RIM) {
     const m = left.length;
     const order = left.map((_, i) => i).sort((i, j) => length(left[(i + m - 1) % m], left[(i + 1) % m]) - length(left[(j + m - 1) % m], left[(j + 1) % m]));

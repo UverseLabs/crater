@@ -1,0 +1,86 @@
+{
+  "name": "@uverse/crater",
+  "version": "1.0.0",
+  "description": "Fast mesh Booleans, repair, simplification, slicing and queries for JavaScript and three.js. Runs in the background, in browsers and Node.",
+  "keywords": [
+    "csg",
+    "boolean",
+    "mesh",
+    "geometry",
+    "threejs",
+    "three.js",
+    "stl",
+    "mesh-repair",
+    "simplify",
+    "raycast",
+    "wasm",
+    "webassembly",
+    "3d",
+    "3d-printing",
+    "cad"
+  ],
+  "license": "MIT",
+  "homepage": "https://crater.uverse.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UverseLabs/crater.git",
+    "directory": "packages/js"
+  },
+  "bugs": "https://github.com/UverseLabs/crater/issues",
+  "type": "module",
+  "sideEffects": [
+    "./dist/worker.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync.d.ts",
+      "default": "./dist/sync.js"
+    },
+    "./three": {
+      "types": "./dist/three.d.ts",
+      "default": "./dist/three.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    },
+    "./crater.wasm": "./wasm/crater_js_bg.wasm",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "wasm",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=20.16"
+  },
+  "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "test:browsers": "node test/browsers.mjs",
+    "example": "npm run build && vite examples --open /live-cut/",
+    "prepack": "npm run build:wasm && npm run build && npm test"
+  },
+  "peerDependencies": {
+    "three": ">=0.150.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/three": "0.180.0",
+    "playwright-core": "1.63.0",
+    "three": "0.180.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
+  }
+}

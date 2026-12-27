@@ -1,7 +1,8 @@
 # Architecture
 
 Crater is one Rust library, `crates/crater` (published as `crater-mesh`), with
-three consumers in this repository: the WebAssembly bindings in
+four consumers in this repository: the JavaScript package in `packages/js` with
+its WebAssembly half in `crates/crater-js`, the bindings for the website in
 `crates/crater-wasm`, the benchmark runner in `crates/crater-bench` and the
 website in `site`.
 

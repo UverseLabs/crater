@@ -182,6 +182,8 @@ major version and are listed in the [changelog](CHANGELOG.md).
 | --- | --- |
 | [`crates/crater`](crates/crater) | The library, published as `crater-mesh` |
 | [`crates/crater-wasm`](crates/crater-wasm) | WebAssembly bindings for the website and the workbench |
+| [`packages/js`](packages/js) | The JavaScript package `@uverse/crater`, with helpers for three.js |
+| [`crates/crater-js`](crates/crater-js) | Its WebAssembly half |
 | [`crates/crater-bench`](crates/crater-bench) | Benchmark runner |
 | [`benchmarks`](benchmarks) | A script to measure Crater yourself, the reports and the competitor adapters |
 | [`site`](site), [`web`](web) | The website and the live workbench |

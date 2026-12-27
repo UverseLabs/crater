@@ -195,6 +195,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crater-js"
+version = "1.0.0"
+dependencies = [
+ "crater-mesh",
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "crater-mesh"
 version = "1.0.0"
 dependencies = [

@@ -4,7 +4,7 @@
 // drop), so moving a slider does not copy a model again. Nothing here talks to
 // a server, except to load the wasm itself.
 import { lookOf } from './look';
-import { seal } from './seal';
+import { seal } from '../../../packages/js/src/seal';
 import type { CallName, Calls, Facts, MeshData, Shape } from './types';
 
 export type WorkerRequest =

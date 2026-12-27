@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-doc-samples"]
+members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-js", "crates/crater-doc-samples"]
 resolver = "3"
 
 [workspace.package]

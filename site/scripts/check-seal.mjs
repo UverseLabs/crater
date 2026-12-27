@@ -1,4 +1,4 @@
-// Runs the watertight tool's fill (src/tools/seal.ts) on shapes with holes that
+// Runs the watertight tool's fill (packages/js/src/seal.ts, shared with the npm package) on shapes with holes that
 // are flat, curved, large, or not holes at all, and checks every edge after.
 //
 //   node scripts/check-seal.mjs
@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const loader = await createServer({ configFile: false, root: site, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false, hmr: false }, appType: 'custom' });
-const { seal } = await loader.ssrLoadModule('/src/tools/seal.ts');
+const { seal } = await loader.ssrLoadModule(join(site, '../packages/js/src/seal.ts'));
 await loader.close();
 
 const mesh = (positions, indices) => ({ positions: new Float32Array(positions), indices: new Uint32Array(indices) });

@@ -24,6 +24,7 @@ export default defineConfig({
       },
     },
   },
-  server: { host: '127.0.0.1', port: 5180, strictPort: true },
+  // The tools use packages/js/src/seal.ts.
+  server: { host: '127.0.0.1', port: 5180, strictPort: true, fs: { allow: ['..'] } },
   preview: { port: 5182, strictPort: true },
 });
