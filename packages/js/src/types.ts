@@ -121,6 +121,187 @@ export interface NearestPoints {
   points: Float32Array;
 }
 
+export interface RemeshOptions {
+  /** The length every edge should have. */
+  edgeLength: number;
+  /** More rounds make the triangles more even. Default: 5. */
+  iterations?: number;
+  /** Edges sharper than this many degrees stay where they are. Default: 30. */
+  sharpAngle?: number;
+}
+
+export interface SmoothOptions {
+  /** Default: 10. */
+  iterations?: number;
+  /** Do not let the mesh shrink. Default: true. */
+  keepVolume?: boolean;
+}
+
+export interface SubdivideOptions {
+  /** Each level makes four triangles out of one. Default: 1. */
+  levels?: number;
+  /** Round the shape (Loop subdivision) instead of only adding triangles. Default: true. */
+  smooth?: boolean;
+}
+
+export interface OffsetResult extends MeshData {
+  /** Pairs of triangles that cut each other after the move. Empty when the result is clean. */
+  crossings: Uint32Array;
+}
+
+export interface DeformResult extends MeshData {
+  converged: boolean;
+}
+
+/** One number per triangle. */
+export interface TriangleLabels {
+  count: number;
+  /** From 0 to `count` - 1. -1 for triangles without any area. */
+  labels: Int32Array;
+}
+
+/** One number per vertex, `NaN` where it is not defined, as on open edges. */
+export interface Curvature {
+  /** Positive where the surface bulges outwards. */
+  mean: Float32Array;
+  gaussian: Float32Array;
+  /** The smaller of the two main curvatures. */
+  min: Float32Array;
+  /** The larger of the two main curvatures. */
+  max: Float32Array;
+}
+
+export interface SurfaceSamples {
+  /** x, y, z per sample. */
+  points: Float32Array;
+  /** x, y, z per sample. */
+  normals: Float32Array;
+  /** The triangle each sample is on. */
+  triangles: Uint32Array;
+}
+
+/** Numbers on a grid. x runs fastest, then y, then z. */
+export interface Field {
+  values: Float32Array | Float64Array;
+  /** The number of values along x, y and z. */
+  size: Numbers;
+  /** Where the first value is. */
+  min: Numbers;
+  /** Where the last value is. */
+  max: Numbers;
+}
+
+export interface FieldOptions {
+  /** The number of values along x, y and z. Default: 64 each. */
+  size?: Numbers;
+  /** The space around the mesh. Default: a tenth of its largest side. */
+  padding?: number;
+  /** Negative inside the mesh, which must be closed. Default: true. */
+  signed?: boolean;
+}
+
+export interface MeshDistance {
+  /** Between the two surfaces, 0 where they touch. */
+  distance: number;
+  touching: boolean;
+  /** Both meshes are closed and share some volume, even if their surfaces do not touch. */
+  overlapping: boolean;
+  /** The nearest place on the first mesh. */
+  pointA: Float64Array;
+  /** The nearest place on the second mesh. */
+  pointB: Float64Array;
+  triangleA: number;
+  triangleB: number;
+}
+
+export interface MeshComparison {
+  /** The average distance between the surfaces. */
+  mean: number;
+  /** The root mean square distance. */
+  rms: number;
+  /** The largest distance that was measured (Hausdorff distance). */
+  max: number;
+  /** The largest distance cannot be above this. */
+  maxAtMost: number;
+}
+
+export interface AlignOptions {
+  /**
+   * `planes` slides along the surface and is the fastest, `points` is the
+   * classic ICP, and `scaled` also finds the size. Default: planes.
+   */
+  method?: 'planes' | 'points' | 'scaled';
+  /** Where to start, column-major. Aligning needs a start that is roughly right. Default: no movement. */
+  start?: Numbers;
+  /** Default: 50. */
+  iterations?: number;
+}
+
+export interface Alignment {
+  /** Moves the points onto the mesh. Column-major. */
+  matrix: Float32Array;
+  iterations: number;
+  scale: number;
+}
+
+/** A list for each item, all in one array: list `i` is `offsets[i]` to `offsets[i + 1]`. */
+export interface NeighborLists {
+  offsets: Uint32Array;
+  vertices: Uint32Array;
+}
+
+export interface AllRayHits {
+  /** The hits of ray `i` are `offsets[i]` to `offsets[i + 1]`, nearest first. */
+  offsets: Uint32Array;
+  distances: Float32Array;
+  triangles: Uint32Array;
+  points: Float32Array;
+  normals: Float32Array;
+}
+
+export interface OrientedBox {
+  center: Float64Array;
+  /** Three directions of length 1. */
+  axes: Float64Array[];
+  /** The full length along each axis. */
+  size: Float64Array;
+}
+
+export interface PointNeighbors {
+  /** The neighbours of query `i` are `offsets[i]` to `offsets[i + 1]`. */
+  offsets: Uint32Array;
+  points: Uint32Array;
+  distances: Float32Array;
+}
+
+export interface ReducedPoints {
+  points: Float32Array;
+  /** Where each of the old points went. */
+  indices: Uint32Array;
+}
+
+export interface OutlierOptions {
+  /** How many neighbours count. Default: 16. */
+  neighbors?: number;
+  /** Points whose neighbours are this many standard deviations farther away than usual are outliers. Default: 2. */
+  deviations?: number;
+  /** Instead: points with fewer than `neighbors` others within this distance are outliers. */
+  distance?: number;
+}
+
+export interface TriangulateOptions {
+  /** Add points until no angle is smaller than this many degrees. */
+  minAngle?: number;
+  /** Add points until no triangle is larger. */
+  maxArea?: number;
+}
+
+export interface FlatMesh {
+  /** x, y per point. */
+  points: Float64Array;
+  indices: Uint32Array;
+}
+
 export type FileFormat = 'stl' | 'stl-ascii' | 'obj' | 'ply' | 'ply-ascii';
 
 export interface LoadOptions {

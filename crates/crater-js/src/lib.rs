@@ -8,6 +8,7 @@ mod attributes;
 mod gpu;
 #[cfg(feature = "gpu")]
 mod gpu_mesh;
+mod ops;
 
 use std::cell::OnceCell;
 
@@ -24,9 +25,10 @@ use crater::{
     Backend, BooleanOperand, BooleanOperation, BooleanRequest, BooleanResult, DegenerateFacePolicy,
     DuplicateFacePolicy, Engine, FillRule, Mat4, Mesh, MeshAttributes, MeshCleanupOptions,
     MeshInstance, MeshQuery, MeshSimplifyOptions, OrientationOptions, PlaneSplitOptions,
-    PreparedPlaneSlicer, Ray, SimplifyPlacement, SimplifyTarget, SliceError, SliceOptions,
-    SlicePlane, SliceResult, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh, measure_mesh,
-    orient_mesh, simplify_mesh, split_mesh_by_plane, split_mesh_by_plane_keeping_flat,
+    PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyPlacement, SimplifyTarget, SliceError,
+    SliceOptions, SlicePlane, SliceResult, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh,
+    measure_mesh, orient_mesh, simplify_mesh, split_mesh_by_plane,
+    split_mesh_by_plane_keeping_flat,
 };
 use js_sys::{Float32Array, Float64Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
@@ -54,6 +56,8 @@ pub struct MeshHandle {
     mesh: Mesh,
     shape: OnceCell<Shape>,
     query: OnceCell<MeshQuery>,
+    /// The same, for a mesh whose vertices move.
+    moving: Option<RefittableMeshQuery>,
 }
 
 impl MeshHandle {
@@ -62,6 +66,7 @@ impl MeshHandle {
             mesh,
             shape: OnceCell::new(),
             query: OnceCell::new(),
+            moving: None,
         }
     }
 
@@ -71,6 +76,7 @@ impl MeshHandle {
             mesh,
             shape: OnceCell::from(Shape::joined(joined)),
             query: OnceCell::new(),
+            moving: None,
         }
     }
 
@@ -490,9 +496,12 @@ impl MeshHandle {
     /// (-1 without a hit), triangle, point, normal.
     pub fn raycast(&self, rays: &[f32], max_distance: f32) -> Result<Float32Array> {
         let mut out = Vec::with_capacity(rays.len() / 6 * 8);
-        let query = self.query();
         for ray in rays_of(rays)? {
-            match query.raycast_max(ray, max_distance) {
+            let hit = match &self.moving {
+                Some(moving) => moving.snapshot().raycast_max(ray, max_distance),
+                None => self.query().raycast_max(ray, max_distance),
+            };
+            match hit {
                 Some(hit) => {
                     out.extend([hit.distance, f32::from_bits(hit.triangle)]);
                     out.extend(hit.position.to_array());
@@ -509,7 +518,11 @@ impl MeshHandle {
     pub fn closest(&self, points: &[f32]) -> Result<Float32Array> {
         let points = points_of(points)?;
         let mut out = Vec::with_capacity(points.len() * 5);
-        for hit in self.query().closest_points(&points) {
+        let nearest = match &self.moving {
+            Some(moving) => moving.snapshot().closest_points(&points),
+            None => self.query().closest_points(&points),
+        };
+        for hit in nearest {
             out.extend([hit.distance(), f32::from_bits(hit.triangle)]);
             out.extend(hit.position.to_array());
         }

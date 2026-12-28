@@ -4,6 +4,7 @@
  * workers, as in Node, it runs in place.
  */
 import { forWorker, mapMeshes, type MeshRef, type Reply, type Request } from './protocol.ts';
+import type { Shapes } from './arguments.ts';
 import { CraterError, load, type Crater } from './sync.ts';
 import type {
   BooleanOptions, BooleanResult, Contour, FileFormat, LoadOptions, MeshData, MeshReport, NearestPoints,
@@ -11,6 +12,7 @@ import type {
 } from './types.ts';
 
 export * from './types.ts';
+export type { Shapes } from './arguments.ts';
 
 type Method = Exclude<keyof Crater, 'release'>;
 
@@ -194,6 +196,166 @@ export const contains = (mesh: MeshData, points: Numbers) => call<Uint8Array>('c
 
 /** Whether the mesh is closed, its faults, size, area and volume. */
 export const inspect = (mesh: MeshData) => call<MeshReport>('inspect', mesh);
+
+/** The method of the same name in `Crater`, in the worker. */
+const operation = <K extends Method>(name: K) => (...args: Parameters<Crater[K]>): Promise<ReturnType<Crater[K]>> => call(name, ...args);
+
+/** Even triangles of one size. Sharp edges, holes, UVs, colours and materials stay. */
+export const remesh = /* @__PURE__ */ operation('remesh');
+
+/** Takes noise and steps out of the surface. */
+export const smooth = /* @__PURE__ */ operation('smooth');
+
+/** More triangles, and a rounder shape. */
+export const subdivide = /* @__PURE__ */ operation('subdivide');
+
+/** Moves the surface outwards, or inwards with a negative distance. */
+export const offset = /* @__PURE__ */ operation('offset');
+
+/** Makes a closed plate out of an open surface. `side` says where the new material goes. */
+export const thicken = /* @__PURE__ */ operation('thicken');
+
+/** Joins equal vertices, or all that are closer than `distance`, and removes flat and double triangles. */
+export const weld = /* @__PURE__ */ operation('weld');
+
+/** Turns all faces outwards. `flipped` counts the triangles that changed. */
+export const orient = /* @__PURE__ */ operation('orient');
+
+/** Puts several meshes into one, without cutting them. */
+export const merge = /* @__PURE__ */ operation('merge');
+
+/** Only the triangles with these numbers. */
+export const extract = /* @__PURE__ */ operation('extract');
+
+/** Moves some vertices to `targets` (x, y, z each); the surface follows smoothly. Vertices that should not move need a target, too. */
+export const deform = /* @__PURE__ */ operation('deform');
+
+/** Only what can be seen from outside: joins parts that overlap and removes everything within. The mesh must be closed, and no connected part may cut through itself. */
+export const outerShell = /* @__PURE__ */ operation('outerShell');
+
+/** One mesh for each connected part. */
+export const separate = /* @__PURE__ */ operation('separate');
+
+/** One closed mesh for each space that the surface encloses. */
+export const volumes = /* @__PURE__ */ operation('volumes');
+
+/** The parts of the surface between neighbouring levels of `values`, one value per vertex. */
+export const isobands = /* @__PURE__ */ operation('isobands');
+
+/** The connected part that each triangle belongs to. */
+export const components = /* @__PURE__ */ operation('components');
+
+/** Divides the surface along edges that are sharper than `angle` degrees. */
+export const segment = /* @__PURE__ */ operation('segment');
+
+/** How strongly the surface bends at each vertex. */
+export const curvature = /* @__PURE__ */ operation('curvature');
+
+/** The way along the surface from the nearest of the `sources` (vertices) to every vertex. Without `exact` it is faster and up to a few percent longer. */
+export const geodesicDistances = /* @__PURE__ */ operation('geodesicDistances');
+
+/** The shortest way along the surface between two vertices: x, y, z per point. `null` when the vertices are not connected. */
+export const geodesicPath = /* @__PURE__ */ operation('geodesicPath');
+
+/** The triangles of two meshes that touch or cut each other, as pairs: first mesh, second mesh. */
+export const collisions = /* @__PURE__ */ operation('collisions');
+
+/** The triangles of one mesh that cut each other, as pairs. */
+export const selfCollisions = /* @__PURE__ */ operation('selfCollisions');
+
+/** The lines where two meshes cut each other. */
+export const intersectionLines = /* @__PURE__ */ operation('intersectionLines');
+
+/** The lines where a mesh cuts itself. */
+export const selfIntersectionLines = /* @__PURE__ */ operation('selfIntersectionLines');
+
+/** The smallest distance between two meshes, and where it is. */
+export const distance = /* @__PURE__ */ operation('distance');
+
+/** How different two surfaces are, for example before and after `simplify`. `detail` squared points are measured on every triangle. */
+export const compare = /* @__PURE__ */ operation('compare');
+
+/** The movement that lays points, or the vertices of a mesh, onto the surface of `target` (ICP registration). */
+export const align = /* @__PURE__ */ operation('align');
+
+/** The edges that are sharper than `angle` degrees: x, y, z of both ends, ready for `LineSegments`. */
+export const sharpEdges = /* @__PURE__ */ operation('sharpEdges');
+
+/** The rims of holes and of open surfaces. */
+export const openEdges = /* @__PURE__ */ operation('openEdges');
+
+/** The lines where `values`, one per vertex, reach each of the levels. */
+export const isolines = /* @__PURE__ */ operation('isolines');
+
+/** A smooth normal for every vertex: x, y, z. */
+export const vertexNormals = /* @__PURE__ */ operation('vertexNormals');
+
+/** The flat normal of every triangle: x, y, z. */
+export const faceNormals = /* @__PURE__ */ operation('faceNormals');
+
+/** Points spread evenly over the surface. The same `seed` gives the same points. */
+export const sampleSurface = /* @__PURE__ */ operation('sampleSurface');
+
+/** The distance from each point (x, y, z) to the closed mesh, negative inside. */
+export const signedDistances = /* @__PURE__ */ operation('signedDistances');
+
+/** The distance to the mesh on a grid around it. */
+export const distanceField = /* @__PURE__ */ operation('distanceField');
+
+/** The vertices near each vertex: within a number of edges (`rings`), or within a `distance`. */
+export const vertexNeighbors = /* @__PURE__ */ operation('vertexNeighbors');
+
+/** Every triangle on each ray, not only the first. `rays` as for `raycast`. */
+export const raycastAll = /* @__PURE__ */ operation('raycastAll');
+
+/** The smallest convex mesh around points or around a mesh. */
+export const convexHull = /* @__PURE__ */ operation('convexHull');
+
+/** The corners of the convex outline around flat points (x, y), counterclockwise, as numbers of the points. */
+export const convexHull2d = /* @__PURE__ */ operation('convexHull2d');
+
+/** The space that one convex shape covers while it moves over another. Shapes that are not convex count as their hull. */
+export const minkowskiSum = /* @__PURE__ */ operation('minkowskiSum');
+
+/** All differences between points of two convex shapes. It contains the origin exactly when the shapes touch. */
+export const minkowskiDifference = /* @__PURE__ */ operation('minkowskiDifference');
+
+/** The surface where a field has the value `level`. Smaller values are inside. */
+export const levelSet = /* @__PURE__ */ operation('levelSet');
+
+/** A surface through scanned points. `normals` point outwards. `resolution` is the number of grid steps per side. */
+export const reconstruct = /* @__PURE__ */ operation('reconstruct');
+
+/** The box that fits points or a mesh best. `tight` takes longer and finds a smaller one. */
+export const orientedBox = /* @__PURE__ */ operation('orientedBox');
+
+/** Triangles for a flat outline. `outline` and each of the `holes` hold x, y per corner. */
+export const triangulate = /* @__PURE__ */ operation('triangulate');
+
+/** The nearest points of the cloud for each query: a `count` of them, or all within a `distance`. */
+export const pointNeighbors = /* @__PURE__ */ operation('pointNeighbors');
+
+/** A normal for every point, from its neighbours. With `awayFrom`, a place inside, all of them point outwards. */
+export const estimateNormals = /* @__PURE__ */ operation('estimateNormals');
+
+/** One averaged point for every cube of this size. */
+export const downsample = /* @__PURE__ */ operation('downsample');
+
+/** The cloud without repeated points. */
+export const uniquePoints = /* @__PURE__ */ operation('uniquePoints');
+
+/** The numbers of the points that are far away from the others. */
+export const outliers = /* @__PURE__ */ operation('outliers');
+
+/** Writes new positions into the mesh. For animated meshes: rays and nearest points then go on without preparing the mesh again. */
+export async function moveVertices(mesh: MeshData, positions: Numbers = mesh.positions): Promise<void> {
+  await call('moveVertices', mesh, positions);
+  // The worker has a copy.
+  if (positions !== mesh.positions) mesh.positions.set(positions);
+}
+
+/** A box, sphere, cylinder, torus or another shape, closed, with normals and, except for the sphere, UVs. */
+export const shape = <K extends keyof Shapes>(kind: K, options?: Shapes[K]) => call<MeshData>('shape', kind, options);
 
 /** Opens an STL, OBJ or PLY file. */
 export const readMesh = (file: ArrayBuffer | Uint8Array) => call<MeshData>('readMesh', file);

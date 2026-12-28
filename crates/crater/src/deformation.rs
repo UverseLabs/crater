@@ -337,7 +337,7 @@ impl PreparedMeshDeformation {
                 let dx = f64::from(output[0]) - f64::from(source[0]);
                 let dy = f64::from(output[1]) - f64::from(source[1]);
                 let dz = f64::from(output[2]) - f64::from(source[2]);
-                let distance = dx.mul_add(dx, dy.mul_add(dy, dz * dz)).sqrt();
+                let distance = fma(dx, dx, fma(dy, dy, dz * dz)).sqrt();
                 (
                     count + usize::from(!position_bits_equal(*output, *source)),
                     maximum.max(distance),
@@ -410,6 +410,17 @@ pub fn deform_mesh(
     options: MeshDeformationOptions,
 ) -> Result<MeshDeformationResult, DeformationError> {
     PreparedMeshDeformation::new(mesh, options)?.deform(constraints)
+}
+
+/// `a * b + c`. WebAssembly has no such instruction and would compute the
+/// fused form in software, which took two thirds of a solve.
+#[inline(always)]
+fn fma(a: f64, b: f64, c: f64) -> f64 {
+    if cfg!(target_arch = "wasm32") {
+        a * b + c
+    } else {
+        a.mul_add(b, c)
+    }
 }
 
 fn validate_options(options: MeshDeformationOptions) -> Result<(), DeformationError> {
@@ -727,19 +738,19 @@ fn subtract(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 fn squared_length(value: [f64; 3]) -> f64 {
-    value[0].mul_add(value[0], value[1].mul_add(value[1], value[2] * value[2]))
+    fma(value[0], value[0], fma(value[1], value[1], value[2] * value[2]))
 }
 
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
-        a[1].mul_add(b[2], -a[2] * b[1]),
-        a[2].mul_add(b[0], -a[0] * b[2]),
-        a[0].mul_add(b[1], -a[1] * b[0]),
+        fma(a[1], b[2], -a[2] * b[1]),
+        fma(a[2], b[0], -a[0] * b[2]),
+        fma(a[0], b[1], -a[1] * b[0]),
     ]
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0].mul_add(b[0], a[1].mul_add(b[1], a[2] * b[2]))
+    fma(a[0], b[0], fma(a[1], b[1], a[2] * b[2]))
 }
 
 fn edge_weight(
@@ -756,7 +767,7 @@ fn edge_weight(
             let dx = f64::from(a[0]) - f64::from(b[0]);
             let dy = f64::from(a[1]) - f64::from(b[1]);
             let dz = f64::from(a[2]) - f64::from(b[2]);
-            let length = dx.mul_add(dx, dy.mul_add(dy, dz * dz)).sqrt();
+            let length = fma(dx, dx, fma(dy, dy, dz * dz)).sqrt();
             if length == 0.0 {
                 Err(DeformationError::CoincidentWeightedEdge { first, second })
             } else {
@@ -1276,7 +1287,7 @@ fn validate_vertex(
 
 #[inline(always)]
 fn solver_dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0].mul_add(b[0], a[1].mul_add(b[1], a[2] * b[2]))
+    fma(a[0], b[0], fma(a[1], b[1], a[2] * b[2]))
 }
 
 #[inline(always)]
@@ -1301,9 +1312,9 @@ fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 #[inline(always)]
 fn add_scaled(target: &mut [f64; 3], value: [f64; 3], factor: f64) {
-    target[0] = value[0].mul_add(factor, target[0]);
-    target[1] = value[1].mul_add(factor, target[1]);
-    target[2] = value[2].mul_add(factor, target[2]);
+    target[0] = fma(value[0], factor, target[0]);
+    target[1] = fma(value[1], factor, target[1]);
+    target[2] = fma(value[2], factor, target[2]);
 }
 
 fn position_bits_equal(a: [f32; 3], b: [f32; 3]) -> bool {
