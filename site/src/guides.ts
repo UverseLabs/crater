@@ -5,7 +5,7 @@
 // on GitHub.
 import { Marked } from 'marked';
 import { escapeHtml } from './lib/common';
-import { highlightRust } from './docs/highlight';
+import { highlightJs, highlightRust } from './docs/highlight';
 import data from './data/crater.json';
 
 const sources = import.meta.glob('../../docs/guides/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -46,8 +46,8 @@ export interface Guide {
   description: string;
   order: number;
   markdown: string;
-  /** `files`: for people with a model and no code; otherwise for Rust. */
-  audience: 'rust' | 'files';
+  /** `files`: for people with a model and no code; `js`: for three.js; otherwise for Rust. */
+  audience: 'rust' | 'js' | 'files';
 }
 
 function parse(path: string, source: string): Guide | undefined {
@@ -59,7 +59,7 @@ function parse(path: string, source: string): Guide | undefined {
     if (!value) throw new Error(`docs/guides/${id}.md has no "${name}"`);
     return value;
   };
-  return { id, title: field('title'), search: field('search'), description: field('description'), order: Number(field('order')), audience: /^for: *files$/m.test(front[1]) ? 'files' : 'rust', markdown: forNow(id, source.slice(front[0].length).trim()) };
+  return { id, title: field('title'), search: field('search'), description: field('description'), order: Number(field('order')), audience: (/^for: *(files|js)$/m.exec(front[1])?.[1] ?? 'rust') as Guide['audience'], markdown: forNow(id, source.slice(front[0].length).trim()) };
 }
 
 export const guides: Guide[] = Object.entries(sources)
@@ -89,8 +89,8 @@ const marked = new Marked({
       return `<a href="${escapeHtml(to)}"${/^https?:/.test(to) ? ' target="_blank" rel="noopener"' : ''}>${this.parser.parseInline(tokens)}</a>`;
     },
     code({ text, lang }) {
-      const rust = lang?.startsWith('rust');
-      return `<div class="code-wrap"><pre class="code" tabindex="0"><code>${rust ? highlightRust(text) : escapeHtml(text)}</code></pre>
+      const paint = lang?.startsWith('rust') ? highlightRust : lang === 'js' ? highlightJs : escapeHtml;
+      return `<div class="code-wrap"><pre class="code" tabindex="0"><code>${paint(text)}</code></pre>
         <button class="code-copy" type="button" data-copy="${escapeHtml(text)}"><span data-copy-label>Copy</span></button></div>`;
     },
     table(token) {
@@ -135,7 +135,7 @@ function guidePage(guide: Guide): ArticlePage {
   const path = `/guides/${guide.id}/`;
   const card = `og/guide-${guide.id}.jpg`;
   const group = guides.filter((g) => g.audience === guide.audience);
-  const next = group[(group.indexOf(guide) + 1) % group.length];
+  const next = group.length > 1 ? group[(group.indexOf(guide) + 1) % group.length] : guides.find((g) => g.id === 'choose-mesh-boolean-library')!;
   return {
     path,
     title: guide.search,
@@ -158,11 +158,11 @@ function guidePage(guide: Guide): ArticlePage {
 
 function hubPage(): ArticlePage {
   const title = 'Mesh guides';
-  const description = 'Fix non-manifold edges, shrink, split and merge STL files in your browser. And mesh Booleans, repair, LODs and slicing in Rust, with complete code.';
+  const description = 'Fix non-manifold edges, shrink, split and merge STL files in your browser. And mesh Booleans, repair, LODs and slicing in Rust and three.js, with complete code.';
   const list = (audience: Guide['audience']) => guides.filter((g) => g.audience === audience).map((g) => `<li><a href="./guides/${g.id}/"><strong>${escapeHtml(g.title)}</strong></a><span>${escapeHtml(g.description)}</span></li>`).join('\n');
   return {
     path: '/guides/',
-    title: `${title}: fix STL files, and mesh processing in Rust`,
+    title: `${title}: fix STL files, and mesh processing in Rust and three.js`,
     description,
     card: 'og/guides.jpg',
     cardAlt: 'Crater guides',
@@ -176,6 +176,9 @@ function hubPage(): ArticlePage {
     </header>
     <section class="wrap vs-section"><h2>In Rust</h2><p>Each with a complete program. Every sample is compiled and run with Crater’s tests.</p><ul class="vs-list guide-list">
       ${list('rust')}
+    </ul></section>
+    <section class="wrap vs-section"><h2>In three.js</h2><p>With the npm package, in the browser and in Node.</p><ul class="vs-list guide-list">
+      ${list('js')}
     </ul></section>
     <section class="wrap vs-section"><h2>For your files</h2><p>No code: free tools in your browser.</p><ul class="vs-list guide-list">
       ${list('files')}

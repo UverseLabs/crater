@@ -293,7 +293,7 @@ export default function craterPrerender({ root }) {
           const licenses = join(out, 'licenses.txt');
           writeFileSync(licenses, readFileSync(licenses, 'utf8').replace(/^Source: https:\/\/github\.com\/UverseLabs\/crater\r?\n/m, ''));
           const early = readdirSync(out, { recursive: true }).filter((f) => /\.(html|md|txt)$/.test(f)
-            && /cargo add|crater-mesh|github\.com\/(sponsors\/)?UverseLabs|View on GitHub/.test(readFileSync(join(out, f), 'utf8')));
+            && /cargo add|crater-mesh|npm install|npmjs|github\.com\/(sponsors\/)?UverseLabs|View on GitHub/.test(readFileSync(join(out, f), 'utf8')));
           if (early.length) throw new Error(`crater-prerender: project.published is false, but these files name the package or repository: ${early.join(', ')}`);
         }
         config.logger.info(`crater-prerender: ${docs.pages.length} docs pages, ${articles.length} comparison, guide and tool pages, ${markdown.length} Markdown files, llms.txt, llms-full.txt, sitemap.xml`);

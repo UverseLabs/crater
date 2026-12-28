@@ -644,7 +644,8 @@ export const facts = {
  *
  * `repository` is the URL behind every "Source" and "View on GitHub" link,
  * `license` the license name the pages and JSON-LD print. Crater is open
- * source under MIT; the install command is `cargo add <crate>` from crates.io.
+ * source under MIT; the install commands are `cargo add <crate>` from crates.io
+ * and `npm install <npm>`.
  *
  * `published` is the launch switch. While it is false, the repository is private
  * and the crate is not on crates.io, so no page prints the install command or a
@@ -669,6 +670,7 @@ export const project = {
   published: true,
   repository: 'https://github.com/UverseLabs/crater',
   crate: 'crater-mesh',
+  npm: '@uverse.dev/crater',
   site: 'https://crater.uverse.dev',
   contact: 'hello@uverse.dev',
   contactSubject: 'Crater',

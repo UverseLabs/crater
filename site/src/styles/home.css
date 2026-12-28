@@ -1280,6 +1280,18 @@
   padding-block: 0.25rem;
 }
 
+.anywhere-text {
+  max-width: 34rem;
+  margin: 0 0 1.5rem;
+}
+
+.anywhere-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  margin: 1.25rem 0 0;
+}
+
 .code {
   margin: 0;
   padding: clamp(20px, 3vw, 36px);

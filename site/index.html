@@ -49,7 +49,7 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }<!-- if:project.published -->,
         "downloadUrl": "{{ text:project.crates }}",
         "installUrl": "{{ text:project.crates }}",
-        "sameAs": ["{{ text:project.repository }}", "{{ text:project.crates }}"]<!-- endif -->
+        "sameAs": ["{{ text:project.repository }}", "{{ text:project.crates }}", "{{ text:project.npm }}"]<!-- endif -->
       }
     </script>
     <!-- if:project.published -->
@@ -60,7 +60,7 @@
         "name": "Crater",
         "description": "Open-source Rust mesh geometry engine: exact-predicate Booleans and mesh processing on the CPU, GPU and web.",
         "codeRepository": "{{ text:project.repository }}",
-        "programmingLanguage": "Rust",
+        "programmingLanguage": ["Rust", "JavaScript"],
         "runtimePlatform": "Rust, wgpu, WebGPU, WebAssembly",
         "license": "https://opensource.org/licenses/{{ text:project.license }}",
         "url": "{{ text:project.site }}/",
@@ -110,6 +110,10 @@
           <a class="button button--line" href="{{ text:project.repository }}" target="_blank" rel="noopener">View on GitHub</a>
           <button class="install" type="button" data-copy="{{ text:project.install }}">
             <code><span aria-hidden="true">$ </span>{{ text:project.install }}</code>
+            <span class="install-hint" data-copy-label>Copy</span>
+          </button>
+          <button class="install" type="button" data-copy="{{ text:project.installJs }}">
+            <code><span aria-hidden="true">$ </span>{{ text:project.installJs }}</code>
             <span class="install-hint" data-copy-label>Copy</span>
           </button>
           <!-- else -->
@@ -237,7 +241,16 @@
           <h2 id="anywhere-title">A workstation result in a browser tab.</h2>
           <div>
             <p class="section-lead">Crater runs natively and in the browser, where it uses WebAssembly and WebGPU.</p>
+            <!-- if:project.published -->
+            <p class="anywhere-text">The npm package brings one of the fastest mesh engines to JavaScript and three.js. Give it your meshes and get a mesh back, with UVs, colours and materials. The work runs in a worker or on the GPU, so you can cut while the user drags.</p>
+            <pre class="code anywhere-code" tabindex="0"><code><span class="k">import</span> { subtract } <span class="k">from</span> '@uverse.dev/crater/three';
+
+<span class="k">const</span> result = <span class="k">await</span> subtract(wall, door);
+scene.add(result);</code></pre>
+            <p class="anywhere-links"><a href="./guides/mesh-boolean-threejs/">Use it with three.js</a><a href="{{ text:project.npm }}" target="_blank" rel="noopener">See it on npm</a><a href="./docs/segmentation/">Try mesh segmentation</a></p>
+            <!-- else -->
             <a href="/docs/segmentation/">Try mesh segmentation</a>
+            <!-- endif -->
           </div>
         </div>
       </section>

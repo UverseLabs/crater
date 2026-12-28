@@ -41,6 +41,7 @@ const MODELS = {
 };
 const GUIDES = {
   'choose-mesh-boolean-library': docs('booleans', 'Concrete Cat Statue'),
+  'mesh-boolean-threejs': docs('booleans', 'Marble Bust 01'),
   'mesh-boolean-rust': docs('booleans', 'Rubber Duck Toy'),
   'convert-stl-obj-ply': docs('interchange', 'Bronze Shark Statue'),
   'gpu-mesh-processing-rust': docs('smoothing', 'Horse Statue 01'),

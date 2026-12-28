@@ -752,6 +752,8 @@ const data = {
     repository,
     crate: project.crate,
     install: `cargo add ${project.crate}`,
+    installJs: `npm install ${project.npm}`,
+    npm: `https://www.npmjs.com/package/${project.npm}`,
     support: project.support,
     sponsoring: project.support.length > 0,
     license: project.license,

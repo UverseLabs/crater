@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://crates.io/crates/crater-mesh"><img src="https://img.shields.io/crates/v/crater-mesh.svg" alt="crates.io"></a>
+  <a href="https://www.npmjs.com/package/@uverse.dev/crater"><img src="https://img.shields.io/npm/v/%40uverse.dev%2Fcrater.svg" alt="npm"></a>
   <a href="https://docs.rs/crater-mesh"><img src="https://img.shields.io/docsrs/crater-mesh" alt="docs.rs"></a>
   <a href="https://github.com/UverseLabs/crater/actions/workflows/ci.yml"><img src="https://github.com/UverseLabs/crater/actions/workflows/ci.yml/badge.svg?branch=dev" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
@@ -28,7 +29,35 @@ engines, CAD, 3D printing and simulation.
   cross themselves give a closed result, with no tolerance to tune.
 - **Your hardware, not one vendor's.** Metal, Vulkan and DirectX 12 through
   `wgpu`, WebGPU in the browser, and a CPU mode that needs no GPU. No CUDA.
+- **One of the fastest.** Ahead of MeshLib, Trueform and Manifold in
+  [our main comparison](#benchmarks), and we list where others win.
+- **Rust and JavaScript.** Use the Rust library, or the npm package that takes
+  and returns your three.js meshes.
 - **Free to ship.** MIT, commercial use included.
+
+<table>
+<tr><th align="left">JavaScript and three.js</th><th align="left">Rust</th></tr>
+<tr>
+<td valign="top">
+
+```sh
+npm install @uverse.dev/crater
+```
+
+[Documentation](packages/js/README.md) · [three.js guide](docs/guides/mesh-boolean-threejs.md)
+
+</td>
+<td valign="top">
+
+```sh
+cargo add crater-mesh
+```
+
+[API reference](https://docs.rs/crater-mesh) · [First program](#install)
+
+</td>
+</tr>
+</table>
 
 https://github.com/user-attachments/assets/3ac6070c-0942-4b66-b8f2-a328c8382d4c
 
@@ -74,7 +103,7 @@ import { subtract } from '@uverse.dev/crater/three';
 const result = await subtract(wall, door); // three.js meshes in, mesh out
 ```
 
-It runs in the browser and in Node, and has 85 operations. 55 of them also run
+It runs in the browser and in Node, and has 85 operations. 56 of them also run
 on the GPU: [how to use it, and what runs where](packages/js/README.md).
 
 ## Quick start

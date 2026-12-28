@@ -11,6 +11,10 @@ Short, complete answers to common mesh tasks. Every Rust sample here is compiled
 - [GPU mesh processing without CUDA](gpu-mesh-processing-rust.md)
 - [Choosing a mesh Boolean library](choose-mesh-boolean-library.md)
 
+For three.js:
+
+- [Mesh Booleans in three.js](mesh-boolean-threejs.md)
+
 For files, without code:
 
 - [Fix non-manifold edges](fix-non-manifold-edges.md)

@@ -20,7 +20,11 @@ export const faq: { question: string; answer: string }[] = [
   },
   {
     question: 'Can I use it in the browser?',
-    answer: 'Yes, everything live on this site is Crater compiled to WebAssembly and WebGPU. [Open the editor](./editor/) or [one of the free tools](./tools/) with your own mesh. An npm package is not published yet.',
+    answer: 'Yes, everything live on this site is Crater compiled to WebAssembly and WebGPU. [Open the editor](./editor/) or [one of the free tools](./tools/) with your own mesh. For your own page there is an npm package, `@uverse.dev/crater`.',
+  },
+  {
+    question: 'Does it work with three.js?',
+    answer: 'Yes. `@uverse.dev/crater/three` takes three.js meshes and returns them, with UVs, colours and materials after a cut. All 85 operations of the package run on the CPU, and 56 of them on the GPU too. [Mesh Booleans in three.js](./guides/mesh-boolean-threejs/) shows how.',
   },
   {
     question: 'Which files can it read?',

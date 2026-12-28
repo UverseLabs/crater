@@ -90,7 +90,9 @@ interface Project {
   contact: string;
   repository: string;
   install: string;
+  installJs: string;
   crates: string;
+  npm: string;
   sponsoring: boolean;
   organization: { name: string; url: string; description: string };
 }
@@ -156,6 +158,7 @@ function starter(): string[] {
     '',
     `${project.published ? 'The package is `crater-mesh`; in code' : 'In code'} the library is \`crater\` (\`use crater::…\`). Rust 1.93 or newer. CPU only: \`default-features = false\`.`,
     '',
+    ...(project.published ? [`For JavaScript and three.js: \`${project.installJs}\`. It takes and returns three.js meshes; see [Mesh Booleans in three.js](${url('/guides/mesh-boolean-threejs.md')}).`, ''] : []),
     '```rust',
     'use crater::{BooleanOperation, BooleanRequest, Engine, primitives};',
     '',
@@ -242,6 +245,7 @@ export function llmsTxt(): string {
       ? [
           `- [Source, MIT](${project.repository}) and [runnable examples](${project.repository}/tree/dev/crates/crater/examples)`,
           `- [Package](${project.crates}) and [API reference](https://docs.rs/crater-mesh)`,
+          `- [JavaScript package](${project.npm}) and [its documentation](${project.repository}/blob/main/packages/js/README.md)`,
           ...(project.sponsoring ? [`- [Support Crater](${url('/support/')})`] : []),
         ]
       : []),
