@@ -22,6 +22,35 @@ export async function work(crater) {
   note('contains', await crater.contains(knot, rays));
   note('inspect', await crater.inspect(knot));
   note('file', await crater.readMesh(await crater.writeMesh(knot, 'stl')));
+  const [ball, box] = [data('sphere'), data('box')];
+  const placed = { mesh: ball, matrix };
+  const heights = Float64Array.from({ length: knot.positions.length / 3 }, (_, i) => knot.positions[i * 3 + 1]);
+  const plane = await crater.shape('plane', { width: 2, depth: 3, segments: 8 });
+  const scan = await crater.sampleSurface(ball, 1500, 4);
+  const field = await crater.distanceField(ball, { size: [16, 16, 16] });
+  const twisted = await crater.offset(knot, -0.3);
+  const steps = {
+    remesh: () => crater.remesh(ball, { edgeLength: 0.1 }), smooth: () => crater.smooth(knot), subdivide: () => crater.subdivide(knot), offset: () => twisted,
+    thicken: () => crater.thicken(plane, 0.1), weld: () => crater.weld(knot, 0.01), orient: () => crater.orient(knot), merge: () => crater.merge([box, placed]),
+    extract: () => crater.extract(knot, [5, 6, 7]), deform: () => crater.deform(ball, [0, 200], [0, 1, 0, 0, -1, 0]), outerShell: () => crater.outerShell(ball),
+    separate: () => crater.separate(knot), volumes: () => crater.volumes(ball), isobands: () => crater.isobands(knot, heights, [-0.2, 0, 0.2]), components: () => crater.components(knot),
+    segment: () => crater.segment(box), curvature: () => crater.curvature(knot), geodesicDistances: () => crater.geodesicDistances(knot, [0]),
+    'geodesicDistances, exact': () => crater.geodesicDistances(ball, [0], { exact: true }), geodesicPath: () => crater.geodesicPath(ball, 0, 300), collisions: () => crater.collisions(box, placed),
+    selfCollisions: () => crater.selfCollisions(twisted), intersectionLines: () => crater.intersectionLines(box, placed), selfIntersectionLines: () => crater.selfIntersectionLines(ball),
+    distance: () => crater.distance(box, placed), compare: () => crater.compare(box, placed), align: () => crater.align(knot, knot, { start: matrix, iterations: 5 }).catch((error) => error.code),
+    sharpEdges: () => crater.sharpEdges(box), openEdges: () => crater.openEdges(plane), isolines: () => crater.isolines(knot, heights, [0, 0.1]), vertexNormals: () => crater.vertexNormals(knot),
+    faceNormals: () => crater.faceNormals(knot), sampleSurface: () => scan, signedDistances: () => crater.signedDistances(knot, rays), distanceField: () => field,
+    vertexNeighbors: () => crater.vertexNeighbors(ball, { rings: 2 }), raycastAll: () => crater.raycastAll(knot, rays), convexHull: () => crater.convexHull(knot),
+    convexHull2d: () => crater.convexHull2d(rays), minkowskiSum: () => crater.minkowskiSum(box, ball), minkowskiDifference: () => crater.minkowskiDifference(box, ball),
+    levelSet: () => crater.levelSet(field), reconstruct: () => crater.reconstruct(scan.points, scan.normals, 16), orientedBox: () => crater.orientedBox(knot, { tight: true }),
+    triangulate: () => crater.triangulate([0, 0, 4, 0, 4, 4, 0, 4], [[1, 1, 1, 2, 2, 2]], { minAngle: 20 }), shape: () => crater.shape('capsule'),
+    pointNeighbors: () => crater.pointNeighbors(scan.points, undefined, { count: 4 }), estimateNormals: () => crater.estimateNormals(scan.points), downsample: () => crater.downsample(scan.points, 0.2),
+    uniquePoints: () => crater.uniquePoints(scan.points), outliers: () => crater.outliers(scan.points),
+  };
+  for (const [name, step] of Object.entries(steps)) note(name, await step());
+  const moving = data('sphere');
+  await crater.moveVertices(moving, moving.positions.map((value) => value * 1.5));
+  note('moveVertices', await crater.raycast(moving, rays));
   return sums;
 }
 

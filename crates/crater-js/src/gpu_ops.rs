@@ -1,0 +1,1341 @@
+//! The operations of `ops.rs` that the engine also has on the GPU.
+//!
+//! Results that stay there are copied into buffers of their own, tightly
+//! packed and in the caller's order, so that the next call cannot overwrite
+//! them. Reading such a result back gives what the CPU's form returns.
+#![allow(clippy::await_holding_refcell_ref)]
+use std::cell::{OnceCell, RefCell};
+
+use crater::convex::ConvexHullOptions;
+use crater::curvature::CurvatureOptions;
+use crater::deformation::{DeformationConstraints, PreparedMeshDeformation};
+use crater::distance_map::{DistanceGrid, DistanceMapSign};
+use crater::gpu_asset::{GpuMeshAsset, GpuMeshDevice};
+use crater::gpu_components::GpuPreparedComponents;
+use crater::gpu_convex::GpuConvexHull;
+use crater::gpu_creases::GpuPreparedCreases;
+use crater::gpu_curvature_field::GpuPreparedCurvature;
+use crater::gpu_deformation::GpuDeformationSolver;
+use crater::gpu_geodesic::GpuPreparedGeodesic;
+use crater::gpu_mesh_ops::{GpuMeshCopyEngine, GpuMeshCopyInstance, GpuMeshCopyOptions};
+use crater::gpu_mesh_query::{GpuPreparedClosestPointBatch, GpuPreparedMeshQuery};
+use crater::gpu_mesh_smoothing::GpuPreparedMeshSmoothing;
+use crater::gpu_minkowski::GpuConvexMinkowski;
+use crater::gpu_neighborhood::GpuNeighborhoodOptions;
+use crater::gpu_sampling::GpuPreparedSurfaceSampler;
+use crater::gpu_segmentation::GpuPreparedSegmentation;
+use crater::level_set::PreparedLevelSet;
+use crater::minkowski::{ConvexMinkowskiOperation, ConvexMinkowskiOptions};
+use crater::offset::{
+    MeshOffsetOptions, OffsetIntersectionPolicy, OffsetOperation, PreparedMeshOffset, offset_mesh,
+};
+use crater::oriented_bounds::{BoundsMethod, PreparedOrientedBounds};
+use crater::pointcloud_filters::{DuplicateConsolidationOptions, VoxelDownsampleOptions};
+use crater::registration::PointToPlaneIcpOptions;
+use crater::sampling::{
+    PreparedSurfaceSampler, SurfaceSamplerPreparationOptions, SurfaceSamplingOptions,
+};
+use crater::segmentation::FaceSegmentationSignals;
+use crater::{
+    CollisionOptions, ComponentConnectivity, FillRule, KRingSelection, Mat4, Mesh, MeshOpsLimits,
+    MeshSubdivisionOptions, NeighborhoodLimits, NeighborhoodOptions, OrientationOptions,
+    PreparedMeshSmoothing, SubdivisionScheme, Vec3, VertexIndexingPolicy, VertexNeighborhoodIndex,
+};
+use js_sys::{Array, Uint32Array};
+use wasm_bindgen::prelude::*;
+use wgpu::BufferUsages as Usage;
+use wgpu::util::DeviceExt;
+
+use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine, js, made};
+use crate::ops::*;
+use crate::{MeshHandle, Result, err, matrix, points_of};
+
+const NAN: u32 = 0x7fc0_0000;
+const INFINITY: u32 = 0x7f80_0000;
+/// Rows of 65,535 workgroups of 128.
+const ROW: u32 = 65_535;
+
+#[derive(Default)]
+pub(crate) struct Tools {
+    pipelines: OnceCell<[wgpu::ComputePipeline; 2]>,
+    copies: OnceCell<GpuMeshCopyEngine>,
+    hull: OnceCell<GpuConvexHull>,
+    minkowski: OnceCell<GpuConvexMinkowski>,
+    solver: OnceCell<RefCell<GpuDeformationSolver>>,
+}
+
+/// What stays on the GPU for one mesh, each made when it is first needed.
+#[derive(Default)]
+pub(crate) struct Kept {
+    moving: OnceCell<Moving>,
+    vertices: OnceCell<wgpu::Buffer>,
+    triangles: OnceCell<wgpu::Buffer>,
+    /// With all channels, unlike the joined shape.
+    whole: OnceCell<GpuMeshAsset>,
+    normals: OnceCell<RefCell<GpuMeshAsset>>,
+    smoothing: OnceCell<RefCell<GpuPreparedMeshSmoothing>>,
+    curvature: OnceCell<RefCell<GpuPreparedCurvature>>,
+    geodesic: OnceCell<RefCell<GpuPreparedGeodesic>>,
+    components: OnceCell<RefCell<GpuPreparedComponents>>,
+    segmentation: OnceCell<RefCell<GpuPreparedSegmentation>>,
+    creases: OnceCell<RefCell<GpuPreparedCreases>>,
+    sampler: OnceCell<RefCell<GpuPreparedSurfaceSampler>>,
+    deformation: OnceCell<PreparedMeshDeformation>,
+}
+
+/// How new positions of the joined shape become a mesh with the caller's
+/// vertices, on the GPU.
+struct Moving {
+    channels: Mesh,
+    /// The vertex of the shape for each vertex, `NONE` where nothing uses it.
+    source: wgpu::Buffer,
+    normals: Option<SmoothGroups>,
+}
+
+struct SmoothGroups {
+    triangles: wgpu::Buffer,
+    offsets: wgpu::Buffer,
+    members: wgpu::Buffer,
+}
+
+/// Named results in GPU memory. `fields` holds the ones that never left the
+/// CPU.
+#[wasm_bindgen]
+pub struct GpuArrays {
+    arrays: Vec<(&'static str, &'static str, wgpu::Buffer, usize)>,
+    fields: Reply,
+}
+
+#[wasm_bindgen]
+impl GpuArrays {
+    /// `[name, "f32" | "u32" | "i32", GPUBuffer, length]` per array.
+    pub fn arrays(&self) -> Result<Array> {
+        self.arrays
+            .iter()
+            .map(|(name, kind, buffer, length)| {
+                let row: Array = [
+                    JsValue::from(*name),
+                    JsValue::from(*kind),
+                    js(buffer)?,
+                    JsValue::from(*length as u32),
+                ]
+                .into_iter()
+                .collect();
+                Ok(JsValue::from(row))
+            })
+            .collect()
+    }
+    pub fn fields(&self) -> JsValue {
+        self.fields.value()
+    }
+}
+
+impl Drop for GpuArrays {
+    fn drop(&mut self) {
+        for (_, _, buffer, _) in &self.arrays {
+            buffer.destroy();
+        }
+    }
+}
+
+impl GpuArrays {
+    fn new() -> Self {
+        Self {
+            arrays: Vec::new(),
+            fields: Reply::new(),
+        }
+    }
+    fn with(
+        mut self,
+        name: &'static str,
+        kind: &'static str,
+        buffer: wgpu::Buffer,
+        length: usize,
+    ) -> Self {
+        self.arrays.push((name, kind, buffer, length));
+        self
+    }
+    fn field(self, name: &str, value: impl Into<JsValue>) -> Self {
+        self.fields.put(name, value);
+        self
+    }
+}
+
+/// What to read from a buffer of the engine; see `gather.wgsl`.
+#[derive(Clone, Copy, Default)]
+struct Layout {
+    components: u32,
+    stride: u32,
+    first: u32,
+    start: u32,
+    mode: Mode,
+}
+
+#[derive(Clone, Copy, Default)]
+enum Mode {
+    #[default]
+    Copy,
+    FromF64,
+    SignedRoot,
+    /// Only where the word has the flag.
+    Flagged(u32, u32),
+}
+
+const fn layout(components: u32, stride: u32, first: u32) -> Layout {
+    Layout {
+        components,
+        stride,
+        first,
+        start: 0,
+        mode: Mode::Copy,
+    }
+}
+
+impl Layout {
+    const fn mode(self, mode: Mode) -> Self {
+        Self { mode, ..self }
+    }
+}
+
+impl GpuMeshEngine {
+    fn wgpu_device(&self) -> &wgpu::Device {
+        self.device.preview_device()
+    }
+
+    fn pipelines(&self) -> &[wgpu::ComputePipeline; 2] {
+        self.tools.pipelines.get_or_init(|| {
+            [include_str!("gather.wgsl"), include_str!("normals.wgsl")].map(|source| {
+                let device = self.wgpu_device();
+                let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("Crater results"),
+                    source: wgpu::ShaderSource::Wgsl(source.into()),
+                });
+                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("Crater results"),
+                    layout: None,
+                    module: &module,
+                    entry_point: Some("main"),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            })
+        })
+    }
+
+    /// A buffer that holds these words, for results and for shaders.
+    fn words(&self, words: &[u32]) -> wgpu::Buffer {
+        let bytes: Vec<u8> = match words {
+            // Buffers cannot be empty.
+            [] => vec![0; 4],
+            _ => words.iter().flat_map(|word| word.to_le_bytes()).collect(),
+        };
+        let descriptor = wgpu::util::BufferInitDescriptor {
+            label: Some("Crater result"),
+            contents: &bytes,
+            usage: Usage::STORAGE
+                | Usage::VERTEX
+                | Usage::INDEX
+                | Usage::COPY_SRC
+                | Usage::COPY_DST,
+        };
+        self.wgpu_device().create_buffer_init(&descriptor)
+    }
+
+    fn floats(&self, values: &[f32]) -> wgpu::Buffer {
+        self.words(&values.iter().map(|v| v.to_bits()).collect::<Vec<_>>())
+    }
+
+    /// `length` words, zero until something writes them.
+    fn empty(&self, length: usize) -> wgpu::Buffer {
+        self.wgpu_device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Crater result"),
+            size: (length.max(1) * 4) as u64,
+            usage: Usage::STORAGE
+                | Usage::VERTEX
+                | Usage::INDEX
+                | Usage::COPY_SRC
+                | Usage::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    fn run(
+        &self,
+        pipeline: &wgpu::ComputePipeline,
+        count: u32,
+        parameters: &[u32],
+        buffers: &[&wgpu::Buffer],
+    ) {
+        if count == 0 {
+            return;
+        }
+        let device = self.wgpu_device();
+        let mut bytes: Vec<u8> = parameters.iter().flat_map(|w| w.to_le_bytes()).collect();
+        bytes.resize(bytes.len().next_multiple_of(16), 0);
+        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Crater parameters"),
+            contents: &bytes,
+            usage: Usage::UNIFORM,
+        });
+        let entries: Vec<_> = std::iter::once(&uniform)
+            .chain(buffers.iter().copied())
+            .enumerate()
+            .map(|(binding, buffer)| wgpu::BindGroupEntry {
+                binding: binding as u32,
+                resource: buffer.as_entire_binding(),
+            })
+            .collect();
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &entries,
+        });
+        let mut encoder = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            let groups = count.div_ceil(128);
+            pass.dispatch_workgroups(groups.min(ROW), groups.div_ceil(ROW), 1);
+        }
+        self.device.preview_queue().submit([encoder.finish()]);
+    }
+
+    /// Copies `count` items, item `i` from row `map[i]` of `source`.
+    fn gather(
+        &self,
+        source: &wgpu::Buffer,
+        target: &wgpu::Buffer,
+        count: usize,
+        layout: Layout,
+        map: Option<&wgpu::Buffer>,
+    ) {
+        let (mode, word, flag) = match layout.mode {
+            Mode::Copy => (0, 0, 0),
+            Mode::FromF64 => (1, 0, 0),
+            Mode::SignedRoot => (2, 0, 0),
+            Mode::Flagged(word, flag) => (3, word, flag),
+        };
+        let count = count as u32;
+        let parameters = [
+            count,
+            layout.components,
+            layout.stride,
+            layout.first,
+            layout.start,
+            map.is_some().into(),
+            mode,
+            word,
+            flag,
+        ];
+        let none = map.is_none().then(|| self.words(&[]));
+        let map = map.or(none.as_ref()).expect("one of the two");
+        self.run(
+            &self.pipelines()[0],
+            count,
+            &parameters,
+            &[source, target, map],
+        );
+    }
+
+    /// One value or row for each vertex of the mesh, from one per vertex of
+    /// the joined shape.
+    fn per_vertex_gpu(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        source: &wgpu::Buffer,
+        layout: Layout,
+        missing: u32,
+    ) -> Result<(wgpu::Buffer, usize)> {
+        let map = cache.kept.vertices.get();
+        let map = match map {
+            Some(map) => map,
+            None => {
+                let words = self.words(&mesh.joined_vertices()?);
+                cache.kept.vertices.get_or_init(|| words)
+            }
+        };
+        let count = mesh.mesh.vertex_count();
+        let length = count * layout.components as usize;
+        let target = match missing {
+            0 => self.empty(length),
+            word => self.words(&vec![word; length]),
+        };
+        self.gather(source, &target, count, layout, Some(map));
+        Ok((target, length))
+    }
+
+    /// The same for triangles. The ones without area have none in the shape.
+    fn per_triangle_gpu(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        source: &wgpu::Buffer,
+        layout: Layout,
+        missing: u32,
+    ) -> Result<(wgpu::Buffer, usize)> {
+        let count = mesh.mesh.triangle_count();
+        let shape = mesh.shape()?;
+        let map = cache.kept.triangles.get_or_init(|| {
+            let mut map = vec![NONE; count];
+            for t in 0..shape.mesh.triangle_count() as u32 {
+                map[shape.source(t) as usize] = t;
+            }
+            self.words(&map)
+        });
+        let length = count * layout.components as usize;
+        let target = match missing {
+            0 => self.empty(length),
+            word => self.words(&vec![word; length]),
+        };
+        self.gather(source, &target, count, layout, Some(map));
+        Ok((target, length))
+    }
+
+    fn moving<'a>(&self, mesh: &MeshHandle, cache: &'a GpuMeshCache) -> Result<&'a Moving> {
+        if let Some(moving) = cache.kept.moving.get() {
+            return Ok(moving);
+        }
+        let shape = &mesh.shape()?.mesh;
+        let channels = mesh.channels()?;
+        let mut source = vec![NONE; channels.vertex_count()];
+        let corners = || {
+            let own = channels.triangles().as_flattened().iter();
+            own.zip(shape.triangles().as_flattened())
+        };
+        for (&own, &joined) in corners() {
+            source[own as usize] = joined;
+        }
+        let normals = channels.attributes().normals.as_ref().map(|old| {
+            let groups = smooth_groups(old, shape, corners());
+            SmoothGroups {
+                triangles: self.words(shape.triangles().as_flattened()),
+                offsets: self.words(&groups.0),
+                members: self.words(&groups.1),
+            }
+        });
+        let moving = Moving {
+            source: self.words(&source),
+            channels,
+            normals,
+        };
+        Ok(cache.kept.moving.get_or_init(|| moving))
+    }
+
+    /// The mesh with new positions, given for the joined shape.
+    fn moved_gpu(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        positions: &wgpu::Buffer,
+        stride: u32,
+    ) -> Result<GpuArrays> {
+        let moving = self.moving(mesh, cache)?;
+        let (channels, count) = (&moving.channels, moving.channels.vertex_count());
+        let new = self.floats(channels.vertices().as_flattened());
+        let place = layout(3, stride, 0);
+        self.gather(positions, &new, count, place, Some(&moving.source));
+        let mut arrays = GpuArrays::new().with("positions", "f32", new, count * 3);
+        let attributes = channels.attributes();
+        if let (Some(old), Some(groups)) = (&attributes.normals, &moving.normals) {
+            let normals = self.floats(old.as_flattened());
+            self.run(
+                &self.pipelines()[1],
+                count as u32,
+                &[count as u32, stride],
+                &[
+                    positions,
+                    &normals,
+                    &groups.triangles,
+                    &groups.offsets,
+                    &groups.members,
+                ],
+            );
+            arrays = arrays.with("normals", "f32", normals, count * 3);
+        }
+        if let Some(uvs) = &attributes.tex_coords_0 {
+            arrays = arrays.with("uvs", "f32", self.floats(uvs.as_flattened()), count * 2);
+        }
+        if let Some(colors) = &attributes.colors_0 {
+            let buffer = self.floats(colors.as_flattened());
+            arrays = arrays.with("colors", "f32", buffer, count * 4);
+        }
+        if let Some(materials) = channels.triangle_materials() {
+            arrays = arrays.field("materials", Uint32Array::from(materials));
+        }
+        let indices = channels.triangles().as_flattened();
+        Ok(arrays.with("indices", "u32", self.words(indices), indices.len()))
+    }
+
+    /// Distances with a sign, as the engine's queries leave them.
+    async fn distances_of(&self, batch: &mut GpuPreparedClosestPointBatch) -> Result<GpuArrays> {
+        let count = batch.query_count();
+        let mut running = batch.project_resident().map_err(err)?;
+        // The few signs that 32 bits cannot decide are put right in here.
+        running.wait_retain().await.map_err(err)?;
+        let values = self.empty(count);
+        let root = layout(1, 4, 3).mode(Mode::SignedRoot);
+        self.gather(running.buffer(), &values, count, root, None);
+        Ok(GpuArrays::new().with("values", "f32", values, count))
+    }
+
+    async fn copies(&self) -> Result<&GpuMeshCopyEngine> {
+        if self.tools.copies.get().is_none() {
+            let engine = GpuMeshCopyEngine::new(self.device.clone()).await;
+            let _ = self.tools.copies.set(engine.map_err(err)?);
+        }
+        Ok(self.tools.copies.get().expect("just made"))
+    }
+
+    fn solid<'a>(
+        &self,
+        mesh: &MeshHandle,
+        cache: &'a GpuMeshCache,
+    ) -> Result<&'a GpuPreparedMeshQuery> {
+        let shape = &mesh.shape()?.mesh;
+        made(&cache.solid, || self.device.prepare_mesh_query(shape))
+    }
+}
+
+/// For each vertex the triangles of the shape whose faces its normal
+/// averages, as offsets and a list. The corners at one position that had the
+/// same normal share them.
+fn smooth_groups<'a>(
+    old: &[[f32; 3]],
+    shape: &Mesh,
+    corners: impl Iterator<Item = (&'a u32, &'a u32)>,
+) -> (Vec<u32>, Vec<u32>) {
+    let mut groups: Vec<Vec<(Vec3, Vec<u32>)>> = vec![Vec::new(); shape.vertex_count()];
+    let mut group_of = vec![(NONE, 0); old.len()];
+    for (corner, (&own, &joined)) in corners.enumerate() {
+        let direction = Vec3::from(old[own as usize]);
+        let here = &mut groups[joined as usize];
+        let known = here
+            .iter()
+            .position(|(other, _)| other.dot(direction) > 0.99);
+        let at = known.unwrap_or_else(|| {
+            here.push((direction, Vec::new()));
+            here.len() - 1
+        });
+        here[at].1.push(corner as u32 / 3);
+        group_of[own as usize] = (joined, at);
+    }
+    let row = |&(joined, at): &(u32, usize)| match joined {
+        NONE => &[][..],
+        joined => &groups[joined as usize][at].1[..],
+    };
+    let members = group_of.iter().flat_map(|group| row(group).iter().copied());
+    (
+        offsets(group_of.iter().map(|group| row(group).len())),
+        members.collect(),
+    )
+}
+
+/// Operations on one mesh whose results stay on the GPU.
+#[wasm_bindgen]
+impl GpuMeshEngine {
+    pub async fn smooth(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        iterations: u32,
+        keep_volume: bool,
+    ) -> Result<GpuArrays> {
+        let shape = &mesh.shape()?.mesh;
+        let smoothing = made(&cache.kept.smoothing, || {
+            let prepared = PreparedMeshSmoothing::new(shape);
+            self.device
+                .prepare_mesh_smoothing(&prepared)
+                .map(RefCell::new)
+        })?;
+        let mut smoothing = smoothing.borrow_mut();
+        let running = smoothing.smooth_resident(smoothing_options(iterations, keep_volume));
+        let running = running.map_err(err)?;
+        let moved = self.moved_gpu(mesh, cache, running.buffer(), 4)?;
+        running.wait().await.map_err(err)?;
+        Ok(moved)
+    }
+
+    #[wasm_bindgen(js_name = vertexNormals)]
+    pub async fn vertex_normals(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+    ) -> Result<GpuArrays> {
+        let asset = self.normal_asset(mesh, cache)?;
+        let mut asset = asset.borrow_mut();
+        let mut running = asset.compute_vertex_normals_resident().map_err(err)?;
+        running.wait_retain().await.map_err(err)?;
+        let row = layout(3, 4, 0);
+        let (values, length) = self.per_vertex_gpu(mesh, cache, running.buffer(), row, 0)?;
+        Ok(GpuArrays::new().with("values", "f32", values, length))
+    }
+
+    #[wasm_bindgen(js_name = faceNormals)]
+    pub async fn face_normals(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<GpuArrays> {
+        let asset = self.normal_asset(mesh, cache)?;
+        let mut asset = asset.borrow_mut();
+        let mut running = asset.compute_face_normals_resident().map_err(err)?;
+        running.wait_retain().await.map_err(err)?;
+        let row = layout(3, 4, 0);
+        let (values, length) = self.per_triangle_gpu(mesh, cache, running.buffer(), row, 0)?;
+        Ok(GpuArrays::new().with("values", "f32", values, length))
+    }
+
+    pub async fn curvature(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<GpuArrays> {
+        let shape = &mesh.shape()?.mesh;
+        let curvature = made(&cache.kept.curvature, || {
+            self.device
+                .prepare_curvature(shape, CurvatureOptions::default())
+                .map(RefCell::new)
+        })?;
+        let mut curvature = curvature.borrow_mut();
+        let running = curvature.analyze_resident().map_err(err)?;
+        let mut arrays = GpuArrays::new();
+        // The word of the value and the flag that says it is defined.
+        for (name, word, flag) in [
+            ("mean", 8, 16),
+            ("gaussian", 9, 32),
+            ("min", 10, 128),
+            ("max", 11, 128),
+        ] {
+            let row = layout(1, 16, word).mode(Mode::Flagged(13, flag));
+            let (values, length) = self.per_vertex_gpu(mesh, cache, running.buffer(), row, NAN)?;
+            arrays = arrays.with(name, "f32", values, length);
+        }
+        running.wait().await.map_err(err)?;
+        Ok(arrays)
+    }
+
+    pub async fn geodesics(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        sources: Vec<u32>,
+    ) -> Result<GpuArrays> {
+        let sources = mesh.joined_ids(&sources)?;
+        let surface = match cache.kept.geodesic.get() {
+            Some(surface) => surface,
+            None => {
+                let graph = mesh.geodesic_surface(false)?;
+                made(&cache.kept.geodesic, || {
+                    self.device.prepare_geodesic(&graph).map(RefCell::new)
+                })?
+            }
+        };
+        let mut surface = surface.borrow_mut();
+        let mut running = surface.distances_resident(&sources).map_err(err)?;
+        running.wait().await.map_err(err)?;
+        let row = layout(1, 2, 0).mode(Mode::FromF64);
+        let distances = running.distances_buffer();
+        let (values, length) = self.per_vertex_gpu(mesh, cache, distances, row, INFINITY)?;
+        Ok(GpuArrays::new().with("values", "f32", values, length))
+    }
+
+    pub async fn components(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<GpuArrays> {
+        let mut components = self.parts(mesh, cache)?.borrow_mut();
+        let mut running = components.analyze_resident().map_err(err)?;
+        let count = running.wait_retain().await.map_err(err)?;
+        let row = layout(1, 1, 0);
+        let labels = running.labels_buffer();
+        let (values, length) = self.per_triangle_gpu(mesh, cache, labels, row, NONE)?;
+        Ok(GpuArrays::new()
+            .field("count", count)
+            .with("labels", "i32", values, length))
+    }
+
+    pub async fn segment(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        angle: f64,
+    ) -> Result<GpuArrays> {
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        let segmentation = made(&cache.kept.segmentation, || {
+            self.device.prepare_segmentation(asset).map(RefCell::new)
+        })?;
+        let mut segmentation = segmentation.borrow_mut();
+        let signals = FaceSegmentationSignals::default();
+        let options = segmentation_options(angle);
+        let running = segmentation.segment_resident(asset, signals, options);
+        let mut running = running.map_err(err)?;
+        let count = running.wait_retain().await.map_err(err)?;
+        let row = layout(1, 1, 0);
+        let regions = running.regions_buffer();
+        let (values, length) = self.per_triangle_gpu(mesh, cache, regions, row, NONE)?;
+        Ok(GpuArrays::new()
+            .field("count", count)
+            .with("labels", "i32", values, length))
+    }
+
+    #[wasm_bindgen(js_name = sharpEdges)]
+    pub async fn sharp_edges(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        angle: f64,
+    ) -> Result<GpuArrays> {
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        let creases = made(&cache.kept.creases, || {
+            self.device.prepare_creases(asset).map(RefCell::new)
+        })?;
+        let mut creases = creases.borrow_mut();
+        let mut running = creases.extract_resident(angle.to_radians()).map_err(err)?;
+        let ends = running.wait_retain().await.map_err(err)? as usize * 2;
+        let values = self.empty(ends * 3);
+        let (row, positions) = (layout(3, 4, 0), asset.position_buffer());
+        self.gather(positions, &values, ends, row, Some(running.buffer()));
+        Ok(GpuArrays::new().with("values", "f32", values, ends * 3))
+    }
+
+    pub async fn sample(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        count: u32,
+        seed: u32,
+    ) -> Result<GpuArrays> {
+        let sampler = match cache.kept.sampler.get() {
+            Some(sampler) => sampler,
+            None => {
+                let preparation = SurfaceSamplerPreparationOptions::default();
+                let host = PreparedSurfaceSampler::new(&mesh.mesh, preparation).map_err(err)?;
+                made(&cache.kept.sampler, || {
+                    self.device.prepare_surface_sampler(host).map(RefCell::new)
+                })?
+            }
+        };
+        let options = SurfaceSamplingOptions {
+            count: count as usize,
+            seed: seed.into(),
+            ..Default::default()
+        };
+        let mut sampler = sampler.borrow_mut();
+        let mut running = sampler.sample_resident(options).map_err(err)?;
+        running.wait_retain().await.map_err(err)?;
+        let count = count as usize;
+        let [points, normals] = [(); 2].map(|_| self.empty(count * 3));
+        let triangles = self.empty(count);
+        for index in 0..running.chunk_count() {
+            let chunk = running.chunk(index).expect("within the count");
+            let start = chunk.first as u32;
+            let rows = [
+                (chunk.positions, &points, layout(3, 3, 0)),
+                (chunk.geometric_normals, &normals, layout(3, 3, 0)),
+                (chunk.provenance, &triangles, layout(1, 7, 0)),
+            ];
+            for (source, target, row) in rows {
+                self.gather(source, target, chunk.len, Layout { start, ..row }, None);
+            }
+        }
+        Ok(GpuArrays::new()
+            .with("points", "f32", points, count * 3)
+            .with("normals", "f32", normals, count * 3)
+            .with("triangles", "u32", triangles, count))
+    }
+
+    #[wasm_bindgen(js_name = signedDistances)]
+    pub async fn signed_distances(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        points: Vec<f32>,
+    ) -> Result<GpuArrays> {
+        let query = self.solid(mesh, cache)?;
+        let mut batch = query
+            .prepare_signed_distances(&points_of(&points)?, FillRule::EvenOdd)
+            .map_err(err)?;
+        self.distances_of(&mut batch).await
+    }
+
+    #[wasm_bindgen(js_name = distanceField)]
+    pub async fn distance_field(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        size: Vec<u32>,
+        padding: f64,
+        signed: bool,
+    ) -> Result<GpuArrays> {
+        // The CPU's request holds the checks.
+        let request = distance_request(&size, padding, signed)?;
+        let dimensions = request.dimensions;
+        if dimensions.contains(&0) || !(padding >= 0.0 && padding.is_finite()) {
+            return Err(err("the grid needs a size and a padding of 0 or more"));
+        }
+        let bounds = mesh.shape()?.mesh.bounds();
+        let [min, max] = [bounds.min, bounds.max].map(|p| p.as_dvec3().to_array());
+        let mut grid = DistanceGrid {
+            origin: min.map(|v| v - padding),
+            step: [0.0; 3],
+            dimensions,
+        };
+        for axis in 0..3 {
+            let length = max[axis] - min[axis] + 2.0 * padding;
+            match dimensions[axis] {
+                1 => grid.origin[axis] += length * 0.5,
+                n => grid.step[axis] = length / f64::from(n - 1),
+            }
+        }
+        let sign = if signed {
+            DistanceMapSign::EvenOdd
+        } else {
+            DistanceMapSign::Unsigned
+        };
+        let query = self.solid(mesh, cache)?;
+        let mut batch = query.prepare_distance_map(grid, sign).map_err(err)?;
+        let mut arrays = self.distances_of(&mut batch).await?;
+        arrays.fields = field_reply(&grid);
+        Ok(arrays)
+    }
+}
+
+/// New meshes that stay on the GPU.
+#[wasm_bindgen]
+impl GpuMeshEngine {
+    pub async fn extract(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        triangles: Vec<u32>,
+    ) -> Result<GpuArrays> {
+        let asset = made(&cache.kept.whole, || self.device.prepare_mesh(&mesh.mesh))?;
+        let part = GpuMeshCopyInstance::subset(asset, Mat4::IDENTITY, &triangles);
+        self.copied(&[part], VertexIndexingPolicy::Compact).await
+    }
+
+    pub async fn merge(&self, mut meshes: Merger) -> Result<GpuArrays> {
+        meshes.match_channels()?;
+        let assets = meshes
+            .0
+            .iter()
+            .map(|(mesh, _)| self.device.prepare_mesh(mesh));
+        let assets: Vec<_> = assets.collect::<std::result::Result<_, _>>().map_err(err)?;
+        let placed = assets.iter().zip(&meshes.0);
+        let placed: Vec<_> = placed
+            .map(|(asset, (_, matrix))| GpuMeshCopyInstance::all(asset, *matrix))
+            .collect();
+        self.copied(&placed, VertexIndexingPolicy::Preserve).await
+    }
+}
+
+impl GpuMeshEngine {
+    async fn copied(
+        &self,
+        parts: &[GpuMeshCopyInstance<'_>],
+        vertex_indexing: VertexIndexingPolicy,
+    ) -> Result<GpuArrays> {
+        let options = GpuMeshCopyOptions {
+            vertex_indexing,
+            ..Default::default()
+        };
+        let copies = self.copies().await?;
+        let mut found = copies
+            .copy_instances_resident(parts, options)
+            .map_err(err)?;
+        found.wait().await.map_err(err)?;
+        let (vertices, triangles) = (found.vertex_count(), found.triangle_count());
+        let mut arrays = GpuArrays::new();
+        for (name, kind, buffer, count, row) in [
+            (
+                "positions",
+                "f32",
+                Some(found.position_buffer()),
+                vertices,
+                layout(3, 4, 0),
+            ),
+            (
+                "normals",
+                "f32",
+                found.normal_buffer(),
+                vertices,
+                layout(3, 4, 0),
+            ),
+            (
+                "tangents",
+                "f32",
+                found.tangent_buffer(),
+                vertices,
+                layout(4, 4, 0),
+            ),
+            (
+                "uvs",
+                "f32",
+                found.tex_coord_0_buffer(),
+                vertices,
+                layout(2, 2, 0),
+            ),
+            (
+                "colors",
+                "f32",
+                found.color_0_buffer(),
+                vertices,
+                layout(4, 4, 0),
+            ),
+            (
+                "materials",
+                "u32",
+                found.triangle_material_buffer(),
+                triangles,
+                layout(1, 1, 0),
+            ),
+            (
+                "indices",
+                "u32",
+                Some(found.index_buffer()),
+                triangles,
+                layout(3, 3, 0),
+            ),
+        ] {
+            let Some(buffer) = buffer else { continue };
+            let length = count * row.components as usize;
+            let own = self.empty(length);
+            self.gather(buffer, &own, count, row, None);
+            arrays = arrays.with(name, kind, own, length);
+        }
+        Ok(arrays)
+    }
+}
+
+/// Results that the CPU puts together.
+#[wasm_bindgen]
+impl GpuMeshEngine {
+    pub async fn separate(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<JsValue> {
+        let mut components = self.parts(mesh, cache)?.borrow_mut();
+        let found = components.analyze_resident().map_err(err)?;
+        let found = found.download().await.map_err(err)?;
+        let parts = mesh.parts_of(&found.triangle_components, found.component_sizes.len())?;
+        Ok(list(parts.iter().map(mesh_data)))
+    }
+
+    /// The GPU looks for places where the plate cuts itself.
+    pub async fn thicken(
+        &self,
+        mesh: &MeshHandle,
+        thickness: f64,
+        side: String,
+    ) -> Result<JsValue> {
+        let shape = &mesh.shape()?.mesh;
+        let operation = plate(thickness, &side)?;
+        let unchecked = MeshOffsetOptions {
+            intersections: OffsetIntersectionPolicy::Unchecked,
+            ..Default::default()
+        };
+        // Its triangles prepare the search.
+        let first = offset_mesh(shape, operation, unchecked).map_err(err)?.mesh;
+        let mut embedding = self.device.prepare_offset_embedding(&first).map_err(err)?;
+        let offset = PreparedMeshOffset::new(shape, MeshOffsetOptions::default()).map_err(err)?;
+        let result = offset.apply_gpu(operation, &mut embedding).await;
+        Ok(plate_reply(&result.map_err(err)?))
+    }
+
+    pub async fn subdivide(&self, mesh: &MeshHandle, levels: u32, smooth: bool) -> Result<JsValue> {
+        let copies = self.copies().await?;
+        let next = async |mesh: Mesh, scheme| -> Result<Mesh> {
+            let asset = self.device.prepare_mesh(&mesh).map_err(err)?;
+            let options = MeshSubdivisionOptions {
+                scheme,
+                ..Default::default()
+            };
+            let limits = MeshOpsLimits::default();
+            let mut plan = copies
+                .prepare_subdivision(&asset, options, limits)
+                .map_err(err)?;
+            let fine = plan.subdivide_resident().map_err(err)?;
+            Ok(fine.download().await.map_err(err)?.mesh)
+        };
+        let mut channels = mesh.channels()?;
+        let mut shape = mesh.shape()?.mesh.clone();
+        for _ in 0..levels {
+            channels = next(channels, SubdivisionScheme::Midpoint).await?;
+            if smooth {
+                shape = next(shape, SubdivisionScheme::Loop).await?;
+            }
+        }
+        Ok(mesh_data(&if smooth {
+            on_positions(&channels, &shape)?
+        } else {
+            channels
+        }))
+    }
+
+    pub async fn offset(&self, mesh: &MeshHandle, distance: f64) -> Result<JsValue> {
+        let shape = &mesh.shape()?.mesh;
+        let offset = PreparedMeshOffset::new(shape, MeshOffsetOptions::default()).map_err(err)?;
+        // The result has the triangles of the source.
+        let mut embedding = self.device.prepare_offset_embedding(shape).map_err(err)?;
+        let operation = OffsetOperation::Surface { distance };
+        let result = offset.apply_gpu(operation, &mut embedding).await;
+        mesh.offset_reply(&result.map_err(err)?)
+    }
+
+    /// Equal vertices only: the engine joins near ones on the CPU.
+    pub async fn weld(&self, mesh: &MeshHandle) -> Result<JsValue> {
+        let mut cleanup = self.device.prepare_mesh_cleanup(&mesh.mesh).map_err(err)?;
+        let running = cleanup.cleanup_resident(weld_options(0.0)).map_err(err)?;
+        Ok(mesh_data(&running.download().await.map_err(err)?))
+    }
+
+    pub async fn orient(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<JsValue> {
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        let mut orientation = self
+            .device
+            .prepare_orientation(asset, OrientationOptions::default())
+            .map_err(err)?;
+        let running = orientation.orient_resident().map_err(err)?;
+        let result = running.download_result(asset).await.map_err(err)?;
+        mesh.turned(&result.report.flipped_triangles)
+    }
+
+    pub async fn deform(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        vertices: Vec<u32>,
+        targets: Vec<f32>,
+    ) -> Result<JsValue> {
+        let handles = mesh.deformation_handles(&vertices, &targets)?;
+        let shape = &mesh.shape()?.mesh;
+        let prepared = made(&cache.kept.deformation, || {
+            PreparedMeshDeformation::new(shape, deformation_options())
+        })?;
+        let solver = made(&self.tools.solver, || {
+            self.device.prepare_deformation_solver().map(RefCell::new)
+        })?;
+        let constraints = DeformationConstraints {
+            handles: &handles,
+            free_vertices: None,
+        };
+        let mut solver = solver.borrow_mut();
+        let result = prepared.deform_gpu(constraints, &mut solver).await;
+        let result = result.map_err(err)?;
+        Ok(mesh_reply(&mesh.moved(&result.mesh)?)
+            .set("converged", result.report.converged)
+            .done())
+    }
+
+    pub async fn collisions(
+        &self,
+        a: &MeshHandle,
+        matrix_a: Vec<f32>,
+        b: &MeshHandle,
+        matrix_b: Vec<f32>,
+    ) -> Result<Uint32Array> {
+        let (first, second) = (a.collider()?, b.collider()?);
+        let query = self.device.prepare_collision(&first, &second);
+        let mut query = query.map_err(err)?;
+        let first = first.instance(matrix(&matrix_a)?).map_err(err)?;
+        let second = second.instance(matrix(&matrix_b)?).map_err(err)?;
+        let pairs = query.colliding_pairs(first, second, CollisionOptions::default());
+        let pairs = pairs.await.map_err(err)?;
+        let pairs = pairs.iter().map(|p| (p.triangle_a, p.triangle_b));
+        Ok(u32s(&a.source_pairs(b, pairs)?))
+    }
+
+    pub async fn compare(
+        &self,
+        a: &MeshHandle,
+        matrix_a: Vec<f32>,
+        b: &MeshHandle,
+        matrix_b: Vec<f32>,
+        detail: u32,
+    ) -> Result<JsValue> {
+        let placed = |mesh: &MeshHandle, place: &[f32]| -> Result<Mesh> {
+            let (shape, place) = (&mesh.shape()?.mesh, matrix(place)?);
+            if place == Mat4::IDENTITY {
+                return Ok(shape.clone());
+            }
+            let vertices = shape.vertices().iter();
+            let vertices = vertices.map(|&v| place.transform_point3(v.into()).to_array());
+            Mesh::new(vertices.collect(), shape.triangles().to_vec()).map_err(err)
+        };
+        let meshes = [placed(a, &matrix_a)?, placed(b, &matrix_b)?];
+        let one_way = async |from: &Mesh, to: &Mesh| {
+            let query = self.device.prepare_mesh_query(to).map_err(err)?;
+            let fidelity = query.prepare_sampled_fidelity(from, detail.max(1));
+            let mut fidelity = fidelity.map_err(err)?;
+            let running = fidelity.evaluate_resident().map_err(err)?;
+            running.download().await.map_err(err)
+        };
+        let there = one_way(&meshes[0], &meshes[1]).await?;
+        let back = one_way(&meshes[1], &meshes[0]).await?;
+        let mean = there.sampled_chamfer_mean_distance + back.sampled_chamfer_mean_distance;
+        let square = there.sampled_chamfer_root_mean_square_distance.powi(2)
+            + back.sampled_chamfer_root_mean_square_distance.powi(2);
+        let max = there.sampled_hausdorff_lower_bound;
+        let most = there.covering_hausdorff_upper_bound;
+        Ok(Reply::new()
+            .set("mean", mean * 0.5)
+            .set("rms", (square * 0.5).sqrt())
+            .set("max", max.max(back.sampled_hausdorff_lower_bound))
+            .set("maxAtMost", most.max(back.covering_hausdorff_upper_bound))
+            .done())
+    }
+
+    pub async fn align(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        points: Vec<f32>,
+        method: String,
+        initial: Vec<f32>,
+        iterations: u32,
+    ) -> Result<JsValue> {
+        let query = cache.surface(&self.device, &mesh.mesh)?;
+        let points = points_of(&points)?;
+        match method.as_str() {
+            "points" => {
+                let options = rigid_options(&initial, iterations)?;
+                let mut fit = query.prepare_rigid_icp(&points, options).map_err(err)?;
+                let fit = fit.run().await.map_err(err)?;
+                let rounds = fit.report.iterations.len();
+                Ok(pose_reply(fit.transform, rounds, 1.0))
+            }
+            "planes" => {
+                let options = PointToPlaneIcpOptions {
+                    rigid: rigid_options(&initial, iterations)?,
+                    ..Default::default()
+                };
+                let fit = query.prepare_point_to_plane_icp(None, &points, options);
+                let fit = fit.map_err(err)?.run().await.map_err(err)?;
+                Ok(pose_reply(fit.transform, fit.iterations.len(), 1.0))
+            }
+            "scaled" => {
+                let options = similarity_options(&initial, iterations)?;
+                let fit = query.prepare_similarity_icp(&points, options);
+                let fit = fit.map_err(err)?.run().await.map_err(err)?;
+                let (rounds, scale) = (fit.report.iterations.len(), fit.report.final_scale);
+                Ok(pose_reply(fit.transform, rounds, scale))
+            }
+            _ => Err(err("the method must be points, planes or scaled")),
+        }
+    }
+
+    pub async fn neighbors(
+        &self,
+        mesh: &MeshHandle,
+        rings: u32,
+        distance: Option<f64>,
+    ) -> Result<JsValue> {
+        let shape = &mesh.shape()?.mesh;
+        let limits = NeighborhoodLimits::default();
+        let index = VertexNeighborhoodIndex::new(shape, limits).map_err(err)?;
+        let options = NeighborhoodOptions::default();
+        let Some(distance) = distance else {
+            // The first ring is ready with the index. The GPU adds the second.
+            let within = KRingSelection::Within;
+            let near = index.all_k_ring_neighborhoods(1, within, options, limits);
+            let near = near.map_err(err)?;
+            let starts = near.packed_offsets();
+            match rings {
+                1 => return mesh.neighbor_reply(starts, near.packed_neighbor_vertices()),
+                2 => (),
+                _ => return Err(err("the GPU knows 1 or 2 rings; the CPU takes any number")),
+            }
+            let row = |v: u32| starts[v as usize + 1] - starts[v as usize];
+            let most = near.packed_neighbor_vertices().iter();
+            let most = most.map(|&v| row(v) + 1).sum::<usize>();
+            let options = GpuNeighborhoodOptions {
+                local_heap: true,
+                output_capacity: u32::try_from(most).map_err(err)?.max(1),
+                max_merge_steps: 262_144,
+                merge_scratch: false,
+            };
+            let prepared = self.device.prepare_vertex_neighborhoods(&index, options);
+            let mut prepared = prepared.await.map_err(err)?;
+            let running = prepared.compute_resident().map_err(err)?;
+            let found = running.download().await.map_err(err)?;
+            let starts: Vec<_> = found.offsets.iter().map(|&v| v as usize).collect();
+            return mesh.neighbor_reply(&starts, &found.vertices);
+        };
+        let mut tree = index.prepare_gpu_euclidean(&self.device).map_err(err)?;
+        let found = index.all_euclidean_neighbor_ids_gpu(&mut tree, distance, options, limits);
+        let found = found.await.map_err(err)?;
+        mesh.neighbor_reply(found.packed_offsets(), found.packed_neighbor_vertices())
+    }
+}
+
+/// Operations without a mesh.
+#[wasm_bindgen]
+impl GpuMeshEngine {
+    #[wasm_bindgen(js_name = levelSet)]
+    pub async fn level_set(
+        &self,
+        values: Vec<f64>,
+        size: Vec<u32>,
+        min: Vec<f64>,
+        max: Vec<f64>,
+        level: f64,
+    ) -> Result<GpuArrays> {
+        let grid = level_grid(&size, &min, &max)?;
+        let options = level_options(level);
+        let host = PreparedLevelSet::from_dense_samples(grid, &values, options.limits);
+        let prepared = self.device.prepare_level_set(host.map_err(err)?);
+        let mut prepared = prepared.map_err(err)?;
+        let mut running = prepared.extract_resident(options).map_err(err)?;
+        let counts = running.wait_retain().await.map_err(err)?;
+        let vertices = counts.output_vertices as usize;
+        let triangles = counts.output_triangles as usize;
+        let [positions, indices] = [vertices * 3, triangles * 3].map(|n| self.empty(n));
+        let row = layout(3, 3, 0);
+        self.gather(running.vertex_buffer(), &positions, vertices, row, None);
+        self.gather(running.triangle_buffer(), &indices, triangles, row, None);
+        Ok(GpuArrays::new()
+            .with("positions", "f32", positions, vertices * 3)
+            .with("indices", "u32", indices, triangles * 3))
+    }
+
+    #[wasm_bindgen(js_name = convexHull)]
+    pub async fn convex_hull(&self, points: Vec<f32>) -> Result<JsValue> {
+        let engine = made(&self.tools.hull, || GpuConvexHull::new(&self.device))?;
+        let points = cells(&points)?;
+        let hull = engine.hull_geometry_3d(&points, ConvexHullOptions::default());
+        Ok(mesh_data(hull_mesh(&hull.await.map_err(err)?)?))
+    }
+
+    pub async fn minkowski(&self, a: Vec<f32>, b: Vec<f32>, difference: bool) -> Result<JsValue> {
+        let engine = made(&self.tools.minkowski, || {
+            GpuConvexMinkowski::new(&self.device)
+        })?;
+        let operation = if difference {
+            ConvexMinkowskiOperation::Difference
+        } else {
+            ConvexMinkowskiOperation::Sum
+        };
+        let (a, b) = (cells(&a)?, cells(&b)?);
+        let options = ConvexMinkowskiOptions::default();
+        let result = engine.minkowski_points(&a, &b, operation, options).await;
+        let result = result.map_err(err)?;
+        Ok(mesh_data(hull_mesh(&result.candidate_hull.geometry)?))
+    }
+
+    #[wasm_bindgen(js_name = orientedBox)]
+    pub async fn oriented_box(&self, points: Vec<f32>, tight: bool) -> Result<JsValue> {
+        let method = if tight {
+            BoundsMethod::HullFacetFrames(Default::default())
+        } else {
+            BoundsMethod::PrincipalAxes
+        };
+        let bounds = PreparedOrientedBounds::from_points(&cells(&points)?).map_err(err)?;
+        let found = bounds.bounds_gpu(method, &self.device).await.map_err(err)?;
+        Ok(box_reply(found.center, found.axes, found.half_extents))
+    }
+
+    #[wasm_bindgen(js_name = pointNeighbors)]
+    pub async fn point_neighbors(
+        &self,
+        points: Vec<f32>,
+        queries: Vec<f32>,
+        count: u32,
+    ) -> Result<GpuArrays> {
+        let (cloud, queries) = (cloud(&points)?, points_of(&queries)?);
+        let count = count.min(cloud.len() as u32).max(1);
+        let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
+        let mut batch = query.prepare_knn(&queries, count as usize).map_err(err)?;
+        let mut running = batch.knn_resident().map_err(err)?;
+        running.wait_retain().await.map_err(err)?;
+        let rows = queries.len() * count as usize;
+        let [near, distances] = [(); 2].map(|_| self.empty(rows));
+        let found = running.buffer();
+        self.gather(found, &near, rows, layout(1, 2, 0), None);
+        let root = layout(1, 2, 1).mode(Mode::SignedRoot);
+        self.gather(found, &distances, rows, root, None);
+        let starts = offsets(queries.iter().map(|_| count as usize));
+        Ok(GpuArrays::new()
+            .field("offsets", u32s(&starts))
+            .with("points", "u32", near, rows)
+            .with("distances", "f32", distances, rows))
+    }
+
+    #[wasm_bindgen(js_name = estimateNormals)]
+    pub async fn estimate_normals(
+        &self,
+        points: Vec<f32>,
+        neighbors: u32,
+        away: Vec<f32>,
+    ) -> Result<GpuArrays> {
+        let cloud = cloud(&points)?;
+        let options = normal_options(neighbors, &away)?;
+        let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
+        let estimation = query.prepare_normal_estimation(&cloud, options.neighbor_count);
+        let mut estimation = estimation.map_err(err)?;
+        let running = estimation.estimate_on_gpu(options.orientation);
+        let mut running = running.map_err(err)?;
+        running.wait_retain().await.map_err(err)?;
+        let count = cloud.len();
+        let values = self.empty(count * 3);
+        self.gather(running.buffer(), &values, count, layout(3, 4, 0), None);
+        Ok(GpuArrays::new().with("values", "f32", values, count * 3))
+    }
+
+    pub async fn downsample(&self, points: Vec<f32>, size: f64) -> Result<JsValue> {
+        let prepared = self.device.prepare_voxel_downsample(&points_of(&points)?);
+        let mut prepared = prepared.map_err(err)?;
+        let running = prepared.downsample_resident(VoxelDownsampleOptions::new(size));
+        let found = running.map_err(err)?.download_voxels().await.map_err(err)?;
+        Ok(points_reply(&found.points, &found.source_to_output))
+    }
+
+    #[wasm_bindgen(js_name = uniquePoints)]
+    pub async fn unique_points(&self, points: Vec<f32>) -> Result<JsValue> {
+        let points = points_of(&points)?;
+        let prepared = self.device.prepare_duplicate_consolidation(&points, None);
+        let mut prepared = prepared.map_err(err)?;
+        let running = prepared.consolidate_resident(DuplicateConsolidationOptions::default());
+        let found = running.map_err(err)?.download_duplicates().await;
+        let found = found.map_err(err)?;
+        Ok(points_reply(&found.points, &found.source_to_output))
+    }
+
+    pub async fn outliers(
+        &self,
+        points: Vec<f32>,
+        count: u32,
+        radius: Option<f64>,
+        deviations: f64,
+    ) -> Result<Uint32Array> {
+        let cloud = cloud(&points)?;
+        let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
+        if let Some(radius) = radius {
+            let mut counts = query.prepare_radius_counts().map_err(err)?;
+            let running = counts.count_resident(radius).map_err(err)?;
+            let found = running.download().await.map_err(err)?;
+            let few = (0..).zip(found).filter(|(_, near)| *near < count);
+            return Ok(u32s(&few.map(|(point, _)| point).collect::<Vec<_>>()));
+        }
+        let scores = query.prepare_statistical_outliers(&cloud, count as usize);
+        let mut scores = scores.map_err(err)?;
+        let running = scores.score_resident().map_err(err)?;
+        let found = running.download(deviations).await.map_err(err)?;
+        Ok(u32s(&found.outlier_indices))
+    }
+}
+
+impl GpuMeshEngine {
+    fn parts<'a>(
+        &self,
+        mesh: &MeshHandle,
+        cache: &'a GpuMeshCache,
+    ) -> Result<&'a RefCell<GpuPreparedComponents>> {
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        made(&cache.kept.components, || {
+            self.device
+                .prepare_components(asset, ComponentConnectivity::Edge)
+                .map(RefCell::new)
+        })
+    }
+
+    /// The asset for normals is written to, so it is not the shared one.
+    fn normal_asset<'a>(
+        &self,
+        mesh: &MeshHandle,
+        cache: &'a GpuMeshCache,
+    ) -> Result<&'a RefCell<GpuMeshAsset>> {
+        let shape = &mesh.shape()?.mesh;
+        let device: &GpuMeshDevice = &self.device;
+        made(&cache.kept.normals, || {
+            device.prepare_mesh(shape).map(RefCell::new)
+        })
+    }
+}

@@ -305,7 +305,7 @@ export const distanceField = /* @__PURE__ */ operation('distanceField');
 /** The vertices near each vertex: within a number of edges (`rings`), or within a `distance`. */
 export const vertexNeighbors = /* @__PURE__ */ operation('vertexNeighbors');
 
-/** Every triangle on each ray, not only the first. `rays` as for `raycast`. */
+/** Every triangle on each ray, not only the first. A ray through an edge hits the triangles on both sides. `rays` as for `raycast`. */
 export const raycastAll = /* @__PURE__ */ operation('raycastAll');
 
 /** The smallest convex mesh around points or around a mesh. */

@@ -1,7 +1,7 @@
 // Compares WebGPU results with the CPU's in real browsers: the numbers after
 // copying them back, and the pictures that three.js draws without copying.
 //
-//   node test/gpu.mjs [--measure] [chromium webkit firefox]
+//   node test/gpu.mjs [--measure] [--only=booleans,meshes,operations,helpers,pictures] [chromium webkit firefox]
 //
 // A browser without WebGPU must say so and is not a failure. `--required`
 // makes it one.
@@ -32,7 +32,7 @@ for (const name of names.length ? names : ['chromium']) {
   page.on('console', (message) => ['error', 'warning'].includes(message.type()) && messages.push(message.text().slice(0, 500)));
   page.on('pageerror', (error) => messages.push(String(error)));
   try {
-    await page.goto(server.resolvedUrls.local[0] + (options.includes('--measure') ? '?measure' : ''));
+    await page.goto(server.resolvedUrls.local[0] + `?${options.filter((option) => /^--(measure|only=)/.test(option)).map((option) => option.slice(2)).join('&')}`);
     await page.waitForFunction(() => globalThis.result, undefined, { timeout: 170_000 });
     const result = await page.evaluate(() => globalThis.result);
     if (result.failed) throw new Error(result.failed);
@@ -41,9 +41,9 @@ for (const name of names.length ? names : ['chromium']) {
       console.log(`– ${name} ${browser.version()}: ${result.missing}`);
     } else {
       if (result.problems.length) throw new Error(result.problems.slice(0, 40).join('\n'));
-      console.log(`✔ ${name} ${browser.version()}: ${result.checked} results equal the CPU's, ready in ${Math.round(result.ready)} ms, pixels that differ: ${JSON.stringify(result.different)}`);
+      console.log(`✔ ${name} ${browser.version()}: ${result.checked} results equal the CPU's, ready in ${Math.round(result.ready)} ms${result.different ? `, pixels that differ: ${JSON.stringify(result.different)}` : ''}`);
     }
-    for (const { name, ...modes } of result.speed ?? []) console.log(`  ${name}: ${Object.entries(modes).map(([mode, { first, again }]) => `${mode} ${again.toFixed(1)} ms (first ${first.toFixed(0)})`).join(', ')}`);
+    for (const { name, error, ...modes } of result.speed ?? []) console.log(`  ${name}: ${error ? `${error}, ` : ''}${Object.entries(modes).map(([mode, { first, again }]) => `${mode} ${again.toFixed(1)} ms (first ${first.toFixed(0)})`).join(', ')}`);
   } catch (error) {
     failed = true;
     console.log(`✖ ${name}: ${error.message}\n${messages.slice(0, 10).join('\n')}`);

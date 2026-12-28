@@ -6,7 +6,9 @@ use std::cell::{OnceCell, RefCell};
 
 use crater::gpu_asset::{GpuMeshAsset, GpuMeshDevice};
 use crater::gpu_measure::GpuPreparedMeasurement;
-use crater::gpu_mesh_query::{GpuFirstHits, GpuPreparedClosestPointBatch, GpuPreparedMeshQuery};
+use crater::gpu_mesh_query::{
+    GpuFirstHits, GpuPreparedClosestPointBatch, GpuPreparedMeshQuery, GpuRefittableMeshQuery,
+};
 use crater::gpu_repair::GpuMeshRepair;
 use crater::gpu_simplify::GpuPreparedSurfaceSimplifier;
 use crater::gpu_slice::GpuPreparedPlaneSlicer;
@@ -16,13 +18,15 @@ use crater::{FillRule, Mesh, SliceError, SliceOptions, Vec3};
 use js_sys::{Float32Array, Float64Array, Uint8Array};
 use wasm_bindgen::prelude::*;
 
+use crate::gpu_ops::{Kept, Tools};
+use crate::ops::cells;
 use crate::{
     Contours, MeshHandle, RepairedMesh, Result, SplitParts, err, finish_repair, flat_normal,
     normal_lookups, plane, points_of, rays_of, repair_options, simplify_target, split_options,
     with_nearest_normals,
 };
 
-fn js(buffer: &wgpu::Buffer) -> Result<JsValue> {
+pub(crate) fn js(buffer: &wgpu::Buffer) -> Result<JsValue> {
     let buffer = buffer.as_webgpu();
     let buffer = buffer.ok_or_else(|| err("WebGPU is not available"))?;
     Ok(buffer.clone().into())
@@ -30,7 +34,8 @@ fn js(buffer: &wgpu::Buffer) -> Result<JsValue> {
 
 #[wasm_bindgen]
 pub struct GpuMeshEngine {
-    device: GpuMeshDevice,
+    pub(crate) device: GpuMeshDevice,
+    pub(crate) tools: Tools,
     repair: RefCell<Option<GpuMeshRepair>>,
 }
 
@@ -38,6 +43,7 @@ impl GpuMeshEngine {
     pub(crate) fn new(device: GpuMeshDevice) -> Self {
         Self {
             device,
+            tools: Tools::default(),
             repair: RefCell::new(None),
         }
     }
@@ -58,17 +64,19 @@ impl GpuMeshEngine {
 #[derive(Default)]
 pub struct GpuMeshCache {
     /// All triangles, for rays and nearest points.
-    surface: OnceCell<GpuPreparedMeshQuery>,
+    surface: OnceCell<Surface>,
     /// The mesh with one vertex per position, for everything about the solid.
-    solid: OnceCell<GpuPreparedMeshQuery>,
+    pub(crate) solid: OnceCell<GpuPreparedMeshQuery>,
     asset: OnceCell<GpuMeshAsset>,
+    /// For the operations in `gpu_ops.rs`.
+    pub(crate) kept: Kept,
     measure: OnceCell<RefCell<GpuPreparedMeasurement>>,
     slicer: OnceCell<RefCell<GpuPreparedPlaneSlicer>>,
     splitter: OnceCell<RefCell<GpuPreparedPlaneSplitter>>,
     simplifier: OnceCell<RefCell<GpuPreparedSurfaceSimplifier>>,
 }
 
-fn made<T, E: std::fmt::Display>(
+pub(crate) fn made<T, E: std::fmt::Display>(
     cell: &OnceCell<T>,
     make: impl FnOnce() -> std::result::Result<T, E>,
 ) -> Result<&T> {
@@ -86,14 +94,55 @@ impl GpuMeshCache {
     }
 }
 
+/// The second kind follows new positions.
+enum Surface {
+    Still(GpuPreparedMeshQuery),
+    Moving(GpuRefittableMeshQuery),
+}
+
 impl GpuMeshCache {
-    fn asset(&self, device: &GpuMeshDevice, mesh: &Mesh) -> Result<&GpuMeshAsset> {
+    pub(crate) fn surface(
+        &self,
+        device: &GpuMeshDevice,
+        mesh: &Mesh,
+    ) -> Result<&GpuPreparedMeshQuery> {
+        let make = || device.prepare_mesh_query(mesh).map(Surface::Still);
+        Ok(match made(&self.surface, make)? {
+            Surface::Still(query) => query,
+            Surface::Moving(moving) => moving.query(),
+        })
+    }
+
+    pub(crate) fn asset(&self, device: &GpuMeshDevice, mesh: &Mesh) -> Result<&GpuMeshAsset> {
         made(&self.asset, || device.prepare_mesh(mesh))
     }
 }
 
 #[wasm_bindgen]
 impl GpuMeshEngine {
+    #[wasm_bindgen(js_name = moveVertices)]
+    pub fn move_vertices(
+        &self,
+        mesh: &mut MeshHandle,
+        cache: &mut GpuMeshCache,
+        positions: &[f32],
+    ) -> Result<()> {
+        let moved = mesh.with_positions(cells(positions)?)?;
+        let mut surface = match cache.surface.take() {
+            Some(Surface::Moving(surface)) => surface,
+            _ => {
+                let first = self.device.prepare_refittable_mesh_query(&mesh.mesh);
+                first.map_err(err)?
+            }
+        };
+        surface.update_positions(moved.vertices()).map_err(err)?;
+        // The rest was made for the old positions.
+        *cache = GpuMeshCache::default();
+        let _ = cache.surface.set(Surface::Moving(surface));
+        *mesh = MeshHandle::from_mesh(moved);
+        Ok(())
+    }
+
     pub fn raycast(
         &self,
         mesh: &MeshHandle,
@@ -101,9 +150,7 @@ impl GpuMeshEngine {
         rays: &[f32],
         max_distance: f32,
     ) -> Result<Hits> {
-        let query = made(&cache.surface, || {
-            self.device.prepare_mesh_query(&mesh.mesh)
-        })?;
+        let query = cache.surface(&self.device, &mesh.mesh)?;
         let rays: Vec<_> = rays_of(rays)?
             .into_iter()
             .map(|ray| (ray, max_distance))
@@ -120,9 +167,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         points: Vec<f32>,
     ) -> Result<Nearest> {
-        let query = made(&cache.surface, || {
-            self.device.prepare_mesh_query(&mesh.mesh)
-        })?;
+        let query = cache.surface(&self.device, &mesh.mesh)?;
         nearest(query, &points_of(&points)?).await
     }
 
@@ -254,9 +299,7 @@ impl GpuMeshEngine {
         let Some(normals) = &mesh.mesh.attributes().normals else {
             return Ok(MeshHandle::from_mesh(simple));
         };
-        let query = made(&cache.surface, || {
-            self.device.prepare_mesh_query(&mesh.mesh)
-        })?;
+        let query = cache.surface(&self.device, &mesh.mesh)?;
         let found = nearest(query, &normal_lookups(&simple)).await?;
         let weights: Vec<_> = found
             .rows()

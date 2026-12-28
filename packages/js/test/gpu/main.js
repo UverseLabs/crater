@@ -4,6 +4,7 @@ import { LiveBoolean, loadGpu } from '@uverse.dev/crater/three-gpu';
 import * as THREE from 'three/webgpu';
 import { shapes, worstNormal } from '../shapes.mjs';
 import { compareMeshes, measureMeshes } from './meshes.js';
+import { compareHelpers, compareOperations, measureOperations } from './operations.js';
 
 const at = (x, y, z, { turn = 0.4, scale = [1, 1, 1] } = {}) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn, turn / 2, 0.1)), new THREE.Vector3(...scale));
@@ -194,10 +195,20 @@ async function run() {
   const open = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]) };
   const refused = await gpu.boolean('subtract', open, open).update().then(() => null, (error) => error.code);
   if (refused !== 'open-mesh') problems.push(`an open mesh: ${refused}`);
-  const booleans = await compare(gpu, problems);
-  const checked = booleans + (await compareMeshes(gpu, problems));
-  const different = await draw(gpu, problems);
-  const speed = new URLSearchParams(location.search).has('measure') ? [...(await measure(gpu)), ...(await measureMeshes(gpu))] : [];
+  const query = new URLSearchParams(location.search);
+  const parts = {
+    booleans: () => compare(gpu, problems),
+    meshes: () => compareMeshes(gpu, problems),
+    operations: () => compareOperations(gpu, problems),
+    helpers: () => compareHelpers(gpu, problems),
+    pictures: async () => ((different = await draw(gpu, problems)), 0),
+    speed: async () => (speed.push(...(await measure(gpu)), ...(await measureMeshes(gpu))), 0),
+    'speed-operations': async () => (speed.push(...(await measureOperations(gpu))), 0),
+  };
+  let [checked, different] = [0, undefined];
+  const speed = [];
+  const wanted = query.get('only')?.split(',') ?? Object.keys(parts).filter((name) => !name.startsWith('speed') || query.has('measure'));
+  for (const part of wanted) checked += await parts[part]();
   return { ready, checked, different, speed, problems };
 }
 

@@ -145,7 +145,7 @@ export interface SubdivideOptions {
 }
 
 export interface OffsetResult extends MeshData {
-  /** Pairs of triangles that cut each other after the move. Empty when the result is clean. */
+  /** Pairs of triangles that cut each other in the result. Empty when it is clean. */
   crossings: Uint32Array;
 }
 

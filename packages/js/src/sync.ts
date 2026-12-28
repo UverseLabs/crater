@@ -166,7 +166,7 @@ export class Crater {
   }
 
   /** Makes a closed plate out of an open surface. `side` says where the new material goes. */
-  thicken(mesh: MeshData, thickness: number, side: 'both' | 'front' | 'back' = 'both'): MeshData {
+  thicken(mesh: MeshData, thickness: number, side: 'both' | 'front' | 'back' = 'both'): OffsetResult {
     return run(() => this.#handle(mesh).thicken(thickness, side));
   }
 
@@ -338,7 +338,7 @@ export class Crater {
     return run(() => this.#handle(mesh).neighbors(rings, distance));
   }
 
-  /** Every triangle on each ray, not only the first. `rays` as for `raycast`. */
+  /** Every triangle on each ray, not only the first. A ray through an edge hits the triangles on both sides. `rays` as for `raycast`. */
   raycastAll(mesh: MeshData, rays: Numbers, maxDistance = Infinity): AllRayHits {
     return run(() => this.#handle(mesh).raycastAll(floats(rays), maxDistance));
   }

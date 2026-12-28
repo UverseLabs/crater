@@ -12,7 +12,7 @@ export function numbers(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const spread = (count, size, random) => Float32Array.from({ length: count * 3 }, () => (random() - 0.5) * size);
+export const spread = (count, size, random) => Float32Array.from({ length: count * 3 }, () => (random() - 0.5) * size);
 function raysAt(count, random) {
   const [from, to] = [spread(count, 4, random), spread(count, 1, random)];
   return Float32Array.from({ length: count * 6 }, (_, i) => (i % 6 < 3 ? from : to)[Math.floor(i / 6) * 3 + (i % 3)] - (i % 6 < 3 ? 0 : from[Math.floor(i / 6) * 3 + (i % 3)]));

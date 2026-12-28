@@ -1,16 +1,18 @@
 /** Crater for three.js: meshes in, meshes out. */
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Plane, Vector3, type InterleavedBufferAttribute, type Material } from 'three';
 import * as crater from './index.ts';
+import type { Where } from './three-operations.ts';
 import type { BooleanOptions, MeshData, RepairOptions, RepairResult, SimplifyOptions } from './index.ts';
 
 export { CraterError, configure, ready } from './index.ts';
+export * from './three-operations.ts';
 
-export interface ThreeBooleanOptions extends BooleanOptions {
+export interface ThreeBooleanOptions extends BooleanOptions, Where {
   /** Put the result into this mesh and dispose its old geometry, instead of making a new mesh. For cuts that change every frame. */
   into?: Mesh;
 }
 
-export interface ThreeSplitOptions {
+export interface ThreeSplitOptions extends Where {
   /** The material of the cut faces, or `false` to leave them open. Default: the mesh's first material. */
   cap?: Material | false;
 }
@@ -62,6 +64,20 @@ export function toMeshData(geometry: BufferGeometry, groups = true): MeshData {
   return mesh;
 }
 
+/** For geometries whose positions changed and nothing else: what was made for the old ones, and the new positions. @internal */
+export function moved(geometry: BufferGeometry, groups: boolean): { data: MeshData; positions?: Float32Array } {
+  const last = converted.get(geometry)?.get(groups);
+  const state = stateOf(geometry);
+  const { position } = geometry.attributes;
+  // Normals often change along; they do not matter for places.
+  const without = (text: string) => text.replace(/(position|normal|tangent),[^,]*/g, '$1');
+  if (!last || last.state === state || without(last.state) !== without(state)) return { data: toMeshData(geometry, groups) };
+  last.state = state;
+  if (geometry.attributes.normal) last.mesh.normals = floats(geometry.attributes.normal, 3);
+  if (geometry.attributes.tangent) last.mesh.tangents = floats(geometry.attributes.tangent, 4);
+  return { data: last.mesh, positions: floats(position, 3) };
+}
+
 /** `size` floats per vertex. Missing ones are 1, as for the alpha of a colour. */
 function floats(attribute: Attribute, size: number): Float32Array {
   if (attribute instanceof BufferAttribute && attribute.array instanceof Float32Array && attribute.itemSize === size) return attribute.array.slice();
@@ -102,8 +118,8 @@ export const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.mater
 /** @internal */
 export const dataOf = (mesh: Mesh) => toMeshData(mesh.geometry, Array.isArray(mesh.material));
 
-/** Shows `data` as a mesh that stands where `like` stands. */
-function show(data: MeshData, material: Material | Material[], like: Mesh, into?: Mesh): Mesh {
+/** Shows `data` as a mesh that stands where `like` stands. @internal */
+export function show(data: MeshData, material: Material | Material[], like: Mesh, into?: Mesh): Mesh {
   return showGeometry(toGeometry(data), material, like, into);
 }
 
@@ -136,7 +152,7 @@ export function shared(lists: Material[][]): { materials: Material[]; slots: num
   return { materials, slots: lists.map((list) => list.map((material) => materials.indexOf(material))) };
 }
 
-async function combine(operation: 'union' | 'subtract' | 'intersect', target: Mesh, others: Mesh | Mesh[], { into, ...options }: ThreeBooleanOptions = {}): Promise<Mesh> {
+async function combine(operation: 'union' | 'subtract' | 'intersect', target: Mesh, others: Mesh | Mesh[], { into, gpu, ...options }: ThreeBooleanOptions = {}): Promise<Mesh> {
   const meshes = [target, ...(Array.isArray(others) ? others : [others])];
   for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
   // Everything is computed in the space of the first mesh, where the result will stand.
@@ -147,7 +163,7 @@ async function combine(operation: 'union' | 'subtract' | 'intersect', target: Me
     mesh: sources[i + 1].data,
     matrix: new Matrix4().multiplyMatrices(toTarget, mesh.matrixWorld).toArray(),
   }));
-  const result = await crater[operation](sources[0].data, placed, options);
+  const result = await (gpu ?? crater)[operation](sources[0].data, placed, options);
 
   const { materials, slots } = shared(sources.map((source) => source.materials));
   const own = result.materials;
@@ -166,19 +182,19 @@ export const subtract = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBoole
 export const intersect = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBooleanOptions) => combine('intersect', mesh, others, options);
 
 /** A mesh with fewer triangles. Give the result to `LOD`, for example. */
-export async function simplify(mesh: Mesh, options: SimplifyOptions): Promise<Mesh> {
-  return show(await crater.simplify(dataOf(mesh), options), mesh.material, mesh);
+export async function simplify(mesh: Mesh, { gpu, ...options }: SimplifyOptions & Where): Promise<Mesh> {
+  return show(await (gpu ?? crater).simplify(dataOf(mesh), options), mesh.material, mesh);
 }
 
 /** A closed mesh without duplicate or loose triangles. UVs and colours are not kept. */
-export async function repair(mesh: Mesh, options?: RepairOptions): Promise<Omit<RepairResult, 'mesh'> & { mesh: Mesh }> {
+export async function repair(mesh: Mesh, { gpu, ...options }: RepairOptions & Where = {}): Promise<Omit<RepairResult, 'mesh'> & { mesh: Mesh }> {
   const { positions, indices } = toMeshData(mesh.geometry, false);
-  const result = await crater.repair({ positions, indices }, options);
+  const result = await (gpu ?? crater).repair({ positions, indices }, options);
   return { ...result, mesh: show(result.mesh, materialsOf(mesh)[0], mesh) };
 }
 
 /** Cuts a mesh in two along a plane in world space. `front` is the side the plane's normal points to. */
-export async function split(mesh: Mesh, plane: Plane, { cap }: ThreeSplitOptions = {}): Promise<{ front: Mesh | null; back: Mesh | null }> {
+export async function split(mesh: Mesh, plane: Plane, { cap, gpu }: ThreeSplitOptions = {}): Promise<{ front: Mesh | null; back: Mesh | null }> {
   mesh.updateWorldMatrix(true, false);
   const local = plane.clone().applyMatrix4(new Matrix4().copy(mesh.matrixWorld).invert());
   const materials = materialsOf(mesh);
@@ -190,6 +206,6 @@ export async function split(mesh: Mesh, plane: Plane, { cap }: ThreeSplitOptions
     material = [...materials, cap];
     data = data.materials ? data : { ...data, materials: new Uint32Array(data.indices.length / 3) };
   } else if (cap) capMaterial = materials.indexOf(cap);
-  const { front, back } = await crater.split(data, { point: local.coplanarPoint(new Vector3()).toArray(), normal: local.normal.toArray() }, { cap: cap !== false, capMaterial });
+  const { front, back } = await (gpu ?? crater).split(data, { point: local.coplanarPoint(new Vector3()).toArray(), normal: local.normal.toArray() }, { cap: cap !== false, capMaterial });
   return { front: front && show(front, material, mesh), back: back && show(back, material, mesh) };
 }

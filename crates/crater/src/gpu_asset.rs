@@ -1457,6 +1457,13 @@ impl GpuMeshDevice {
         self.raw_device()
     }
 
+    /// The queue of [`Self::preview_device`].
+    #[cfg(target_arch = "wasm32")]
+    #[doc(hidden)]
+    pub fn preview_queue(&self) -> &wgpu::Queue {
+        self.raw_queue()
+    }
+
     #[allow(dead_code)]
     pub(crate) fn raw_queue(&self) -> &wgpu::Queue {
         &self.runtime.queue

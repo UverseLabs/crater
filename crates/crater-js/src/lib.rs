@@ -8,6 +8,8 @@ mod attributes;
 mod gpu;
 #[cfg(feature = "gpu")]
 mod gpu_mesh;
+#[cfg(feature = "gpu")]
+mod gpu_ops;
 mod ops;
 
 use std::cell::OnceCell;
