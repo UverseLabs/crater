@@ -39,4 +39,37 @@ jobs:
       - run: npm test
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run test:browsers
-      - run: npm run test:gpu -- --required
+      # Without a graphics card, only the Booleans' shaders compile in good time.
+      - run: npm run test:gpu -- --required --software --only=booleans
+      - uses: actions/upload-artifact@v4
+        with:
+          name: js-wasm
+          path: |
+            packages/js/wasm
+            packages/js/wasm-gpu
+          include-hidden-files: true
+          retention-days: 1
+
+  js-gpu:
+    needs: js
+    # The Macs have a GPU.
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/js/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: js-wasm
+          path: packages/js
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install chromium
+      - run: npm run test:gpu -- --required chromium

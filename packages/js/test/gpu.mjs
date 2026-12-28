@@ -4,7 +4,7 @@
 //   node test/gpu.mjs [--measure] [--only=booleans,meshes,operations,helpers,pictures] [chromium webkit firefox]
 //
 // A browser without WebGPU must say so and is not a failure. `--required`
-// makes it one.
+// makes it one. `--software` is for machines without a graphics card.
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { build, preview } from 'vite';
@@ -13,40 +13,52 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const options = process.argv.slice(2);
+const software = options.includes('--software');
 const names = options.filter((option) => !option.startsWith('--'));
 const outDir = mkdtempSync(join(tmpdir(), 'crater-js-gpu-'));
 const shared = { root: fileURLToPath(new URL('./gpu', import.meta.url)), configFile: false, logLevel: 'error' };
 await build({ ...shared, base: './', build: { outDir, target: 'es2022', emptyOutDir: true }, worker: { format: 'es' } });
 const server = await preview({ ...shared, build: { outDir }, preview: { port: 0, host: 'localhost' } });
 const launch = {
-  chromium: { channel: 'chromium', args: ['--enable-unsafe-webgpu', ...(process.platform === 'linux' ? ['--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader'] : [])] },
+  chromium: { channel: 'chromium', args: ['--enable-unsafe-webgpu', ...(process.platform === 'linux' ? ['--enable-features=Vulkan'] : []), ...(software ? ['--use-webgpu-adapter=swiftshader'] : [])] },
   firefox: { firefoxUserPrefs: { 'dom.webgpu.enabled': true, 'gfx.webgpu.ignore-blocklist': true } },
   webkit: {},
 };
 
+const measured = options.filter((option) => /^--(measure|operation=)/.test(option)).map((option) => option.slice(2));
+const only = options.find((option) => option.startsWith('--only='))?.slice(7).split(',');
+const parts = only ?? ['booleans', 'meshes', 'operations', 'helpers', 'pictures', ...(options.includes('--measure') ? ['speed', 'speed-operations'] : [])];
+
 let failed = false;
 for (const name of names.length ? names : ['chromium']) {
   const browser = await playwright[name].launch(launch[name]);
-  const page = await browser.newPage();
-  const messages = [];
-  page.on('console', (message) => ['error', 'warning'].includes(message.type()) && messages.push(message.text().slice(0, 500)));
-  page.on('pageerror', (error) => messages.push(String(error)));
-  try {
-    await page.goto(server.resolvedUrls.local[0] + `?${options.filter((option) => /^--(measure|only=|operation=)/.test(option)).map((option) => option.slice(2)).join('&')}`);
-    await page.waitForFunction(() => globalThis.result, undefined, { timeout: 170_000 });
-    const result = await page.evaluate(() => globalThis.result);
-    if (result.failed) throw new Error(result.failed);
-    if (result.missing) {
-      if (options.includes('--required')) throw new Error(result.missing);
-      console.log(`– ${name} ${browser.version()}: ${result.missing}`);
-    } else {
+  // Each part gets a page and a time limit of its own.
+  for (const part of parts) {
+    const page = await browser.newPage();
+    const messages = [];
+    page.on('console', (message) => ['error', 'warning'].includes(message.type()) && messages.push(message.text().slice(0, 500)));
+    page.on('pageerror', (error) => messages.push(String(error)));
+    const started = performance.now();
+    try {
+      await page.goto(server.resolvedUrls.local[0] + `?${[`only=${part}`, ...measured].join('&')}`);
+      await page.waitForFunction(() => globalThis.result, undefined, { timeout: software ? 600_000 : 170_000 });
+      const result = await page.evaluate(() => globalThis.result);
+      if (result.failed) throw new Error(result.failed);
+      if (result.missing) {
+        if (options.includes('--required')) throw new Error(result.missing);
+        console.log(`– ${name} ${browser.version()}: ${result.missing}`);
+        break;
+      }
       if (result.problems.length) throw new Error(result.problems.slice(0, 40).join('\n'));
-      console.log(`✔ ${name} ${browser.version()}: ${result.checked} results equal the CPU's, ready in ${Math.round(result.ready)} ms${result.different ? `, pixels that differ: ${JSON.stringify(result.different)}` : ''}`);
+      const seconds = ((performance.now() - started) / 1000).toFixed(0);
+      const done = result.different ? `pixels that differ: ${JSON.stringify(result.different)}` : result.checked ? `${result.checked} results equal the CPU's` : 'measured';
+      console.log(`✔ ${name} ${browser.version()}, ${part}: ${done} (${seconds} s)`);
+      for (const { name, error, ...modes } of result.speed ?? []) console.log(`  ${name}: ${error ? `${error}, ` : ''}${Object.entries(modes).map(([mode, { first, again }]) => `${mode} ${again.toFixed(1)} ms (first ${first.toFixed(0)})`).join(', ')}`);
+    } catch (error) {
+      failed = true;
+      console.log(`✖ ${name}, ${part}: ${error.message}\n${messages.slice(0, 10).join('\n')}`);
     }
-    for (const { name, error, ...modes } of result.speed ?? []) console.log(`  ${name}: ${error ? `${error}, ` : ''}${Object.entries(modes).map(([mode, { first, again }]) => `${mode} ${again.toFixed(1)} ms (first ${first.toFixed(0)})`).join(', ')}`);
-  } catch (error) {
-    failed = true;
-    console.log(`✖ ${name}: ${error.message}\n${messages.slice(0, 10).join('\n')}`);
+    await page.close();
   }
   await browser.close();
 }
