@@ -11,6 +11,9 @@ const RACES: Record<string, { id: string; variant?: string; word: string; load: 
   simple: { id: 'simplify', variant: 'simplifySurface', word: 'Simplify.', load: 'Surface fitting to half of 2.65 million triangles', from: 0.5 },
   cat: { id: 'split', word: 'Cut.', load: 'One plane through 2.65 million triangles', from: 0.5 },
 };
+/** In the three.js version (three.html), the call that does it in the npm package. */
+const CALLS: Record<string, string> = { lion: 'subtract(lion, ball)', bull: 'slice(bull, planes)', horse: 'orient(horse)', shark: 'convexHull(shark)', simple: 'simplify(horse, { ratio })', cat: 'split(cat, plane)' };
+const three = document.documentElement.dataset.film === 'three';
 const MORE: [string, string][] = [['cleanup', 'Clean up'], ['minkowski', 'Minkowski sum'], ['geodesic', 'Geodesic paths'], ['midpoint', 'Subdivide'], ['distance', 'Distance field'], ['measure', 'Area and volume'], ['closest', 'Closest point'], ['segmentation', 'Segment']];
 const list = document.querySelector<HTMLElement>('.more')!;
 const measured = (id: string, variant?: string) => {
@@ -47,7 +50,8 @@ export function race(name: string, t: number, end: number) {
   const lanes = [['Crater', ours], [rival.name, rival.ms]] as [string, number][];
   const q = (s: string) => box.querySelector<HTMLElement>(s)!;
   q('.word').textContent = r.word;
-  q('.load').innerHTML = `${r.load}<br>Slowed down. Measured on an RTX 4090 PC`;
+  if (three) q('.call').textContent = CALLS[name];
+  q('.load').innerHTML = `${r.load}<br>Slowed down. ${three ? 'Rust engine' : 'Measured'} on an RTX 4090 PC`;
   lanes.forEach(([who, ms], i) => {
     const lane = box.querySelectorAll<HTMLElement>('.lane')[i];
     const now = Math.min(ms, (past / LAST) * rival.ms);

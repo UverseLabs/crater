@@ -5,7 +5,8 @@
 // ASSETS: a folder with the 4k glTF downloads of the models from polyhaven.com
 // (CC0): lion_head/lion_head.gltf and so on, with their textures.
 // Needs a running dev server, a Chromium with a GPU, and ffmpeg. ONLY=lion:1.2,3
-// writes single pictures next to the film instead.
+// writes single pictures next to the film instead. PAGE=three.html makes the
+// version for three.js.
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -24,7 +25,7 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => console.log('ERROR', e.message));
   await page.route('**/film-assets/**', (route) => route.fulfill({ path: join(process.env.ASSETS, new URL(route.request().url()).pathname.replace('/film-assets/', '')) }));
-  await page.goto(`${base}/scripts/film/`);
+  await page.goto(`${base}/scripts/film/${process.env.PAGE ?? ''}`);
   await page.waitForFunction(() => window.film && window.shots);
   await page.evaluate(() => document.fonts.load('500 40px "Geologica Variable"'));
   const frame = (name, t) => page.evaluate(async ([name, t, n, fps]) => {
