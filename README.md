@@ -62,6 +62,21 @@ The package is `crater-mesh`; in code the library is `crater`. It needs Rust
 cargo add crater-mesh --no-default-features
 ```
 
+For JavaScript and three.js:
+
+```sh
+npm install @uverse.dev/crater
+```
+
+```js
+import { subtract } from '@uverse.dev/crater/three';
+
+const result = await subtract(wall, door); // three.js meshes in, mesh out
+```
+
+It runs in the browser and in Node:
+[how to use it](packages/js/README.md).
+
 ## Quick start
 
 Cut a sphere out of a cube:
@@ -166,7 +181,7 @@ and we add it.
 ## Is it for you?
 
 Crater works on triangle meshes. For curved CAD surfaces (STEP, NURBS), look at
-Open CASCADE. For C++, Python or JavaScript bindings today, look at
+Open CASCADE. For C++ or Python bindings today, look at
 [Manifold](https://github.com/elalish/manifold).
 [Choosing a mesh Boolean library](docs/guides/choose-mesh-boolean-library.md)
 compares the options.
@@ -206,7 +221,7 @@ Crater is free to use. Your support helps pay for:
   Apple GPUs are next.
 - **Tools.** The software and services Crater is built, tested and hosted with.
 - **Time.** Living costs, food and plenty of coffee while working on it.
-- **Bindings.** JavaScript first, then Python and C++.
+- **Bindings.** JavaScript is here. Python and C++ come next.
 
 The more help there is, the more we can give away: we would love to publish more
 free tools and open-source libraries for 3D work, also beyond Crater.

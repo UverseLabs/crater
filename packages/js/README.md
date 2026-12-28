@@ -83,8 +83,8 @@ and `materials`.
 | `simplify(mesh, { ratio } or { triangles })` | Fewer triangles for nearly the same shape |
 | `split(mesh, { point, normal })` | Both halves, closed |
 | `slice(mesh, { point, normal })` | The outlines on a plane, or on many with `points` |
-| `raycast(mesh, rays)` | The first triangle on each ray |
-| `closestPoints(mesh, points)` | The nearest place on the surface |
+| `raycast(mesh, rays)` | The first triangle on each ray; a ray is six numbers: `x, y, z` of its start, then of its direction |
+| `closestPoints(mesh, points)` | The nearest place on the surface, for points as `x, y, z, x, y, z, …` |
 | `contains(mesh, points)` | Whether points are inside |
 | `inspect(mesh)` | Open edges, area, volume and size |
 | `readMesh`, `writeMesh` | STL, OBJ and PLY |
