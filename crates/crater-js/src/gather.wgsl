@@ -26,6 +26,8 @@ const FROM_F64 = 1u;
 // A signed squared distance.
 const SIGNED_ROOT = 2u;
 const FLAGGED = 3u;
+// A vector of three, with a length of one.
+const DIRECTION = 4u;
 
 fn from_f64(low: u32, high: u32) -> u32 {
     let sign = high & 0x80000000u;
@@ -61,6 +63,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             case FLAGGED: {
                 word = source[at + c];
                 if (source[from_item * p.stride + p.flag_word] & p.flag) == 0u { return; }
+            }
+            case DIRECTION: {
+                let v = vec3f(bitcast<f32>(source[at]), bitcast<f32>(source[at + 1u]), bitcast<f32>(source[at + 2u]));
+                let size = length(v);
+                word = bitcast<u32>(select(0.0, v[c] / size, size > 0.0));
             }
             default: { word = source[at + c]; }
         }

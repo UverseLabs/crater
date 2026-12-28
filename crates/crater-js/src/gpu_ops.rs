@@ -22,9 +22,12 @@ use crater::gpu_mesh_query::{GpuPreparedClosestPointBatch, GpuPreparedMeshQuery}
 use crater::gpu_mesh_smoothing::GpuPreparedMeshSmoothing;
 use crater::gpu_minkowski::GpuConvexMinkowski;
 use crater::gpu_neighborhood::GpuNeighborhoodOptions;
+use crater::gpu_ply_export::GpuPlyExporter;
+use crater::gpu_primitives::GpuSphereGenerator;
 use crater::gpu_sampling::GpuPreparedSurfaceSampler;
 use crater::gpu_segmentation::GpuPreparedSegmentation;
 use crater::level_set::PreparedLevelSet;
+use crater::mesh_io::MeshExportOptions;
 use crater::minkowski::{ConvexMinkowskiOperation, ConvexMinkowskiOptions};
 use crater::offset::{
     MeshOffsetOptions, OffsetIntersectionPolicy, OffsetOperation, PreparedMeshOffset, offset_mesh,
@@ -41,14 +44,14 @@ use crater::{
     MeshSubdivisionOptions, NeighborhoodLimits, NeighborhoodOptions, OrientationOptions,
     PreparedMeshSmoothing, SubdivisionScheme, Vec3, VertexIndexingPolicy, VertexNeighborhoodIndex,
 };
-use js_sys::{Array, Uint32Array};
+use js_sys::{Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
 use wgpu::BufferUsages as Usage;
 use wgpu::util::DeviceExt;
 
 use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine, js, made};
 use crate::ops::*;
-use crate::{MeshHandle, Result, err, matrix, points_of};
+use crate::{MeshHandle, Result, err, limits, matrix, points_of};
 
 const NAN: u32 = 0x7fc0_0000;
 const INFINITY: u32 = 0x7f80_0000;
@@ -62,6 +65,8 @@ pub(crate) struct Tools {
     hull: OnceCell<GpuConvexHull>,
     minkowski: OnceCell<GpuConvexMinkowski>,
     solver: OnceCell<RefCell<GpuDeformationSolver>>,
+    sphere: OnceCell<GpuSphereGenerator>,
+    ply: OnceCell<GpuPlyExporter>,
 }
 
 /// What stays on the GPU for one mesh, each made when it is first needed.
@@ -179,6 +184,8 @@ enum Mode {
     SignedRoot,
     /// Only where the word has the flag.
     Flagged(u32, u32),
+    /// With a length of one.
+    Direction,
 }
 
 const fn layout(components: u32, stride: u32, first: u32) -> Layout {
@@ -315,6 +322,7 @@ impl GpuMeshEngine {
             Mode::FromF64 => (1, 0, 0),
             Mode::SignedRoot => (2, 0, 0),
             Mode::Flagged(word, flag) => (3, word, flag),
+            Mode::Direction => (4, 0, 0),
         };
         let count = count as u32;
         let parameters = [
@@ -1184,6 +1192,79 @@ impl GpuMeshEngine {
         Ok(GpuArrays::new()
             .with("positions", "f32", positions, vertices * 3)
             .with("indices", "u32", indices, triangles * 3))
+    }
+
+    pub async fn sphere(&self, radius: f32, segments: u32, rings: u32) -> Result<GpuArrays> {
+        if self.tools.sphere.get().is_none() {
+            let generator = self.device.sphere_generator().await;
+            let _ = self.tools.sphere.set(generator.map_err(err)?);
+        }
+        let generator = self.tools.sphere.get().expect("just made");
+        let ball = generator.uv_sphere(radius, segments, rings).await;
+        let ball = ball.map_err(err)?;
+        let [vertices, triangles] =
+            [ball.position_buffer(), ball.index_buffer()].map(|b| b.size() as usize / 12);
+        let [positions, normals] = [(); 2].map(|_| self.empty(vertices * 3));
+        let indices = self.empty(triangles * 3);
+        let row = layout(3, 3, 0);
+        self.gather(ball.position_buffer(), &positions, vertices, row, None);
+        let out = row.mode(Mode::Direction);
+        self.gather(ball.position_buffer(), &normals, vertices, out, None);
+        self.gather(ball.index_buffer(), &indices, triangles, row, None);
+        Ok(GpuArrays::new()
+            .with("positions", "f32", positions, vertices * 3)
+            .with("normals", "f32", normals, vertices * 3)
+            .with("indices", "u32", indices, triangles * 3))
+    }
+
+    /// `undefined` for a mesh with more than places and triangles.
+    pub async fn ply(&self, mesh: &MeshHandle) -> Result<Option<Uint8Array>> {
+        if self.tools.ply.get().is_none() {
+            let exporter = self.device.ply_exporter().await;
+            let _ = self.tools.ply.set(exporter.map_err(err)?);
+        }
+        let exporter = self.tools.ply.get().expect("just made");
+        let options = MeshExportOptions { limits: limits() };
+        let file = exporter.try_export_position_only(&mesh.mesh, options);
+        let Some(file) = file.await.map_err(err)? else {
+            return Ok(None);
+        };
+        let file = file.download().await.map_err(err)?;
+        Ok(Some(file.bytes.as_slice().into()))
+    }
+
+    /// The neighbours of the cloud's own points. The GPU finds the pairs, and
+    /// the distances are computed here.
+    #[wasm_bindgen(js_name = pointsWithin)]
+    pub async fn points_within(&self, points: Vec<f32>, distance: f64) -> Result<JsValue> {
+        let cloud = cloud(&points)?;
+        let places = points_of(&points)?;
+        let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
+        let mut search = query.prepare_radius_neighbors().map_err(err)?;
+        let found = search.candidates(distance).await.map_err(err)?;
+        let mut starts = vec![0];
+        let mut near: Vec<(f64, u32)> = Vec::with_capacity(found.neighbors.len());
+        for (point, row) in places.iter().zip(found.offsets.windows(2)) {
+            let first = near.len();
+            let rows = found.neighbors[row[0]..row[1]].iter();
+            let squared = |&other: &u32| {
+                let apart = places[other as usize].as_dvec3() - point.as_dvec3();
+                (apart.length_squared(), other)
+            };
+            near.extend(rows.map(squared).filter(|(d, _)| *d <= distance * distance));
+            near[first..].sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            starts.push(near.len());
+        }
+        let points: Vec<_> = near.iter().map(|&(_, point)| point).collect();
+        let distances: Vec<_> = near.iter().map(|(d, _)| d.sqrt() as f32).collect();
+        Ok(Reply::new()
+            .set(
+                "offsets",
+                u32s(&starts.iter().map(|&s| s as u32).collect::<Vec<_>>()),
+            )
+            .set("points", u32s(&points))
+            .set("distances", f32s(&distances))
+            .done())
     }
 
     #[wasm_bindgen(js_name = convexHull)]

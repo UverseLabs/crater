@@ -74,8 +74,8 @@ import { subtract } from '@uverse.dev/crater/three';
 const result = await subtract(wall, door); // three.js meshes in, mesh out
 ```
 
-It runs in the browser and in Node:
-[how to use it](packages/js/README.md).
+It runs in the browser and in Node, and has 64 operations. 48 of them also run
+on the GPU: [how to use it, and what runs where](packages/js/README.md).
 
 ## Quick start
 

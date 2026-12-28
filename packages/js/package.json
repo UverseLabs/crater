@@ -1,7 +1,7 @@
 {
   "name": "@uverse.dev/crater",
-  "version": "1.1.0",
-  "description": "Fast mesh Booleans, repair, simplification, slicing and queries for JavaScript and three.js. On the CPU in browsers and Node, or live on the GPU with WebGPU.",
+  "version": "1.2.0",
+  "description": "Fast mesh geometry for JavaScript and three.js: Booleans, repair, simplification, remeshing, slicing, distances and more. 64 operations on the CPU in browsers and Node, 48 of them also on the GPU with WebGPU.",
   "keywords": [
     "csg",
     "boolean",

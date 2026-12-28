@@ -443,8 +443,10 @@ export async function triangulate(shape: Shape, { curveSegments = 12, ...options
   return toGeometry({ positions, indices, normals: Float32Array.from(positions, (_, i) => (i % 3 === 2 ? 1 : 0)), uvs: Float32Array.from(points) });
 }
 
-/** A box, sphere, cylinder, torus or another shape, closed, with normals and, except for the sphere, UVs. CPU only. */
-export const shape = async <K extends keyof Shapes>(kind: K, options?: Shapes[K]): Promise<BufferGeometry> => toGeometry(await crater.shape(kind, options));
+/** A box, sphere, cylinder, torus or another shape, closed, with normals and, except for the sphere, UVs. The GPU makes spheres only. */
+export async function shape<K extends keyof Shapes>(kind: K, options?: Shapes[K], { gpu }: Where = {}): Promise<BufferGeometry> {
+  return toGeometry(await (gpu ? gpu.shape(kind as 'sphere', options as Shapes['sphere']) : crater.shape(kind, options)));
+}
 
 // Point clouds
 
@@ -455,11 +457,11 @@ export async function reconstruct(points: BufferGeometry, resolution = 64): Prom
   return toGeometry(await crater.reconstruct(positions, normals, resolution));
 }
 
-/** The nearest points of the cloud for each query: a `count` of them, or on the CPU all within a `distance`. */
+/** The nearest points of the cloud for each query: a `count` of them, or all within a `distance`. The GPU takes a `distance` only without `queries`, for the cloud's own points. */
 export async function pointNeighbors(points: PointSource, queries: PointSource = points, { count = 1, distance, gpu }: { count?: number; distance?: number } & Where = {}): Promise<{ index: number; distance: number }[][]> {
-  if (gpu && distance !== undefined) throw new crater.CraterError('Neighbours within a distance exist on the CPU only');
-  const [cloud, places] = [worldPoints(points), worldPoints(queries)];
-  const found = gpu ? await gpu.pointNeighbors(cloud, places, { count }) : await crater.pointNeighbors(cloud, places, { count, distance });
+  const cloud = worldPoints(points);
+  const places = queries === points ? cloud : worldPoints(queries);
+  const found = await (gpu ?? crater).pointNeighbors(cloud, places, { count, distance });
   return Array.from({ length: found.offsets.length - 1 }, (_, query) =>
     Array.from({ length: found.offsets[query + 1] - found.offsets[query] }, (_, i) => ({ index: found.points[found.offsets[query] + i], distance: found.distances[found.offsets[query] + i] })));
 }
@@ -484,5 +486,6 @@ export const outliers = (points: PointSource, { gpu, ...options }: OutlierOption
 /** Opens an STL, OBJ or PLY file. CPU only. */
 export const readMesh = async (file: ArrayBuffer | Uint8Array): Promise<BufferGeometry> => toGeometry(await crater.readMesh(file));
 
-/** The bytes of a file with the mesh in world space. `stl` and `ply` are the binary forms. CPU only. */
-export const writeMesh = (mesh: Mesh, format: crater.FileFormat): Promise<Uint8Array> => crater.writeMesh(inWorld(mesh), format);
+/** The bytes of a file with the mesh in world space. `stl` and `ply` are the binary forms. The GPU writes `ply` only, and helps only when the geometry has nothing but positions. */
+export const writeMesh = (mesh: Mesh, format: crater.FileFormat, { gpu }: Where = {}): Promise<Uint8Array> =>
+  gpu ? gpu.writeMesh(inWorld(mesh), format as 'ply') : crater.writeMesh(inWorld(mesh), format);

@@ -1,6 +1,6 @@
 import * as crater from '@uverse.dev/crater';
-import { subtract, toMeshData } from '@uverse.dev/crater/three';
-import { LiveBoolean, loadGpu } from '@uverse.dev/crater/three-gpu';
+import { subtract, toGeometry, toMeshData } from '@uverse.dev/crater/three';
+import { LiveBoolean, loadGpu, toGpuGeometry } from '@uverse.dev/crater/three-gpu';
 import * as THREE from 'three/webgpu';
 import { shapes, worstNormal } from '../shapes.mjs';
 import { compareMeshes, measureMeshes } from './meshes.js';
@@ -145,6 +145,40 @@ async function draw(gpu, problems) {
     if (!report.closed) problems.push(`${name}: the copy is not closed`);
     live.dispose();
   }
+  // Other results, drawn from the GPU and from their copies on the CPU.
+  const knot = gpu.mesh(data('knot'));
+  const flat = new THREE.MeshStandardMaterial({ color: '#c0c0c8', flatShading: true, side: THREE.DoubleSide });
+  const smooth = new THREE.MeshStandardMaterial({ map: texture });
+  const white = new THREE.MeshStandardMaterial({ color: '#c0c0c8' });
+  const field = await crater.distanceField(data('knot'), { size: [30, 30, 30] });
+  const surface = (material) => (geometry) => new THREE.Mesh(geometry, material);
+  const results = {
+    smooth: [await knot.smooth(), surface(smooth)],
+    extract: [await knot.extract(Array.from({ length: 900 }, (_, t) => t)), surface(smooth)],
+    merge: [await gpu.resident.merge([data('box'), { mesh: data('sphere'), matrix: at(0.5, 0.5, 0.5).toArray() }]), surface(smooth)],
+    levelSet: [await gpu.resident.levelSet(field), surface(flat)],
+    sphere: [await gpu.resident.sphere(), surface(white)],
+    sampleSurface: [await knot.sampleSurface(20000), (geometry) => new THREE.Points(geometry, new THREE.PointsMaterial({ color: 'white' }))],
+    sharpEdges: [await knot.sharpEdges(5), (geometry) => new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 'white' }))],
+  };
+  for (const [name, [result, object]] of Object.entries(results)) {
+    const copy = await result.read();
+    const plain = copy.indices ? toGeometry(copy) : new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(copy.points ?? copy, 3));
+    if (copy.indices) plain.clearGroups();
+    const geometry = await toGpuGeometry(gpu, renderer, result);
+    if (copy.indices && !copy.normals) plain.deleteAttribute('normal');
+    const [a, b] = [await picture(object(geometry)), await picture(object(plain))];
+    let [count, shown] = [0, 0];
+    for (let i = 0; i < a.length; i += 4) {
+      if ([0, 1, 2].some((k) => Math.abs(a[i + k] - b[i + k]) > 8)) count++;
+      if ([0, 1, 2].some((k) => a[i + k] !== a[k])) shown++;
+    }
+    different[name] = count;
+    if (shown < 500) problems.push(`${name}: only ${shown} pixels are drawn`);
+    if (count) problems.push(`${name}: ${count} pixels differ`);
+    geometry.dispose();
+  }
+  knot.dispose();
   const other = new LiveBoolean(gpu, new THREE.WebGPURenderer(), 'subtract', new THREE.Mesh(shapes.box()), new THREE.Mesh(shapes.sphere()));
   const refused = await other.update().then(() => 'nothing', (error) => error.message);
   if (!refused.includes("Crater's device")) problems.push(`a renderer with another device: ${refused}`);

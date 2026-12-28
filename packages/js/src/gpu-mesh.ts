@@ -374,6 +374,11 @@ export class GpuMesh {
     }, whole<Field>);
   }
 
+  /** The bytes of a binary PLY file. The GPU writes meshes that have only positions and indices, and the CPU all others. */
+  ply(): Promise<Uint8Array> {
+    return this.#run(async (engine, handle) => (await engine.ply(handle)) ?? handle.write('ply'));
+  }
+
   /** The vertices near each vertex: within one or two edges (`rings`), or within a `distance`. */
   vertexNeighbors({ rings = 1, distance }: { rings?: 1 | 2; distance?: number } = {}): Promise<NeighborLists> {
     return this.#run((engine, handle) => engine.neighbors(handle, rings, distance));

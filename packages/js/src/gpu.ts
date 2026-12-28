@@ -6,7 +6,7 @@
  * All of it runs on the calling thread, because GPU buffers cannot leave it.
  */
 import type { Cut, GpuArrays, GpuBooleanEngine, GpuMeshCache, GpuMeshEngine, MeshHandle, Merger } from '../wasm-gpu/crater_js_gpu.js';
-import { doubles, fieldSize, pointsOf } from './arguments.ts';
+import { doubles, fieldSize, pointsOf, type Shapes } from './arguments.ts';
 import { asCraterError, checkMesh, floats } from './decode.ts';
 import { GpuMesh, GpuResult, onlyValues, whole, type MeshOnGpu } from './gpu-mesh.ts';
 import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
@@ -338,9 +338,11 @@ export class CraterGpu {
 
   // Point clouds: x, y, z per point
 
-  /** The `count` nearest points of the cloud for each query, at most 32. The CPU can also find all within a distance. */
-  pointNeighbors(points: Numbers, queries?: Numbers, options?: { count?: number }): Promise<PointNeighbors> {
-    return this.resident.pointNeighbors(points, queries, options).then(copied);
+  /** The nearest points of the cloud for each query: a `count` of them, at most 32, or all within a `distance`. With a `distance`, the queries are the cloud's own points; the CPU takes any. */
+  pointNeighbors(points: Numbers, queries: Numbers = points, { count, distance }: { count?: number; distance?: number } = {}): Promise<PointNeighbors> {
+    if (distance === undefined) return this.resident.pointNeighbors(points, queries, { count }).then(copied);
+    if (queries !== points) return Promise.reject(new CraterError("Within a distance, the GPU finds the neighbours of the cloud's own points only"));
+    return this.queue((engine) => engine.pointsWithin(floats(points), distance));
   }
 
   /** A normal for every point, from its neighbours, at most 31. With `awayFrom`, a place inside, all of them point outwards. */
@@ -361,6 +363,20 @@ export class CraterGpu {
   /** The numbers of the points that are far away from the others. Without a `distance`, at most 30 `neighbors` count. */
   outliers(points: Numbers, { neighbors = 16, deviations = 2, distance }: OutlierOptions = {}): Promise<Uint32Array> {
     return this.queue((engine) => engine.outliers(floats(points), neighbors, distance, deviations));
+  }
+
+  /** A sphere with normals. The other shapes exist on the CPU only. */
+  shape(kind: 'sphere', options?: Shapes['sphere']): Promise<MeshData> {
+    if (kind !== 'sphere') return Promise.reject(new CraterError('The GPU makes spheres only'));
+    return this.resident.sphere(options).then(copied);
+  }
+
+  // Files
+
+  /** The bytes of a binary PLY file. The GPU writes meshes that have only positions and indices, and the CPU all others. */
+  writeMesh(mesh: MeshData, format: 'ply'): Promise<Uint8Array> {
+    if (format !== 'ply') return Promise.reject(new CraterError('The GPU writes PLY files only'));
+    return this.#with(mesh, (own) => own.ply());
   }
 
   /** @internal */
@@ -504,6 +520,11 @@ export class GpuResident {
   /** The surface where a field has the value `level`. Smaller values are inside. */
   levelSet(field: Field, level = 0): Promise<GpuResult<MeshData, MeshOnGpu>> {
     return this.#kept((engine) => engine.levelSet(doubles(field.values), fieldSize(field), doubles(field.min), doubles(field.max), level), whole<MeshData>);
+  }
+
+  /** A sphere with normals. */
+  sphere({ radius = 1, segments = 32, rings = 16 }: Shapes['sphere'] = {}): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#kept((engine) => engine.sphere(radius, segments, rings), whole<MeshData>);
   }
 
   /** The `count` nearest points of the cloud for each query, at most 32. */

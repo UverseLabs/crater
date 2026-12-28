@@ -32,7 +32,7 @@ for (const name of names.length ? names : ['chromium']) {
   page.on('console', (message) => ['error', 'warning'].includes(message.type()) && messages.push(message.text().slice(0, 500)));
   page.on('pageerror', (error) => messages.push(String(error)));
   try {
-    await page.goto(server.resolvedUrls.local[0] + `?${options.filter((option) => /^--(measure|only=)/.test(option)).map((option) => option.slice(2)).join('&')}`);
+    await page.goto(server.resolvedUrls.local[0] + `?${options.filter((option) => /^--(measure|only=|operation=)/.test(option)).map((option) => option.slice(2)).join('&')}`);
     await page.waitForFunction(() => globalThis.result, undefined, { timeout: 170_000 });
     const result = await page.evaluate(() => globalThis.result);
     if (result.failed) throw new Error(result.failed);

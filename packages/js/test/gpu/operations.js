@@ -122,6 +122,8 @@ export async function compareOperations(gpu, problems) {
 
   const [box, sphere] = [meshes.box, meshes.sphere];
   const placed = [box, { mesh: sphere, matrix: move(1, 2, 3) }, { mesh: plain(meshes.knot), matrix: new THREE.Matrix4().makeScale(1, 2, 3).toArray() }];
+  for (const options of [undefined, { radius: 2, segments: 100, rings: 60 }]) await check('shape sphere', (api) => api.shape('sphere', options), 1e-6);
+  for (const [name, mesh] of Object.entries({ plain: plain(box), full: box, large: plain(meshes.large) })) await check(`writeMesh, ${name}`, (api) => api.writeMesh(mesh, 'ply'));
   await check('merge', (api) => api.merge(placed), 1e-5);
   const plane = await crater.shape('plane', { width: 2, depth: 3, segments: 20 });
   for (const side of ['both', 'front', 'back']) await check(`thicken ${side}`, (api) => api.thicken(plane, 0.1, side), 1e-6);
@@ -135,6 +137,7 @@ export async function compareOperations(gpu, problems) {
 
   const cloud = spread(5000, 2, random);
   const [queries, scan] = [spread(500, 2, random), (await crater.sampleSurface(sphere, 4000)).points];
+  for (const distance of [0, 0.02, 0.15]) await check(`pointNeighbors within ${distance}`, (api) => api.pointNeighbors(cloud, undefined, { distance }), 0);
   await check('pointNeighbors', (api) => api.pointNeighbors(cloud, queries, { count: 6 }), 1e-5, (got, want, tolerance) => difference(got.offsets, want.offsets) || difference(got.distances, want.distances, tolerance));
   await check('estimateNormals', (api) => api.estimateNormals(scan, { awayFrom: [0, 0, 0] }), 5e-3, mostly(0.002));
   await check('estimateNormals without a side', (api) => api.estimateNormals(scan, { neighbors: 9 }), 5e-3, mostly(0.002));
@@ -183,6 +186,7 @@ export async function compareHelpers(gpu, problems) {
     merge: (o) => three.merge([mesh, ball], o), signedDistances: (o) => three.signedDistances(mesh, places, o), distanceField: (o) => three.distanceField(mesh, { size: [9, 9, 9], ...o }),
     components: (o) => three.components(mesh, o), segment: (o) => three.segment(plate, 30, o), curvature: (o) => three.curvature(ball, o), geodesicDistances: (o) => three.geodesicDistances(mesh, [0], o),
     collisions: (o) => three.collisions(mesh, ball, o), compare: (o) => three.compare(mesh, ball, o), align: (o) => three.align(mesh, mesh, o), sharpEdges: (o) => three.sharpEdges(mesh, 5, o),
+    shape: (o) => three.shape('sphere', { segments: 20 }, o), writeMesh: (o) => three.writeMesh(mesh, 'ply', o), 'pointNeighbors, by distance': (o) => three.pointNeighbors(ball, undefined, { distance: 0.1, ...o }),
     faceNormals: (o) => three.faceNormals(mesh, o), sampleSurface: (o) => three.sampleSurface(mesh, 100, o), vertexNeighbors: (o) => three.vertexNeighbors(mesh, o),
     convexHull: (o) => three.convexHull(mesh, o), minkowskiSum: (o) => three.minkowskiSum(ball, plate, o), minkowskiDifference: (o) => three.minkowskiDifference(ball, plate, o),
     levelSet: (o) => three.levelSet(field, 0, o), orientedBox: (o) => three.orientedBox(mesh, o), pointNeighbors: (o) => three.pointNeighbors(mesh, places, o),
@@ -217,7 +221,7 @@ export async function measureOperations(gpu, [name, width, height] = ['200k', 10
   const field = await crater.distanceField(mesh, { size: [64, 64, 64] });
   const own = gpu.mesh(mesh);
   const some = Uint32Array.from({ length: mesh.indices.length / 6 }, (_, i) => i * 2);
-  const far = [0, mesh.positions.length / 6];
+  const far = [0, Math.floor(mesh.positions.length / 6)];
   const targets = far.flatMap((v, i) => [0, 1, 2].map((c) => mesh.positions[v * 3 + c] + (i && !c ? 0.1 : 0)));
   const waited = async (found) => (await gpu.device.queue.onSubmittedWorkDone(), found.dispose());
   const both = (op, ...args) => [(api) => api[op](mesh, ...args), own[op] && !['subdivide', 'offset', 'weld', 'orient', 'deform', 'separate', 'vertexNeighbors'].includes(op) ? async () => waited(await own[op](...args)) : undefined];
@@ -233,11 +237,16 @@ export async function measureOperations(gpu, [name, width, height] = ['200k', 10
     convexHull: [(api) => api.convexHull(mesh)], orientedBox: [(api) => api.orientedBox(mesh)],
     'levelSet 64³': [(api) => api.levelSet(field), async () => waited(await gpu.resident.levelSet(field))],
     'pointNeighbors 100k': [(api) => api.pointNeighbors(points, points, { count: 8 }), async () => waited(await gpu.resident.pointNeighbors(points, points, { count: 8 }))],
+    'pointNeighbors 100k, within 0.03': [(api) => api.pointNeighbors(points, undefined, { distance: 0.03 })],
+    'shape sphere, 200k': [(api) => api.shape('sphere', { segments: 400, rings: 250 }), async () => waited(await gpu.resident.sphere({ segments: 400, rings: 250 }))],
+    'writeMesh ply': [(api) => api.writeMesh({ positions: mesh.positions, indices: mesh.indices }, 'ply')],
     'estimateNormals 100k': [(api) => api.estimateNormals(points), async () => waited(await gpu.resident.estimateNormals(points))],
     'downsample 100k': [(api) => api.downsample(points, 0.05)], 'uniquePoints 100k': [(api) => api.uniquePoints(points)], 'outliers 100k': [(api) => api.outliers(points)],
   };
   const list = [];
+  const only = new URLSearchParams(location.search).get('operation');
   for (const [op, [run, stay]] of Object.entries(work)) {
+    if (only && only !== op) continue;
     const row = { name: `${op} ${name}` };
     for (const [mode, go] of Object.entries({ cpu: () => run(crater), ...(stay && { gpu: stay }), gpuToCpu: () => run(gpu) })) {
       const times = [];
