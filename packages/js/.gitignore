@@ -2,3 +2,4 @@
 /wasm/
 /node_modules/
 /THIRD-PARTY-NOTICES.md
+wasm-gpu

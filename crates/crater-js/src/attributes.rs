@@ -6,6 +6,9 @@
 //! edges. [`Shape`] is the same surface with one vertex per position. Results
 //! name the source triangle of every triangle, which is enough to give each
 //! corner the values of the side of the seam it is on.
+use std::cell::OnceCell;
+use std::collections::HashMap;
+
 use crater::{
     DegenerateFacePolicy, DuplicateFacePolicy, Mesh, MeshAttributes, MeshCleanupOptions, Vec3,
     VertexWeld, cleanup_mesh_geometry,
@@ -23,8 +26,7 @@ pub struct Shape {
     pub mesh: Mesh,
     /// The source triangle of every triangle. `None` when nothing was dropped.
     sources: Option<Vec<u32>>,
-    /// Edges that do not have exactly two faces running in opposite directions.
-    pub faults: usize,
+    faults: OnceCell<usize>,
 }
 
 impl Shape {
@@ -34,11 +36,11 @@ impl Shape {
         let exact = Self::welded(&bare, VertexWeld::Exact)?;
         let size = bare.bounds().max - bare.bounds().min;
         let distance = size.max_element() * SEAM_TOLERANCE;
-        if exact.faults == 0 || distance <= 0.0 {
+        if exact.faults() == 0 || distance <= 0.0 {
             return Ok(exact);
         }
         let near = Self::welded(&bare, VertexWeld::Epsilon { distance })?;
-        Ok(if near.faults < exact.faults {
+        Ok(if near.faults() < exact.faults() {
             near
         } else {
             exact
@@ -46,12 +48,20 @@ impl Shape {
     }
 
     /// A surface whose vertices are already joined, such as a Boolean result.
-    pub fn joined(mesh: Mesh, faults: usize) -> Shape {
+    pub fn joined(mesh: Mesh) -> Shape {
         Shape {
             mesh,
             sources: None,
-            faults,
+            faults: OnceCell::new(),
         }
+    }
+
+    /// Edges that do not have exactly two faces running in opposite directions.
+    pub fn faults(&self) -> usize {
+        *self.faults.get_or_init(|| {
+            let topology = self.mesh.topology_report();
+            topology.boundary_edges + topology.non_manifold_edges + topology.orientation_conflicts
+        })
     }
 
     fn welded(bare: &Mesh, weld: VertexWeld) -> Result<Shape> {
@@ -74,11 +84,10 @@ impl Shape {
             mesh = Mesh::new(mesh.vertices().to_vec(), triangles).map_err(err)?;
             sources = Some(kept);
         }
-        let faults = faults(&mesh);
         Ok(Shape {
             mesh,
             sources,
-            faults,
+            faults: OnceCell::new(),
         })
     }
 
@@ -87,11 +96,6 @@ impl Shape {
             .as_ref()
             .map_or(triangle, |sources| sources[triangle as usize])
     }
-}
-
-pub fn faults(mesh: &Mesh) -> usize {
-    let topology = mesh.topology_report();
-    topology.boundary_edges + topology.non_manifold_edges + topology.orientation_conflicts
 }
 
 /// A source surface as it stands in the result.
@@ -103,6 +107,12 @@ pub struct Placed<'a> {
     /// The result shows the back of this surface, as subtraction does with the
     /// second mesh.
     pub flipped: bool,
+}
+
+impl Placed<'_> {
+    fn place(&self, vertex: [f32; 3]) -> [f32; 3] {
+        self.matrix.transform_point3(vertex.into()).to_array()
+    }
 }
 
 /// Where a result triangle comes from.
@@ -142,8 +152,26 @@ pub fn attach(result: &Mesh, sources: &[Placed], origin: impl Fn(usize) -> Origi
         return Ok(result.clone());
     }
 
-    // The output vertices made from each result vertex, as linked lists.
+    // Most triangles are untouched. Their corners are corners of the source,
+    // so each source vertex becomes one output vertex, found by its number.
     const NONE: u32 = u32::MAX;
+    let mut kept: Vec<Numbers> = sources
+        .iter()
+        .map(|s| Numbers::new(s.source.vertex_count(), result.triangle_count()))
+        .collect();
+    // Every vertex in its place, unless only a few are needed.
+    let places: Vec<Vec<[f32; 3]>> = sources
+        .iter()
+        .zip(&kept)
+        .map(|(s, kept)| match kept {
+            Numbers::Few(_) => Vec::new(),
+            Numbers::All(_) => {
+                let vertices = s.shape.mesh.vertices().iter();
+                vertices.map(|&v| s.place(v)).collect()
+            }
+        })
+        .collect();
+    // The other output vertices of each result vertex, as linked lists.
     let mut first = vec![NONE; result.vertex_count()];
     let mut next: Vec<u32> = Vec::with_capacity(result.vertex_count());
     let mut vertices: Vec<[f32; 3]> = Vec::with_capacity(result.vertex_count());
@@ -156,45 +184,77 @@ pub fn attach(result: &Mesh, sources: &[Placed], origin: impl Fn(usize) -> Origi
     });
 
     for (t, &triangle) in result.triangles().iter().enumerate() {
-        let places = triangle.map(|v| Vec3::from(result.vertices()[v as usize]));
-        let flat = (places[1] - places[0])
-            .cross(places[2] - places[0])
-            .normalize_or_zero();
-        let mut values = [[0.0; 13]; 3];
-        for value in &mut values {
-            value[NORMAL..NORMAL + 3].copy_from_slice(&flat.to_array());
-            value[COLOR..].fill(1.0);
-        }
+        let points = triangle.map(|v| result.vertices()[v as usize]);
+        let mut output = [NONE; 3];
+        let mut values = None;
         let material = match origin(t) {
             Origin::New { material } => material,
-            Origin::Source { operand, triangle } => {
+            Origin::Source {
+                operand,
+                triangle: of,
+            } => {
                 let placed = &sources[operand];
-                let source = placed.shape.source(triangle);
-                sample(placed, triangle, source, places, &mut values);
+                let source = placed.shape.source(of) as usize;
+                let from = placed.shape.mesh.triangles()[of as usize].map(|v| {
+                    let v = v as usize;
+                    let place = || placed.place(placed.shape.mesh.vertices()[v]);
+                    places[operand].get(v).copied().unwrap_or_else(place)
+                });
+                // Without normals every triangle is flat and shares no corner.
+                if placed.source.attributes().normals.is_some() || !normals {
+                    for (output, point) in output.iter_mut().zip(points) {
+                        let Some(corner) = from.iter().position(|&p| p == point) else {
+                            continue;
+                        };
+                        let v = placed.source.triangles()[source][corner] as usize;
+                        let mut number = kept[operand].get(v);
+                        if number == NONE {
+                            let mut all = [flat_corner(points); 3];
+                            sample(placed, of, source as u32, points.map(Vec3::from), &mut all);
+                            let at = points.iter().position(|&p| p == point).unwrap_or(0);
+                            number = vertices.len() as u32;
+                            kept[operand].set(v, number);
+                            vertices.push(point);
+                            corners.push(all[at]);
+                            next.push(NONE);
+                        }
+                        *output = number;
+                    }
+                }
+                if output.contains(&NONE) {
+                    let mut all = [flat_corner(points); 3];
+                    sample(placed, of, source as u32, points.map(Vec3::from), &mut all);
+                    values = Some(all);
+                }
                 placed
                     .source
                     .triangle_materials()
-                    .map_or(0, |ids| ids[source as usize])
+                    .map_or(0, |ids| ids[source])
             }
         };
         if materials {
             ids.push(material);
         }
-        let mut output = [0; 3];
-        for corner in 0..3 {
-            let v = triangle[corner] as usize;
-            let mut at = first[v];
-            while at != NONE && !same(&corners[at as usize], &values[corner]) {
-                at = next[at as usize];
+        if output.contains(&NONE) {
+            let values = values.unwrap_or_else(|| [flat_corner(points); 3]);
+            for corner in 0..3 {
+                if output[corner] != NONE {
+                    continue;
+                }
+                let v = triangle[corner] as usize;
+                let mut at = first[v];
+                while at != NONE && !same(&corners[at as usize], &values[corner]) {
+                    at = next[at as usize];
+                }
+                if at == NONE {
+                    at = vertices.len() as u32;
+                    vertices.push(points[corner]);
+                    corners.push(values[corner]);
+                    next.push(first[v]);
+                    first[v] = at;
+                }
+                output[corner] = at;
             }
-            if at == NONE {
-                at = vertices.len() as u32;
-                vertices.push(result.vertices()[v]);
-                corners.push(values[corner]);
-                next.push(first[v]);
-                first[v] = at;
-            }
-            output[corner] = at;
         }
         triangles.push(output);
     }
@@ -222,6 +282,49 @@ pub fn attach(result: &Mesh, sources: &[Placed], origin: impl Fn(usize) -> Origi
     }
     Mesh::new_with_attributes(vertices, triangles, attributes, materials.then_some(ids))
         .map_err(err)
+}
+
+/// A number per source vertex, `u32::MAX` until it is set.
+enum Numbers {
+    All(Vec<u32>),
+    /// For a result that is small next to its source.
+    Few(HashMap<usize, u32>),
+}
+
+impl Numbers {
+    fn new(vertices: usize, triangles: usize) -> Self {
+        if vertices / 16 > triangles {
+            Self::Few(HashMap::new())
+        } else {
+            Self::All(vec![u32::MAX; vertices])
+        }
+    }
+
+    fn get(&self, vertex: usize) -> u32 {
+        match self {
+            Self::All(numbers) => numbers[vertex],
+            Self::Few(numbers) => numbers.get(&vertex).copied().unwrap_or(u32::MAX),
+        }
+    }
+
+    fn set(&mut self, vertex: usize, number: u32) {
+        match self {
+            Self::All(numbers) => numbers[vertex] = number,
+            Self::Few(numbers) => {
+                numbers.insert(vertex, number);
+            }
+        }
+    }
+}
+
+/// The triangle's own direction, UV 0 and white.
+fn flat_corner(points: [[f32; 3]; 3]) -> Corner {
+    let [a, b, c] = points.map(Vec3::from);
+    let mut value = [0.0; 13];
+    let normal = (b - a).cross(c - a).normalize_or_zero();
+    value[NORMAL..NORMAL + 3].copy_from_slice(&normal.to_array());
+    value[COLOR..].fill(1.0);
+    value
 }
 
 /// Two samples of one source corner differ only by rounding.

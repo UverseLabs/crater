@@ -128,8 +128,8 @@ export interface LoadOptions {
   wasm?: string | URL | BufferSource | WebAssembly.Module;
 }
 
-/** `open-mesh`: a mesh is not closed; `repair` can help. `invalid`: the input makes no sense. `crashed`: Crater itself failed. */
-export type CraterErrorCode = 'open-mesh' | 'invalid' | 'crashed';
+/** `open-mesh`: a mesh is not closed; `repair` can help. `invalid`: the input makes no sense. `crashed`: Crater itself failed. `no-gpu`: there is no WebGPU here. */
+export type CraterErrorCode = 'open-mesh' | 'invalid' | 'crashed' | 'no-gpu';
 
 export class CraterError extends Error {
   override name = 'CraterError';

@@ -97,12 +97,18 @@ export function toGeometry(mesh: MeshData): BufferGeometry {
   return geometry;
 }
 
-const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
-const dataOf = (mesh: Mesh) => toMeshData(mesh.geometry, Array.isArray(mesh.material));
+/** @internal */
+export const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
+/** @internal */
+export const dataOf = (mesh: Mesh) => toMeshData(mesh.geometry, Array.isArray(mesh.material));
 
 /** Shows `data` as a mesh that stands where `like` stands. */
 function show(data: MeshData, material: Material | Material[], like: Mesh, into?: Mesh): Mesh {
-  const geometry = toGeometry(data);
+  return showGeometry(toGeometry(data), material, like, into);
+}
+
+/** @internal */
+export function showGeometry(geometry: BufferGeometry, material: Material | Material[], like: Mesh, into?: Mesh): Mesh {
   if (into) {
     into.geometry.dispose();
     into.geometry = geometry;
@@ -124,6 +130,12 @@ function show(data: MeshData, material: Material | Material[], like: Mesh, into?
   return mesh;
 }
 
+/** One list with every material once, and where each mesh's materials are in it. @internal */
+export function shared(lists: Material[][]): { materials: Material[]; slots: number[][] } {
+  const materials = [...new Set(lists.flat())];
+  return { materials, slots: lists.map((list) => list.map((material) => materials.indexOf(material))) };
+}
+
 async function combine(operation: 'union' | 'subtract' | 'intersect', target: Mesh, others: Mesh | Mesh[], { into, ...options }: ThreeBooleanOptions = {}): Promise<Mesh> {
   const meshes = [target, ...(Array.isArray(others) ? others : [others])];
   for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
@@ -137,13 +149,7 @@ async function combine(operation: 'union' | 'subtract' | 'intersect', target: Me
   }));
   const result = await crater[operation](sources[0].data, placed, options);
 
-  const materials: Material[] = [];
-  const slots = sources.map((source) =>
-    source.materials.map((material) => {
-      if (!materials.includes(material)) materials.push(material);
-      return materials.indexOf(material);
-    }),
-  );
+  const { materials, slots } = shared(sources.map((source) => source.materials));
   const own = result.materials;
   result.materials = Uint32Array.from(result.operands, (operand, t) => slots[operand][own && sources[operand].data.materials ? own[t] : 0] ?? 0);
   if (materials.length === 1) delete result.materials;

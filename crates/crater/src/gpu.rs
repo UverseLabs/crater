@@ -635,6 +635,49 @@ struct SurfaceCpuBake {
     admit_materialized_cache: bool,
 }
 
+/// Which source triangles an exact Surface result keeps, and the new triangles
+/// along the cut. For renderers that already hold both inputs in GPU buffers
+/// with all their attributes: they select the kept triangles there and add
+/// only [`Self::patch`]. Kept triangles of an operand that the operation turns
+/// inside out ([`Self::reversed`]) need the opposite winding.
+pub struct SurfaceSelection {
+    plan: GpuShared<SurfacePreviewPlan>,
+    words: Vec<u32>,
+    prefix: Vec<u32>,
+    patch: Mesh,
+}
+
+impl SurfaceSelection {
+    /// One bit per source triangle, those of `a` first, then those of `b`.
+    pub fn words(&self) -> &[u32] {
+        &self.words
+    }
+
+    /// The number of bits set before each word.
+    pub fn prefix(&self) -> &[u32] {
+        &self.prefix
+    }
+
+    /// How many triangles of each operand are kept.
+    pub fn kept(&self) -> [usize; 2] {
+        [self.plan.kept_a, self.plan.kept_b]
+    }
+
+    pub fn reversed(&self) -> [bool; 2] {
+        [self.plan.reverse_a, self.plan.reverse_b]
+    }
+
+    /// The new triangles in the space of the result. It is an open surface.
+    pub fn patch(&self) -> &Mesh {
+        &self.patch
+    }
+
+    /// The source triangle of every triangle in [`Self::patch`].
+    pub fn patch_provenance(&self) -> &[TriangleProvenance] {
+        &self.plan.patch_provenance
+    }
+}
+
 impl GpuResidentSurfaceMesh {
     /// Byte stride required when binding [`Self::vertex_buffer`] to a render
     /// pipeline. Storage assembly writes aligned `vec4<f32>` positions even
@@ -1723,6 +1766,132 @@ impl GpuEngine {
     ) -> Result<GpuResidentSurfaceMesh> {
         self.prepare_surface_preview_instances(MeshInstance::new(a), MeshInstance::new(b), request)
             .await
+    }
+
+    /// Solves an exact Surface Boolean without assembling its mesh. See
+    /// [`SurfaceSelection`]. Attributes of the inputs are ignored.
+    pub async fn select_surface_instances(
+        &self,
+        a: MeshInstance<'_>,
+        b: MeshInstance<'_>,
+        mut request: BooleanRequest,
+    ) -> Result<SurfaceSelection> {
+        if request.algorithm != BooleanAlgorithm::Surface {
+            return Err(Error::BackendUnavailable(
+                "a surface selection requires BooleanAlgorithm::Surface",
+            ));
+        }
+        request.backend = Backend::Gpu;
+        let plan_key = SurfacePreviewPlanKey::new(a, b, request);
+        let (prepared_a, _) = self.cpu.prepare(a.mesh);
+        let (prepared_b, _) = self.cpu.prepare(b.mesh);
+        if prepared_a.bvh.max_depth >= 62 || prepared_b.bvh.max_depth >= 62 {
+            return Err(Error::GpuExecution(
+                "BVH depth exceeds the surface-pair shader traversal stack".into(),
+            ));
+        }
+        let instance_a = PreparedInstance::new(a, &prepared_a)?;
+        let instance_b = PreparedInstance::new(b, &prepared_b)?;
+        let cached = self.gpu.surface_preview_plan_cache.lock().get_plan(plan_key);
+        let plan = if let Some(plan) = cached {
+            self.gpu
+                .store_surface_motion_state(&instance_a, &instance_b, request, plan_key, None)?;
+            plan
+        } else {
+            let cpu_pairs = || {
+                self.cpu
+                    .exact_surface_candidate_pairs(a, b, &prepared_a.bvh, &prepared_b.bvh)
+            };
+            let cpu_candidates =
+                CpuCandidates::for_plan(a, b, request, self.surface_cpu_candidates, &cpu_pairs);
+            let (mut candidates, scene_cache_hit, gpu_pair_time) = self
+                .gpu
+                .surface_candidate_pairs(
+                    &instance_a,
+                    &instance_b,
+                    Some(request),
+                    Some(cpu_candidates),
+                )
+                .await?;
+            let envelope = candidates.take_envelope();
+            let (scene_bytes, scene_entries) = self.gpu.scene_metrics();
+            let (plan, _, _) = self.cpu.surface_preview_gpu_plan(
+                a,
+                b,
+                request,
+                &candidates.contact_pairs,
+                true,
+                gpu_pair_time,
+                candidates.transfer_time,
+                scene_cache_hit,
+                scene_bytes,
+                scene_entries,
+            )?;
+            let plan = GpuShared::new(plan);
+            self.gpu.store_surface_motion_state(
+                &instance_a,
+                &instance_b,
+                request,
+                plan_key,
+                envelope,
+            )?;
+            let mut plans = self.gpu.surface_preview_plan_cache.lock();
+            if candidates.moving {
+                plans.insert_temporal(plan_key, GpuShared::clone(&plan));
+            } else {
+                plans.insert(plan_key, GpuShared::clone(&plan));
+            }
+            plan
+        };
+        let (words, prefix) = if plan.packed_selection_words.is_empty() {
+            let (words, prefix, _) =
+                crate::surface::packed_preview_selection(&plan.keep_a, &plan.keep_b);
+            (words, prefix)
+        } else {
+            (
+                plan.packed_selection_words.clone(),
+                plan.packed_selection_prefix.clone(),
+            )
+        };
+        // The patch names untouched vertices by their number in the inputs.
+        let (count_a, sources) = (
+            a.mesh.vertex_count(),
+            a.mesh.vertex_count() + b.mesh.vertex_count(),
+        );
+        let mut numbers = std::collections::HashMap::new();
+        let mut vertices = plan.patch_vertices.clone();
+        let mut number = |index: u32| -> u32 {
+            let index = index as usize;
+            if index >= sources {
+                return (index - sources) as u32;
+            }
+            *numbers.entry(index).or_insert_with(|| {
+                let (operand, at) = if index < count_a {
+                    (a, index)
+                } else {
+                    (b, index - count_a)
+                };
+                let place = crate::Vec3::from(operand.mesh.vertices()[at]);
+                vertices.push(operand.transform.transform_point3(place).to_array());
+                (vertices.len() - 1) as u32
+            })
+        };
+        let triangles: Vec<[u32; 3]> = plan
+            .patch_triangles
+            .iter()
+            .map(|triangle| triangle.map(&mut number))
+            .collect();
+        let patch = if triangles.is_empty() {
+            Mesh::empty_internal()
+        } else {
+            Mesh::new(vertices, triangles)?
+        };
+        Ok(SurfaceSelection {
+            plan,
+            words,
+            prefix,
+            patch,
+        })
     }
 
     pub async fn prepare_surface_preview_instances(
@@ -3959,11 +4128,29 @@ impl GpuContext {
         let raw_info = adapter.get_info();
         let preview_triangle_soup_max_samples = preview_triangle_soup_max_samples(raw_info.backend);
         let timestamp_queries = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
-        let required_features = if timestamp_queries {
+        let mut required_features = if timestamp_queries {
             wgpu::Features::TIMESTAMP_QUERY
         } else {
             wgpu::Features::empty()
         };
+        // On the web a renderer shares this device, and what it was not asked
+        // for at the start stays off: compressed textures, for example.
+        if cfg!(target_arch = "wasm32") {
+            required_features |= adapter.features()
+                & (wgpu::Features::TEXTURE_COMPRESSION_BC
+                    | wgpu::Features::TEXTURE_COMPRESSION_ETC2
+                    | wgpu::Features::TEXTURE_COMPRESSION_ASTC
+                    | wgpu::Features::FLOAT32_FILTERABLE
+                    | wgpu::Features::FLOAT32_BLENDABLE
+                    | wgpu::Features::DEPTH32FLOAT_STENCIL8
+                    | wgpu::Features::DEPTH_CLIP_CONTROL
+                    | wgpu::Features::INDIRECT_FIRST_INSTANCE
+                    | wgpu::Features::RG11B10UFLOAT_RENDERABLE
+                    | wgpu::Features::BGRA8UNORM_STORAGE
+                    | wgpu::Features::SHADER_F16
+                    | wgpu::Features::DUAL_SOURCE_BLENDING
+                    | wgpu::Features::CLIP_DISTANCES);
+        }
         let adapter_limits = adapter.limits();
         let stable_render_supported = adapter_limits.max_storage_buffers_per_shader_stage >= 12;
         let (device, queue) = adapter

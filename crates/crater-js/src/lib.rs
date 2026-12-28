@@ -1,12 +1,15 @@
 //! The WebAssembly half of the `@uverse.dev/crater` npm package. It runs on one
-//! CPU thread and contains no GPU code, which keeps the download small. The
+//! CPU thread. The `gpu` feature adds WebGPU in a second, separate file, which
+//! keeps the first download small. The
 //! TypeScript half (`packages/js`) is the only caller: it owns the handles
 //! below and frees them.
 mod attributes;
+#[cfg(feature = "gpu")]
+mod gpu;
 
 use std::cell::OnceCell;
 
-use attributes::{Origin, Placed, Shape, attach, faults};
+use attributes::{Origin, Placed, Shape, attach};
 use crater::mesh_io::{
     MeshExportOptions, MeshFileFormat, MeshImportOptions, MeshIoLimits, ObjTextureCoordinatePolicy,
     PartialAttributePolicy, export_mesh, import_mesh,
@@ -16,7 +19,7 @@ use crater::repair::{
     HoleMaterialPolicy, MeshRepairOptions, UnfillableHolePolicy, repair_mesh,
 };
 use crater::{
-    Backend, BooleanOperand, BooleanOperation, BooleanRequest, DegenerateFacePolicy,
+    Backend, BooleanOperand, BooleanOperation, BooleanRequest, BooleanResult, DegenerateFacePolicy,
     DuplicateFacePolicy, Engine, FillRule, Mat4, Mesh, MeshAttributes, MeshCleanupOptions,
     MeshInstance, MeshQuery, MeshSimplifyOptions, OrientationOptions, PlaneSplitOptions,
     PreparedPlaneSlicer, Ray, SimplifyPlacement, SimplifyTarget, SliceOptions, SlicePlane,
@@ -62,10 +65,9 @@ impl MeshHandle {
 
     /// `joined` is `mesh` with one vertex per position and the same triangles.
     fn from_result(mesh: Mesh, joined: Mesh) -> Self {
-        let faults = faults(&joined);
         Self {
             mesh,
-            shape: OnceCell::from(Shape::joined(joined, faults)),
+            shape: OnceCell::from(Shape::joined(joined)),
             query: OnceCell::new(),
         }
     }
@@ -150,7 +152,7 @@ impl MeshHandle {
 
     /// Edges that keep the surface from being closed, 0 for a solid.
     pub fn faults(&self) -> Result<usize> {
-        Ok(self.shape()?.faults)
+        Ok(self.shape()?.faults())
     }
 
     /// Triangles, open edges, edges with more than two faces, edges whose
@@ -652,56 +654,84 @@ impl BooleanEngine {
         b: &MeshHandle,
         matrix_b: &[f32],
     ) -> Result<BooleanOutput> {
-        let operation = match operation {
-            "union" => BooleanOperation::Union,
-            "subtract" => BooleanOperation::Difference,
-            "intersect" => BooleanOperation::Intersection,
-            _ => return Err(err("the operation must be union, subtract or intersect")),
-        };
         let request = BooleanRequest {
-            operation,
+            operation: operation_named(operation)?,
             backend: Backend::Cpu,
             ..Default::default()
         };
-        let (matrix_a, matrix_b) = (matrix(matrix_a)?, matrix(matrix_b)?);
-        let (shape_a, shape_b) = (a.shape()?, b.shape()?);
+        let pair = Pair::new(a, matrix_a, b, matrix_b)?;
+        let (left, right) = pair.instances();
         let result = self
             .engine
-            .boolean_instances(
-                MeshInstance::with_transform(&shape_a.mesh, matrix_a),
-                MeshInstance::with_transform(&shape_b.mesh, matrix_b),
-                request,
-            )
+            .boolean_instances(left, right, request)
             .map_err(err)?;
+        pair.finish(result, request.operation)
+    }
+
+    pub fn clear(&self) {
+        self.engine.clear_cache();
+    }
+}
+
+fn operation_named(name: &str) -> Result<BooleanOperation> {
+    match name {
+        "union" => Ok(BooleanOperation::Union),
+        "subtract" => Ok(BooleanOperation::Difference),
+        "intersect" => Ok(BooleanOperation::Intersection),
+        _ => Err(err("the operation must be union, subtract or intersect")),
+    }
+}
+
+/// Two placed meshes, ready for the CPU or the GPU engine.
+struct Pair<'a> {
+    meshes: [&'a MeshHandle; 2],
+    shapes: [&'a Shape; 2],
+    matrices: [Mat4; 2],
+}
+
+impl<'a> Pair<'a> {
+    fn new(
+        a: &'a MeshHandle,
+        matrix_a: &[f32],
+        b: &'a MeshHandle,
+        matrix_b: &[f32],
+    ) -> Result<Self> {
+        Ok(Self {
+            meshes: [a, b],
+            shapes: [a.shape()?, b.shape()?],
+            matrices: [matrix(matrix_a)?, matrix(matrix_b)?],
+        })
+    }
+
+    fn instances(&self) -> (MeshInstance<'a>, MeshInstance<'a>) {
+        let placed =
+            |i: usize| MeshInstance::with_transform(&self.shapes[i].mesh, self.matrices[i]);
+        (placed(0), placed(1))
+    }
+
+    fn placed(&self, operation: BooleanOperation) -> [Placed<'_>; 2] {
+        std::array::from_fn(|i| Placed {
+            source: &self.meshes[i].mesh,
+            shape: self.shapes[i],
+            matrix: self.matrices[i],
+            flipped: i == 1 && operation == BooleanOperation::Difference,
+        })
+    }
+
+    /// Gives the result its normals, UVs, colours and materials back.
+    fn finish(&self, result: BooleanResult, operation: BooleanOperation) -> Result<BooleanOutput> {
         let sources = result.triangle_provenance.as_deref().unwrap_or(&[]);
         if sources.len() != result.mesh.triangle_count() {
             return Err(err("the Boolean did not name its source triangles"));
         }
         let origins = sources
             .iter()
-            .map(|s| {
-                if s.operand == BooleanOperand::B {
-                    u32::MAX
-                } else {
-                    s.source_triangle
-                }
+            .map(|s| match s.operand {
+                BooleanOperand::B => u32::MAX,
+                _ => s.source_triangle,
             })
             .collect();
-        let placed = [
-            Placed {
-                source: &a.mesh,
-                shape: shape_a,
-                matrix: matrix_a,
-                flipped: false,
-            },
-            Placed {
-                source: &b.mesh,
-                shape: shape_b,
-                matrix: matrix_b,
-                flipped: operation == BooleanOperation::Difference,
-            },
-        ];
-        let mesh = attach(&result.mesh, &placed, |t| Origin::Source {
+        let mesh = attach(&result.mesh, &self.placed(operation), |t| Origin::Source {
             operand: usize::from(sources[t].operand == BooleanOperand::B),
             triangle: sources[t].source_triangle,
         })?;
@@ -709,10 +739,6 @@ impl BooleanEngine {
             mesh: Some(MeshHandle::from_result(mesh, result.mesh)),
             origins,
         })
-    }
-
-    pub fn clear(&self) {
-        self.engine.clear_cache();
     }
 }
 

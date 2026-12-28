@@ -9,6 +9,8 @@ slice and measure 3D models, in the browser and in Node.
   that starts by itself.
 - **Nothing gets lost.** Normals, UVs, colours and materials follow their
   triangles through every cut.
+- **CPU or GPU.** Cuts run on the CPU everywhere. With WebGPU, live cuts can
+  stay in GPU memory and be drawn from there.
 - **The same everywhere.** Chrome, Firefox, Safari and Node give the same
   result, byte for byte.
 
@@ -59,7 +61,64 @@ async function cut() {
 
 What Crater prepares for a mesh is kept, so moving a cutter is much faster than
 the first cut. [The live cut example](https://github.com/UverseLabs/crater/blob/main/packages/js/examples/live-cut/main.js) shows all of
-it: run `npm run example` in this folder.
+it: run `npm run example` in this folder. `npm run example:gpu` starts the same
+on the GPU.
+
+## On the GPU
+
+For large models that are cut again and again, keep the result on the GPU.
+three.js draws it from there without a copy:
+
+```js
+import { WebGPURenderer } from 'three/webgpu';
+import { LiveBoolean, loadGpu } from '@uverse.dev/crater/three-gpu';
+
+const gpu = await loadGpu();
+const renderer = new WebGPURenderer({ device: gpu.device }); // one device for both
+
+const live = new LiveBoolean(gpu, renderer, 'subtract', body, tool);
+scene.add(live.mesh);
+
+tool.position.x += 0.1;
+await live.update();              // GPU: cut again, ready to draw
+const mesh = await live.toMesh(); // GPU to CPU: an ordinary mesh, to save or edit
+```
+
+Time for one more cut after moving the tool, on an Apple M1 Max in Chromium:
+
+| Triangles | CPU | GPU | GPU, copied to the CPU |
+| ---: | ---: | ---: | ---: |
+| 16,000 | 8 ms | 7 ms | 7 ms |
+| 200,000 | 42 ms | 9 ms | 12 ms |
+| 1 million | 190 ms | 15 ms | 32 ms |
+| 2.7 million | 503 ms | 22 ms | 69 ms |
+
+`npm run test:gpu -- --measure` in this folder repeats the measurement.
+
+- The CPU decides the cut in both modes, with the same exact code, so both give
+  the same solid. The GPU puts the result together and keeps it.
+- GPU cuts run on the page's own thread, because GPU buffers cannot leave it.
+  The first cut prepares both meshes and holds up the page: about 0.3 seconds
+  for 200,000 triangles and 2 seconds for a million.
+- `LiveBoolean` takes two meshes. Join several tools with `union` first.
+- `live.mesh` has no triangles on the CPU, so raycast against the original
+  meshes, and use `toMesh` for `wireframe`.
+- Without WebGPU, `loadGpu` rejects with the `code` `no-gpu`. Use the functions
+  above there. It works in Chrome and in Safari's engine, and has not been
+  tested in Firefox.
+- For TypeScript, install `@webgpu/types`, unless you have `@types/three`.
+
+Without three.js, `@uverse.dev/crater/gpu` gives you the `GPUBuffer`s:
+
+```js
+import { loadGpu } from '@uverse.dev/crater/gpu';
+
+const gpu = await loadGpu();
+const cut = gpu.boolean('subtract', part, drill);
+await cut.update(matrix);       // from the drill's space to the part's
+draw(cut.buffers, cut.groups);  // positions, normals, uvs, …, indices
+const mesh = await cut.read();  // back to arrays
+```
 
 ## With plain arrays
 
@@ -127,4 +186,4 @@ configure({ wasm: '/assets/crater.wasm', worker: () => new Worker('/assets/crate
 ```
 
 The WebAssembly file is about 0.8 MB compressed and is loaded with the first
-call, or earlier with `ready()`.
+call, or earlier with `ready()`. `loadGpu` loads a second file of about 0.9 MB.

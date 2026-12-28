@@ -258,7 +258,7 @@ pub use gpu::{
     GpuAdapterInfo, GpuEngine, GpuEngineBuilder, GpuFieldSamples, GpuMeshPatch,
     GpuMeshPatchSession, GpuMeshPatchStats, GpuResidentField, GpuResidentRenderInfo,
     GpuResidentRenderMesh, GpuResidentRenderStats, GpuResidentStats, GpuResidentSurfaceMesh,
-    GpuSurfaceCellUpdate, GpuSurfaceInputPreparationStats,
+    GpuSurfaceCellUpdate, GpuSurfaceInputPreparationStats, SurfaceSelection,
 };
 #[cfg(feature = "gpu")]
 pub use gpu_mesh_ops::{

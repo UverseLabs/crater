@@ -5,6 +5,13 @@
 ### Added
 
 - `packages/js`: the JavaScript package `@uverse.dev/crater`. Booleans, repair, simplification, splitting, slicing, rays, nearest points and STL, OBJ and PLY files, in a background worker or in Node. `@uverse.dev/crater/three` takes and returns three.js meshes and keeps their UVs, colours and materials.
+- `@uverse.dev/crater` 1.1.0: live Booleans on WebGPU. `/three-gpu` draws the result in three.js from GPU memory, `/gpu` hands out the buffers, and both copy the result back to the CPU on request. The GPU code is a second WebAssembly file that is loaded only when it is used.
+- `GpuEngine::select_surface_instances` returns which source triangles an exact Boolean keeps and the new triangles along the cut, for renderers that hold the inputs with their attributes.
+
+### Changed
+
+- `@uverse.dev/crater` puts normals, UVs, colours and materials back faster after a cut.
+- On the web, `GpuEngine` asks for the device features that a renderer may need, such as compressed textures.
 
 ## [1.0.0] - 2026-12-23
 

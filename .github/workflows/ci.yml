@@ -39,3 +39,4 @@ jobs:
       - run: npm test
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run test:browsers
+      - run: npm run test:gpu -- --required

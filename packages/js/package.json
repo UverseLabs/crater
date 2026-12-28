@@ -1,7 +1,7 @@
 {
   "name": "@uverse.dev/crater",
-  "version": "1.0.0",
-  "description": "Fast mesh Booleans, repair, simplification, slicing and queries for JavaScript and three.js. Runs in the background, in browsers and Node.",
+  "version": "1.1.0",
+  "description": "Fast mesh Booleans, repair, simplification, slicing and queries for JavaScript and three.js. On the CPU in browsers and Node, or live on the GPU with WebGPU.",
   "keywords": [
     "csg",
     "boolean",
@@ -15,6 +15,7 @@
     "raycast",
     "wasm",
     "webassembly",
+    "webgpu",
     "3d",
     "3d-printing",
     "cad"
@@ -45,16 +46,26 @@
       "types": "./dist/three.d.ts",
       "default": "./dist/three.js"
     },
+    "./gpu": {
+      "types": "./dist/gpu.d.ts",
+      "default": "./dist/gpu.js"
+    },
+    "./three-gpu": {
+      "types": "./dist/three-gpu.d.ts",
+      "default": "./dist/three-gpu.js"
+    },
     "./worker": {
       "types": "./dist/worker.d.ts",
       "default": "./dist/worker.js"
     },
     "./crater.wasm": "./wasm/crater_js_bg.wasm",
+    "./crater-gpu.wasm": "./wasm-gpu/crater_js_gpu_bg.wasm",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "wasm",
+    "wasm-gpu",
     "THIRD-PARTY-NOTICES.md"
   ],
   "engines": {
@@ -65,13 +76,19 @@
     "build": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.mjs",
     "test:browsers": "node test/browsers.mjs",
+    "test:gpu": "node test/gpu.mjs",
     "example": "npm run build && vite examples --open /live-cut/",
+    "example:gpu": "npm run build && vite examples --open /live-cut-gpu/",
     "prepack": "npm run build:wasm && npm run build && npm test"
   },
   "peerDependencies": {
+    "@webgpu/types": "*",
     "three": ">=0.150.0"
   },
   "peerDependenciesMeta": {
+    "@webgpu/types": {
+      "optional": true
+    },
     "three": {
       "optional": true
     }
@@ -79,6 +96,7 @@
   "devDependencies": {
     "@types/node": "24.10.1",
     "@types/three": "0.180.0",
+    "@webgpu/types": "0.1.74",
     "playwright-core": "1.63.0",
     "three": "0.180.0",
     "typescript": "5.9.3",

@@ -201,6 +201,8 @@ dependencies = [
  "crater-mesh",
  "js-sys",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "wgpu",
 ]
 
 [[package]]
