@@ -74,4 +74,4 @@ jobs:
       - run: npx playwright-core install chromium
       # This virtual GPU cannot compile the largest shader of inspect and repair.
       # The moveVertices test calls inspect. Everything else has to work.
-      - run: npm run test:gpu -- --required --only=booleans,meshes,operations,helpers,pictures --may-refuse=inspect,repair,moveVertices chromium
+      - run: npm run test:gpu -- --required --only=booleans,meshes,operations,settings,helpers,pictures --may-refuse=inspect,repair,moveVertices chromium

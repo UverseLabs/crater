@@ -13,8 +13,10 @@ import type { CraterGpu } from './gpu.ts';
 import { scalesEvenly, transformed } from './matrix.ts';
 import { dataOf, materialsOf, moved, shared, show, toGeometry, toMeshData } from './three.ts';
 import type {
-  AlignOptions, Contour, Curvature, Field, FieldOptions, MeshComparison, MeshData, MeshReport, NeighborLists, OutlierOptions,
-  RemeshOptions, Shapes, SmoothOptions, SubdivideOptions, TriangleLabels, TriangulateOptions,
+  AlignOptions, AlignPointsOptions, BooleanOperation, CollisionOptions, ConnectOptions, Contour, Curvature, CurvatureDirections, DeformOptions, DownsampleOptions,
+  Field, FieldBooleanOptions, FieldOptions, FitOptions, MeshComparison, MeshData, MeshMeasures, MeshReport, NeighborLists, NeighborOptions, ThickenOptions, OffsetOptions, UniquePointOptions, OutlierOptions,
+  PointComparison, PointReport, PolygonOptions, Polygons, ReconstructOptions, RemeshOptions, SampleOptions, SegmentOptions, Shapes, SheetOptions, SliceOptions, SmoothOptions,
+  SubdivideOptions, TriangleLabels, TriangulateOptions,
 } from './index.ts';
 
 /** Where the work runs. */
@@ -154,34 +156,33 @@ export async function subdivide(mesh: Mesh, { gpu, ...options }: SubdivideOption
 }
 
 /** Moves the surface outwards, or inwards with a negative distance. `crossings` are pairs of triangles that then cut each other. */
-export async function offset(mesh: Mesh, distance: number, { gpu }: Where = {}): Promise<{ mesh: Mesh; crossings: Uint32Array }> {
-  const found = await (gpu ?? crater).offset(dataOf(mesh), distance);
+export async function offset(mesh: Mesh, distance: number, { gpu, ...options }: OffsetOptions & Where = {}): Promise<{ mesh: Mesh; crossings: Uint32Array }> {
+  const found = await (gpu ?? crater).offset(dataOf(mesh), distance, options);
   return { mesh: result(mesh, found), crossings: found.crossings };
 }
 
-/** Makes a closed plate out of an open surface. UVs and materials are not kept. `crossings` are pairs of triangles that cut each other. */
-export async function thicken(mesh: Mesh, thickness: number, { side = 'both', gpu }: { side?: 'both' | 'front' | 'back' } & Where = {}): Promise<{ mesh: Mesh; crossings: Uint32Array }> {
-  const found = await (gpu ?? crater).thicken(dataOf(mesh), thickness, side);
+/** Makes a closed plate out of an open surface. Both sides keep the UVs, colours and materials. `wallMaterial` is a place in the mesh's list of materials. `crossings` are pairs of triangles that cut each other. */
+export async function thicken(mesh: Mesh, thickness: number, { side = 'both', gpu, ...options }: { side?: 'both' | 'front' | 'back' } & ThickenOptions & Where = {}): Promise<{ mesh: Mesh; crossings: Uint32Array }> {
+  const found = await (gpu ?? crater).thicken(dataOf(mesh), thickness, side, options);
   return { mesh: plain(mesh, found), crossings: found.crossings };
 }
 
-/** Joins equal vertices, or on the CPU all that are closer than `distance`, and removes flat and double triangles. */
-export async function weld(mesh: Mesh, distance = 0, { gpu }: Where = {}): Promise<Mesh> {
-  if (gpu && distance) throw new crater.CraterError('Joining near vertices exists on the CPU only');
-  return result(mesh, await (gpu ? gpu.weld(dataOf(mesh)) : crater.weld(dataOf(mesh), distance)));
+/** Joins equal vertices, or on the CPU all that are closer than `distance`, and removes flat and double triangles. The first vertex gives its normal, UV and colour, or all of them the `average`. */
+export async function weld(mesh: Mesh, distance = 0, { gpu, ...options }: { average?: boolean } & Where = {}): Promise<Mesh> {
+  return result(mesh, await (gpu ?? crater).weld(dataOf(mesh), distance, options));
 }
 
-/** Turns all faces outwards. */
-export async function orient(mesh: Mesh, { gpu }: Where = {}): Promise<{ mesh: Mesh; flipped: number }> {
-  const found = await (gpu ?? crater).orient(dataOf(mesh));
+/** Turns all faces outwards, or with `outwards: false` only to the same side as their neighbours. */
+export async function orient(mesh: Mesh, { gpu, ...options }: { outwards?: boolean } & Where = {}): Promise<{ mesh: Mesh; flipped: number }> {
+  const found = await (gpu ?? crater).orient(dataOf(mesh), options);
   return { mesh: result(mesh, found), flipped: found.flipped };
 }
 
 /** Moves some vertices to `targets` in world space; the surface follows smoothly. Vertices that should not move need a target, too. */
-export async function deform(mesh: Mesh, vertices: number[], targets: Vector3Like[], { gpu }: Where = {}): Promise<{ mesh: Mesh; converged: boolean }> {
+export async function deform(mesh: Mesh, vertices: number[], targets: Vector3Like[], { gpu, ...options }: DeformOptions & Where = {}): Promise<{ mesh: Mesh; converged: boolean }> {
   const { mesh: data } = placed(mesh);
   const local = localPoints(targets, new Matrix4().copy(mesh.matrixWorld).invert());
-  const found = await (gpu ?? crater).deform(data, vertices, local);
+  const found = await (gpu ?? crater).deform(data, vertices, local, options);
   return { mesh: result(mesh, found), converged: found.converged };
 }
 
@@ -191,8 +192,8 @@ export async function extract(mesh: Mesh, triangles: ArrayLike<number>, { gpu }:
 }
 
 /** One mesh for each connected part. */
-export async function separate(mesh: Mesh, { gpu }: Where = {}): Promise<Mesh[]> {
-  return (await (gpu ?? crater).separate(dataOf(mesh))).map((part) => result(mesh, part));
+export async function separate(mesh: Mesh, { gpu, ...options }: ConnectOptions & Where = {}): Promise<Mesh[]> {
+  return (await (gpu ?? crater).separate(dataOf(mesh), options)).map((part) => result(mesh, part));
 }
 
 /** Only what can be seen from outside: joins parts that overlap and removes everything within. The mesh must be closed, and no connected part may cut through itself. CPU only. */
@@ -200,9 +201,36 @@ export async function outerShell(mesh: Mesh): Promise<Mesh> {
   return plain(mesh, await crater.outerShell(dataOf(mesh)));
 }
 
-/** One closed mesh for each space that the surface encloses. CPU only. */
-export async function volumes(mesh: Mesh): Promise<Mesh[]> {
-  return (await crater.volumes(dataOf(mesh))).map((part) => plain(mesh, part));
+/** One closed mesh for each space that the surface encloses. Loose open pieces go into the space around them, or with `open` they are left out (`ignore`) or an error (`stop`). CPU only. */
+export async function volumes(mesh: Mesh, options?: { open?: 'connect' | 'ignore' | 'stop' }): Promise<Mesh[]> {
+  return (await crater.volumes(dataOf(mesh), options)).map((part) => plain(mesh, part));
+}
+
+/** Turns every triangle around, so that inside and outside change places. CPU only. */
+export const flip = async (mesh: Mesh): Promise<Mesh> => result(mesh, await crater.flip(dataOf(mesh)));
+
+/** Cuts the lines where two meshes cross into the triangles of both, and removes nothing. Rounding can leave new triangles without area. `edges` are the new edges in world space, for `LineSegments`, and `sources` the old triangle of each new one. CPU only. */
+export async function imprint(a: Mesh, b: Mesh): Promise<{ mesh: Mesh; edges: BufferGeometry; sources: Uint32Array }[]> {
+  const found = await crater.imprint(placed(a), placed(b));
+  return found.map(({ edges, sources, ...data }, i) => {
+    const mesh = i ? b : a;
+    const back = transformed(data, mesh.matrixWorld.clone().invert().toArray());
+    return { mesh: result(mesh, back), edges: pointGeometry(Float32Array.from(edges)), sources };
+  });
+}
+
+/** The same for a mesh that cuts itself. The `edges` are in the mesh's own space. CPU only. */
+export async function selfImprint(mesh: Mesh): Promise<{ mesh: Mesh; edges: BufferGeometry; sources: Uint32Array }> {
+  const { edges, sources, ...data } = await crater.selfImprint(dataOf(mesh));
+  return { mesh: result(mesh, data), edges: pointGeometry(Float32Array.from(edges)), sources };
+}
+
+/** An approximate Boolean for shapes that need no sharp edges. The result has a whole new surface with the first mesh's material, and stands where the first mesh stands. */
+export async function fieldBoolean(operation: BooleanOperation, a: Mesh, b: Mesh, { gpu, ...options }: FieldBooleanOptions & Where = {}): Promise<Mesh> {
+  const [first, second] = [placed(a), placed(b)];
+  if (a.matrixWorld.determinant() === 0) throw new crater.CraterError('The first mesh has a scale of 0');
+  second.matrix = new Matrix4().copy(a.matrixWorld).invert().multiply(b.matrixWorld).toArray();
+  return plain(a, await (gpu ?? crater).fieldBoolean(operation, first.mesh, second, options));
 }
 
 /** Puts several meshes into one, without cutting them. It keeps all materials and stands where the first one stands. */
@@ -272,39 +300,51 @@ export async function closestPoints(mesh: Mesh, points: PointSource, { gpu }: Wh
 }
 
 /** Whether each point is inside the closed mesh. */
-export async function contains(mesh: Mesh, points: PointSource, { gpu }: Where = {}): Promise<boolean[]> {
+export async function contains(mesh: Mesh, points: PointSource, { gpu, ...options }: SheetOptions & Where = {}): Promise<boolean[]> {
   const { data, toLocal } = around(mesh);
-  return Array.from(await (gpu ?? crater).contains(data, localPoints(points, toLocal)), Boolean);
+  return Array.from(await (gpu ?? crater).contains(data, localPoints(points, toLocal), options), Boolean);
 }
 
 /** The distance from each point to the closed mesh, negative inside. */
-export async function signedDistances(mesh: Mesh, points: PointSource, { gpu }: Where = {}): Promise<Float32Array> {
+export async function signedDistances(mesh: Mesh, points: PointSource, { gpu, ...options }: SheetOptions & Where = {}): Promise<Float32Array> {
   const { data, toLocal, scale } = around(mesh);
-  return (await (gpu ?? crater).signedDistances(data, localPoints(points, toLocal))).map((distance) => distance * scale);
+  return (await (gpu ?? crater).signedDistances(data, localPoints(points, toLocal), options)).map((distance) => distance * scale);
+}
+
+/** How often the closed surface goes around each point: 0 outside, 1 inside, 2 where two parts overlap, -1 where the faces point inwards. CPU only. */
+export async function windingNumbers(mesh: Mesh, points: PointSource): Promise<Int32Array> {
+  const { data, toLocal } = around(mesh);
+  return crater.windingNumbers(data, localPoints(points, toLocal));
 }
 
 /** The distance to the mesh on a grid around it, in world space. */
 export const distanceField = (mesh: Mesh, { gpu, ...options }: FieldOptions & Where = {}): Promise<Field> => (gpu ?? crater).distanceField(inWorld(mesh), options);
 
 /** The outlines where planes cut the mesh: one list of lines for each plane. The planes must be parallel. */
-export async function slice(mesh: Mesh, planes: List<Plane>, { gpu }: Where = {}): Promise<Line[][]> {
+export async function slice(mesh: Mesh, planes: List<Plane>, { gpu, ...options }: SliceOptions & Where = {}): Promise<Line[][]> {
   const data = inWorld(mesh);
   const list = all(planes);
   if (!list.length) return [];
   const { normal } = list[0];
   if (list.some((plane) => plane.normal.distanceTo(normal) > 1e-6)) throw new crater.CraterError('The planes of one call must be parallel');
   const points = list.map((plane) => plane.coplanarPoint(new Vector3()).toArray());
-  return (await (gpu ?? crater).slice(data, { points, normal: normal.toArray() })).map((layer) => lines(layer));
+  return (await (gpu ?? crater).slice(data, { points, normal: normal.toArray() }, options)).map((layer) => lines(layer));
 }
 
 /** The connected part that each triangle belongs to. */
-export const components = (mesh: Mesh, { gpu }: Where = {}): Promise<TriangleLabels> => (gpu ?? crater).components(dataOf(mesh));
+export const components = (mesh: Mesh, { gpu, ...options }: ConnectOptions & Where = {}): Promise<TriangleLabels> => (gpu ?? crater).components(dataOf(mesh), options);
 
-/** Divides the surface along edges that are sharper than `angle` degrees. */
-export const segment = (mesh: Mesh, angle = 30, { gpu }: Where = {}): Promise<TriangleLabels> => (gpu ?? crater).segment(inWorld(mesh), angle);
+/** Divides the surface along edges that are sharper than an angle in degrees, and where the options say. */
+export const segment = (mesh: Mesh, options: number | SegmentOptions = {}, { gpu }: Where = {}): Promise<TriangleLabels> => (gpu ?? crater).segment(inWorld(mesh), options);
+
+/** Regions that grow from start triangles, up to sharp edges and to each other. Triangles that no region reaches get -1, or with `rest` regions of their own. */
+export const segmentFrom = (mesh: Mesh, triangles: ArrayLike<number>, { gpu, ...options }: SegmentOptions & { labels?: ArrayLike<number>; rest?: boolean } & Where = {}): Promise<TriangleLabels> => (gpu ?? crater).segmentFrom(inWorld(mesh), triangles, options);
 
 /** How strongly the surface bends at each vertex, in world space. */
-export const curvature = (mesh: Mesh, { gpu }: Where = {}): Promise<Curvature> => (gpu ?? crater).curvature(inWorld(mesh));
+export const curvature = (mesh: Mesh, { gpu, ...options }: { areas?: 'voronoi' | 'barycentric' } & Where = {}): Promise<Curvature> => (gpu ?? crater).curvature(inWorld(mesh), options);
+
+/** The directions in which the surface bends least and most at each vertex, x, y, z in world space, from the vertices within a number of edges (`rings`). CPU only. */
+export const curvatureDirections = (mesh: Mesh, options?: { rings?: number }): Promise<CurvatureDirections> => crater.curvatureDirections(inWorld(mesh), options);
 
 /** The way along the surface from the nearest of the `sources` (vertices) to every vertex, up to a few percent too long. `exact` is slower, exact, and exists on the CPU only. */
 export function geodesicDistances(mesh: Mesh, sources: number[], { exact = false, gpu }: { exact?: boolean } & Where = {}): Promise<Float32Array> {
@@ -312,14 +352,24 @@ export function geodesicDistances(mesh: Mesh, sources: number[], { exact = false
   return gpu ? gpu.geodesicDistances(inWorld(mesh), sources) : crater.geodesicDistances(inWorld(mesh), sources, { exact });
 }
 
-/** The shortest way along the surface between two vertices, or `null` when they are not connected. CPU only. */
-export async function geodesicPath(mesh: Mesh, from: number, to: number): Promise<Line | null> {
-  const path = await crater.geodesicPath(inWorld(mesh), from, to);
+/** The shortest way along the surface between two vertices, or `null` when they are not connected. With `exact: false` it is faster and up to a few percent longer; the GPU knows only this form and needs it to be asked for. */
+export async function geodesicPath(mesh: Mesh, from: number, to: number, { gpu, exact = true }: { exact?: boolean } & Where = {}): Promise<Line | null> {
+  const path = await (gpu ? gpu.geodesicPath(inWorld(mesh), from, to, { exact } as { exact: false }) : crater.geodesicPath(inWorld(mesh), from, to, { exact }));
   return path && { points: vectors(path), closed: false };
 }
 
+/** For every vertex the nearest of the `sources` (vertices) along the surface, as its place in the list. -1 where none can be reached. */
+export const nearestSources = (mesh: Mesh, sources: number[], { gpu }: Where = {}): Promise<Int32Array> => (gpu ?? crater).nearestSources(inWorld(mesh), sources);
+
 /** The triangles of two meshes that touch or cut each other, as pairs: first mesh, second mesh. */
-export const collisions = (a: Mesh, b: Mesh, { gpu }: Where = {}): Promise<Uint32Array> => (gpu ?? crater).collisions(placed(a), placed(b));
+export const collisions = (a: Mesh, b: Mesh, { gpu, ...options }: CollisionOptions & Where = {}): Promise<Uint32Array> => (gpu ?? crater).collisions(placed(a), placed(b), options);
+
+/** Where the triangles of two meshes touch or cut each other: a point, the two ends of a line, or the corners of a shared area. CPU only. */
+export async function contacts(a: Mesh, b: Mesh, options?: CollisionOptions): Promise<{ faceIndexA: number; faceIndexB: number; points: Vector3[]; flat: boolean }[]> {
+  const { triangles, offsets, points, flat } = await crater.contacts(placed(a), placed(b), options);
+  const places = vectors(points);
+  return Array.from(flat, (flat, i) => ({ faceIndexA: triangles[i * 2], faceIndexB: triangles[i * 2 + 1], points: places.slice(offsets[i], offsets[i + 1]), flat: flat === 1 }));
+}
 
 /** The triangles of one mesh that cut each other, as pairs. CPU only. */
 export const selfCollisions = (mesh: Mesh): Promise<Uint32Array> => crater.selfCollisions(dataOf(mesh));
@@ -331,6 +381,13 @@ export const intersectionLines = async (a: Mesh, b: Mesh): Promise<Line[]> => li
 export async function selfIntersectionLines(mesh: Mesh): Promise<Line[]> {
   const { mesh: data } = placed(mesh);
   return lines(await crater.selfIntersectionLines(data), mesh.matrixWorld);
+}
+
+/** The lines where any two of several meshes cut each other, joined into one net, and the `corners` where lines meet. `meshes` are the ones that cross along a line. CPU only. */
+export async function intersectionNetwork(meshes: Mesh[]): Promise<{ lines: (Line & { meshes: Mesh[] })[]; corners: Vector3[] }> {
+  const found = await crater.intersectionNetwork(meshes.map(placed));
+  const net = lines(found.lines);
+  return { lines: found.lines.map((line, i) => ({ ...net[i], meshes: Array.from(line.meshes, (m) => meshes[m]) })), corners: vectors(found.corners) };
 }
 
 /** The smallest distance between two meshes, and where it is. CPU only. */
@@ -348,6 +405,18 @@ export async function align(source: PointSource, target: Mesh, { gpu, start, ...
   return { ...found, matrix: new Matrix4().fromArray(found.matrix) };
 }
 
+/** The movement in world space that lays one point cloud onto another, without a surface. CPU only. */
+export async function alignPoints(source: PointSource, target: PointSource, { start, ...options }: Omit<AlignPointsOptions, 'start'> & { start?: Matrix4 } = {}): Promise<{ matrix: Matrix4; iterations: number; scale: number }> {
+  const found = await crater.alignPoints(worldPoints(source), worldPoints(target), { ...options, ...(start && { start: start.toArray() }) });
+  return { ...found, matrix: new Matrix4().fromArray(found.matrix) };
+}
+
+/** The movement that brings point 0 of one list to point 0 of the other, 1 to 1, and so on, as well as possible. CPU only. */
+export async function fitPoints(source: PointSource, target: PointSource, options?: FitOptions): Promise<{ matrix: Matrix4; scale: number; rms: number; max: number }> {
+  const found = await crater.fitPoints(worldPoints(source), worldPoints(target), options);
+  return { ...found, matrix: new Matrix4().fromArray(found.matrix) };
+}
+
 /** Moves an object by a matrix in world space, wherever its parent stands. */
 export function moveBy(object: Object3D, matrix: Matrix4): void {
   object.updateWorldMatrix(true, false);
@@ -361,11 +430,26 @@ export function moveBy(object: Object3D, matrix: Matrix4): void {
 /** The edges that are sharper than `angle` degrees, in the mesh's own space: `mesh.add(new LineSegments(geometry, material))`. */
 export const sharpEdges = async (mesh: Mesh, angle = 30, { gpu }: Where = {}): Promise<BufferGeometry> => pointGeometry(await (gpu ?? crater).sharpEdges(dataOf(mesh), angle));
 
-/** The rims of holes and of open surfaces. CPU only. */
-export async function openEdges(mesh: Mesh): Promise<Line[]> {
+/** Every edge once, in the mesh's own space, for `LineSegments`. */
+export const edges = async (mesh: Mesh, { gpu }: Where = {}): Promise<BufferGeometry> => pointGeometry(await (gpu ?? crater).edges(dataOf(mesh)));
+
+/** The rims of holes and of open surfaces, in the direction of the triangles along them. */
+export async function openEdges(mesh: Mesh, { gpu }: Where = {}): Promise<Line[]> {
   const { mesh: data } = placed(mesh);
-  return lines(await crater.openEdges(data), mesh.matrixWorld);
+  return lines(await (gpu ?? crater).openEdges(data), mesh.matrixWorld);
 }
+
+/** Lines along `sharp` and open edges, or along the borders of `materials`, `uvs` or `normals`, with the corners where they meet and the patches of surface between them. CPU only. */
+export async function featureLines(mesh: Mesh, options?: { kind?: 'sharp' | 'materials' | 'uvs' | 'normals'; angle?: number }): Promise<{ lines: Line[]; corners: Vector3[]; patches: TriangleLabels }> {
+  const found = await crater.featureLines(inWorld(mesh), options);
+  return { lines: lines(found.lines), corners: vectors(found.corners), patches: found.patches };
+}
+
+/** The three neighbours of every triangle, across its first, second and third edge. -1 where there is none or more than one. */
+export const triangleNeighbors = (mesh: Mesh, { gpu }: Where = {}): Promise<Int32Array> => (gpu ?? crater).triangleNeighbors(dataOf(mesh));
+
+/** More numbers than `inspect`, in world space: centre of mass, edge lengths, parts, tunnels and faults. CPU only. */
+export const measure = (mesh: Mesh): Promise<MeshMeasures> => crater.measure(inWorld(mesh));
 
 /** The lines where `values`, one per vertex, reach each of the levels. CPU only. */
 export async function isolines(mesh: Mesh, values: ArrayLike<number>, levels: number[]): Promise<Line[][]> {
@@ -374,24 +458,21 @@ export async function isolines(mesh: Mesh, values: ArrayLike<number>, levels: nu
 }
 
 /** Writes smooth normals into the geometry, also across UV seams. */
-export async function vertexNormals(mesh: Mesh, { gpu }: Where = {}): Promise<void> {
-  mesh.geometry.setAttribute('normal', new BufferAttribute(await (gpu ?? crater).vertexNormals(dataOf(mesh)), 3));
+export async function vertexNormals(mesh: Mesh, { gpu, ...options }: { weights?: 'area' | 'angle' | 'equal' } & Where = {}): Promise<void> {
+  mesh.geometry.setAttribute('normal', new BufferAttribute(await (gpu ?? crater).vertexNormals(dataOf(mesh), options), 3));
 }
 
 /** The flat normal of every triangle, x, y, z in the mesh's own space. */
 export const faceNormals = (mesh: Mesh, { gpu }: Where = {}): Promise<Float32Array> => (gpu ?? crater).faceNormals(dataOf(mesh));
 
 /** Points spread evenly over the surface in world space, with normals: a geometry for `Points`, or places for instances. */
-export async function sampleSurface(mesh: Mesh, count: number, { seed = 0, gpu }: { seed?: number } & Where = {}): Promise<{ geometry: BufferGeometry; faceIndices: Uint32Array }> {
-  const { points, normals, triangles } = await (gpu ?? crater).sampleSurface(inWorld(mesh), count, seed);
+export async function sampleSurface(mesh: Mesh, count: number, { seed = 0, gpu, ...options }: { seed?: number } & SampleOptions & Where = {}): Promise<{ geometry: BufferGeometry; faceIndices: Uint32Array }> {
+  const { points, normals, triangles } = await (gpu ?? crater).sampleSurface(inWorld(mesh), count, seed, options);
   return { geometry: pointGeometry(points, normals), faceIndices: triangles };
 }
 
 /** The vertices near each vertex: within a number of edges (`rings`), or within a `distance` in world space. The GPU knows one or two rings. */
-export function vertexNeighbors(mesh: Mesh, { rings = 1, distance, gpu }: { rings?: number; distance?: number } & Where = {}): Promise<NeighborLists> {
-  if (gpu && rings !== 1 && rings !== 2 && distance === undefined) return Promise.reject(new crater.CraterError('More than two rings exist on the CPU only'));
-  return gpu ? gpu.vertexNeighbors(inWorld(mesh), { rings: rings as 1 | 2, distance }) : crater.vertexNeighbors(inWorld(mesh), { rings, distance });
-}
+export const vertexNeighbors = (mesh: Mesh, { gpu, ...options }: NeighborOptions & Where = {}): Promise<NeighborLists> => (gpu ?? crater).vertexNeighbors(inWorld(mesh), options);
 
 // Geometries from other things. They are in world space.
 
@@ -438,9 +519,24 @@ export async function triangulate(shape: Shape, { curveSegments = 12, ...options
     return open.flatMap(({ x, y }) => [x, y]);
   };
   const { points, indices } = await crater.triangulate(ring(outline), holes.map(ring), options);
-  const count = points.length / 2;
-  const positions = Float32Array.from({ length: count * 3 }, (_, i) => (i % 3 === 2 ? 0 : points[Math.floor(i / 3) * 2 + (i % 3)]));
+  return flatGeometry(points, indices);
+}
+
+function flatGeometry(points: ArrayLike<number>, indices: Uint32Array): BufferGeometry {
+  const positions = Float32Array.from({ length: (points.length / 2) * 3 }, (_, i) => (i % 3 === 2 ? 0 : points[Math.floor(i / 3) * 2 + (i % 3)]));
   return toGeometry({ positions, indices, normals: Float32Array.from(positions, (_, i) => (i % 3 === 2 ? 1 : 0)), uvs: Float32Array.from(points) });
+}
+
+/** A flat surface through loose points, with as few narrow triangles as possible (Delaunay). CPU only. */
+export async function triangulatePoints(points: Vector2[]): Promise<BufferGeometry> {
+  const places = points.flatMap(({ x, y }) => [x, y]);
+  return flatGeometry(places, await crater.triangulatePoints(places));
+}
+
+/** A geometry from faces with any number of corners, as other programs export them. `faces` has the face of each triangle. With `recenter`, the old position is `origin + position * scale`. CPU only. */
+export async function fromPolygons(polygons: Polygons, options?: PolygonOptions): Promise<{ geometry: BufferGeometry; faces: Uint32Array; origin: Vector3; scale: number }> {
+  const { faces, origin, scale, ...mesh } = await crater.fromPolygons(polygons, options);
+  return { geometry: faceted(mesh), faces, origin: new Vector3().fromArray(origin), scale };
 }
 
 /** A box, sphere, cylinder, torus or another shape, closed, with normals and, except for the sphere, UVs. The GPU makes spheres only. */
@@ -451,10 +547,10 @@ export async function shape<K extends keyof Shapes>(kind: K, options?: Shapes[K]
 // Point clouds
 
 /** A surface through scanned points with normals that point outwards, as `estimateNormals` returns them. `resolution` is the number of grid steps per side. CPU only. */
-export async function reconstruct(points: BufferGeometry, resolution = 64): Promise<BufferGeometry> {
+export async function reconstruct(points: BufferGeometry, resolution = 64, options?: ReconstructOptions): Promise<BufferGeometry> {
   const { positions, normals } = toMeshData(points, false);
   if (!normals) throw new crater.CraterError('The points need normals; estimateNormals makes them');
-  return toGeometry(await crater.reconstruct(positions, normals, resolution));
+  return toGeometry(await crater.reconstruct(positions, normals, resolution, options));
 }
 
 /** The nearest points of the cloud for each query: a `count` of them, or all within a `distance`. The GPU takes a `distance` only without `queries`, for the cloud's own points. */
@@ -466,24 +562,30 @@ export async function pointNeighbors(points: PointSource, queries: PointSource =
     Array.from({ length: found.offsets[query + 1] - found.offsets[query] }, (_, i) => ({ index: found.points[found.offsets[query] + i], distance: found.distances[found.offsets[query] + i] })));
 }
 
-/** The points with a normal each, from their neighbours. With `awayFrom`, a place inside, all of them point outwards. */
-export async function estimateNormals(points: PointSource, { neighbors, awayFrom, gpu }: { neighbors?: number; awayFrom?: Vector3Like } & Where = {}): Promise<BufferGeometry> {
+/** The points with a normal each, from their neighbours. `awayFrom` or `towards` a place says which way they point. */
+export async function estimateNormals(points: PointSource, { neighbors, awayFrom, towards, gpu }: { neighbors?: number; awayFrom?: Vector3Like; towards?: Vector3Like } & Where = {}): Promise<BufferGeometry> {
   const cloud = worldPoints(points);
-  return pointGeometry(cloud, await (gpu ?? crater).estimateNormals(cloud, { neighbors, ...(awayFrom && { awayFrom: flat([awayFrom]) }) }));
+  return pointGeometry(cloud, await (gpu ?? crater).estimateNormals(cloud, { neighbors, ...(awayFrom && { awayFrom: flat([awayFrom]) }), ...(towards && { towards: flat([towards]) }) }));
 }
 
-/** One averaged point for every cube of this size. */
-export const downsample = async (points: PointSource, size: number, { gpu }: Where = {}): Promise<BufferGeometry> => pointGeometry((await (gpu ?? crater).downsample(worldPoints(points), size)).points);
+/** One point for every cube of this size. */
+export const downsample = async (points: PointSource, size: number, { gpu, ...options }: DownsampleOptions & Where = {}): Promise<BufferGeometry> => pointGeometry((await (gpu ?? crater).downsample(worldPoints(points), size, options)).points);
 
-/** The cloud without repeated points. */
-export const uniquePoints = async (points: PointSource, { gpu }: Where = {}): Promise<BufferGeometry> => pointGeometry((await (gpu ?? crater).uniquePoints(worldPoints(points))).points);
+/** The cloud without repeated points. With `normals`, points at one place only count as repeated when their normals are equal, too. */
+export const uniquePoints = async (points: PointSource, { gpu, ...options }: UniquePointOptions & Where = {}): Promise<BufferGeometry> => pointGeometry((await (gpu ?? crater).uniquePoints(worldPoints(points), options)).points);
 
 /** The numbers of the points that are far away from the others. */
 export const outliers = (points: PointSource, { gpu, ...options }: OutlierOptions & Where = {}): Promise<Uint32Array> => (gpu ?? crater).outliers(worldPoints(points), options);
 
+/** How far two clouds are from each other. `share` counts only the nearest points, and `maxDistance` only those that are no farther. CPU only. */
+export const comparePoints = (a: PointSource, b: PointSource, options?: { share?: number; maxDistance?: number }): Promise<PointComparison> => crater.comparePoints(worldPoints(a), worldPoints(b), options);
+
+/** The centre, box and spread of a cloud, and how many places its points have. CPU only. */
+export const measurePoints = (points: PointSource): Promise<PointReport> => crater.measurePoints(worldPoints(points));
+
 // Files
 
-/** Opens an STL, OBJ or PLY file. CPU only. */
+/** Opens an STL, OBJ or PLY file, or Crater's own format. CPU only. */
 export const readMesh = async (file: ArrayBuffer | Uint8Array): Promise<BufferGeometry> => toGeometry(await crater.readMesh(file));
 
 /** The bytes of a file with the mesh in world space. `stl` and `ply` are the binary forms. The GPU writes `ply` only, and helps only when the geometry has nothing but positions. */

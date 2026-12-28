@@ -6,7 +6,8 @@
 
 - `packages/js`: the JavaScript package `@uverse.dev/crater`. Booleans, repair, simplification, splitting, slicing, rays, nearest points and STL, OBJ and PLY files, in a background worker or in Node. `@uverse.dev/crater/three` takes and returns three.js meshes and keeps their UVs, colours and materials.
 - `@uverse.dev/crater` 1.1.0: live Booleans on WebGPU. `/three-gpu` draws the result in three.js from GPU memory, `/gpu` hands out the buffers, and both copy the result back to the CPU on request. The GPU code is a second WebAssembly file that is loaded only when it is used.
-- `@uverse.dev/crater` 1.2.0: 51 more operations, 64 in all, among them remeshing, smoothing, offsets, hulls, distances, curvature, collisions, registration and point clouds. 48 of the 64 run on the GPU too, 24 can leave their result there, and all have three.js helpers. `toGpuGeometry` draws such results in three.js without a copy. The package's README lists what runs where.
+- `@uverse.dev/crater` 1.2.0: 72 more operations, 85 in all, among them remeshing, smoothing, offsets, hulls, distances, curvature, collisions, registration and point clouds. 55 of the 85 run on the GPU too, 24 can leave their result there, and all have three.js helpers. `toGpuGeometry` draws such results in three.js without a copy. The package's README lists what runs where, and what is not in JavaScript. A setting that does not exist is an error.
+- `arrange_intersection_rounded`, `arrange_self_intersection_rounded` and `trace_nary_mesh_intersection_rounded` also give a result where rounding the new points to `f32` leaves triangles without area.
 - `GpuEngine::select_surface_instances` returns which source triangles an exact Boolean keeps and the new triangles along the cut, for renderers that hold the inputs with their attributes.
 
 ### Fixed
@@ -16,7 +17,7 @@
 
 ### Changed
 
-- The WebAssembly file of `@uverse.dev/crater` grew to 1.9 MB with gzip, the one for the GPU to 2.9 MB.
+- The WebAssembly file of `@uverse.dev/crater` grew to 2.1 MB with gzip, the one for the GPU to 3.2 MB.
 - `@uverse.dev/crater` puts normals, UVs, colours and materials back faster after a cut.
 - On the web, `GpuEngine` asks for the device features that a renderer may need, such as compressed textures.
 

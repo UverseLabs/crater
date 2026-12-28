@@ -226,7 +226,7 @@ pub fn arrange_mesh_intersection(
     let collider_b = MeshCollider::new(b.mesh);
     let instance_a = collider_a.instance(a.transform)?;
     let instance_b = collider_b.instance(b.transform)?;
-    arrange_instances(instance_a, instance_b, options)
+    arrange_instances(instance_a, instance_b, options, false)
 }
 
 impl MeshColliderInstance<'_> {
@@ -237,7 +237,39 @@ impl MeshColliderInstance<'_> {
         other: MeshColliderInstance<'_>,
         options: ArrangementOptions,
     ) -> ArrangementResultValue<BinaryMeshArrangement> {
-        arrange_instances(self, other, options)
+        arrange_instances(self, other, options, false)
+    }
+
+    /// Like [`Self::arrange_intersection`], for output where the shape counts
+    /// more than the proof.
+    ///
+    /// `f32` output can put two different intersection points at one place,
+    /// above all where the inputs are aligned with each other. The strict form
+    /// refuses to answer then. This form lets such points share one output
+    /// vertex, and an intersection segment between them has no output edge.
+    /// Points merge only within the tolerance of the materializer. Where that
+    /// is not enough, the placed meshes are rounded to `f32` first. Meshes that
+    /// the strict form accepts come out the same.
+    pub fn arrange_intersection_rounded(
+        self,
+        other: MeshColliderInstance<'_>,
+        options: ArrangementOptions,
+    ) -> ArrangementResultValue<BinaryMeshArrangement> {
+        match arrange_instances(self, other, options, true) {
+            Err(
+                ArrangementError::UncertifiableMaterialization { .. }
+                | ArrangementError::LocalTriangle { .. },
+            ) if self.transform() != other.transform() => {}
+            result => return result,
+        }
+        // Exact points need one common space, so both move there first.
+        let placed = |instance: MeshColliderInstance<'_>| {
+            instance.collider().mesh().transformed(instance.transform())
+        };
+        let (a, b) = (placed(self)?, placed(other)?);
+        let (a, b) = (MeshCollider::new(&a), MeshCollider::new(&b));
+        let (a, b) = (a.instance(Mat4::IDENTITY)?, b.instance(Mat4::IDENTITY)?);
+        arrange_instances(a, b, options, true)
     }
 }
 
@@ -252,13 +284,33 @@ impl MeshCollider {
     pub fn arrange_self_intersection(
         &self,
         transform: Mat4,
+        options: ArrangementOptions,
+    ) -> ArrangementResultValue<SelfMeshArrangement> {
+        self.arrange_self(transform, options, false)
+    }
+
+    /// Like [`Self::arrange_self_intersection`], but points that become one
+    /// place in `f32` may share an output vertex; see
+    /// [`MeshColliderInstance::arrange_intersection_rounded`].
+    pub fn arrange_self_intersection_rounded(
+        &self,
+        transform: Mat4,
+        options: ArrangementOptions,
+    ) -> ArrangementResultValue<SelfMeshArrangement> {
+        self.arrange_self(transform, options, true)
+    }
+
+    fn arrange_self(
+        &self,
+        transform: Mat4,
         mut options: ArrangementOptions,
+        rounded: bool,
     ) -> ArrangementResultValue<SelfMeshArrangement> {
         if options.intersection.self_collision == crate::SelfCollisionFilter::Disabled {
             options.intersection.self_collision = crate::SelfCollisionFilter::DistinctTriangles;
         }
         let instance = self.instance(transform)?;
-        arrange_self_instance(instance, options)
+        arrange_self_instance(instance, options, rounded)
     }
 }
 
@@ -620,6 +672,7 @@ fn arrange_instances(
     a: MeshColliderInstance<'_>,
     b: MeshColliderInstance<'_>,
     options: ArrangementOptions,
+    rounded: bool,
 ) -> ArrangementResultValue<BinaryMeshArrangement> {
     validate_mesh_counts(a.collider().mesh(), ArrangementOperand::A)?;
     validate_mesh_counts(b.collider().mesh(), ArrangementOperand::B)?;
@@ -654,6 +707,7 @@ fn arrange_instances(
         tolerance,
         options.limits,
         exact.as_ref().map(|graph| (graph, 0)),
+        rounded,
     )?
     .arranged;
     let arranged_b = arrange_operand(
@@ -663,6 +717,7 @@ fn arrange_instances(
         tolerance,
         options.limits,
         exact.as_ref().map(|graph| (graph, 1)),
+        rounded,
     )?
     .arranged;
     let diagnostics = ArrangementDiagnostics {
@@ -690,6 +745,7 @@ fn arrange_instances(
 fn arrange_self_instance(
     instance: MeshColliderInstance<'_>,
     options: ArrangementOptions,
+    rounded: bool,
 ) -> ArrangementResultValue<SelfMeshArrangement> {
     validate_mesh_counts(instance.collider().mesh(), ArrangementOperand::SelfMesh)?;
     let intersection = instance.trace_self_for_arrangement(options.intersection)?;
@@ -733,6 +789,7 @@ fn arrange_self_instance(
         tolerance,
         options.limits,
         exact.as_ref().map(|graph| (graph, 0)),
+        rounded,
     )?;
     let arranged = materialized.arranged;
     let diagnostics = ArrangementDiagnostics {
@@ -1246,6 +1303,7 @@ fn arrange_operand(
     tolerance: f64,
     limits: ArrangementLimits,
     exact: Option<(&ExactGraph<'_>, usize)>,
+    rounded: bool,
 ) -> ArrangementResultValue<MaterializedOperand> {
     let source = instance.mesh;
     let input_bytes = inputs.logical_bytes()?
@@ -1405,7 +1463,7 @@ fn arrange_operand(
             limits,
         )?;
         if let Some((graph, side)) = exact
-            && let Some(split) = graph.split(side, source_triangle, input, instance.transform)
+            && let Some(split) = graph.split(side, source_triangle, input, instance.transform, rounded)
                 .transpose().map_err(|message| ArrangementError::LocalTriangle {
                     operand,
                     triangle: source_triangle,
@@ -1699,6 +1757,7 @@ fn arrange_operand(
         &exact_keys,
         &embedded_edge_records,
         operand,
+        rounded,
     )?;
     drop(exact_keys);
     let provenance_count = vertex_provenance
@@ -2400,6 +2459,7 @@ fn validate_materialization(
     exact_keys: &HashSet<PointKey>,
     embedded_edges: &[EmbeddedEdgeRecord],
     operand: ArrangementOperand,
+    rounded: bool,
 ) -> ArrangementResultValue<()> {
     let failure = |message| ArrangementError::UncertifiableMaterialization { operand, message };
     let mut seen_edge_sources = Vec::new();
@@ -2439,7 +2499,7 @@ fn validate_materialization(
                 })?;
             let exact = exact_keys.contains(&constraint.endpoints[0].key)
                 && exact_keys.contains(&constraint.endpoints[1].key);
-            if start == end && exact {
+            if start == end && (exact || rounded) {
                 // The exact constraint maps to one materialized vertex (possibly
                 // through world-space f32 rounding), so it has no output edge.
                 continue;
@@ -2467,6 +2527,10 @@ fn validate_materialization(
                 "intersection point {key:?} was not embedded"
             )));
         }
+    }
+    if rounded {
+        // Every point and every segment that still has a length is there.
+        return Ok(());
     }
 
     positioned_keys.sort_unstable();
@@ -3561,6 +3625,7 @@ impl<'a> ExactGraph<'a> {
         triangle: u32,
         input: &TriangleInput,
         transform: Mat4,
+        rounded: bool,
     ) -> Option<Result<ExactTriangleSplit, String>> {
         let mesh = self.meshes[side];
         let other_mesh = self.meshes[1 - side];
@@ -3739,10 +3804,15 @@ impl<'a> ExactGraph<'a> {
                 &local.crossings[i - 3 - extra_points.len()].1
             }
         };
+        let whole = rounded.then(|| triangles.clone());
         if let Err(message) =
             improve_rounded_fragments(&mut triangles, &edges, world, exact_point, axis, axis_sign)
         {
-            return Some(Err(message));
+            // Fragments without area then stay, so that no edge gets lost.
+            let Some(whole) = whole else {
+                return Some(Err(message));
+            };
+            triangles = whole;
         }
         Some(Ok(ExactTriangleSplit {
             triangles,

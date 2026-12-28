@@ -3,8 +3,10 @@
 //! free. Work that needs to know which triangles touch runs on the joined
 //! shape; its results are put back onto the vertices and triangles that the
 //! caller knows.
+use std::collections::{HashMap, HashSet};
+
 use crater::convex::{ConvexHull3dGeometry, ConvexHullOptions, convex_hull_2d, convex_hull_3d};
-use crater::curvature::{CurvatureOptions, analyze_curvature};
+use crater::curvature::analyze_curvature;
 use crater::deformation::{
     DeformationConstraints, DeformationHandle, MeshDeformationOptions, deform_mesh,
 };
@@ -16,20 +18,19 @@ use crater::generators::{
     CapMode, CapsuleOptions, ConeOptions, CylinderOptions, ExtrudeOptions, GeneratorAttributes,
     PlaneOptions, RevolveOptions, TorusOptions, TubeOptions,
 };
-use crater::geodesic::{GeodesicMode, GeodesicOptions, SurfaceGeodesic};
+use crater::geodesic::{GeodesicField, GeodesicMode, GeodesicOptions, SurfaceGeodesic};
 use crater::level_set::{LevelSetGrid, LevelSetOptions, PreparedLevelSet};
 use crater::minkowski::{
     ConvexMinkowskiOperation, ConvexMinkowskiOptions, convex_minkowski_points,
 };
 use crater::offset::{
-    MeshOffsetOptions, MeshOffsetResult, OffsetOperation, ShellPlacement, offset_mesh,
+    MeshOffsetResult, OffsetOperation, OffsetTriangleRole, ShellPlacement, offset_mesh,
 };
 use crater::oriented_bounds::{BoundsMethod, oriented_bounds};
 use crater::pointcloud::{NormalEstimationOptions, NormalOrientation, PointCloud};
 use crater::pointcloud_filters::{
-    DuplicateConsolidationOptions, RadiusOutlierOptions, StatisticalOutlierOptions,
-    VoxelDownsampleOptions, classify_radius_outliers, classify_statistical_outliers,
-    consolidate_exact_duplicates, voxel_downsample,
+    RadiusOutlierOptions, StatisticalOutlierOptions, classify_radius_outliers,
+    classify_statistical_outliers, consolidate_exact_duplicates, voxel_downsample,
 };
 use crater::pointcloud_reconstruction::{
     OrientedPoint, PointCloudReconstructionOptions, reconstruct_oriented_point_cloud,
@@ -39,12 +40,10 @@ use crater::proximity::{
     SurfaceFidelityOptions,
 };
 use crater::registration::{
-    PointToPlaneIcpOptions, PreparedRegistrationSurface, RigidIcpOptions,
-    register_points_point_to_plane_prepared, register_points_to_prepared_surface,
+    PreparedRegistrationSurface, RigidIcpOptions, register_points_point_to_plane_prepared,
+    register_points_to_prepared_surface,
 };
-use crater::sampling::{
-    PreparedSurfaceSampler, SurfaceSamplerPreparationOptions, SurfaceSamplingOptions,
-};
+use crater::sampling::{PreparedSurfaceSampler, SurfaceSamplerPreparationOptions};
 use crater::segmentation::{
     FaceSegmentationSignals, SegmentationCriteria, SegmentationOptions, segment_mesh,
 };
@@ -56,19 +55,21 @@ use crater::triangulation::{
     triangulate_planar_polygon,
 };
 use crater::{
-    Bounds, CollisionOptions, ComponentConnectivity, IntersectionOptions, IsotropicRemeshOptions,
-    KRingSelection, MeshAdjacency, MeshCollider, MeshComponents, MeshConcatenationOptions,
-    MeshIntersection, MeshSmoothingOptions, MeshSubdivisionOptions, MeshSubsetOptions,
-    MultiContourLimits, NeighborhoodLimits, NeighborhoodOptions, OuterShellBoundarySelection,
-    OuterShellFillRule, OuterShellOptions, OuterShellSemantics, SelfCollisionFilter,
-    SmoothingMethod, SubdivisionScheme, VertexNeighborhoodIndex, VertexNormalWeighting,
-    concatenate_mesh_instances, decompose_mesh_domains, extract_mesh_triangles,
-    extract_outer_shell, isotropic_remesh, scalar_isobands, scalar_multilevel_isocontours,
+    Bounds, CollisionOptions, ComponentConnectivity, ContactGeometry, IntersectionOptions,
+    IsotropicRemeshConstraints, IsotropicRemeshOptions, KRingSelection, MeshAdjacency,
+    MeshCollider, MeshComponents, MeshConcatenationOptions, MeshIntersection, MeshSmoothingOptions,
+    MeshSubsetOptions, MultiContourLimits, NeighborhoodLimits, NeighborhoodOptions,
+    OuterShellBoundarySelection, OuterShellFillRule, OuterShellOptions, OuterShellSemantics,
+    SelfCollisionFilter, SmoothingMethod, SubdivisionScheme, TriangleContactKind,
+    VertexNeighborhoodIndex, VertexNormalWeighting, concatenate_mesh_instances,
+    decompose_mesh_domains, extract_mesh_triangles, extract_outer_shell,
+    isotropic_remesh_with_constraints, scalar_isobands, scalar_multilevel_isocontours,
     signed_volume, smooth_mesh, subdivide_mesh, vertex_normals,
 };
 use js_sys::{Array, Int32Array, Object, Reflect};
 
 use super::*;
+use crate::settings::Settings;
 
 /// "Nothing" in lists of indices.
 pub(crate) const NONE: u32 = u32::MAX;
@@ -269,13 +270,38 @@ pub(crate) fn rigid_options(initial: &[f32], iterations: u32) -> Result<RigidIcp
     })
 }
 
-pub(crate) fn similarity_options(initial: &[f32], iterations: u32) -> Result<SimilarityIcpOptions> {
-    Ok(SimilarityIcpOptions {
+pub(crate) fn similarity_options(
+    settings: &Settings,
+    initial: &[f32],
+    iterations: u32,
+) -> Result<SimilarityIcpOptions> {
+    let mut options = SimilarityIcpOptions {
         initial_transform: matrix(initial)?,
         maximum_iterations: iterations.max(1) as usize,
         capture_correspondence_provenance: false,
         ..Default::default()
-    })
+    };
+    // Only what is set: the defaults differ from those of the rigid fit.
+    let rigid = settings.icp(initial, iterations)?;
+    if let Some(scale) = settings.number("minScale")? {
+        options.minimum_scale = scale;
+    }
+    if let Some(scale) = settings.number("maxScale")? {
+        options.maximum_scale = scale;
+    }
+    if settings.get("share").is_some() {
+        options.trim_fraction = rigid.trim_fraction;
+    }
+    if settings.get("maxDistance").is_some() {
+        options.maximum_correspondence_distance = rigid.maximum_correspondence_distance;
+    }
+    if settings.get("samples").is_some() {
+        options.maximum_samples = rigid.maximum_samples;
+    }
+    if let Some(kernel) = settings.kernel()? {
+        options.robust_kernel = kernel;
+    }
+    Ok(options)
 }
 
 pub(crate) fn plate(thickness: f64, side: &str) -> Result<OffsetOperation> {
@@ -289,14 +315,6 @@ pub(crate) fn plate(thickness: f64, side: &str) -> Result<OffsetOperation> {
         thickness,
         placement,
     })
-}
-
-pub(crate) fn plate_reply(result: &MeshOffsetResult) -> JsValue {
-    let found = result.report.embedding.intersections.iter();
-    let pairs: Vec<_> = found.flat_map(|p| [p.triangle_a, p.triangle_b]).collect();
-    mesh_reply(&result.mesh)
-        .set("crossings", u32s(&pairs))
-        .done()
 }
 
 /// How the values of the joined shape come back onto the mesh.
@@ -415,6 +433,16 @@ impl MeshHandle {
     }
 }
 
+/// The way through the graph of a distance field: x, y, z per point.
+pub(crate) fn walked_path(field: &GeodesicField, to: u32) -> Result<Option<Float64Array>> {
+    let path = field.shortest_path_to(to).map_err(err)?;
+    Ok(path.map(|path| {
+        let points = path.points.iter();
+        let points: Vec<_> = points.map(|p| p.position.map(f64::from)).collect();
+        f64s(points.as_flattened())
+    }))
+}
+
 /// `channels` with the positions of `shape`, which has the same triangles in
 /// the same order. The normals are made again; corners that shared a normal
 /// at one position still do.
@@ -494,36 +522,92 @@ fn lines_of(found: &MeshIntersection) -> Contours {
 /// New meshes from this one.
 #[wasm_bindgen]
 impl MeshHandle {
-    pub fn remesh(&self, edge: f32, iterations: u32, angle: f32) -> Result<JsValue> {
-        let options = remesh_options(edge, iterations, angle);
+    /// `protect` (vertices) and `regions` (one per triangle) in the settings
+    /// hold parts of the surface in place.
+    pub fn remesh(
+        &self,
+        edge: f32,
+        iterations: u32,
+        angle: f32,
+        settings: &JsValue,
+    ) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let options = settings.remesh(edge, iterations, angle)?;
+        let (protect, regions) = (settings.uints("protect")?, settings.uints("regions")?);
+        if let Some(regions) = &regions
+            && regions.len() != self.mesh.triangle_count()
+        {
+            return Err(err("regions needs one number per triangle"));
+        }
+        let flags = |count: usize, to: &[u32]| -> Result<Vec<bool>> {
+            let Some(protect) = &protect else {
+                return Ok(Vec::new());
+            };
+            let mut flags = vec![false; count];
+            for &v in protect {
+                match to.get(v as usize) {
+                    Some(&id) if id != NONE => flags[id as usize] = true,
+                    _ => return Err(err(format!("vertex {v} does not belong to a triangle"))),
+                }
+            }
+            Ok(flags)
+        };
+        let run = |mesh: &Mesh, protected: &[bool], regions: &[u32]| {
+            let constraints = IsotropicRemeshConstraints {
+                protected_vertices: protected,
+                face_regions: regions,
+                ..Default::default()
+            };
+            isotropic_remesh_with_constraints(mesh, options, constraints)
+        };
         let mesh = match self.plain_shape()? {
-            Some(shape) => isotropic_remesh(shape, options),
-            None => isotropic_remesh(&join_identical(&self.mesh)?, options),
+            Some(shape) => {
+                let own = self.shape()?;
+                let regions: Vec<_> = match &regions {
+                    Some(regions) => (0..shape.triangle_count() as u32)
+                        .map(|t| regions[own.source(t) as usize])
+                        .collect(),
+                    None => Vec::new(),
+                };
+                let protected = match protect {
+                    Some(_) => flags(shape.vertex_count(), &self.joined_vertices()?)?,
+                    None => Vec::new(),
+                };
+                run(shape, &protected, &regions)
+            }
+            None => {
+                let (mesh, to) = join_identical_mapped(&self.mesh)?;
+                let protected = flags(mesh.vertex_count(), &to)?;
+                run(&mesh, &protected, regions.as_deref().unwrap_or(&[]))
+            }
         };
         Ok(mesh_data(
             &self.finish_new_surface(mesh.map_err(err)?.mesh)?,
         ))
     }
 
-    pub fn smooth(&self, iterations: u32, keep_volume: bool) -> Result<JsValue> {
-        let options = smoothing_options(iterations, keep_volume);
+    pub fn smooth(
+        &self,
+        iterations: u32,
+        keep_volume: bool,
+        settings: &JsValue,
+    ) -> Result<JsValue> {
+        let options = Settings(settings).smoothing(iterations, keep_volume)?;
         let smooth = smooth_mesh(&self.shape()?.mesh, options).map_err(err)?;
         Ok(mesh_data(&self.moved(&smooth.mesh)?))
     }
 
-    pub fn subdivide(&self, levels: u32, smooth: bool) -> Result<JsValue> {
-        let options = |scheme| MeshSubdivisionOptions {
-            scheme,
-            ..Default::default()
-        };
+    pub fn subdivide(&self, levels: u32, smooth: bool, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let options = |scheme| settings.subdivision(scheme);
         let mut channels = self.channels()?;
         let mut shape = self.shape()?.mesh.clone();
         for _ in 0..levels {
-            channels = subdivide_mesh(&channels, options(SubdivisionScheme::Midpoint))
+            channels = subdivide_mesh(&channels, options(SubdivisionScheme::Midpoint)?)
                 .map_err(err)?
                 .mesh;
             if smooth {
-                shape = subdivide_mesh(&shape, options(SubdivisionScheme::Loop))
+                shape = subdivide_mesh(&shape, options(SubdivisionScheme::Loop)?)
                     .map_err(err)?
                     .mesh;
             }
@@ -537,15 +621,92 @@ impl MeshHandle {
     }
 
     /// Every vertex moves along its normal.
-    pub fn offset(&self, distance: f64) -> Result<JsValue> {
+    pub fn offset(&self, distance: f64, settings: &JsValue) -> Result<JsValue> {
         let operation = OffsetOperation::Surface { distance };
-        let options = MeshOffsetOptions::default();
+        let options = Settings(settings).offset()?;
         let result = offset_mesh(&self.shape()?.mesh, operation, options).map_err(err)?;
         self.offset_reply(&result)
     }
 }
 
+/// Which corner of a source vertex an output vertex is: its layer, or a wall
+/// that shares no vertex with another one.
+type PlateCorner = (u32, u32, u32);
+
 impl MeshHandle {
+    /// A plate with the channels of the surface on both layers. The walls get
+    /// those of the rim and flat normals.
+    pub(crate) fn plate_reply(
+        &self,
+        result: &MeshOffsetResult,
+        wall: Option<u32>,
+    ) -> Result<JsValue> {
+        let shape = self.shape()?;
+        let from = self.mesh.attributes();
+        let old = self.mesh.triangle_materials();
+        let origin = &result.report.vertex_provenance;
+        let mut numbers: HashMap<PlateCorner, u32> = HashMap::new();
+        let (mut vertices, mut sources) = (Vec::new(), Vec::new());
+        let mut normals: Vec<[f32; 3]> = Vec::new();
+        let mut triangles = Vec::with_capacity(result.mesh.triangle_count());
+        let mut materials = Vec::new();
+        for (t, &triangle) in result.mesh.triangles().iter().enumerate() {
+            let made = &result.report.triangle_provenance[t];
+            let source = shape.source(made.source_triangle) as usize;
+            let joined = shape.mesh.triangles()[made.source_triangle as usize];
+            let own = self.mesh.triangles()[source];
+            // 0 and 1 are the layers. Each wall stands alone.
+            let (part, side) = match made.role {
+                OffsetTriangleRole::Surface | OffsetTriangleRole::PositiveLayer => (0, 1.0),
+                OffsetTriangleRole::NegativeLayer => (1, -1.0),
+                OffsetTriangleRole::BoundaryWallFirst { source_edge }
+                | OffsetTriangleRole::BoundaryWallSecond { source_edge } => {
+                    let corner = joined.iter().position(|&v| v == source_edge[0]);
+                    let edge = 3 * made.source_triangle as usize + corner.unwrap_or(0);
+                    (2 + edge as u32, 0.0)
+                }
+            };
+            let [a, b, c] = triangle.map(|v| Vec3::from(result.mesh.vertices()[v as usize]));
+            let flat = (b - a).cross(c - a).normalize_or_zero().to_array();
+            triangles.push(triangle.map(|v| {
+                let corner = joined
+                    .iter()
+                    .position(|&j| j == origin[v as usize].source_vertex);
+                let own = own[corner.unwrap_or(0)];
+                *numbers.entry((v, own, part)).or_insert_with(|| {
+                    vertices.push(result.mesh.vertices()[v as usize]);
+                    sources.push(own as usize);
+                    normals.push(match (&from.normals, part) {
+                        (Some(normals), 0 | 1) => normals[own as usize].map(|n| n * side),
+                        _ => flat,
+                    });
+                    vertices.len() as u32 - 1
+                })
+            }));
+            let kept = old.map_or(0, |ids| ids[source]);
+            materials.push(if part > 1 { wall.unwrap_or(kept) } else { kept });
+        }
+        let attributes = MeshAttributes {
+            normals: from.normals.as_ref().map(|_| normals),
+            tex_coords_0: from
+                .tex_coords_0
+                .as_ref()
+                .map(|uvs| sources.iter().map(|&v| uvs[v]).collect()),
+            colors_0: from
+                .colors_0
+                .as_ref()
+                .map(|colors| sources.iter().map(|&v| colors[v]).collect()),
+            ..Default::default()
+        };
+        let materials = (old.is_some() || wall.is_some()).then_some(materials);
+        let mesh = Mesh::new_with_attributes(vertices, triangles, attributes, materials);
+        let found = result.report.embedding.intersections.iter();
+        let pairs: Vec<_> = found.flat_map(|p| [p.triangle_a, p.triangle_b]).collect();
+        Ok(mesh_reply(&mesh.map_err(err)?)
+            .set("crossings", u32s(&pairs))
+            .done())
+    }
+
     pub(crate) fn offset_reply(&self, result: &MeshOffsetResult) -> Result<JsValue> {
         let found = result.report.embedding.intersections.iter();
         let pairs = self.source_pairs(self, found.map(|p| (p.triangle_a, p.triangle_b)))?;
@@ -558,21 +719,23 @@ impl MeshHandle {
 #[wasm_bindgen]
 impl MeshHandle {
     /// An open surface becomes a closed plate.
-    pub fn thicken(&self, thickness: f64, side: &str) -> Result<JsValue> {
-        let options = MeshOffsetOptions::default();
+    pub fn thicken(&self, thickness: f64, side: &str, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let options = settings.offset()?;
         let result = offset_mesh(&self.shape()?.mesh, plate(thickness, side)?, options);
-        Ok(plate_reply(&result.map_err(err)?))
+        self.plate_reply(&result.map_err(err)?, settings.wall()?)
     }
 
     /// Joins equal vertices and removes flat, double and unused elements.
-    pub fn weld(&self, distance: f32) -> Result<JsValue> {
-        let clean = cleanup_mesh(&self.mesh, weld_options(distance));
+    pub fn weld(&self, distance: f32, settings: &JsValue) -> Result<JsValue> {
+        let clean = cleanup_mesh(&self.mesh, Settings(settings).weld(distance)?);
         Ok(mesh_data(&clean.map_err(err)?.mesh))
     }
 
-    pub fn orient(&self) -> Result<JsValue> {
+    pub fn orient(&self, settings: &JsValue) -> Result<JsValue> {
         let shape = self.shape()?;
-        let result = orient_mesh(&shape.mesh, OrientationOptions::default()).map_err(err)?;
+        let options = Settings(settings).orientation()?;
+        let result = orient_mesh(&shape.mesh, options).map_err(err)?;
         self.turned(&result.report.flipped_triangles)
     }
 }
@@ -621,13 +784,19 @@ impl MeshHandle {
     }
 
     /// Handles are vertices of this mesh and where they go; the rest follows.
-    pub fn deform(&self, vertices: &[u32], targets: &[f32]) -> Result<JsValue> {
+    /// `free` in the settings names the only vertices that may follow.
+    pub fn deform(&self, vertices: &[u32], targets: &[f32], settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
         let handles = self.deformation_handles(vertices, targets)?;
+        let free = self.free_vertices(&settings, &handles)?;
         let constraints = DeformationConstraints {
             handles: &handles,
-            free_vertices: None,
+            free_vertices: free.as_deref(),
         };
-        let options = deformation_options();
+        let mut options = deformation_options();
+        if let Some(weights) = settings.deformation_weights()? {
+            options.weighting = weights;
+        }
         let result = deform_mesh(&self.shape()?.mesh, constraints, options).map_err(err)?;
         Ok(mesh_reply(&self.moved(&result.mesh)?)
             .set("converged", result.report.converged)
@@ -641,7 +810,7 @@ impl MeshHandle {
             return Err(err("the mesh must be closed to have an outer shell"));
         }
         let mut solids = Vec::new();
-        for part in self.parts()? {
+        for part in self.parts(ComponentConnectivity::Edge)? {
             // The walls of a room face into it. As a solid, the room is hidden.
             let part = if signed_volume(&part) < 0.0 {
                 part.reversed_winding().map_err(err)?
@@ -659,7 +828,7 @@ impl MeshHandle {
             while let Some(a) = rest.next() {
                 joined.push(match rest.next() {
                     Some(b) => engine
-                        .compute("union", &a, &still, &b, &still)?
+                        .compute("union", &a, &still, &b, &still, &[])?
                         .take()
                         .ok_or_else(|| err("the parts could not be joined"))?,
                     None => a,
@@ -671,7 +840,7 @@ impl MeshHandle {
             return Ok(mesh_data(&self.mesh));
         };
         // Together the parts can still enclose rooms.
-        let meshes = whole.parts()?;
+        let meshes = whole.parts(ComponentConnectivity::Edge)?;
         if meshes.len() < 2 {
             return Ok(mesh_data(&whole.mesh));
         }
@@ -682,19 +851,43 @@ impl MeshHandle {
     }
 
     /// One mesh per connected part.
-    pub fn separate(&self) -> Result<JsValue> {
-        Ok(list(self.parts()?.iter().map(mesh_data)))
+    pub fn separate(&self, settings: &JsValue) -> Result<JsValue> {
+        let connected = Settings(settings).connectivity()?;
+        Ok(list(self.parts(connected)?.iter().map(mesh_data)))
     }
 
     /// One closed mesh per enclosed volume.
-    pub fn volumes(&self) -> Result<JsValue> {
+    pub fn volumes(&self, settings: &JsValue) -> Result<JsValue> {
+        use crater::OpenDomainPolicy::{ConnectSides, IgnoreFragments, Reject};
+        let open = [
+            ("connect", ConnectSides),
+            ("ignore", IgnoreFragments),
+            ("stop", Reject),
+        ];
+        let open = Settings(settings).choice("open", &open)?;
         let options = crater::MeshDomainOptions {
             exclude_outer_domain: true,
+            open_policy: open.unwrap_or(ConnectSides),
             ..Default::default()
         };
         let domains = decompose_mesh_domains(&self.shape()?.mesh, options).map_err(err)?;
         let shells = domains.split().map_err(err)?;
-        Ok(list(shells.iter().map(|shell| mesh_data(&shell.mesh))))
+        let shape = self.shape()?;
+        let sides = [false, true].map(|flipped| Placed {
+            source: &self.mesh,
+            shape,
+            matrix: Mat4::IDENTITY,
+            flipped,
+        });
+        let meshes = shells.iter().map(|shell| {
+            let sources = &shell.triangle_provenance;
+            attach(&shell.mesh, &sides, |t| Origin::Source {
+                operand: sources[t].winding_reversed.into(),
+                triangle: sources[t].source_triangle,
+            })
+            .map(|mesh| mesh_data(&mesh))
+        });
+        Ok(list(meshes.collect::<Result<Vec<_>>>()?))
     }
 
     /// Lines where `values`, one per vertex, reach each level.
@@ -716,10 +909,24 @@ impl MeshHandle {
         let options = SliceOptions::default();
         let limits = MultiContourLimits::default();
         let found = scalar_isobands(shape, &values, levels, options, limits).map_err(err)?;
-        let bands = found.bands.iter();
-        Ok(list(bands.map(|band| {
-            band.mesh.as_ref().map_or(JsValue::NULL, mesh_data)
-        })))
+        let whole = self.shape()?;
+        let bands = found.bands.iter().map(|band| {
+            let Some(mesh) = &band.mesh else {
+                return Ok(JsValue::NULL);
+            };
+            let placed = Placed {
+                source: &self.mesh,
+                shape: whole,
+                matrix: Mat4::IDENTITY,
+                flipped: false,
+            };
+            attach(mesh, &[placed], |t| Origin::Source {
+                operand: 0,
+                triangle: band.triangle_provenance[t],
+            })
+            .map(|mesh| mesh_data(&mesh))
+        });
+        Ok(list(bands.collect::<Result<Vec<_>>>()?))
     }
 }
 
@@ -738,8 +945,8 @@ impl MeshHandle {
         Ok((shape, joined))
     }
 
-    fn parts(&self) -> Result<Vec<Mesh>> {
-        let parts = MeshComponents::analyze(&self.shape()?.mesh, ComponentConnectivity::Edge);
+    fn parts(&self, connected: ComponentConnectivity) -> Result<Vec<Mesh>> {
+        let parts = MeshComponents::analyze(&self.shape()?.mesh, connected);
         self.parts_of(parts.triangle_components(), parts.component_count())
     }
 
@@ -810,6 +1017,22 @@ impl MeshHandle {
             .collect())
     }
 
+    /// The vertices of the joined shape in the setting `free`.
+    pub(crate) fn free_vertices(
+        &self,
+        settings: &Settings,
+        handles: &[DeformationHandle],
+    ) -> Result<Option<Vec<u32>>> {
+        let Some(free) = settings.uints("free")? else {
+            return Ok(None);
+        };
+        let mut free = self.joined_ids(&free)?;
+        free.retain(|v| handles.iter().all(|handle| handle.vertex != *v));
+        free.sort_unstable();
+        free.dedup();
+        Ok(Some(free))
+    }
+
     pub(crate) fn collider(&self) -> Result<MeshCollider> {
         Ok(MeshCollider::new(&self.shape()?.mesh))
     }
@@ -818,16 +1041,24 @@ impl MeshHandle {
 /// What this mesh is like.
 #[wasm_bindgen]
 impl MeshHandle {
-    pub fn components(&self) -> Result<JsValue> {
-        let parts = MeshComponents::analyze(&self.shape()?.mesh, ComponentConnectivity::Edge);
+    pub fn components(&self, settings: &JsValue) -> Result<JsValue> {
+        let connected = Settings(settings).connectivity()?;
+        let parts = MeshComponents::analyze(&self.shape()?.mesh, connected);
         self.labels(parts.triangle_components(), parts.component_count())
     }
 
     /// Areas between edges that are sharper than `angle` degrees.
-    pub fn segment(&self, angle: f64) -> Result<JsValue> {
-        let options = segmentation_options(angle);
-        let signals = FaceSegmentationSignals::default();
-        let found = segment_mesh(&self.shape()?.mesh, signals, options).map_err(err)?;
+    pub fn segment(&self, angle: f64, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let options = settings.segmentation(angle)?;
+        let curvature = self.face_values(&settings)?;
+        let groups = self.face_groups(&settings)?;
+        let signals = FaceSegmentationSignals {
+            curvature: curvature.as_deref(),
+            feature_labels: groups.as_deref(),
+        };
+        let mesh = self.segmented_shape(&settings)?;
+        let found = segment_mesh(&mesh, signals, options).map_err(err)?;
         let labels: Vec<u32> = found
             .faces
             .iter()
@@ -836,9 +1067,9 @@ impl MeshHandle {
         self.labels(&labels, found.regions.len())
     }
 
-    pub fn curvature(&self) -> Result<JsValue> {
+    pub fn curvature(&self, settings: &JsValue) -> Result<JsValue> {
         let shape = &self.shape()?.mesh;
-        let found = analyze_curvature(shape, CurvatureOptions::default()).map_err(err)?;
+        let found = analyze_curvature(shape, Settings(settings).curvature()?).map_err(err)?;
         let channel = |value: &dyn Fn(&crater::curvature::VertexCurvature) -> Option<f64>| {
             let values = found.vertices.iter();
             let joined: Vec<f32> = values
@@ -871,8 +1102,13 @@ impl MeshHandle {
 
     /// The shortest way over the surface: x, y, z per point.
     #[wasm_bindgen(js_name = geodesicPath)]
-    pub fn geodesic_path(&self, from: u32, to: u32) -> Result<Option<Float64Array>> {
+    pub fn geodesic_path(&self, from: u32, to: u32, exact: bool) -> Result<Option<Float64Array>> {
         let ends = self.joined_ids(&[from, to])?;
+        if !exact {
+            let surface = self.geodesic_surface(false)?;
+            let field = surface.distances(&ends[..1]).map_err(err)?;
+            return walked_path(&field, ends[1]);
+        }
         let surface = self.geodesic_surface(true)?;
         let field = surface.distances(&ends[..1]).map_err(err)?;
         let path = field.exact_path_to(ends[1]).map_err(err)?;
@@ -888,15 +1124,64 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
+        settings: &JsValue,
     ) -> Result<Uint32Array> {
+        let options = Settings(settings).collision()?;
         let (a, b) = (self.collider()?, other.collider()?);
         let (a, b) = (
             a.instance(matrix(matrix_a)?).map_err(err)?,
             b.instance(matrix(matrix_b)?).map_err(err)?,
         );
-        let pairs = a.colliding_pairs(b, CollisionOptions::default());
+        let pairs = a.colliding_pairs(b, options);
         let pairs = pairs.iter().map(|p| (p.triangle_a, p.triangle_b));
         Ok(u32s(&self.source_pairs(other, pairs)?))
+    }
+
+    /// Where the triangles of two meshes touch or cut each other: the pairs,
+    /// and the points of each pair's contact.
+    pub fn contacts(
+        &self,
+        matrix_a: &[f32],
+        other: &MeshHandle,
+        matrix_b: &[f32],
+        settings: &JsValue,
+    ) -> Result<JsValue> {
+        let options = Settings(settings).collision()?;
+        let (a, b) = (self.collider()?, other.collider()?);
+        let found = a
+            .instance(matrix(matrix_a)?)
+            .map_err(err)?
+            .collide(b.instance(matrix(matrix_b)?).map_err(err)?, options);
+        let contacts = &found.contacts;
+        let pairs = contacts
+            .iter()
+            .map(|c| (c.pair.triangle_a, c.pair.triangle_b));
+        let places: Vec<Vec<[f32; 3]>> = contacts
+            .iter()
+            .map(|contact| {
+                let points = match &contact.geometry {
+                    ContactGeometry::Point(point) => std::slice::from_ref(point),
+                    ContactGeometry::Segment(ends) => &ends[..],
+                    ContactGeometry::Polygon(points) => &points[..],
+                };
+                points.iter().map(|p| p.position.to_array()).collect()
+            })
+            .collect();
+        let flat = contacts.iter().map(|contact| {
+            u8::from(matches!(
+                contact.kind,
+                TriangleContactKind::CoplanarTouch | TriangleContactKind::CoplanarOverlap
+            ))
+        });
+        Ok(Reply::new()
+            .set("triangles", u32s(&self.source_pairs(other, pairs)?))
+            .set("offsets", u32s(&offsets(places.iter().map(Vec::len))))
+            .set("points", f32s(places.concat().as_flattened()))
+            .set(
+                "flat",
+                Uint8Array::from(flat.collect::<Vec<_>>().as_slice()),
+            )
+            .done())
     }
 
     /// Pairs of triangles of this mesh that cut each other. Neighbours that
@@ -947,11 +1232,22 @@ impl MeshHandle {
         Ok(f32s(points.as_flattened()))
     }
 
-    /// The rims of holes and open surfaces.
+    /// The rims of holes and open surfaces, in the direction of the triangles
+    /// along them. Closed ones start at the vertex with the lowest number.
     #[wasm_bindgen(js_name = openEdges)]
     pub fn open_edges(&self) -> Result<Contours> {
         let shape = &self.shape()?.mesh;
         let adjacency = MeshAdjacency::build(shape).map_err(err)?;
+        let on_rim: HashSet<u32> = adjacency
+            .boundary_paths()
+            .flat_map(|path| path.vertices().to_vec())
+            .collect();
+        let along: HashSet<[u32; 2]> = shape
+            .triangles()
+            .iter()
+            .flat_map(|&[a, b, c]| [[a, b], [b, c], [c, a]])
+            .filter(|edge| edge.iter().all(|v| on_rim.contains(v)))
+            .collect();
         let mut contours = Contours::default();
         let mut count = 0;
         for path in adjacency.boundary_paths() {
@@ -960,7 +1256,15 @@ impl MeshHandle {
                 true => vertices.len() - 1,
                 false => vertices.len(),
             };
-            let points = vertices[..keep].iter();
+            let mut vertices = vertices[..keep].to_vec();
+            if !along.contains(&[vertices[0], vertices[1]]) {
+                vertices.reverse();
+            }
+            if path.is_closed() {
+                let lowest = (0..keep).min_by_key(|&i| vertices[i]);
+                vertices.rotate_left(lowest.unwrap_or(0));
+            }
+            let points = vertices.iter();
             contours
                 .points
                 .extend(points.flat_map(|&v| shape.vertices()[v as usize].map(f64::from)));
@@ -974,8 +1278,9 @@ impl MeshHandle {
 
     /// Smooth normals, also across UV seams. Larger triangles count more.
     #[wasm_bindgen(js_name = vertexNormals)]
-    pub fn vertex_normals(&self) -> Result<Float32Array> {
-        let joined = vertex_normals(&self.shape()?.mesh, VertexNormalWeighting::Area);
+    pub fn vertex_normals(&self, settings: &JsValue) -> Result<Float32Array> {
+        let weights = Settings(settings).normal_weights()?;
+        let joined = vertex_normals(&self.shape()?.mesh, weights);
         Ok(f32s(self.per_vertex(&joined, [0.0; 3])?.as_flattened()))
     }
 
@@ -984,14 +1289,10 @@ impl MeshHandle {
         f32s(crater::face_normals(&self.mesh).as_flattened())
     }
 
-    pub fn sample(&self, count: u32, seed: u32) -> Result<JsValue> {
+    pub fn sample(&self, count: u32, seed: u32, settings: &JsValue) -> Result<JsValue> {
         let preparation = SurfaceSamplerPreparationOptions::default();
         let sampler = PreparedSurfaceSampler::new(&self.mesh, preparation).map_err(err)?;
-        let options = SurfaceSamplingOptions {
-            count: count as usize,
-            seed: seed.into(),
-            ..Default::default()
-        };
+        let options = Settings(settings).sampling(count, seed)?;
         let samples = sampler.sample(options).map_err(err)?.samples;
         let points: Vec<_> = samples.iter().map(|s| s.position).collect();
         let normals: Vec<_> = samples.iter().map(|s| s.geometric_normal).collect();
@@ -1005,18 +1306,19 @@ impl MeshHandle {
 
     /// The distance of each point, negative inside the closed mesh.
     #[wasm_bindgen(js_name = signedDistances)]
-    pub fn signed_distances(&self, points: &[f32]) -> Result<Float32Array> {
+    pub fn signed_distances(&self, points: &[f32], settings: &JsValue) -> Result<Float32Array> {
+        let fill = Settings(settings).fill()?;
         let query = MeshQuery::new(&self.shape()?.mesh);
-        let found = query.signed_distances(&points_of(points)?, FillRule::EvenOdd);
+        let found = query.signed_distances(&points_of(points)?, fill);
         Ok(f32s(&found))
     }
 
     /// Distances on a grid over the mesh and `padding` around it.
     #[wasm_bindgen(js_name = distanceField)]
-    pub fn distance_field(&self, size: &[u32], padding: f64, signed: bool) -> Result<JsValue> {
+    pub fn distance_field(&self, size: &[u32], padding: f64, sign: &str) -> Result<JsValue> {
         let map = PreparedDistanceMesh::new(&self.shape()?.mesh)
             .map_err(err)?
-            .distance_map(distance_request(size, padding, signed)?)
+            .distance_map(distance_request(size, padding, sign)?)
             .map_err(err)?;
         Ok(field_reply(&map.grid)
             .set("values", f32s(&map.values))
@@ -1075,6 +1377,16 @@ impl MeshHandle {
             )
             .set("max", found.sampled_symmetric_hausdorff_lower_bound)
             .set("maxAtMost", found.covering_symmetric_hausdorff_upper_bound)
+            .set(
+                "rmsAToB",
+                found.a_to_b.sampled_chamfer_root_mean_square_distance,
+            )
+            .set(
+                "rmsBToA",
+                found.b_to_a.sampled_chamfer_root_mean_square_distance,
+            )
+            .set("maxAToB", found.a_to_b.hausdorff.sampled_lower_bound)
+            .set("maxBToA", found.b_to_a.hausdorff.sampled_lower_bound)
             .done())
     }
 
@@ -1085,27 +1397,26 @@ impl MeshHandle {
         method: &str,
         initial: &[f32],
         iterations: u32,
+        settings: &JsValue,
     ) -> Result<JsValue> {
+        let settings = Settings(settings);
         let surface = PreparedRegistrationSurface::new(&self.mesh).map_err(err)?;
         let points = points_of(points)?;
         match method {
             "points" => {
-                let options = rigid_options(initial, iterations)?;
+                let options = settings.icp(initial, iterations)?;
                 let fit = register_points_to_prepared_surface(&points, &surface, options);
                 let fit = fit.map_err(err)?;
                 Ok(pose_reply(fit.transform, fit.report.iterations.len(), 1.0))
             }
             "planes" => {
-                let options = PointToPlaneIcpOptions {
-                    rigid: rigid_options(initial, iterations)?,
-                    ..Default::default()
-                };
+                let options = settings.planes(initial, iterations)?;
                 let fit = register_points_point_to_plane_prepared(&points, &surface, options);
                 let fit = fit.map_err(err)?;
                 Ok(pose_reply(fit.transform, fit.iterations.len(), 1.0))
             }
             "scaled" => {
-                let options = similarity_options(initial, iterations)?;
+                let options = similarity_options(&settings, initial, iterations)?;
                 let fit =
                     register_points_similarity_to_prepared_surface(&points, &surface, options)
                         .map_err(err)?;
@@ -1123,7 +1434,8 @@ impl MeshHandle {
     /// The vertices within `rings` edges of every vertex, or within
     /// `distance`. Vertices at one position count as one: the numbers are
     /// those of its first vertex, and its doubles have the same list.
-    pub fn neighbors(&self, rings: u32, distance: Option<f64>) -> Result<JsValue> {
+    /// `only` leaves out the rings before the last.
+    pub fn neighbors(&self, rings: u32, distance: Option<f64>, only: bool) -> Result<JsValue> {
         let limits = NeighborhoodLimits::default();
         let options = NeighborhoodOptions::default();
         let index = VertexNeighborhoodIndex::new(&self.shape()?.mesh, limits).map_err(err)?;
@@ -1137,7 +1449,11 @@ impl MeshHandle {
                 )
             }
             None => {
-                let within = KRingSelection::Within;
+                let within = if only {
+                    KRingSelection::Exact
+                } else {
+                    KRingSelection::Within
+                };
                 let found = index.all_k_ring_neighborhoods(rings, within, options, limits);
                 let found = found.map_err(err)?;
                 (
@@ -1246,17 +1562,19 @@ impl MeshHandle {
 pub(crate) fn distance_request(
     size: &[u32],
     padding: f64,
-    signed: bool,
+    sign: &str,
 ) -> Result<DistanceMapRequest> {
     Ok(DistanceMapRequest {
         domain: DistanceMapDomain::MeshBounds { padding },
         dimensions: size
             .try_into()
             .map_err(|_| err("a grid size has three numbers"))?,
-        sign: if signed {
-            DistanceMapSign::EvenOdd
-        } else {
-            DistanceMapSign::Unsigned
+        sign: match sign {
+            "none" => DistanceMapSign::Unsigned,
+            "parity" => DistanceMapSign::EvenOdd,
+            "winding" => DistanceMapSign::NonZero,
+            "sheet" => DistanceMapSign::OrientedSheet,
+            _ => return Err(err("signed must be true, false, winding or sheet")),
         },
         // The work counts every triangle for every value, but the tree skips
         // almost all of them.
@@ -1417,7 +1735,12 @@ pub(crate) fn level_grid(size: &[u32], min: &[f64], max: &[f64]) -> Result<Level
 
 /// A closed surface through points that know which way is out.
 #[wasm_bindgen(js_name = reconstruct)]
-pub fn reconstruct(points: &[f32], normals: &[f32], resolution: u32) -> Result<JsValue> {
+pub fn reconstruct(
+    points: &[f32],
+    normals: &[f32],
+    resolution: u32,
+    settings: &JsValue,
+) -> Result<JsValue> {
     let (points, normals) = (points_of(points)?, points_of(normals)?);
     if points.len() != normals.len() {
         return Err(err("every point needs a normal"));
@@ -1427,10 +1750,21 @@ pub fn reconstruct(points: &[f32], normals: &[f32], resolution: u32) -> Result<J
         .zip(normals)
         .map(|(point, normal)| OrientedPoint::new(point, normal))
         .collect();
-    let options = PointCloudReconstructionOptions {
+    let settings = Settings(settings);
+    let mut options = PointCloudReconstructionOptions {
         resolution: [resolution; 3],
+        support_radius: settings.number("radius")?,
         ..Default::default()
     };
+    if let Some(neighbors) = settings.number("neighbors")? {
+        options.neighbor_count = neighbors as usize;
+    }
+    if let Some(falloff) = settings.number("falloff")? {
+        options.falloff = falloff;
+    }
+    if let Some(padding) = settings.number("padding")? {
+        options.padding_cells = padding;
+    }
     let result = reconstruct_oriented_point_cloud(&samples, options).map_err(err)?;
     Ok(mesh_data(&result.mesh))
 }
@@ -1457,8 +1791,14 @@ pub(crate) fn box_reply(center: [f64; 3], axes: [[f64; 3]; 3], half: [f64; 3]) -
         .done()
 }
 
-fn both(caps: bool) -> CapMode {
-    if caps { CapMode::Both } else { CapMode::None }
+fn caps_named(name: &str) -> Result<CapMode> {
+    Ok(match name {
+        "both" => CapMode::Both,
+        "none" => CapMode::None,
+        "start" => CapMode::Start,
+        "end" => CapMode::End,
+        _ => return Err(err("caps must be true, false, start or end")),
+    })
 }
 
 const CHANNELS: GeneratorAttributes = GeneratorAttributes {
@@ -1506,9 +1846,9 @@ pub fn make_shape(
     sizes: &[f32],
     segments: &[u32],
     path: &[f32],
-    caps: bool,
+    caps: &str,
 ) -> Result<JsValue> {
-    let (s, n, attributes, caps) = (sizes, segments, CHANNELS, both(caps));
+    let (s, n, attributes, caps) = (sizes, segments, CHANNELS, caps_named(caps)?);
     let mesh = match kind {
         "box" => cuboid(Vec3::new(s[0], s[1], s[2]))?,
         "sphere" => {
@@ -1628,10 +1968,15 @@ pub fn point_neighbors(
         .done())
 }
 
-pub(crate) fn normal_options(neighbors: u32, away: &[f32]) -> Result<NormalEstimationOptions> {
+pub(crate) fn normal_options(
+    neighbors: u32,
+    place: &[f32],
+    towards: bool,
+) -> Result<NormalEstimationOptions> {
     Ok(NormalEstimationOptions {
         neighbor_count: neighbors as usize,
-        orientation: match *away {
+        orientation: match *place {
+            [x, y, z] if towards => NormalOrientation::TowardPoint(Vec3::new(x, y, z)),
             [x, y, z] => NormalOrientation::AwayFromPoint(Vec3::new(x, y, z)),
             _ => NormalOrientation::Canonical,
         },
@@ -1639,9 +1984,14 @@ pub(crate) fn normal_options(neighbors: u32, away: &[f32]) -> Result<NormalEstim
 }
 
 #[wasm_bindgen(js_name = estimateNormals)]
-pub fn estimate_normals(points: &[f32], neighbors: u32, away: &[f32]) -> Result<Float32Array> {
+pub fn estimate_normals(
+    points: &[f32],
+    neighbors: u32,
+    place: &[f32],
+    towards: bool,
+) -> Result<Float32Array> {
     let found = cloud(points)?
-        .estimate_normals(normal_options(neighbors, away)?)
+        .estimate_normals(normal_options(neighbors, place, towards)?)
         .map_err(err)?;
     let normals: Vec<_> = found.samples.iter().map(|s| s.normal.to_array()).collect();
     Ok(f32s(normals.as_flattened()))
@@ -1649,16 +1999,17 @@ pub fn estimate_normals(points: &[f32], neighbors: u32, away: &[f32]) -> Result<
 
 /// One point, the average, for every cube of a grid that has points.
 #[wasm_bindgen(js_name = downsample)]
-pub fn downsample(points: &[f32], size: f64) -> Result<JsValue> {
-    let found =
-        voxel_downsample(&points_of(points)?, VoxelDownsampleOptions::new(size)).map_err(err)?;
+pub fn downsample(points: &[f32], size: f64, settings: &JsValue) -> Result<JsValue> {
+    let options = Settings(settings).voxels(size)?;
+    let found = voxel_downsample(&points_of(points)?, options).map_err(err)?;
     Ok(points_reply(&found.points, &found.source_to_output))
 }
 
 #[wasm_bindgen(js_name = uniquePoints)]
-pub fn unique_points(points: &[f32]) -> Result<JsValue> {
-    let options = DuplicateConsolidationOptions::default();
-    let found = consolidate_exact_duplicates(&points_of(points)?, None, options).map_err(err)?;
+pub fn unique_points(points: &[f32], settings: &JsValue) -> Result<JsValue> {
+    let points = points_of(points)?;
+    let (normals, options) = Settings(settings).duplicates(points.len())?;
+    let found = consolidate_exact_duplicates(&points, normals.as_deref(), options).map_err(err)?;
     Ok(points_reply(&found.points, &found.source_to_output))
 }
 
@@ -1703,6 +2054,7 @@ pub fn triangulate(
     rings: &[u32],
     min_angle: Option<f64>,
     max_area: Option<f64>,
+    lines: &[f64],
 ) -> Result<JsValue> {
     let mut next = 0;
     let mut loops: Vec<Vec<u32>> = Vec::new();
@@ -1710,16 +2062,27 @@ pub fn triangulate(
         loops.push((next..next + size).collect());
         next += size;
     }
-    let vertices = rows::<_, 2>(points, "points")?;
+    let mut vertices = rows::<_, 2>(points, "points")?;
     if loops.is_empty() || next as usize != vertices.len() {
         return Err(err("the rings must use every point once"));
     }
     let outer = loops.remove(0);
+    // Edges that the triangles must have: x, y of both ends.
+    let mut constraints = Vec::new();
+    for line in rows::<_, 4>(lines, "lines")? {
+        constraints.push([[line[0], line[1]], [line[2], line[3]]].map(|end| {
+            let known = vertices.iter().position(|v| *v == end);
+            known.unwrap_or_else(|| {
+                vertices.push(end);
+                vertices.len() - 1
+            }) as u32
+        }));
+    }
     let polygon = PlanarPolygon {
         vertices,
         outer,
         holes: loops,
-        constraints: Vec::new(),
+        constraints,
     };
     let (vertices, triangles) = if min_angle.is_some() || max_area.is_some() {
         let options = PlanarRefinementOptions {

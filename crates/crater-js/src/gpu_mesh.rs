@@ -14,9 +14,11 @@ use crater::gpu_simplify::GpuPreparedSurfaceSimplifier;
 use crater::gpu_slice::GpuPreparedPlaneSlicer;
 use crater::gpu_split::{GpuPreparedPlaneSplitter, GpuSplitError};
 use crater::repair::{RepairResourceLimits, SelfIntersectionPolicy};
-use crater::{FillRule, Mesh, SliceError, SliceOptions, Vec3};
+use crater::{Mesh, SliceError, Vec3};
 use js_sys::{Float32Array, Float64Array, Uint8Array};
 use wasm_bindgen::prelude::*;
+
+use crate::settings::Settings;
 
 use crate::gpu_ops::{Kept, Tools};
 use crate::ops::cells;
@@ -178,11 +180,12 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         points: Vec<f32>,
+        settings: JsValue,
     ) -> Result<Nearest> {
         let shape = &mesh.shape()?.mesh;
         let query = made(&cache.solid, || self.device.prepare_mesh_query(shape))?;
         let mut batch = query
-            .prepare_signed_distances(&points_of(&points)?, FillRule::EvenOdd)
+            .prepare_signed_distances(&points_of(&points)?, Settings(&settings).fill()?)
             .map_err(err)?;
         let mut running = batch.project_resident().map_err(err)?;
         running.wait_retain().await.map_err(err)?;
@@ -227,7 +230,9 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         points: Vec<f64>,
         normal: Vec<f64>,
+        settings: JsValue,
     ) -> Result<Contours> {
+        let options = Settings(&settings).slicing()?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
         let slicer = made(&cache.slicer, || {
             self.device.prepare_plane_slicer(asset).map(RefCell::new)
@@ -236,7 +241,7 @@ impl GpuMeshEngine {
         let mut contours = Contours::default();
         for point in points.chunks_exact(3) {
             let slice = slicer
-                .slice_resident(asset, plane(point, &normal)?, SliceOptions::default())
+                .slice_resident(asset, plane(point, &normal)?, options)
                 .map_err(err)?;
             contours.add(&slice.download().await.map_err(err)?);
         }
@@ -251,26 +256,33 @@ impl GpuMeshEngine {
         normal: Vec<f64>,
         cap: bool,
         cap_material: u32,
+        settings: JsValue,
     ) -> Result<SplitParts> {
+        let options = split_options(cap, &Settings(&settings))?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
         let splitter = made(&cache.splitter, || {
             self.device.prepare_plane_splitter(asset).map(RefCell::new)
         })?;
         let mut splitter = splitter.borrow_mut();
         let plane = plane(&point, &normal)?;
-        let split = splitter.split_resident(asset, plane, split_options(cap));
+        let split = splitter.split_resident(asset, plane, options);
         match split.map_err(err)?.download().await {
             Err(GpuSplitError::Slice(SliceError::CannotCap { .. })) => {
-                mesh.split_again(plane, cap_material)
+                mesh.split_again(plane, cap_material, options)
             }
             split => mesh.split_parts(split.map_err(err)?, plane, cap_material),
         }
     }
 
-    pub async fn repair(&self, mesh: &MeshHandle, fill: bool) -> Result<RepairedMesh> {
+    pub async fn repair(
+        &self,
+        mesh: &MeshHandle,
+        fill: bool,
+        stitch: Option<f32>,
+    ) -> Result<RepairedMesh> {
         let (welded, removed) = mesh.welded()?;
         let mut repair = self.with_repair()?;
-        let repaired = repair.repair(&welded, repair_options(fill)).await;
+        let repaired = repair.repair(&welded, repair_options(fill, stitch)).await;
         Ok(finish_repair(repaired.map_err(err)?, removed))
     }
 
@@ -280,7 +292,17 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         target: f64,
         is_count: bool,
+        settings: JsValue,
     ) -> Result<MeshHandle> {
+        let settings = Settings(&settings);
+        settings.refuse(&[
+            "maxError",
+            "maxTurn",
+            "keepBorders",
+            "keepSeams",
+            "fast",
+            "onEdges",
+        ])?;
         let target = simplify_target(target, is_count);
         let simple = match mesh.plain_shape()? {
             Some(shape) => {
@@ -294,7 +316,7 @@ impl GpuMeshEngine {
                 let result = simplifier.simplify_async(asset, target).await;
                 result.map_err(err)?.mesh
             }
-            None => mesh.simplify_channels(target)?,
+            None => mesh.simplify_channels(settings.simplify(target)?)?,
         };
         let Some(normals) = &mesh.mesh.attributes().normals else {
             return Ok(MeshHandle::from_mesh(simple));

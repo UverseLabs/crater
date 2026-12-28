@@ -8,8 +8,12 @@ use std::cell::{OnceCell, RefCell};
 
 use crater::convex::ConvexHullOptions;
 use crater::curvature::CurvatureOptions;
-use crater::deformation::{DeformationConstraints, PreparedMeshDeformation};
-use crater::distance_map::{DistanceGrid, DistanceMapSign};
+use crater::deformation::{
+    DeformationConstraints, MeshDeformationOptions, PreparedMeshDeformation,
+};
+use crater::distance_map::DistanceGrid;
+use crater::geodesic::GeodesicField;
+use crater::gpu_adjacency::GpuEdgeFaceCsr;
 use crater::gpu_asset::{GpuMeshAsset, GpuMeshDevice};
 use crater::gpu_components::GpuPreparedComponents;
 use crater::gpu_convex::GpuConvexHull;
@@ -33,25 +37,23 @@ use crater::offset::{
     MeshOffsetOptions, OffsetIntersectionPolicy, OffsetOperation, PreparedMeshOffset, offset_mesh,
 };
 use crater::oriented_bounds::{BoundsMethod, PreparedOrientedBounds};
-use crater::pointcloud_filters::{DuplicateConsolidationOptions, VoxelDownsampleOptions};
-use crater::registration::PointToPlaneIcpOptions;
-use crater::sampling::{
-    PreparedSurfaceSampler, SurfaceSamplerPreparationOptions, SurfaceSamplingOptions,
-};
-use crater::segmentation::FaceSegmentationSignals;
+use crater::pointcloud_filters::DuplicateConsolidationOptions;
+use crater::sampling::{PreparedSurfaceSampler, SurfaceSamplerPreparationOptions};
+use crater::segmentation::{FaceSegmentationSignals, UnseededFacePolicy};
 use crater::{
-    CollisionOptions, ComponentConnectivity, FillRule, KRingSelection, Mat4, Mesh, MeshOpsLimits,
-    MeshSubdivisionOptions, NeighborhoodLimits, NeighborhoodOptions, OrientationOptions,
-    PreparedMeshSmoothing, SubdivisionScheme, Vec3, VertexIndexingPolicy, VertexNeighborhoodIndex,
+    ComponentConnectivity, KRingSelection, Mat4, Mesh, MeshOpsLimits, NeighborhoodLimits,
+    NeighborhoodOptions, PreparedMeshSmoothing, SubdivisionScheme, Vec3, VertexIndexingPolicy,
+    VertexNeighborhoodIndex, VertexNormalWeighting,
 };
-use js_sys::{Array, Uint8Array, Uint32Array};
+use js_sys::{Array, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
 use wgpu::BufferUsages as Usage;
 use wgpu::util::DeviceExt;
 
 use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine, js, made};
 use crate::ops::*;
-use crate::{MeshHandle, Result, err, limits, matrix, points_of};
+use crate::settings::Settings;
+use crate::{Contours, MeshHandle, Result, err, limits, matrix, points_of};
 
 const NAN: u32 = 0x7fc0_0000;
 const INFINITY: u32 = 0x7f80_0000;
@@ -82,6 +84,8 @@ pub(crate) struct Kept {
     curvature: OnceCell<RefCell<GpuPreparedCurvature>>,
     geodesic: OnceCell<RefCell<GpuPreparedGeodesic>>,
     components: OnceCell<RefCell<GpuPreparedComponents>>,
+    /// Parts that hang together at single corners, too.
+    touching: OnceCell<RefCell<GpuPreparedComponents>>,
     segmentation: OnceCell<RefCell<GpuPreparedSegmentation>>,
     creases: OnceCell<RefCell<GpuPreparedCreases>>,
     sampler: OnceCell<RefCell<GpuPreparedSurfaceSampler>>,
@@ -488,6 +492,43 @@ impl GpuMeshEngine {
         Ok(GpuArrays::new().with("values", "f32", values, count))
     }
 
+    async fn edge_table(&self, shape: &Mesh) -> Result<GpuEdgeFaceCsr> {
+        let count = u32::try_from(shape.vertex_count()).map_err(err)?;
+        let edges = u32::try_from(shape.triangle_count() * 3).map_err(err)?;
+        let prepared = self
+            .device
+            .prepare_adjacency(count, shape.triangles(), edges);
+        let mut prepared = prepared.await.map_err(err)?;
+        let running = prepared.compute_resident().map_err(err)?;
+        running.download().await.map_err(err)
+    }
+
+    async fn geodesic_field(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        sources: &[u32],
+    ) -> Result<GeodesicField> {
+        let surface = self.geodesic_graph(mesh, cache)?;
+        let mut surface = surface.borrow_mut();
+        let running = surface.distances_resident(sources).map_err(err)?;
+        running.download().await.map_err(err)
+    }
+
+    fn geodesic_graph<'a>(
+        &self,
+        mesh: &MeshHandle,
+        cache: &'a GpuMeshCache,
+    ) -> Result<&'a RefCell<GpuPreparedGeodesic>> {
+        if let Some(surface) = cache.kept.geodesic.get() {
+            return Ok(surface);
+        }
+        let graph = mesh.geodesic_surface(false)?;
+        made(&cache.kept.geodesic, || {
+            self.device.prepare_geodesic(&graph).map(RefCell::new)
+        })
+    }
+
     async fn copies(&self) -> Result<&GpuMeshCopyEngine> {
         if self.tools.copies.get().is_none() {
             let engine = GpuMeshCopyEngine::new(self.device.clone()).await;
@@ -549,7 +590,9 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         iterations: u32,
         keep_volume: bool,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let options = Settings(&settings).smoothing(iterations, keep_volume)?;
         let shape = &mesh.shape()?.mesh;
         let smoothing = made(&cache.kept.smoothing, || {
             let prepared = PreparedMeshSmoothing::new(shape);
@@ -558,7 +601,7 @@ impl GpuMeshEngine {
                 .map(RefCell::new)
         })?;
         let mut smoothing = smoothing.borrow_mut();
-        let running = smoothing.smooth_resident(smoothing_options(iterations, keep_volume));
+        let running = smoothing.smooth_resident(options);
         let running = running.map_err(err)?;
         let moved = self.moved_gpu(mesh, cache, running.buffer(), 4)?;
         running.wait().await.map_err(err)?;
@@ -570,10 +613,17 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let weights = Settings(&settings).normal_weights()?;
         let asset = self.normal_asset(mesh, cache)?;
         let mut asset = asset.borrow_mut();
-        let mut running = asset.compute_vertex_normals_resident().map_err(err)?;
+        let running = match weights {
+            VertexNormalWeighting::Area => asset.compute_vertex_normals_resident(),
+            VertexNormalWeighting::Angle => asset.compute_angle_weighted_vertex_normals_resident(),
+            VertexNormalWeighting::Uniform => asset.compute_uniform_vertex_normals_resident(),
+        };
+        let mut running = running.map_err(err)?;
         running.wait_retain().await.map_err(err)?;
         let row = layout(3, 4, 0);
         let (values, length) = self.per_vertex_gpu(mesh, cache, running.buffer(), row, 0)?;
@@ -591,13 +641,26 @@ impl GpuMeshEngine {
         Ok(GpuArrays::new().with("values", "f32", values, length))
     }
 
-    pub async fn curvature(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<GpuArrays> {
+    pub async fn curvature(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        settings: JsValue,
+    ) -> Result<GpuArrays> {
+        let options = Settings(&settings).curvature()?;
         let shape = &mesh.shape()?.mesh;
-        let curvature = made(&cache.kept.curvature, || {
+        let prepare = || {
             self.device
-                .prepare_curvature(shape, CurvatureOptions::default())
+                .prepare_curvature(shape, options)
                 .map(RefCell::new)
-        })?;
+        };
+        let own;
+        let curvature = if options == CurvatureOptions::default() {
+            made(&cache.kept.curvature, prepare)?
+        } else {
+            own = prepare().map_err(err)?;
+            &own
+        };
         let mut curvature = curvature.borrow_mut();
         let running = curvature.analyze_resident().map_err(err)?;
         let mut arrays = GpuArrays::new();
@@ -623,15 +686,7 @@ impl GpuMeshEngine {
         sources: Vec<u32>,
     ) -> Result<GpuArrays> {
         let sources = mesh.joined_ids(&sources)?;
-        let surface = match cache.kept.geodesic.get() {
-            Some(surface) => surface,
-            None => {
-                let graph = mesh.geodesic_surface(false)?;
-                made(&cache.kept.geodesic, || {
-                    self.device.prepare_geodesic(&graph).map(RefCell::new)
-                })?
-            }
-        };
+        let surface = self.geodesic_graph(mesh, cache)?;
         let mut surface = surface.borrow_mut();
         let mut running = surface.distances_resident(&sources).map_err(err)?;
         running.wait().await.map_err(err)?;
@@ -641,8 +696,154 @@ impl GpuMeshEngine {
         Ok(GpuArrays::new().with("values", "f32", values, length))
     }
 
-    pub async fn components(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<GpuArrays> {
-        let mut components = self.parts(mesh, cache)?.borrow_mut();
+    /// The same way as the CPU's, without its exact form.
+    #[wasm_bindgen(js_name = geodesicPath)]
+    pub async fn geodesic_path(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        from: u32,
+        to: u32,
+    ) -> Result<Option<Float64Array>> {
+        let ends = mesh.joined_ids(&[from, to])?;
+        let field = self.geodesic_field(mesh, cache, &ends[..1]).await?;
+        walked_path(&field, ends[1])
+    }
+
+    #[wasm_bindgen(js_name = nearestSources)]
+    pub async fn nearest_sources(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        sources: Vec<u32>,
+    ) -> Result<Int32Array> {
+        let joined = mesh.joined_ids(&sources)?;
+        let field = self.geodesic_field(mesh, cache, &joined).await?;
+        let count = mesh.shape()?.mesh.vertex_count() as u32;
+        let nearest: Vec<_> = (0..count)
+            .map(|v| Ok(field.nearest_source(v).map_err(err)?.unwrap_or(NONE)))
+            .collect::<Result<_>>()?;
+        mesh.source_places(&joined, &nearest)
+    }
+
+    #[wasm_bindgen(js_name = segmentFrom)]
+    pub async fn segment_from(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        triangles: Vec<u32>,
+        labels: Vec<u32>,
+        angle: f64,
+        rest: bool,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let settings = Settings(&settings);
+        settings.refuse(&["normalAngle"])?;
+        let curvature = mesh.face_values(&settings)?;
+        let groups = mesh.gpu_groups(&settings)?;
+        let seeds = mesh.seeds(&triangles, &labels)?;
+        let mut options = settings.segmentation(angle)?;
+        if rest {
+            options.unseeded_face_policy = UnseededFacePolicy::AutomaticRegions;
+        }
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        let segmentation = made(&cache.kept.segmentation, || {
+            self.device.prepare_segmentation(asset).map(RefCell::new)
+        })?;
+        let mut segmentation = segmentation.borrow_mut();
+        let signals = FaceSegmentationSignals {
+            curvature: curvature.as_deref(),
+            feature_labels: groups.as_deref(),
+        };
+        let running = segmentation.segment_from_seeds_resident(asset, signals, &seeds, options);
+        let found = running.map_err(err)?.download().await.map_err(err)?;
+        let faces = (0..mesh.shape()?.mesh.triangle_count())
+            .map(|t| (found.seed_label(t), found.region(t)));
+        mesh.seeded_labels(faces, labels.iter().copied().max().unwrap_or(0))
+    }
+
+    /// Every edge once: x, y, z of both ends.
+    pub async fn edges(&self, mesh: &MeshHandle) -> Result<Float32Array> {
+        let shape = &mesh.shape()?.mesh;
+        let table = self.edge_table(shape).await?;
+        let ends = table.edges.as_flattened().iter();
+        let points: Vec<_> = ends.map(|&v| shape.vertices()[v as usize]).collect();
+        Ok(f32s(points.as_flattened()))
+    }
+
+    #[wasm_bindgen(js_name = triangleNeighbors)]
+    pub async fn triangle_neighbors(&self, mesh: &MeshHandle) -> Result<Int32Array> {
+        let shape = mesh.shape()?;
+        let table = self.edge_table(&shape.mesh).await?;
+        let mut all = vec![-1i32; mesh.mesh.triangle_count() * 3];
+        for (edge, faces) in table.offsets.windows(2).enumerate() {
+            let [a, b] = table.face_ids[faces[0] as usize..faces[1] as usize] else {
+                continue;
+            };
+            for (own, other) in [(a, b), (b, a)] {
+                let corners = shape.mesh.triangles()[own as usize];
+                let mut ends = table.edges[edge];
+                ends.sort_unstable();
+                for side in 0..3 {
+                    let mut here = [corners[side], corners[(side + 1) % 3]];
+                    here.sort_unstable();
+                    if here == ends {
+                        all[shape.source(own) as usize * 3 + side] = shape.source(other) as i32;
+                    }
+                }
+            }
+        }
+        Ok(Int32Array::from(all.as_slice()))
+    }
+
+    /// The GPU finds the edges with one triangle, the CPU puts them in a row.
+    #[wasm_bindgen(js_name = openEdges)]
+    pub async fn open_edges(&self, mesh: &MeshHandle) -> Result<Contours> {
+        let shape = &mesh.shape()?.mesh;
+        let table = self.edge_table(shape).await?;
+        let mut next = std::collections::BTreeMap::new();
+        let mut ends = std::collections::HashSet::new();
+        for (edge, faces) in table.offsets.windows(2).enumerate() {
+            if faces[1] - faces[0] != 1 {
+                continue;
+            }
+            let [a, b] = table.edges[edge];
+            let triangle = shape.triangles()[table.face_ids[faces[0] as usize] as usize];
+            let along = (0..3).any(|i| [triangle[i], triangle[(i + 1) % 3]] == [a, b]);
+            let (from, to) = if along { (a, b) } else { (b, a) };
+            // Where rims touch or do not go around, the CPU sorts them out.
+            if next.insert(from, to).is_some() || !ends.insert(to) {
+                return mesh.open_edges();
+            }
+        }
+        if next.keys().any(|v| !ends.contains(v)) {
+            return mesh.open_edges();
+        }
+        let mut contours = Contours::default();
+        let mut count = 0;
+        while let Some((start, mut at)) = next.pop_first() {
+            let mut line = vec![start];
+            while at != start {
+                line.push(at);
+                at = next
+                    .remove(&at)
+                    .ok_or_else(|| err("a rim does not close"))?;
+            }
+            contours.push_line(line.iter().map(|&v| shape.vertices()[v as usize]), true);
+            count += 1;
+        }
+        contours.end_layer(count);
+        Ok(contours)
+    }
+
+    pub async fn components(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        settings: JsValue,
+    ) -> Result<GpuArrays> {
+        let connected = Settings(&settings).connectivity()?;
+        let mut components = self.parts(mesh, cache, connected)?.borrow_mut();
         let mut running = components.analyze_resident().map_err(err)?;
         let count = running.wait_retain().await.map_err(err)?;
         let row = layout(1, 1, 0);
@@ -658,14 +859,22 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         angle: f64,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let settings = Settings(&settings);
+        settings.refuse(&["normalAngle"])?;
+        let curvature = mesh.face_values(&settings)?;
+        let groups = mesh.gpu_groups(&settings)?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
         let segmentation = made(&cache.kept.segmentation, || {
             self.device.prepare_segmentation(asset).map(RefCell::new)
         })?;
         let mut segmentation = segmentation.borrow_mut();
-        let signals = FaceSegmentationSignals::default();
-        let options = segmentation_options(angle);
+        let signals = FaceSegmentationSignals {
+            curvature: curvature.as_deref(),
+            feature_labels: groups.as_deref(),
+        };
+        let options = settings.segmentation(angle)?;
         let running = segmentation.segment_resident(asset, signals, options);
         let mut running = running.map_err(err)?;
         let count = running.wait_retain().await.map_err(err)?;
@@ -703,7 +912,11 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         count: u32,
         seed: u32,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let settings = Settings(&settings);
+        settings.refuse(&["minDistance"])?;
+        let options = settings.sampling(count, seed)?;
         let sampler = match cache.kept.sampler.get() {
             Some(sampler) => sampler,
             None => {
@@ -713,11 +926,6 @@ impl GpuMeshEngine {
                     self.device.prepare_surface_sampler(host).map(RefCell::new)
                 })?
             }
-        };
-        let options = SurfaceSamplingOptions {
-            count: count as usize,
-            seed: seed.into(),
-            ..Default::default()
         };
         let mut sampler = sampler.borrow_mut();
         let mut running = sampler.sample_resident(options).map_err(err)?;
@@ -749,10 +957,12 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         points: Vec<f32>,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let fill = Settings(&settings).fill()?;
         let query = self.solid(mesh, cache)?;
         let mut batch = query
-            .prepare_signed_distances(&points_of(&points)?, FillRule::EvenOdd)
+            .prepare_signed_distances(&points_of(&points)?, fill)
             .map_err(err)?;
         self.distances_of(&mut batch).await
     }
@@ -764,10 +974,10 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         size: Vec<u32>,
         padding: f64,
-        signed: bool,
+        sign: String,
     ) -> Result<GpuArrays> {
         // The CPU's request holds the checks.
-        let request = distance_request(&size, padding, signed)?;
+        let request = distance_request(&size, padding, &sign)?;
         let dimensions = request.dimensions;
         if dimensions.contains(&0) || !(padding >= 0.0 && padding.is_finite()) {
             return Err(err("the grid needs a size and a padding of 0 or more"));
@@ -786,13 +996,10 @@ impl GpuMeshEngine {
                 n => grid.step[axis] = length / f64::from(n - 1),
             }
         }
-        let sign = if signed {
-            DistanceMapSign::EvenOdd
-        } else {
-            DistanceMapSign::Unsigned
-        };
         let query = self.solid(mesh, cache)?;
-        let mut batch = query.prepare_distance_map(grid, sign).map_err(err)?;
+        let mut batch = query
+            .prepare_distance_map(grid, request.sign)
+            .map_err(err)?;
         let mut arrays = self.distances_of(&mut batch).await?;
         arrays.fields = field_reply(&grid);
         Ok(arrays)
@@ -909,8 +1116,14 @@ impl GpuMeshEngine {
 /// Results that the CPU puts together.
 #[wasm_bindgen]
 impl GpuMeshEngine {
-    pub async fn separate(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<JsValue> {
-        let mut components = self.parts(mesh, cache)?.borrow_mut();
+    pub async fn separate(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let connected = Settings(&settings).connectivity()?;
+        let mut components = self.parts(mesh, cache, connected)?.borrow_mut();
         let found = components.analyze_resident().map_err(err)?;
         let found = found.download().await.map_err(err)?;
         let parts = mesh.parts_of(&found.triangle_components, found.component_sizes.len())?;
@@ -923,29 +1136,36 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         thickness: f64,
         side: String,
+        settings: JsValue,
     ) -> Result<JsValue> {
+        let settings = Settings(&settings);
+        let (options, wall) = (settings.offset()?, settings.wall()?);
         let shape = &mesh.shape()?.mesh;
         let operation = plate(thickness, &side)?;
         let unchecked = MeshOffsetOptions {
             intersections: OffsetIntersectionPolicy::Unchecked,
-            ..Default::default()
+            ..options
         };
         // Its triangles prepare the search.
         let first = offset_mesh(shape, operation, unchecked).map_err(err)?.mesh;
         let mut embedding = self.device.prepare_offset_embedding(&first).map_err(err)?;
-        let offset = PreparedMeshOffset::new(shape, MeshOffsetOptions::default()).map_err(err)?;
+        let offset = PreparedMeshOffset::new(shape, options).map_err(err)?;
         let result = offset.apply_gpu(operation, &mut embedding).await;
-        Ok(plate_reply(&result.map_err(err)?))
+        mesh.plate_reply(&result.map_err(err)?, wall)
     }
 
-    pub async fn subdivide(&self, mesh: &MeshHandle, levels: u32, smooth: bool) -> Result<JsValue> {
+    pub async fn subdivide(
+        &self,
+        mesh: &MeshHandle,
+        levels: u32,
+        smooth: bool,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let settings = Settings(&settings);
         let copies = self.copies().await?;
         let next = async |mesh: Mesh, scheme| -> Result<Mesh> {
             let asset = self.device.prepare_mesh(&mesh).map_err(err)?;
-            let options = MeshSubdivisionOptions {
-                scheme,
-                ..Default::default()
-            };
+            let options = settings.subdivision(scheme)?;
             let limits = MeshOpsLimits::default();
             let mut plan = copies
                 .prepare_subdivision(&asset, options, limits)
@@ -968,9 +1188,15 @@ impl GpuMeshEngine {
         }))
     }
 
-    pub async fn offset(&self, mesh: &MeshHandle, distance: f64) -> Result<JsValue> {
+    pub async fn offset(
+        &self,
+        mesh: &MeshHandle,
+        distance: f64,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let options = Settings(&settings).offset()?;
         let shape = &mesh.shape()?.mesh;
-        let offset = PreparedMeshOffset::new(shape, MeshOffsetOptions::default()).map_err(err)?;
+        let offset = PreparedMeshOffset::new(shape, options).map_err(err)?;
         // The result has the triangles of the source.
         let mut embedding = self.device.prepare_offset_embedding(shape).map_err(err)?;
         let operation = OffsetOperation::Surface { distance };
@@ -979,17 +1205,26 @@ impl GpuMeshEngine {
     }
 
     /// Equal vertices only: the engine joins near ones on the CPU.
-    pub async fn weld(&self, mesh: &MeshHandle) -> Result<JsValue> {
+    pub async fn weld(&self, mesh: &MeshHandle, settings: JsValue) -> Result<JsValue> {
+        let settings = Settings(&settings);
+        settings.refuse(&["average"])?;
+        let options = settings.weld(0.0)?;
         let mut cleanup = self.device.prepare_mesh_cleanup(&mesh.mesh).map_err(err)?;
-        let running = cleanup.cleanup_resident(weld_options(0.0)).map_err(err)?;
+        let running = cleanup.cleanup_resident(options).map_err(err)?;
         Ok(mesh_data(&running.download().await.map_err(err)?))
     }
 
-    pub async fn orient(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<JsValue> {
+    pub async fn orient(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let options = Settings(&settings).orientation()?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
         let mut orientation = self
             .device
-            .prepare_orientation(asset, OrientationOptions::default())
+            .prepare_orientation(asset, options)
             .map_err(err)?;
         let running = orientation.orient_resident().map_err(err)?;
         let result = running.download_result(asset).await.map_err(err)?;
@@ -1002,18 +1237,33 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         vertices: Vec<u32>,
         targets: Vec<f32>,
+        settings: JsValue,
     ) -> Result<JsValue> {
+        let settings = Settings(&settings);
         let handles = mesh.deformation_handles(&vertices, &targets)?;
+        let free = mesh.free_vertices(&settings, &handles)?;
         let shape = &mesh.shape()?.mesh;
-        let prepared = made(&cache.kept.deformation, || {
-            PreparedMeshDeformation::new(shape, deformation_options())
-        })?;
+        let own;
+        let prepared = match settings.deformation_weights()? {
+            // Only the usual weights stay prepared.
+            Some(weighting) => {
+                let options = MeshDeformationOptions {
+                    weighting,
+                    ..deformation_options()
+                };
+                own = PreparedMeshDeformation::new(shape, options).map_err(err)?;
+                &own
+            }
+            None => made(&cache.kept.deformation, || {
+                PreparedMeshDeformation::new(shape, deformation_options())
+            })?,
+        };
         let solver = made(&self.tools.solver, || {
             self.device.prepare_deformation_solver().map(RefCell::new)
         })?;
         let constraints = DeformationConstraints {
             handles: &handles,
-            free_vertices: None,
+            free_vertices: free.as_deref(),
         };
         let mut solver = solver.borrow_mut();
         let result = prepared.deform_gpu(constraints, &mut solver).await;
@@ -1029,13 +1279,15 @@ impl GpuMeshEngine {
         matrix_a: Vec<f32>,
         b: &MeshHandle,
         matrix_b: Vec<f32>,
+        settings: JsValue,
     ) -> Result<Uint32Array> {
+        let options = Settings(&settings).collision()?;
         let (first, second) = (a.collider()?, b.collider()?);
         let query = self.device.prepare_collision(&first, &second);
         let mut query = query.map_err(err)?;
         let first = first.instance(matrix(&matrix_a)?).map_err(err)?;
         let second = second.instance(matrix(&matrix_b)?).map_err(err)?;
-        let pairs = query.colliding_pairs(first, second, CollisionOptions::default());
+        let pairs = query.colliding_pairs(first, second, options);
         let pairs = pairs.await.map_err(err)?;
         let pairs = pairs.iter().map(|p| (p.triangle_a, p.triangle_b));
         Ok(u32s(&a.source_pairs(b, pairs)?))
@@ -1078,6 +1330,10 @@ impl GpuMeshEngine {
             .set("rms", (square * 0.5).sqrt())
             .set("max", max.max(back.sampled_hausdorff_lower_bound))
             .set("maxAtMost", most.max(back.covering_hausdorff_upper_bound))
+            .set("rmsAToB", there.sampled_chamfer_root_mean_square_distance)
+            .set("rmsBToA", back.sampled_chamfer_root_mean_square_distance)
+            .set("maxAToB", there.sampled_hausdorff_lower_bound)
+            .set("maxBToA", back.sampled_hausdorff_lower_bound)
             .done())
     }
 
@@ -1089,28 +1345,27 @@ impl GpuMeshEngine {
         method: String,
         initial: Vec<f32>,
         iterations: u32,
+        settings: JsValue,
     ) -> Result<JsValue> {
+        let settings = Settings(&settings);
         let query = cache.surface(&self.device, &mesh.mesh)?;
         let points = points_of(&points)?;
         match method.as_str() {
             "points" => {
-                let options = rigid_options(&initial, iterations)?;
+                let options = settings.icp(&initial, iterations)?;
                 let mut fit = query.prepare_rigid_icp(&points, options).map_err(err)?;
                 let fit = fit.run().await.map_err(err)?;
                 let rounds = fit.report.iterations.len();
                 Ok(pose_reply(fit.transform, rounds, 1.0))
             }
             "planes" => {
-                let options = PointToPlaneIcpOptions {
-                    rigid: rigid_options(&initial, iterations)?,
-                    ..Default::default()
-                };
+                let options = settings.planes(&initial, iterations)?;
                 let fit = query.prepare_point_to_plane_icp(None, &points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
                 Ok(pose_reply(fit.transform, fit.iterations.len(), 1.0))
             }
             "scaled" => {
-                let options = similarity_options(&initial, iterations)?;
+                let options = similarity_options(&settings, &initial, iterations)?;
                 let fit = query.prepare_similarity_icp(&points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
                 let (rounds, scale) = (fit.report.iterations.len(), fit.report.final_scale);
@@ -1334,10 +1589,11 @@ impl GpuMeshEngine {
         &self,
         points: Vec<f32>,
         neighbors: u32,
-        away: Vec<f32>,
+        place: Vec<f32>,
+        towards: bool,
     ) -> Result<GpuArrays> {
         let cloud = cloud(&points)?;
-        let options = normal_options(neighbors, &away)?;
+        let options = normal_options(neighbors, &place, towards)?;
         let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
         let estimation = query.prepare_normal_estimation(&cloud, options.neighbor_count);
         let mut estimation = estimation.map_err(err)?;
@@ -1350,20 +1606,32 @@ impl GpuMeshEngine {
         Ok(GpuArrays::new().with("values", "f32", values, count * 3))
     }
 
-    pub async fn downsample(&self, points: Vec<f32>, size: f64) -> Result<JsValue> {
+    pub async fn downsample(
+        &self,
+        points: Vec<f32>,
+        size: f64,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let options = Settings(&settings).voxels(size)?;
         let prepared = self.device.prepare_voxel_downsample(&points_of(&points)?);
         let mut prepared = prepared.map_err(err)?;
-        let running = prepared.downsample_resident(VoxelDownsampleOptions::new(size));
+        let running = prepared.downsample_resident(options);
         let found = running.map_err(err)?.download_voxels().await.map_err(err)?;
         Ok(points_reply(&found.points, &found.source_to_output))
     }
 
     #[wasm_bindgen(js_name = uniquePoints)]
-    pub async fn unique_points(&self, points: Vec<f32>) -> Result<JsValue> {
+    pub async fn unique_points(&self, points: Vec<f32>, settings: JsValue) -> Result<JsValue> {
         let points = points_of(&points)?;
-        let prepared = self.device.prepare_duplicate_consolidation(&points, None);
+        let settings = Settings(&settings);
+        settings.refuse(&["normalAngle"])?;
+        let (normals, options) = settings.duplicates(points.len())?;
+        let normals = normals.as_deref();
+        let prepared = self
+            .device
+            .prepare_duplicate_consolidation(&points, normals);
         let mut prepared = prepared.map_err(err)?;
-        let running = prepared.consolidate_resident(DuplicateConsolidationOptions::default());
+        let running = prepared.consolidate_resident(options);
         let found = running.map_err(err)?.download_duplicates().await;
         let found = found.map_err(err)?;
         Ok(points_reply(&found.points, &found.source_to_output))
@@ -1398,11 +1666,16 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &'a GpuMeshCache,
+        connected: ComponentConnectivity,
     ) -> Result<&'a RefCell<GpuPreparedComponents>> {
+        let kept = match connected {
+            ComponentConnectivity::Edge => &cache.kept.components,
+            ComponentConnectivity::Vertex => &cache.kept.touching,
+        };
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
-        made(&cache.kept.components, || {
+        made(kept, || {
             self.device
-                .prepare_components(asset, ComponentConnectivity::Edge)
+                .prepare_components(asset, connected)
                 .map(RefCell::new)
         })
     }

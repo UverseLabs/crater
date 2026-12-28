@@ -168,7 +168,25 @@ struct ConcatenatedGeometry {
 /// geometry query; provenance always refers back to the original inputs.
 pub fn trace_nary_mesh_intersection(
     inputs: &[MeshInstance<'_>],
+    options: NaryIntersectionOptions,
+) -> NaryIntersectionResult<NaryMeshIntersection> {
+    trace_nary(inputs, options, false)
+}
+
+/// Like [`trace_nary_mesh_intersection`], but points that become one place in
+/// `f32` may be one point of the graph; see
+/// [`MeshColliderInstance::arrange_intersection_rounded`](crate::MeshColliderInstance::arrange_intersection_rounded).
+pub fn trace_nary_mesh_intersection_rounded(
+    inputs: &[MeshInstance<'_>],
+    options: NaryIntersectionOptions,
+) -> NaryIntersectionResult<NaryMeshIntersection> {
+    trace_nary(inputs, options, true)
+}
+
+fn trace_nary(
+    inputs: &[MeshInstance<'_>],
     mut options: NaryIntersectionOptions,
+    rounded: bool,
 ) -> NaryIntersectionResult<NaryMeshIntersection> {
     if inputs.len() < 2 {
         return Err(NaryIntersectionError::TooFewInputs(inputs.len()));
@@ -182,13 +200,16 @@ pub fn trace_nary_mesh_intersection(
     }
     let concatenated = concatenate_geometry(inputs, options.arrangement_limits)?;
     options.intersection.self_collision = SelfCollisionFilter::DistinctTriangles;
-    let arrangement = MeshCollider::new(&concatenated.mesh).arrange_self_intersection(
-        Mat4::IDENTITY,
-        ArrangementOptions {
-            intersection: options.intersection,
-            limits: options.arrangement_limits,
-        },
-    )?;
+    let collider = MeshCollider::new(&concatenated.mesh);
+    let arrangement_options = ArrangementOptions {
+        intersection: options.intersection,
+        limits: options.arrangement_limits,
+    };
+    let arrangement = if rounded {
+        collider.arrange_self_intersection_rounded(Mat4::IDENTITY, arrangement_options)?
+    } else {
+        collider.arrange_self_intersection(Mat4::IDENTITY, arrangement_options)?
+    };
     assemble_nary_graph(
         inputs,
         concatenated,

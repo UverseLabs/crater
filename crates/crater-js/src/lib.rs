@@ -10,7 +10,9 @@ mod gpu;
 mod gpu_mesh;
 #[cfg(feature = "gpu")]
 mod gpu_ops;
+mod more;
 mod ops;
+mod settings;
 
 use std::cell::OnceCell;
 
@@ -27,10 +29,9 @@ use crater::{
     Backend, BooleanOperand, BooleanOperation, BooleanRequest, BooleanResult, DegenerateFacePolicy,
     DuplicateFacePolicy, Engine, FillRule, Mat4, Mesh, MeshAttributes, MeshCleanupOptions,
     MeshInstance, MeshQuery, MeshSimplifyOptions, OrientationOptions, PlaneSplitOptions,
-    PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyPlacement, SimplifyTarget, SliceError,
-    SliceOptions, SlicePlane, SliceResult, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh,
-    measure_mesh, orient_mesh, simplify_mesh, split_mesh_by_plane,
-    split_mesh_by_plane_keeping_flat,
+    PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyTarget, SliceError, SliceOptions,
+    SlicePlane, SliceResult, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh, measure_mesh,
+    orient_mesh, simplify_mesh, split_mesh_by_plane, split_mesh_by_plane_keeping_flat,
 };
 use js_sys::{Float32Array, Float64Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
@@ -131,9 +132,14 @@ impl MeshHandle {
     }
 
     /// Cuts where the plain split could not make caps.
-    fn split_again(&self, plane: SlicePlane, cap_material: u32) -> Result<SplitParts> {
+    fn split_again(
+        &self,
+        plane: SlicePlane,
+        cap_material: u32,
+        options: PlaneSplitOptions,
+    ) -> Result<SplitParts> {
         let shape = &self.shape()?.mesh;
-        match split_mesh_by_plane_keeping_flat(shape, plane, split_options(true)) {
+        match split_mesh_by_plane_keeping_flat(shape, plane, options) {
             Ok(split) => self.split_parts(split, plane, cap_material),
             Err(_) => self.split_by_solid(plane, cap_material),
         }
@@ -239,22 +245,18 @@ impl MeshHandle {
     }
 
     /// Edges where the UV, colour or material changes stay where they are.
-    fn simplify_channels(&self, target: SimplifyTarget) -> Result<Mesh> {
-        let options = MeshSimplifyOptions {
-            target,
-            placement: SimplifyPlacement::Unconstrained,
-            ..Default::default()
-        };
+    fn simplify_channels(&self, options: MeshSimplifyOptions) -> Result<Mesh> {
         let simplified = simplify_mesh(&join_identical(&self.mesh)?, options);
         Ok(simplified.map_err(err)?.mesh)
     }
 }
 
-fn split_options(cap: bool) -> PlaneSplitOptions {
-    PlaneSplitOptions {
+fn split_options(cap: bool, settings: &settings::Settings) -> Result<PlaneSplitOptions> {
+    Ok(PlaneSplitOptions {
         cap,
+        slice: settings.slicing()?,
         ..Default::default()
-    }
+    })
 }
 
 fn simplify_target(target: f64, is_count: bool) -> SimplifyTarget {
@@ -265,9 +267,13 @@ fn simplify_target(target: f64, is_count: bool) -> SimplifyTarget {
     }
 }
 
-fn repair_options(fill: bool) -> MeshRepairOptions {
+/// Rims that are closer than `stitch` are joined, or only equal ones.
+fn repair_options(fill: bool, stitch: Option<f32>) -> MeshRepairOptions {
     MeshRepairOptions {
-        boundary_stitch: BoundaryStitchPolicy::ExactCoincidentLoops,
+        boundary_stitch: match stitch {
+            Some(max_distance) => BoundaryStitchPolicy::WithinDistance { max_distance },
+            None => BoundaryStitchPolicy::ExactCoincidentLoops,
+        },
         hole_fill: if fill {
             HoleFillPolicy::PlanarEarClipping {
                 max_edges_per_hole: 256,
@@ -403,18 +409,22 @@ impl MeshHandle {
     }
 
     /// Joins, cleans and turns the faces outwards. `fill` closes flat holes.
-    pub fn repair(&self, fill: bool) -> Result<RepairedMesh> {
+    pub fn repair(&self, fill: bool, stitch: Option<f32>) -> Result<RepairedMesh> {
         let (welded, removed) = self.welded()?;
-        let repaired = repair_mesh(&welded, repair_options(fill)).map_err(err)?;
+        let repaired = repair_mesh(&welded, repair_options(fill, stitch)).map_err(err)?;
         Ok(finish_repair(repaired, removed))
     }
 
     /// `target` is a share of the triangles up to 1, or a number of them.
-    pub fn simplify(&self, target: f64, is_count: bool) -> Result<MeshHandle> {
+    pub fn simplify(&self, target: f64, is_count: bool, settings: &JsValue) -> Result<MeshHandle> {
         let target = simplify_target(target, is_count);
+        let settings = settings::Settings(settings);
+        let plain = settings.is_empty();
+        let options = settings.simplify(target)?;
         let mesh = match self.plain_shape()? {
-            Some(shape) => shape.simplified_surface(target).map_err(err)?.mesh,
-            None => self.simplify_channels(target)?,
+            Some(shape) if plain => shape.simplified_surface(target).map_err(err)?.mesh,
+            Some(shape) => simplify_mesh(shape, options).map_err(err)?.mesh,
+            None => self.simplify_channels(options)?,
         };
         let mesh = match &self.mesh.attributes().normals {
             Some(normals) => {
@@ -438,31 +448,32 @@ impl MeshHandle {
         normal: &[f64],
         cap: bool,
         cap_material: u32,
+        settings: &JsValue,
     ) -> Result<SplitParts> {
+        let options = split_options(cap, &settings::Settings(settings))?;
         let shape = &self.shape()?.mesh;
         let plane = plane(point, normal)?;
-        match split_mesh_by_plane(shape, plane, split_options(cap)) {
-            Err(SliceError::CannotCap { .. }) => self.split_again(plane, cap_material),
+        match split_mesh_by_plane(shape, plane, options) {
+            Err(SliceError::CannotCap { .. }) => self.split_again(plane, cap_material, options),
             split => self.split_parts(split.map_err(err)?, plane, cap_material),
         }
     }
 
     /// Contours of the planes through `points` (three numbers each) with one
     /// normal.
-    pub fn slice(&self, points: &[f64], normal: &[f64]) -> Result<Contours> {
+    pub fn slice(&self, points: &[f64], normal: &[f64], settings: &JsValue) -> Result<Contours> {
+        let options = settings::Settings(settings).slicing()?;
         let mut slicer = PreparedPlaneSlicer::new(&self.shape()?.mesh);
         let mut contours = Contours::default();
         for point in points.chunks_exact(3) {
-            let slice = slicer
-                .slice(plane(point, normal)?, SliceOptions::default())
-                .map_err(err)?;
+            let slice = slicer.slice(plane(point, normal)?, options).map_err(err)?;
             contours.add(&slice);
         }
         Ok(contours)
     }
 
-    /// The file's bytes. `format` is `stl`, `stl-ascii`, `obj`, `ply` or
-    /// `ply-ascii`.
+    /// The file's bytes. `format` is `stl`, `stl-ascii`, `obj`, `ply`,
+    /// `ply-ascii`, `ply-big-endian` or `crater`.
     pub fn write(&self, format: &str) -> Result<Uint8Array> {
         let format = match format {
             "stl" => MeshFileFormat::StlBinary,
@@ -470,9 +481,11 @@ impl MeshHandle {
             "obj" => MeshFileFormat::Obj,
             "ply" => MeshFileFormat::PlyBinaryLittleEndian,
             "ply-ascii" => MeshFileFormat::PlyAscii,
+            "ply-big-endian" => MeshFileFormat::PlyBinaryBigEndian,
+            "crater" => MeshFileFormat::CraterBinary,
             _ => {
                 return Err(err(
-                    "the format must be stl, stl-ascii, obj, ply or ply-ascii",
+                    "the format must be stl, stl-ascii, obj, ply, ply-ascii, ply-big-endian or crater",
                 ));
             }
         };
@@ -532,11 +545,12 @@ impl MeshHandle {
     }
 
     /// 1 for every point inside the closed mesh.
-    pub fn contains(&self, points: &[f32]) -> Result<Uint8Array> {
+    pub fn contains(&self, points: &[f32], settings: &JsValue) -> Result<Uint8Array> {
+        let fill = settings::Settings(settings).fill()?;
         let query = MeshQuery::new(&self.shape()?.mesh);
         let inside: Vec<u8> = rows::<_, 3>(points, "points")?
             .into_iter()
-            .map(|p| u8::from(query.contains(Vec3::from(p), FillRule::EvenOdd)))
+            .map(|p| u8::from(query.contains(Vec3::from(p), fill)))
             .collect();
         Ok(inside.as_slice().into())
     }
@@ -565,6 +579,11 @@ fn points_of(points: &[f32]) -> Result<Vec<Vec3>> {
 /// Joins vertices whose position, UV and colour are the same, and drops the
 /// normals and tangents.
 fn join_identical(mesh: &Mesh) -> Result<Mesh> {
+    Ok(join_identical_mapped(mesh)?.0)
+}
+
+/// The same, with the new number of every vertex.
+fn join_identical_mapped(mesh: &Mesh) -> Result<(Mesh, Vec<u32>)> {
     let source = mesh.attributes();
     let key = |v: usize| {
         let mut key = [0u32; 9];
@@ -604,6 +623,7 @@ fn join_identical(mesh: &Mesh) -> Result<Mesh> {
         },
         mesh.triangle_materials().map(<[u32]>::to_vec),
     )
+    .map(|joined| (joined, to))
     .map_err(err)
 }
 
@@ -762,6 +782,19 @@ pub struct Contours {
 }
 
 impl Contours {
+    #[cfg(feature = "gpu")]
+    fn push_line(&mut self, points: impl Iterator<Item = [f32; 3]>, closed: bool) {
+        let before = self.points.len();
+        self.points.extend(points.flat_map(|p| p.map(f64::from)));
+        self.sizes.push(((self.points.len() - before) / 3) as u32);
+        self.closed.push(closed.into());
+    }
+
+    #[cfg(feature = "gpu")]
+    fn end_layer(&mut self, lines: u32) {
+        self.layers.push(lines);
+    }
+
     fn add(&mut self, slice: &SliceResult) {
         for line in &slice.polylines {
             // A closed line repeats its first point; `closed` says it already.
@@ -821,10 +854,13 @@ impl BooleanEngine {
         matrix_a: &[f32],
         b: &MeshHandle,
         matrix_b: &[f32],
+        sheets: &[u8],
     ) -> Result<BooleanOutput> {
         let request = BooleanRequest {
             operation: operation_named(operation)?,
             backend: Backend::Cpu,
+            fill_rule_a: sheet_at(sheets, 0),
+            fill_rule_b: sheet_at(sheets, 1),
             ..Default::default()
         };
         let pair = Pair::new(a, matrix_a, b, matrix_b)?;
@@ -836,9 +872,55 @@ impl BooleanEngine {
         pair.finish(result, request.operation)
     }
 
+    /// An approximate Boolean: both meshes become distances on a grid, and
+    /// the result gets a new surface without UVs or materials.
+    pub fn field(
+        &self,
+        operation: &str,
+        a: &MeshHandle,
+        matrix_a: &[f32],
+        b: &MeshHandle,
+        matrix_b: &[f32],
+        resolution: u32,
+        sheets: &[u8],
+    ) -> Result<JsValue> {
+        let request = field_request(operation, resolution, sheets, Backend::Cpu)?;
+        let pair = Pair::new(a, matrix_a, b, matrix_b)?;
+        let (left, right) = pair.instances();
+        let result = self.engine.boolean_instances(left, right, request);
+        Ok(ops::mesh_data(&result.map_err(err)?.mesh))
+    }
+
     pub fn clear(&self) {
         self.engine.clear_cache();
     }
+}
+
+/// 1 says that a mesh is an open sheet whose back is the inside.
+fn sheet_at(sheets: &[u8], at: usize) -> FillRule {
+    match sheets.get(at) {
+        Some(1) => FillRule::OrientedSheet,
+        _ => FillRule::EvenOdd,
+    }
+}
+
+fn field_request(
+    operation: &str,
+    resolution: u32,
+    sheets: &[u8],
+    backend: Backend,
+) -> Result<BooleanRequest> {
+    if !(8..=512).contains(&resolution) {
+        return Err(err("resolution must be from 8 to 512"));
+    }
+    Ok(BooleanRequest {
+        algorithm: crater::BooleanAlgorithm::Field,
+        operation: operation_named(operation)?,
+        fill_rule_a: sheet_at(sheets, 0),
+        fill_rule_b: sheet_at(sheets, 1),
+        backend,
+        resolution,
+    })
 }
 
 fn operation_named(name: &str) -> Result<BooleanOperation> {

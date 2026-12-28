@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Plane, Vector3, type InterleavedBufferAttribute, type Material } from 'three';
 import * as crater from './index.ts';
 import type { Where } from './three-operations.ts';
-import type { BooleanOptions, MeshData, RepairOptions, RepairResult, SimplifyOptions } from './index.ts';
+import type { BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, MeshData, PlacedMesh, RepairOptions, RepairResult, SimplifyOptions } from './index.ts';
 
 export { CraterError, configure, ready } from './index.ts';
 export * from './three-operations.ts';
@@ -15,6 +15,8 @@ export interface ThreeBooleanOptions extends BooleanOptions, Where {
 export interface ThreeSplitOptions extends Where {
   /** The material of the cut faces, or `false` to leave them open. Default: the mesh's first material. */
   cap?: Material | false;
+  /** Vertices this close to the plane count as on it, in the mesh's own space. Default: 0. */
+  tolerance?: number;
 }
 
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
@@ -152,8 +154,8 @@ export function shared(lists: Material[][]): { materials: Material[]; slots: num
   return { materials, slots: lists.map((list) => list.map((material) => materials.indexOf(material))) };
 }
 
-async function combine(operation: 'union' | 'subtract' | 'intersect', target: Mesh, others: Mesh | Mesh[], { into, gpu, ...options }: ThreeBooleanOptions = {}): Promise<Mesh> {
-  const meshes = [target, ...(Array.isArray(others) ? others : [others])];
+async function together(target: Mesh, others: Mesh[], work: (first: MeshData, placed: PlacedMesh[]) => Promise<BooleanResult>, into?: Mesh): Promise<Mesh> {
+  const meshes = [target, ...others];
   for (const mesh of meshes) mesh.updateWorldMatrix(true, false);
   // Everything is computed in the space of the first mesh, where the result will stand.
   const toTarget = new Matrix4().copy(target.matrixWorld).invert();
@@ -163,7 +165,7 @@ async function combine(operation: 'union' | 'subtract' | 'intersect', target: Me
     mesh: sources[i + 1].data,
     matrix: new Matrix4().multiplyMatrices(toTarget, mesh.matrixWorld).toArray(),
   }));
-  const result = await (gpu ?? crater)[operation](sources[0].data, placed, options);
+  const result = await work(sources[0].data, placed);
 
   const { materials, slots } = shared(sources.map((source) => source.materials));
   const own = result.materials;
@@ -171,6 +173,9 @@ async function combine(operation: 'union' | 'subtract' | 'intersect', target: Me
   if (materials.length === 1) delete result.materials;
   return show(result, materials.length === 1 ? materials[0] : materials, target, into);
 }
+
+const combine = (operation: BooleanOperation, target: Mesh, others: Mesh | Mesh[], { into, gpu, ...options }: ThreeBooleanOptions = {}) =>
+  together(target, Array.isArray(others) ? others : [others], (first, placed) => (gpu ?? crater)[operation](first, placed, options), into);
 
 /** One mesh with the volume of all. It keeps every mesh's materials and stands where the first one stands. */
 export const union = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBooleanOptions) => combine('union', mesh, others, options);
@@ -180,6 +185,10 @@ export const subtract = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBoole
 
 /** The volume that all meshes share. */
 export const intersect = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBooleanOptions) => combine('intersect', mesh, others, options);
+
+/** Several Booleans in a row: the first mesh, and what to do with each of the next ones. CPU only. */
+export const booleanChain = (mesh: Mesh, steps: (Omit<BooleanStep, 'mesh'> & { mesh: Mesh })[], { into, ...options }: { allowOpen?: boolean; into?: Mesh } = {}): Promise<Mesh> =>
+  together(mesh, steps.map((step) => step.mesh), (first, placed) => crater.booleanChain(first, steps.map((step, i) => ({ ...step, mesh: placed[i] })), options), into);
 
 /** A mesh with fewer triangles. Give the result to `LOD`, for example. */
 export async function simplify(mesh: Mesh, { gpu, ...options }: SimplifyOptions & Where): Promise<Mesh> {
@@ -194,7 +203,7 @@ export async function repair(mesh: Mesh, { gpu, ...options }: RepairOptions & Wh
 }
 
 /** Cuts a mesh in two along a plane in world space. `front` is the side the plane's normal points to. */
-export async function split(mesh: Mesh, plane: Plane, { cap, gpu }: ThreeSplitOptions = {}): Promise<{ front: Mesh | null; back: Mesh | null }> {
+export async function split(mesh: Mesh, plane: Plane, { cap, tolerance, gpu }: ThreeSplitOptions = {}): Promise<{ front: Mesh | null; back: Mesh | null }> {
   mesh.updateWorldMatrix(true, false);
   const local = plane.clone().applyMatrix4(new Matrix4().copy(mesh.matrixWorld).invert());
   const materials = materialsOf(mesh);
@@ -206,6 +215,6 @@ export async function split(mesh: Mesh, plane: Plane, { cap, gpu }: ThreeSplitOp
     material = [...materials, cap];
     data = data.materials ? data : { ...data, materials: new Uint32Array(data.indices.length / 3) };
   } else if (cap) capMaterial = materials.indexOf(cap);
-  const { front, back } = await (gpu ?? crater).split(data, { point: local.coplanarPoint(new Vector3()).toArray(), normal: local.normal.toArray() }, { cap: cap !== false, capMaterial });
+  const { front, back } = await (gpu ?? crater).split(data, { point: local.coplanarPoint(new Vector3()).toArray(), normal: local.normal.toArray() }, { cap: cap !== false, capMaterial, tolerance });
   return { front: front && show(front, material, mesh), back: back && show(back, material, mesh) };
 }

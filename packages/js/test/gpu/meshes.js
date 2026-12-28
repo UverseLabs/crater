@@ -57,10 +57,10 @@ export async function compareMeshes(gpu, problems) {
   let checked = 0;
   for (const [name, mesh] of Object.entries(meshes)) {
     const check = async (what, run, tolerance = 0, same = difference) => {
-      checked++;
       const result = (api) => run(api).then((value) => ({ value }), (error) => ({ code: error.code, message: error.message }));
       const [got, want] = [await result(gpu), await result(crater)];
       if (refused(what, got.code)) return;
+      checked++;
       const wrong = got.message || want.message ? (got.code === want.code ? '' : `GPU: ${got.message ?? 'worked'}, CPU: ${want.message ?? 'worked'}`) : same(got.value, want.value, tolerance);
       if (wrong) problems.push(`${what}, ${name}: ${wrong}`);
     };

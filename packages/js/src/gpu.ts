@@ -6,24 +6,22 @@
  * All of it runs on the calling thread, because GPU buffers cannot leave it.
  */
 import type { Cut, GpuArrays, GpuBooleanEngine, GpuMeshCache, GpuMeshEngine, MeshHandle, Merger } from '../wasm-gpu/crater_js_gpu.js';
-import { doubles, fieldSize, pointsOf, type Shapes } from './arguments.ts';
-import { asCraterError, checkMesh, floats } from './decode.ts';
+import { doubles, extras, fieldSize, pointsOf, sheetsOf, type Shapes } from './arguments.ts';
+import { asCraterError, checkClosed, checkMesh, floats } from './decode.ts';
 import { GpuMesh, GpuResult, onlyValues, whole, type MeshOnGpu } from './gpu-mesh.ts';
 import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
 import { compactShader, placeShader } from './shaders.ts';
 import { CraterError } from './types.ts';
 import type {
-  AlignOptions, Alignment, BooleanOptions, BooleanResult, Contour, Curvature, DeformResult, Field, FieldOptions, LoadOptions, MeshComparison,
-  MeshData, MeshReport, NearestPoints, NeighborLists, Numbers, OffsetResult, Operand, OrientedBox, OutlierOptions, Plane, PointNeighbors, RayHits,
-  ReducedPoints, RepairOptions, RepairResult, SimplifyOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfaceSamples,
-  TriangleLabels,
+  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, CollisionOptions, ConnectOptions, Contour, Curvature, DeformOptions, DeformResult,
+  DownsampleOptions, Field, FieldBooleanOptions, FieldOptions, LoadOptions, MeshComparison, MeshData, MeshReport, NearestPoints, NeighborLists, NeighborOptions, NormalOptions,
+  Numbers, ThickenOptions, OffsetOptions, OffsetResult, Operand, OrientedBox, OutlierOptions, Plane, PointNeighbors, RayHits, UniquePointOptions, ReducedPoints, RepairOptions, RepairResult,
+  SampleOptions, SegmentOptions, SheetOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfaceSamples, TriangleLabels,
 } from './types.ts';
 
 export * from './types.ts';
 export { GpuInside, GpuMesh, GpuNearestPoints, GpuRayHits, GpuResult } from './gpu-mesh.ts';
 export type { MeshOnGpu, ValuesOnGpu } from './gpu-mesh.ts';
-
-export type BooleanOperation = 'union' | 'subtract' | 'intersect';
 
 /** A range of the index buffer. */
 export interface GpuGroup {
@@ -143,7 +141,7 @@ export class CraterGpu {
 
   /** Copies two meshes to the GPU. Call `update` on the result to cut. */
   boolean(operation: BooleanOperation, first: MeshData, second: MeshData, options?: BooleanOptions): GpuBoolean {
-    return new GpuBoolean(this, operation, first, second, options?.allowOpen);
+    return new GpuBoolean(this, operation, first, second, options);
   }
 
   /** Copies a mesh to the GPU, for operations whose results stay there. */
@@ -166,12 +164,26 @@ export class CraterGpu {
     return this.#combine('intersect', mesh, others, options);
   }
 
+  /**
+   * An approximate Boolean for shapes that need no sharp edges: both meshes
+   * become distances on a grid, and the result gets a whole new surface,
+   * without UVs, colours or materials. Details below one grid step are lost.
+   */
+  async fieldBoolean(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen }: FieldBooleanOptions = {}): Promise<MeshData> {
+    return this.#pair(a, b, (_, a, placeA, b, placeB) => {
+      const open = sheetsOf(sheets, true);
+      if (!allowOpen && !open[0]) checkClosed(a, 'The first mesh', 'allowOpen');
+      if (!allowOpen && !open[1]) checkClosed(b, 'The second mesh', 'allowOpen');
+      return this.#engine.field(operation, a, placeA, b, placeB, resolution, open);
+    });
+  }
+
   /** Joins loose triangles, removes duplicates, fills holes and turns every face outwards. */
   repair(mesh: MeshData, options?: RepairOptions): Promise<RepairResult> {
     return this.#with(mesh, (own) => own.repair(options));
   }
 
-  /** Fewer triangles for nearly the same shape. Keeps UVs, colours and materials, and looks up the normals again. */
+  /** Fewer triangles for nearly the same shape. Keeps UVs, colours and materials, and looks up the normals again. `keepBorders`, `keepSeams`, `maxError`, `maxTurn` and `fast` exist on the CPU only. */
   simplify(mesh: MeshData, options: SimplifyOptions): Promise<MeshData> {
     return this.#with(mesh, (own) => own.simplify(options));
   }
@@ -182,10 +194,10 @@ export class CraterGpu {
   }
 
   /** The outlines where planes cut the mesh. Pass several points for one list of outlines per layer. */
-  slice(mesh: MeshData, plane: Plane): Promise<Contour[]>;
-  slice(mesh: MeshData, planes: { points: Numbers[]; normal: Numbers }): Promise<Contour[][]>;
-  slice(mesh: MeshData, planes: object): Promise<Contour[] | Contour[][]> {
-    return this.#with(mesh, (own) => own.slice(planes as Plane));
+  slice(mesh: MeshData, plane: Plane, options?: SliceOptions): Promise<Contour[]>;
+  slice(mesh: MeshData, planes: { points: Numbers[]; normal: Numbers }, options?: SliceOptions): Promise<Contour[][]>;
+  slice(mesh: MeshData, planes: object, options?: SliceOptions): Promise<Contour[] | Contour[][]> {
+    return this.#with(mesh, (own) => own.slice(planes as Plane, options));
   }
 
   /** The first triangle on each ray. `rays` holds the start and the direction of each: x, y, z, dx, dy, dz. */
@@ -199,8 +211,8 @@ export class CraterGpu {
   }
 
   /** 1 for each point (x, y, z) inside the closed mesh, 0 for the others. */
-  contains(mesh: MeshData, points: Numbers): Promise<Uint8Array> {
-    return this.#with(mesh, async (own) => copied(await own.contains(points)));
+  contains(mesh: MeshData, points: Numbers, options?: SheetOptions): Promise<Uint8Array> {
+    return this.#with(mesh, async (own) => copied(await own.contains(points, options)));
   }
 
   /** Whether the mesh is closed, its faults, size, area and volume. */
@@ -221,23 +233,24 @@ export class CraterGpu {
   }
 
   /** Moves the surface outwards, or inwards with a negative distance. */
-  offset(mesh: MeshData, distance: number): Promise<OffsetResult> {
-    return this.#with(mesh, (own) => own.offset(distance));
+  offset(mesh: MeshData, distance: number, options?: OffsetOptions): Promise<OffsetResult> {
+    return this.#with(mesh, (own) => own.offset(distance, options));
   }
 
   /** Makes a closed plate out of an open surface. `side` says where the new material goes. */
-  thicken(mesh: MeshData, thickness: number, side?: 'both' | 'front' | 'back'): Promise<OffsetResult> {
-    return this.#with(mesh, (own) => own.thicken(thickness, side));
+  thicken(mesh: MeshData, thickness: number, side?: 'both' | 'front' | 'back', options?: ThickenOptions): Promise<OffsetResult> {
+    return this.#with(mesh, (own) => own.thicken(thickness, side, options));
   }
 
   /** Joins equal vertices, and removes flat and double triangles. Joining near ones exists on the CPU only. */
-  weld(mesh: MeshData): Promise<MeshData> {
-    return this.#with(mesh, (own) => own.weld());
+  weld(mesh: MeshData, distance = 0, options?: { average?: boolean }): Promise<MeshData> {
+    if (distance) return Promise.reject(new CraterError('Joining near vertices exists on the CPU only'));
+    return this.#with(mesh, (own) => own.weld(options));
   }
 
   /** Turns all faces outwards. `flipped` counts the triangles that changed. */
-  orient(mesh: MeshData): Promise<MeshData & { flipped: number }> {
-    return this.#with(mesh, (own) => own.orient());
+  orient(mesh: MeshData, options?: { outwards?: boolean }): Promise<MeshData & { flipped: number }> {
+    return this.#with(mesh, (own) => own.orient(options));
   }
 
   /** Puts several meshes into one, without cutting them. */
@@ -251,30 +264,35 @@ export class CraterGpu {
   }
 
   /** Moves some vertices to `targets` (x, y, z each); the surface follows smoothly. Vertices that should not move need a target, too. */
-  deform(mesh: MeshData, vertices: Numbers, targets: Numbers): Promise<DeformResult> {
-    return this.#with(mesh, (own) => own.deform(vertices, targets));
+  deform(mesh: MeshData, vertices: Numbers, targets: Numbers, options?: DeformOptions): Promise<DeformResult> {
+    return this.#with(mesh, (own) => own.deform(vertices, targets, options));
   }
 
   /** One mesh for each connected part. */
-  separate(mesh: MeshData): Promise<MeshData[]> {
-    return this.#with(mesh, (own) => own.separate());
+  separate(mesh: MeshData, options?: ConnectOptions): Promise<MeshData[]> {
+    return this.#with(mesh, (own) => own.separate(options));
   }
 
   // Knowledge about a mesh
 
   /** The connected part that each triangle belongs to. */
-  components(mesh: MeshData): Promise<TriangleLabels> {
-    return this.#with(mesh, async (own) => copied(await own.components()));
+  components(mesh: MeshData, options?: ConnectOptions): Promise<TriangleLabels> {
+    return this.#with(mesh, async (own) => copied(await own.components(options)));
   }
 
-  /** Divides the surface along edges that are sharper than `angle` degrees. */
-  segment(mesh: MeshData, angle?: number): Promise<TriangleLabels> {
-    return this.#with(mesh, async (own) => copied(await own.segment(angle)));
+  /** Divides the surface along edges that are sharper than an angle in degrees, and where the options say. */
+  segment(mesh: MeshData, options?: number | SegmentOptions): Promise<TriangleLabels> {
+    return this.#with(mesh, async (own) => copied(await own.segment(options)));
+  }
+
+  /** Regions that grow from start triangles, up to sharp edges and to each other. */
+  segmentFrom(mesh: MeshData, triangles: Numbers, options?: SegmentOptions & { labels?: Numbers; rest?: boolean }): Promise<TriangleLabels> {
+    return this.#with(mesh, (own) => own.segmentFrom(triangles, options));
   }
 
   /** How strongly the surface bends at each vertex. */
-  curvature(mesh: MeshData): Promise<Curvature> {
-    return this.#with(mesh, async (own) => copied(await own.curvature()));
+  curvature(mesh: MeshData, options?: { areas?: 'voronoi' | 'barycentric' }): Promise<Curvature> {
+    return this.#with(mesh, async (own) => copied(await own.curvature(options)));
   }
 
   /** The way along the surface from the nearest of the `sources` (vertices) to every vertex, up to a few percent too long. The CPU's `exact` form does not exist here. */
@@ -282,9 +300,35 @@ export class CraterGpu {
     return this.#with(mesh, async (own) => copied(await own.geodesicDistances(sources)));
   }
 
+  /** The way along the surface between two vertices, up to a few percent longer than the shortest. The exact way exists on the CPU only, so `exact: false` has to be there. */
+  geodesicPath(mesh: MeshData, from: number, to: number, options: { exact: false }): Promise<Float64Array | null> {
+    if (options?.exact !== false) return Promise.reject(new CraterError('The exact way exists on the CPU only. The GPU needs `exact: false`'));
+    return this.#with(mesh, (own) => own.geodesicPath(from, to));
+  }
+
+  /** For every vertex the nearest of the `sources` (vertices) along the surface, as its place in the list. -1 where none can be reached. */
+  nearestSources(mesh: MeshData, sources: Numbers): Promise<Int32Array> {
+    return this.#with(mesh, (own) => own.nearestSources(sources));
+  }
+
+  /** The rims of holes and of open surfaces, in the direction of the triangles along them. */
+  openEdges(mesh: MeshData): Promise<Contour[]> {
+    return this.#with(mesh, (own) => own.openEdges());
+  }
+
+  /** Every edge once: x, y, z of both ends, ready for `LineSegments`. */
+  edges(mesh: MeshData): Promise<Float32Array> {
+    return this.#with(mesh, (own) => own.edges());
+  }
+
+  /** The three neighbours of every triangle, across its first, second and third edge. -1 where there is none or more than one. */
+  triangleNeighbors(mesh: MeshData): Promise<Int32Array> {
+    return this.#with(mesh, (own) => own.triangleNeighbors());
+  }
+
   /** The triangles of two meshes that touch or cut each other, as pairs: first mesh, second mesh. */
-  collisions(a: Operand, b: Operand): Promise<Uint32Array> {
-    return this.#pair(a, b, (engine, ...pair) => engine.collisions(...pair));
+  collisions(a: Operand, b: Operand, options?: CollisionOptions): Promise<Uint32Array> {
+    return this.#pair(a, b, (engine, ...pair) => engine.collisions(...pair, extras(options)));
   }
 
   /** How different two surfaces are, for example before and after `simplify`. `detail` squared points are measured on every triangle. */
@@ -303,8 +347,8 @@ export class CraterGpu {
   }
 
   /** A smooth normal for every vertex: x, y, z. */
-  vertexNormals(mesh: MeshData): Promise<Float32Array> {
-    return this.#with(mesh, async (own) => copied(await own.vertexNormals()));
+  vertexNormals(mesh: MeshData, options?: { weights?: 'area' | 'angle' | 'equal' }): Promise<Float32Array> {
+    return this.#with(mesh, async (own) => copied(await own.vertexNormals(options)));
   }
 
   /** The flat normal of every triangle: x, y, z. */
@@ -313,13 +357,13 @@ export class CraterGpu {
   }
 
   /** Points spread evenly over the surface. The same `seed` gives the same points. */
-  sampleSurface(mesh: MeshData, count: number, seed?: number): Promise<SurfaceSamples> {
-    return this.#with(mesh, async (own) => copied(await own.sampleSurface(count, seed)));
+  sampleSurface(mesh: MeshData, count: number, seed?: number, options?: SampleOptions): Promise<SurfaceSamples> {
+    return this.#with(mesh, async (own) => copied(await own.sampleSurface(count, seed, options)));
   }
 
   /** The distance from each point (x, y, z) to the closed mesh, negative inside. */
-  signedDistances(mesh: MeshData, points: Numbers): Promise<Float32Array> {
-    return this.#with(mesh, async (own) => copied(await own.signedDistances(points)));
+  signedDistances(mesh: MeshData, points: Numbers, options?: SheetOptions): Promise<Float32Array> {
+    return this.#with(mesh, async (own) => copied(await own.signedDistances(points, options)));
   }
 
   /** The distance to the mesh on a grid around it. */
@@ -327,8 +371,8 @@ export class CraterGpu {
     return this.#with(mesh, async (own) => copied(await own.distanceField(options)));
   }
 
-  /** The vertices near each vertex: within one or two edges (`rings`), or within a `distance`. More rings exist on the CPU only. */
-  vertexNeighbors(mesh: MeshData, options?: { rings?: 1 | 2; distance?: number }): Promise<NeighborLists> {
+  /** The vertices near each vertex: within one or two edges (`rings`), or within a `distance`. More rings, and `only`, exist on the CPU only. */
+  vertexNeighbors(mesh: MeshData, options?: NeighborOptions): Promise<NeighborLists> {
     return this.#with(mesh, (own) => own.vertexNeighbors(options));
   }
 
@@ -378,19 +422,19 @@ export class CraterGpu {
     return this.queue((engine) => engine.pointsWithin(floats(points), distance));
   }
 
-  /** A normal for every point, from its neighbours, at most 31. With `awayFrom`, a place inside, all of them point outwards. */
-  estimateNormals(points: Numbers, options?: { neighbors?: number; awayFrom?: Numbers }): Promise<Float32Array> {
+  /** A normal for every point, from its neighbours, at most 31. `awayFrom` or `towards` a place says which way they point. */
+  estimateNormals(points: Numbers, options?: NormalOptions): Promise<Float32Array> {
     return this.resident.estimateNormals(points, options).then(copied);
   }
 
-  /** One averaged point for every cube of this size. */
-  downsample(points: Numbers, size: number): Promise<ReducedPoints> {
-    return this.queue((engine) => engine.downsample(floats(points), size));
+  /** One point for every cube of this size. */
+  downsample(points: Numbers, size: number, options?: DownsampleOptions): Promise<ReducedPoints> {
+    return this.queue((engine) => engine.downsample(floats(points), size, extras(options)));
   }
 
-  /** The cloud without repeated points. */
-  uniquePoints(points: Numbers): Promise<ReducedPoints> {
-    return this.queue((engine) => engine.uniquePoints(floats(points)));
+  /** The cloud without repeated points. With `normals`, points at one place only count as repeated when their normals are equal, too. */
+  uniquePoints(points: Numbers, options?: UniquePointOptions): Promise<ReducedPoints> {
+    return this.queue((engine) => engine.uniquePoints(floats(points), extras(options)));
   }
 
   /** The numbers of the points that are far away from the others. Without a `distance`, at most 30 `neighbors` count. */
@@ -493,7 +537,7 @@ export class CraterGpu {
       const right = placed(other);
       // Where a result touches itself, two of its points can be at one place. It is a solid all the same.
       const open = options?.allowOpen ?? false;
-      const cut = new GpuBoolean(this, operation, left, named({ mesh: right.mesh, matrix: IDENTITY }, i + 1), [open || i > 0, open]);
+      const cut = new GpuBoolean(this, operation, left, named({ mesh: right.mesh, matrix: IDENTITY }, i + 1), { allowOpen: open, sheets: options?.sheets }, i > 0);
       try {
         await cut.update(right.matrix);
         const { operands: _, ...result } = await cut.read();
@@ -546,8 +590,8 @@ export class CraterGpu {
   }
 
   /** @internal Only inside `alone`. */
-  cut(operation: BooleanOperation, a: MeshHandle, b: MeshHandle, matrix: Float32Array): Promise<Cut> {
-    return this.#engine.cut(operation, a, b, matrix);
+  cut(operation: BooleanOperation, a: MeshHandle, b: MeshHandle, matrix: Float32Array, sheets: Uint8Array): Promise<Cut> {
+    return this.#engine.cut(operation, a, b, matrix, sheets);
   }
 }
 
@@ -581,8 +625,8 @@ export class GpuResident {
   }
 
   /** A normal for every point, from its neighbours, at most 31. */
-  estimateNormals(points: Numbers, { neighbors = 16, awayFrom = [] }: { neighbors?: number; awayFrom?: Numbers } = {}): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine) => engine.estimateNormals(floats(points), neighbors, floats(awayFrom)), onlyValues);
+  estimateNormals(points: Numbers, { neighbors = 16, awayFrom, towards }: NormalOptions = {}): Promise<GpuResult<Float32Array>> {
+    return this.#kept((engine) => engine.estimateNormals(floats(points), neighbors, floats(towards ?? awayFrom ?? []), !!towards), onlyValues);
   }
 
   #kept<T, B>(work: (engine: GpuMeshEngine) => Promise<GpuArrays>, finish: (found: never) => T): Promise<GpuResult<T, B>> {
@@ -621,6 +665,7 @@ export class GpuBoolean {
   #inputs: [Source, Source];
   /** Whether each mesh may be open. */
   #open: [boolean, boolean];
+  #sheets: Uint8Array;
   #prepared: Prepared | undefined;
   #vertexCapacity = 0;
   #patch: MeshData = { positions: new Float32Array(), indices: new Uint32Array() };
@@ -630,11 +675,12 @@ export class GpuBoolean {
   #disposed = false;
 
   /** @internal */
-  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, allowOpen: boolean | [boolean, boolean] = false) {
+  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, { allowOpen = false, sheets }: BooleanOptions = {}, cutBefore = false) {
     this.#gpu = gpu;
     this.#operation = operation;
     this.#inputs = matched(first, second);
-    this.#open = Array.isArray(allowOpen) ? allowOpen : [allowOpen, allowOpen];
+    this.#sheets = sheetsOf(sheets, !cutBefore);
+    this.#open = [allowOpen || cutBefore || !!this.#sheets[0], allowOpen || !!this.#sheets[1]];
   }
 
   /** The number of vertices in the buffers. Some are not used by any triangle. */
@@ -654,7 +700,7 @@ export class GpuBoolean {
     return this.#queue(async () => {
       if (this.#disposed) throw new CraterError('This Boolean was disposed');
       const { prepared, rest } = this.#prepare(place);
-      const cut = await this.#gpu.cut(this.#operation, ...prepared.handles, rest);
+      const cut = await this.#gpu.cut(this.#operation, ...prepared.handles, rest, this.#sheets);
       try {
         if (!this.#disposed) this.#assemble(prepared, cut, rest);
       } finally {

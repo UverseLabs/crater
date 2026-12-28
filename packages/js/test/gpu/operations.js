@@ -55,10 +55,10 @@ export async function compareOperations(gpu, problems) {
   meshes.large = toMeshData(new THREE.TorusKnotGeometry(0.75, 0.24, 700, 70));
   let checked = 0;
   const check = async (what, run, tolerance = 0, same = difference) => {
-    checked++;
     const result = (api) => run(api).then((value) => ({ value }), (error) => ({ code: error.code, message: error.message }));
     const [got, want] = [await result(gpu), await result(crater)];
     if (refused(what.split(',')[0], got.code)) return;
+    checked++;
     const wrong = got.message || want.message ? (got.code === want.code && got.message && want.message ? '' : `GPU: ${got.message ?? 'worked'}, CPU: ${want.message ?? 'worked'}`) : await same(got.value, want.value, tolerance);
     if (wrong) problems.push(`${what}: ${wrong}`);
   };
@@ -160,7 +160,117 @@ export async function compareOperations(gpu, problems) {
   own.dispose();
   // What the engine has no GPU form for must not look as if it had.
   checked++;
-  for (const name of ['remesh', 'volumes', 'isolines', 'geodesicPath', 'outerShell']) if (name in gpu) problems.push(`${name} exists, but only the CPU has it`);
+  for (const name of ['remesh', 'volumes', 'isolines', 'outerShell']) if (name in gpu) problems.push(`${name} exists, but only the CPU has it`);
+  return checked;
+}
+
+/** Every setting: the GPU has to follow it as the CPU does, or say that it cannot. */
+export async function compareSettings(gpu, problems) {
+  const random = numbers(17);
+  const [box, sphere, knot] = ['box', 'sphere', 'knot'].map((name) => toMeshData(shapes[name]()));
+  const plane = await crater.shape('plane', { width: 2, depth: 2, segments: 12 });
+  const bare = ({ positions, indices }) => ({ positions, indices });
+  const at = (mesh, x, y = 0, z = 0) => ({ mesh, matrix: move(x, y, z) });
+  const triangles = (mesh) => mesh.indices.length / 3;
+  const vertices = (mesh) => mesh.positions.length / 3;
+  const points = spread(1000, 2.5, random);
+  const parts = Uint32Array.from({ length: triangles(knot) }, (_, t) => (t % 50 < 25 ? 0 : 1));
+  const bends = Float64Array.from({ length: triangles(knot) }, (_, t) => (t % 70 < 30 ? 0 : 5));
+  const twoBoxes = await crater.merge([box, { mesh: box, matrix: new THREE.Matrix4().makeTranslation(...[0, 1, 2].map((c) => box.positions.reduce((most, v, i) => (i % 3 === c ? Math.max(most, v) : most), 0) * 2)).toArray() }]);
+  const [ends, goals] = [[0, 12, 156, 168], [0, 12, 156, 168].flatMap((v, i) => [plane.positions[v * 3], i * 0.2, plane.positions[v * 3 + 2]])];
+  const inner = Array.from({ length: vertices(plane) }, (_, v) => v).filter((v) => !ends.includes(v) && v % 13 < 9);
+  const turned = await crater.merge([{ mesh: knot, matrix: new THREE.Matrix4().makeRotationY(0.03).setPosition(0.01, 0, 0).toArray() }]);
+  const scan = (await crater.sampleSurface(sphere, 3000)).points;
+  const crumbs = await crater.merge([bare(sphere), { mesh: bare(sphere), matrix: new THREE.Matrix4().makeTranslation(0.4, 0.1, 0).toArray() }]);
+  const cut = { point: [0, 0.001, 0], normal: [0, 1, 0] };
+  const curves = (got, want, tolerance) => Object.keys(want).map((key) => { const wrong = mostly(0.001)(got[key], want[key], tolerance); return wrong && `${key}: ${wrong}`; }).find(Boolean) ?? '';
+  const moves = (got, want, tolerance) => difference(got.matrix, want.matrix, tolerance);
+  const solid = (got, want, tolerance) => sameSolid(got, want, tolerance);
+  const all = [];
+  const add = (what, run, tolerance = 0, same = difference) => all.push([what, run, tolerance, same]);
+
+  for (const options of [{ strength: 0.9 }, { strength: 0.2, keepVolume: false }, { borders: 'free' }, { borders: 'slide' }, { weights: 'distance' }, { iterations: 2, borders: 'slide', weights: 'distance', strength: 0.7 }]) add(`smooth ${JSON.stringify(options)}`, (api) => api.smooth(plane, options), 1e-4);
+  add('smooth with free borders and holes', (api) => api.smooth({ ...bare(knot), indices: knot.indices.slice(90) }, { borders: 'free', keepVolume: false }), 1e-4);
+  for (const options of [{ keepBorders: true }, { levels: 3, keepBorders: true }]) add(`subdivide ${JSON.stringify(options)}`, (api) => api.subdivide(plane, options), 1e-4);
+  const folded = { positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.5, 0), indices: Uint32Array.of(0, 1, 2, 0, 2, 3) };
+  for (const unclear of ['stop', 'stay']) {
+    add(`offset, unclear ${unclear}`, (api) => api.offset(folded, 0.1, { unclear }), 1e-6);
+    add(`thicken, unclear ${unclear}`, (api) => api.thicken(plane, 0.1, 'both', { unclear }), 1e-6);
+  }
+  add('thicken with channels', (api) => api.thicken({ ...plane, colors: new Float32Array((plane.positions.length / 3) * 4).fill(0.5) }, 0.1, 'front', { wallMaterial: 4 }), 1e-6);
+  add('segment normalAngle', (api) => api.segment(plane, { normalAngle: 10 }), 0);
+  const twice = [...plane.positions, ...plane.positions, ...plane.positions];
+  const facing = Float32Array.from({ length: twice.length }, (_, i) => { const third = Math.floor(i / plane.positions.length); return i % 3 === 1 ? 1 : i % 3 === 0 ? third * 0.05 : 0; });
+  for (const options of [{ normals: facing }, { normals: facing, normalAngle: 4 }, { normals: facing, normalAngle: 10 }]) add(`uniquePoints normals ${options.normalAngle}`, (api) => api.uniquePoints(twice, options), 0);
+  add('weld average', (api) => api.weld(knot, 0, { average: true }), 1e-6);
+  add('weld by distance', (api) => api.weld(knot, 0.01), 1e-6);
+  const wrongWay = { ...bare(box), indices: box.indices.map((_, i, list) => list[i % 3 ? i - (i % 3) + 3 - (i % 3) : i]) };
+  for (const outwards of [true, false]) add(`orient, outwards ${outwards}`, (api) => api.orient(wrongWay, { outwards }));
+  for (const options of [{ weights: 'length' }, { weights: 'equal' }, { free: inner }, { free: inner, weights: 'length' }]) add(`deform ${Object.keys(options)} ${options.weights ?? ''}`, (api) => api.deform(plane, ends, goals, options), 3e-3);
+  for (const connectedBy of ['edges', 'corners']) {
+    add(`components by ${connectedBy}`, (api) => api.components(twoBoxes, { connectedBy }), 0, samePartition);
+    add(`separate by ${connectedBy}`, (api) => api.separate(twoBoxes, { connectedBy }));
+  }
+  for (const [name, options] of Object.entries({ materials: { materials: true, angle: 90 }, groups: { groups: parts, angle: 90 }, curvature: { curvature: bends, curvatureStep: 1, angle: 90 }, 'all of them': { materials: true, groups: parts, curvature: bends, curvatureStep: 1, angle: 25 } })) {
+    const mesh = { ...knot, materials: Uint32Array.from(parts, (_, t) => (t % 90 < 40 ? 2 : 3)) };
+    add(`segment by ${name}`, (api) => api.segment(mesh, options), 0, samePartition);
+    add(`segmentFrom by ${name}`, (api) => api.segmentFrom(mesh, [0, 700], options));
+  }
+  for (const angle of [5, 30, 180]) add(`segmentFrom, angle ${angle}`, (api) => api.segmentFrom(knot, [1, 900, 1500], { angle }));
+  for (const areas of ['voronoi', 'barycentric']) add(`curvature, ${areas}`, (api) => api.curvature(knot, { areas }), 2e-3, curves);
+  for (const weights of ['area', 'angle', 'equal']) add(`vertexNormals, ${weights}`, (api) => api.vertexNormals(box, { weights }), 1e-4);
+  for (const options of [{ pattern: 'strata' }, { pattern: 'halton' }, { minDistance: 0.1 }, { minDistance: 0.05, pattern: 'halton' }]) add(`sampleSurface ${JSON.stringify(options)}`, (api) => api.sampleSurface(knot, 800, 4, options), 1e-5);
+  add('contains, sheet', (api) => api.contains(plane, points, { sheet: true }));
+  add('signedDistances, sheet', (api) => api.signedDistances(plane, points, { sheet: true }), 1e-4);
+  for (const signed of ['winding', 'sheet']) add(`distanceField, ${signed}`, (api) => api.distanceField(signed === 'sheet' ? plane : crumbs, { size: [12, 13, 14], signed, padding: 0.2 }), 1e-4);
+  for (const options of [{ rings: 3 }, { rings: 2, only: true }, { rings: 1, only: true }]) add(`vertexNeighbors ${JSON.stringify(options)}`, (api) => api.vertexNeighbors(sphere, options));
+  for (const options of [{ tolerance: 0.02 }, { flat: 'ignore' }, { flat: 'touch' }, { flat: 'overlap' }]) for (const [name, other] of Object.entries({ beside: { mesh: box, matrix: new THREE.Matrix4().makeTranslation(0.5, 0, 0).toArray() }, turned: at(sphere, 0.3, 0.2, 0.1) })) add(`collisions ${JSON.stringify(options)}, ${name}`, (api) => api.collisions(box, other, options), 0, sameRows(2));
+  for (const options of [{ share: 0.7 }, { maxDistance: 0.05 }, { samples: 500 }, { samples: Infinity }, { robust: 'none' }, { robust: 'cauchy' }, { robust: 'tukey', robustSize: 0.1 }, { normals: 'flat' }, { damping: 0.1 }]) add(`align ${JSON.stringify(options)}`, (api) => api.align(turned, knot, options), 5e-3, moves);
+  for (const options of [{ method: 'points', share: 0.6 }, { method: 'points', maxDistance: 0.05 }, { method: 'scaled', minScale: 0.5, maxScale: 2 }, { method: 'scaled', maxScale: 0.5 }, { method: 'points', damping: 1 }]) add(`align ${JSON.stringify(options)}`, (api) => api.align(turned, knot, options), 5e-3, moves);
+  add('estimateNormals towards', (api) => api.estimateNormals(scan, { towards: [0, 0, 0] }), 5e-3, mostly(0.002));
+  for (const options of [{ keep: 'first' }, { keep: 'nearest' }, { keep: 'average' }, { origin: [0.05, 0.02, 0.01] }]) add(`downsample ${JSON.stringify(options)}`, (api) => api.downsample(scan, 0.15, options), 1e-5);
+  for (const options of [{ keepBorders: false }, { keepSeams: false }, { maxError: 1e-4 }, { maxTurn: 10 }, { fast: true }, { onEdges: true }]) add(`simplify ${JSON.stringify(options)}`, (api) => api.simplify(plane, { ratio: 0.3, ...options }), 1e-3);
+  for (const options of [{ tolerance: 0.01 }, { flatEdges: true }]) add(`slice ${JSON.stringify(options)}`, (api) => api.slice(sphere, cut, options), 1e-5, (got, want, tolerance) => difference(got.map((line) => line.points.length).sort(), want.map((line) => line.points.length).sort(), tolerance));
+  for (const cap of [true, false]) add(`split with a tolerance, cap ${cap}`, (api) => api.split(sphere, cut, { tolerance: 0.01, cap }), 1e-5);
+  add('repair with stitches', (api) => api.repair(knot, { stitch: 0.001 }), 1e-5);
+  for (const holes of ['all', 'flat', 'none']) add(`repair, holes ${holes}`, (api) => api.repair({ ...bare(knot), indices: knot.indices.slice(9) }, { holes }));
+
+  // The operations that came with these settings.
+  for (const [name, mesh] of Object.entries({ box, knot, plane, 'with holes': { ...bare(knot), indices: knot.indices.slice(90) } })) {
+    add(`edges, ${name}`, (api) => api.edges(mesh), 0, sameRows(6));
+    add(`triangleNeighbors, ${name}`, (api) => api.triangleNeighbors(mesh));
+    add(`openEdges, ${name}`, (api) => api.openEdges(mesh));
+    add(`nearestSources, ${name}`, (api) => api.nearestSources(mesh, [0, 7, 20]));
+    add(`geodesicPath, ${name}`, (api) => api.geodesicPath(mesh, 0, vertices(mesh) - 1, { exact: false }), 1e-4);
+    add(`geodesicPath, exact, ${name}`, (api) => api.geodesicPath(mesh, 0, vertices(mesh) - 1), 1e-4);
+  }
+  for (const operation of ['union', 'subtract', 'intersect']) {
+    add(`fieldBoolean, ${operation}`, (api) => api.fieldBoolean(operation, box, at(sphere, 0.3, 0.2, 0.1), { resolution: 40 }), 1e-3, solid);
+    add(`${operation} of sheets`, (api) => api[operation](plane, at(sphere, 0.1, 0.05, 0), { sheets: 'first' }), 1e-4, async (got, want, tolerance) => { const [a, b] = [await crater.inspect(got), await crater.inspect(want)]; return difference([a.area, a.openEdges, a.size], [b.area, b.openEdges, b.size], tolerance); });
+  }
+
+  const [onlyCpu, bothRefuse] = [[], []];
+  let checked = 0;
+  for (const [what, run, tolerance, same] of all) {
+    const result = (api) => Promise.resolve().then(() => run(api)).then((value) => ({ value }), (error) => ({ code: error.code, message: error.message ?? String(error) }));
+    const [got, want] = [await result(gpu), await result(crater)];
+    if (refused(what.split(/[ ,]/)[0], got.code)) continue;
+    if (/on the CPU|the CPU takes/.test(got.message ?? '') && !want.message) {
+      onlyCpu.push(what);
+      continue;
+    }
+    if (got.message && want.message) bothRefuse.push(`${what} (${want.message})`);
+    checked++;
+    const wrong = got.message || want.message ? (got.code === want.code && got.message && want.message ? '' : `GPU: ${got.message ?? 'worked'}, CPU: ${want.message ?? 'worked'}`) : await same(got.value, want.value, tolerance);
+    if (wrong) problems.push(`${what}: ${wrong}`);
+  }
+  // Named here, so that a mistake in the test does not look like agreement.
+  const refusedByBoth = ['offset, unclear stop', 'align {"method":"scaled","maxScale":0.5}', 'align {"method":"points","damping":1}'];
+  problems.push(...bothRefuse.filter((what) => !refusedByBoth.some((name) => what.startsWith(name))).map((what) => `both refuse ${what}`));
+  // This list is in the documentation too. Something new on it has to be a decision.
+  const known = all.map(([what]) => what).filter((what) => /^(weld (average|by distance)|sampleSurface .*minDistance|vertexNeighbors|simplify|segment normalAngle|uniquePoints normals \d|geodesicPath, exact)/.test(what));
+  for (const what of onlyCpu) if (!known.includes(what)) problems.push(`${what}: refused by the GPU`);
+  for (const what of known) if (!onlyCpu.includes(what)) problems.push(`${what}: should be refused by the GPU`);
   return checked;
 }
 
@@ -192,6 +302,8 @@ export async function compareHelpers(gpu, problems) {
     convexHull: (o) => three.convexHull(mesh, o), minkowskiSum: (o) => three.minkowskiSum(ball, plate, o), minkowskiDifference: (o) => three.minkowskiDifference(ball, plate, o),
     levelSet: (o) => three.levelSet(field, 0, o), orientedBox: (o) => three.orientedBox(mesh, o), pointNeighbors: (o) => three.pointNeighbors(mesh, places, o),
     estimateNormals: (o) => three.estimateNormals(ball, o), downsample: (o) => three.downsample(mesh, 0.2, o), uniquePoints: (o) => three.uniquePoints(mesh, o), outliers: (o) => three.outliers(mesh, o),
+    fieldBoolean: (o) => three.fieldBoolean('subtract', ball, mesh, { resolution: 32, ...o }), segmentFrom: (o) => three.segmentFrom(mesh, [0, 9], o), nearestSources: (o) => three.nearestSources(mesh, [0, 50], o),
+    geodesicPath: (o) => three.geodesicPath(mesh, 0, 300, { exact: false, ...o }), openEdges: (o) => three.openEdges(plate, o), triangleNeighbors: (o) => three.triangleNeighbors(mesh, o), edges: async (o) => (await three.edges(mesh, o)).attributes.position.count,
     vertexNormals: async (o) => (await three.vertexNormals(mesh, o), mesh), moveVertices: async (o) => (await three.moveVertices(mesh, o), three.raycast(mesh, rays, o)),
   };
   /** Numbers that do not depend on the order of triangles. */
@@ -233,6 +345,8 @@ export async function compareFailures(load, problems) {
     signedDistances: (api) => api.signedDistances(knot, points), distanceField: (api) => api.distanceField(knot, { size: [6, 6, 6] }), vertexNeighbors: (api) => api.vertexNeighbors(knot, { rings: 2 }), convexHull: (api) => api.convexHull(knot),
     minkowskiSum: (api) => api.minkowskiSum(knot, ball), minkowskiDifference: (api) => api.minkowskiDifference(knot, ball), levelSet: (api) => api.levelSet(field), orientedBox: (api) => api.orientedBox(knot), pointNeighbors: (api) => api.pointNeighbors(points, undefined, { count: 3 }),
     'pointNeighbors within': (api) => api.pointNeighbors(points, undefined, { distance: 0.1 }), estimateNormals: (api) => api.estimateNormals(points), downsample: (api) => api.downsample(points, 0.2), uniquePoints: (api) => api.uniquePoints(points),
+    fieldBoolean: (api) => api.fieldBoolean('subtract', knot, ball, { resolution: 24 }), segmentFrom: (api) => api.segmentFrom(knot, [0, 9]), nearestSources: (api) => api.nearestSources(knot, [0, 50]),
+    geodesicPath: (api) => api.geodesicPath(knot, 0, 300, { exact: false }), openEdges: (api) => api.openEdges(plane), edges: (api) => api.edges(knot), triangleNeighbors: (api) => api.triangleNeighbors(knot),
     outliers: (api) => api.outliers(points), shape: (api) => api.shape('sphere'), writeMesh: (api) => api.writeMesh({ positions: ball.positions, indices: ball.indices }, 'ply'),
     moveVertices: async (api) => { const own = structuredClone(ball); await api.moveVertices(own, own.positions.map((v) => v * 2)); return (await api.closestPoints(own, points)).distances; },
   };

@@ -328,6 +328,7 @@ pub use nary_intersection::{
     NaryIntersectionOptions, NaryIntersectionPoint, NaryIntersectionPointContact,
     NaryIntersectionResult, NaryIntersectionSegment, NaryIntersectionSource, NaryMeshIntersection,
     NaryTriangle, NaryTrianglePair, trace_nary_mesh_intersection,
+    trace_nary_mesh_intersection_rounded,
 };
 pub use neighborhood::{
     EuclideanNeighborhoodDiagnostics, EuclideanNeighborhoods, KRingDiagnostics, KRingNeighborhoods,

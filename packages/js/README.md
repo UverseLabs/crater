@@ -1,16 +1,16 @@
 # @uverse.dev/crater
 
 Fast mesh geometry for JavaScript and three.js: cut, join, repair, simplify,
-remesh, smooth, slice and measure 3D models, in the browser and in Node. 64
+remesh, smooth, slice and measure 3D models, in the browser and in Node. 85
 operations, each for plain arrays and for three.js meshes.
 
 - **Solid results.** Booleans use exact decisions. Closed models that do not
   cross themselves give a closed result, with no tolerance to tune.
 - **Your page stays smooth.** The work runs in the background, in one worker
   that starts by itself.
-- **Nothing gets lost.** Normals, UVs, colours and materials follow their
-  triangles through every cut.
-- **CPU or GPU.** All 64 operations run on the CPU everywhere. With WebGPU, 48
+- **Your materials stay.** Normals, UVs, colours and materials follow their
+  triangles through every cut. [A few operations](#limits) return the bare shape.
+- **CPU or GPU.** All 85 operations run on the CPU everywhere. With WebGPU, 55
   of them also run on the GPU, and 24 of those can leave their result in GPU
   memory. [The full list](#all-operations) shows which.
 - **The same everywhere.** On the CPU, Chrome, Firefox, WebKit (the engine of
@@ -183,6 +183,9 @@ a part of the work and the CPU the rest.
 | Operation | What it does | CPU | GPU → CPU | Stays on GPU |
 | --- | --- | :-: | :-: | :-: |
 | `subtract`, `union`, `intersect` | Booleans of two or more meshes | ✓ | ◐ | ✓ two meshes |
+| `booleanChain` | Several different Booleans, one after another | ✓ | | |
+| `fieldBoolean` | A Boolean on a grid, for shapes that are not clean; rounds edges | ✓ | ◐ | |
+| `imprint`, `selfImprint` | Draws the lines where surfaces cross into the mesh | ✓ | | |
 | `split` | Both halves, closed | ✓ | ◐ | |
 | `slice` | The outlines on one plane or many | ✓ | ◐ | |
 | `repair` | Joins loose triangles, fills holes, turns faces outwards | ✓ | ◐ | |
@@ -194,6 +197,7 @@ a part of the work and the CPU the rest.
 | `thicken` | A closed plate from an open surface | ✓ | ◐ | |
 | `weld` | Joins equal vertices; on the CPU also near ones | ✓ | ◐ | |
 | `orient` | Turns all faces outwards | ✓ | ◐ | |
+| `flip` | Turns all faces around | ✓ | | |
 | `deform` | Pulls some vertices, the surface follows | ✓ | ◐ | |
 | `merge` | Several meshes as one, without cutting | ✓ | ✓ | ✓ |
 | `extract` | Only some of the triangles | ✓ | ✓ | ✓ |
@@ -201,25 +205,34 @@ a part of the work and the CPU the rest.
 | `outerShell` | Only what can be seen from outside | ✓ | | |
 | `volumes` | One mesh for each enclosed space | ✓ | | |
 | `inspect` | Open edges, area, volume and size | ✓ | ◐ | |
+| `measure` | Centre of mass, edges, tunnels and more | ✓ | | |
 | `raycast` | The first triangle on each ray | ✓ | ✓ | ✓ |
 | `raycastAll` | All triangles on each ray | ✓ | | |
 | `closestPoints` | The nearest place on the surface | ✓ | ✓ | ✓ |
 | `contains` | Whether points are inside | ✓ | ✓ | ✓ |
+| `windingNumbers` | How often the surface goes around each point | ✓ | | |
 | `signedDistances` | Distances to the surface, negative inside | ✓ | ✓ | ✓ |
 | `distanceField` | The same on a grid | ✓ | ✓ | ✓ |
 | `levelSet` | The surface of a field | ✓ | ✓ | ✓ |
 | `collisions` | Triangles of two meshes that touch | ✓ | ◐ | |
+| `contacts` | The same, with the points where they meet | ✓ | | |
 | `selfCollisions` | Triangles of one mesh that cut each other | ✓ | | |
 | `intersectionLines`, `selfIntersectionLines` | The lines where surfaces cross | ✓ | | |
+| `intersectionNetwork` | The same lines for many meshes at once | ✓ | | |
 | `distance` | The smallest distance between two meshes | ✓ | | |
 | `compare` | How different two surfaces are | ✓ | ◐ | |
 | `align` | Lays a scan onto a mesh | ✓ | ◐ | |
+| `segmentFrom` | Parts that grow from triangles you choose | ✓ | ◐ | |
 | `components`, `segment` | Connected parts, and parts between sharp edges | ✓ | ✓ | ✓ |
 | `sharpEdges` | The edges above an angle | ✓ | ✓ | ✓ |
-| `openEdges` | The rims of holes | ✓ | | |
+| `openEdges` | The rims of holes | ✓ | ◐ | |
+| `featureLines` | Sharp, open and material edges as lines, and the patches between them | ✓ | | |
+| `edges`, `triangleNeighbors` | All edges, and the triangles next to each one | ✓ | ◐ | |
 | `curvature` | How strongly the surface bends | ✓ | ✓ | ✓ |
+| `curvatureDirections` | The directions of the strongest and weakest bend | ✓ | | |
 | `geodesicDistances` | The way along the surface; `exact` on the CPU only | ✓ | ✓ | ✓ |
-| `geodesicPath` | The shortest way between two vertices | ✓ | | |
+| `geodesicPath` | The shortest way between two vertices; on the GPU up to a few percent longer, with `exact: false` | ✓ | ◐ | |
+| `nearestSources` | Which of some vertices is nearest along the surface | ✓ | ◐ | |
 | `isolines`, `isobands` | Lines and strips of equal values | ✓ | | |
 | `vertexNormals`, `faceNormals` | Normals | ✓ | ✓ | ✓ |
 | `vertexNeighbors` | Vertices nearby; more than two rings on the CPU only | ✓ | ◐ | |
@@ -227,8 +240,10 @@ a part of the work and the CPU the rest.
 | `sampleSurface` | Evenly spread points | ✓ | ✓ | ✓ |
 | `convexHull`, `minkowskiSum`, `minkowskiDifference` | Convex shapes | ✓ | ◐ | |
 | `orientedBox` | The box that fits best | ✓ | ◐ | |
-| `convexHull2d`, `triangulate` | Flat outlines | ✓ | | |
+| `convexHull2d`, `triangulate`, `triangulatePoints` | Flat outlines and points | ✓ | | |
+| `fromPolygons` | A mesh from faces with any number of corners | ✓ | | |
 | `pointNeighbors` | The nearest points of a cloud, or all within a distance | ✓ | ✓ up to 32 | ✓ up to 32 |
+| `alignPoints`, `fitPoints`, `comparePoints`, `measurePoints` | Lays clouds onto each other, and compares and measures them | ✓ | | |
 | `estimateNormals` | Normals for a point cloud | ✓ | ✓ up to 31 neighbours | ✓ |
 | `downsample`, `uniquePoints`, `outliers` | Cleans a point cloud | ✓ | ◐ | |
 | `reconstruct` | A surface through scanned points | ✓ | | |
@@ -237,6 +252,34 @@ a part of the work and the CPU the rest.
 | `writeMesh` | Writes STL, OBJ and PLY | ✓ | ◐ PLY | |
 
 `outerShell` cannot solve a connected part that cuts through itself.
+
+## Limits
+
+**Settings that only the CPU has.** The GPU refuses them with an error and never
+ignores them: `distance` and `average` of `weld`, `minDistance` of
+`sampleSurface`, `normalAngle` of `segment`, `segmentFrom` and `uniquePoints`,
+more than two `rings` and `only` of `vertexNeighbors`, exact ways along the
+surface, and of `simplify` `keepBorders`, `keepSeams`, `maxError`, `maxTurn`,
+`fast` and `onEdges`.
+
+**Where `gpu.name(…)` still works on the CPU.** `simplify` uses the GPU for the
+triangles only when the mesh has no UVs, colours or materials. With them, the
+CPU does that part, and the GPU looks up the normals.
+
+**Without UVs, colours and materials.** `repair`, `fieldBoolean`, `levelSet`,
+`reconstruct`, `convexHull` and `minkowskiSum` and `minkowskiDifference` return
+new surfaces that have none.
+
+**Not in JavaScript.** The Rust engine has choices that this package makes for
+you, such as solver tolerances, size limits and what happens to broken input,
+and results with more detail, such as which triangle each repaired one comes
+from. [The complete list](https://github.com/UverseLabs/crater/blob/main/packages/js/test/engine.json)
+says why each one is not here. A test fails when the engine gets something that
+is neither in the package nor in that list.
+
+**Not tested.** The GPU operations are compared with the CPU on Apple GPUs, in
+Chromium and in WebKit. Graphics cards from Nvidia, AMD and Intel, phones and
+Firefox's WebGPU have not been tested.
 
 The GPU is not always the faster choice. The time in milliseconds for a mesh
 with 200,000 triangles, or a cloud with 100,000 points, once everything is
@@ -254,10 +297,12 @@ prepared, on an Apple M1 Max in Chromium:
 | `align`, 100,000 points | 156 | 20 |
 | `weld` | 51 | 7 |
 | `deform` | 1,232 | 176 |
+| `alignPoints`, `fitPoints`, `comparePoints`, `measurePoints` | Lays clouds onto each other, and compares and measures them | ✓ | | |
 | `estimateNormals` | 356 | 67 |
 | `outliers` | 342 | 68 |
 | `pointNeighbors`, 8 each | 198 | 63 |
 | `orient` | 29 | 10 |
+| `curvatureDirections` | The directions of the strongest and weakest bend | ✓ | | |
 | `geodesicDistances` | 222 | 76 |
 | `subdivide` | 329 | 120 |
 | `offset` | 281 | 227 |
@@ -310,6 +355,6 @@ import { configure } from '@uverse.dev/crater';
 configure({ wasm: '/assets/crater.wasm', worker: () => new Worker('/assets/crater-worker.js', { type: 'module' }) });
 ```
 
-The WebAssembly file is 1.9 MB with gzip (1.4 MB with Brotli) and is loaded with
+The WebAssembly file is 2.1 MB with gzip (1.5 MB with Brotli) and is loaded with
 the first call, or earlier with `ready()`. `loadGpu` loads a second file of
-2.9 MB (2.0 MB).
+3.2 MB (2.2 MB).

@@ -46,6 +46,14 @@ export async function work(crater) {
     triangulate: () => crater.triangulate([0, 0, 4, 0, 4, 4, 0, 4], [[1, 1, 1, 2, 2, 2]], { minAngle: 20 }), shape: () => crater.shape('capsule'),
     pointNeighbors: () => crater.pointNeighbors(scan.points, undefined, { count: 4 }), estimateNormals: () => crater.estimateNormals(scan.points), downsample: () => crater.downsample(scan.points, 0.2),
     uniquePoints: () => crater.uniquePoints(scan.points), outliers: () => crater.outliers(scan.points),
+    contacts: () => crater.contacts(box, placed),
+    booleanChain: () => crater.booleanChain(box, [{ operation: 'subtract', mesh: placed }, { operation: 'union', mesh: ball }]), fieldBoolean: () => crater.fieldBoolean('subtract', box, placed, { resolution: 24 }),
+    flip: () => crater.flip(box), segmentFrom: () => crater.segmentFrom(knot, [0, 9]), curvatureDirections: () => crater.curvatureDirections(ball), nearestSources: () => crater.nearestSources(knot, [0, 50]),
+    intersectionNetwork: () => crater.intersectionNetwork([box, placed, ball]), imprint: () => crater.imprint(box, placed), selfImprint: () => crater.selfImprint(twisted),
+    alignPoints: () => crater.alignPoints(scan.points, scan.points, { method: 'soft', start: matrix, iterations: 5 }), fitPoints: () => crater.fitPoints(rays.slice(0, 300), rays.slice(300, 600)), featureLines: () => crater.featureLines(box),
+    edges: () => crater.edges(knot), triangleNeighbors: () => crater.triangleNeighbors(knot), measure: () => crater.measure(knot), windingNumbers: () => crater.windingNumbers(knot, rays),
+    triangulatePoints: () => crater.triangulatePoints(scan.points.slice(0, 200)), fromPolygons: () => crater.fromPolygons({ points: [0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0], sizes: [4], corners: [0, 1, 2, 3] }),
+    comparePoints: () => crater.comparePoints(scan.points, rays), measurePoints: () => crater.measurePoints(scan.points),
   };
   for (const [name, step] of Object.entries(steps)) note(name, await step());
   const moving = data('sphere');

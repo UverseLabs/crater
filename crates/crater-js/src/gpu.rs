@@ -58,6 +58,25 @@ impl GpuBooleanEngine {
         Ok(crate::gpu_mesh::GpuMeshEngine::new(device))
     }
 
+    /// The approximate Boolean through distances on a grid.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn field(
+        &self,
+        operation: String,
+        a: &MeshHandle,
+        matrix_a: Vec<f32>,
+        b: &MeshHandle,
+        matrix_b: Vec<f32>,
+        resolution: u32,
+        sheets: Vec<u8>,
+    ) -> Result<JsValue> {
+        let request = crate::field_request(&operation, resolution, &sheets, Backend::Gpu)?;
+        let pair = Pair::new(a, &matrix_a, b, &matrix_b)?;
+        let (left, right) = pair.instances();
+        let result = self.engine.boolean_instances(left, right, request).await;
+        Ok(crate::ops::mesh_data(&result.map_err(err)?.mesh))
+    }
+
     /// The result stands in the space of `a`. `matrix_b` goes from `b` to `a`.
     pub async fn cut(
         &self,
@@ -65,10 +84,13 @@ impl GpuBooleanEngine {
         a: &MeshHandle,
         b: &MeshHandle,
         matrix_b: Vec<f32>,
+        sheets: Vec<u8>,
     ) -> Result<Cut> {
         let request = BooleanRequest {
             operation: operation_named(&operation)?,
             backend: Backend::Gpu,
+            fill_rule_a: crate::sheet_at(&sheets, 0),
+            fill_rule_b: crate::sheet_at(&sheets, 1),
             ..Default::default()
         };
         let pair = Pair::new(a, &Mat4::IDENTITY.to_cols_array(), b, &matrix_b)?;
