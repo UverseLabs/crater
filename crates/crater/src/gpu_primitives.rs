@@ -129,7 +129,7 @@ impl GpuSphereGenerator {
             return Err(GpuMeshAssetError::Allocation { resource: "GPU sphere construction" }.into());
         }
         #[cfg(not(target_arch = "wasm32"))]
-        self.device.finish_polled(submission)?;
+        self.device.finish_polled(submission).await?;
         #[cfg(target_arch = "wasm32")]
         {
             let _ = submission;

@@ -52,7 +52,7 @@ async fn download(device: &GpuMeshDevice, source: &wgpu::Buffer, words: usize) -
     let slice = staging.slice(..);
     let receiver = map_read(&slice);
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled(submission)?;
+    device.finish_polled(submission).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     receiver.await.map_err(|_| GpuMeshAssetError::Execution("hull map callback dropped".into()))?

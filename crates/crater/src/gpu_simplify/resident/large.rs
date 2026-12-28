@@ -249,13 +249,15 @@ async fn mapped_words(
     slice.map_async(wgpu::MapMode::Read, move |r| {
         let _ = tx.send(r);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&staging);
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled(submission)?;
+    device.finish_polled(submission).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     rx.await
         .map_err(|_| GpuMeshAssetError::Execution("large readback callback dropped".into()))?
         .map_err(|e| GpuMeshAssetError::Execution(e.to_string()))?;
+    pending.settled();
     let mut words = Vec::new();
     words
         .try_reserve_exact(count)

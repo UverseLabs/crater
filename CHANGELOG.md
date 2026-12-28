@@ -19,6 +19,7 @@
 
 ### Changed
 
+- Native `async` GPU functions no longer block their thread while the GPU works, and a dropped future leaves the prepared objects usable. Before, almost every such wait held the thread. CPU steps still run on the calling thread, and mesh offsets, batches of Minkowski sums and downloads of large sets of surface samples still hold it for some GPU waits.
 - The WebAssembly file of `@uverse.dev/crater` grew to 2.1 MB with gzip, the one for the GPU to 3.4 MB.
 - `@uverse.dev/crater` puts normals, UVs, colours and materials back faster after a cut.
 - On the web, `GpuEngine` asks for the device features that a renderer may need, such as compressed textures.

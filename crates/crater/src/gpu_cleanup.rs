@@ -389,7 +389,7 @@ impl GpuMeshDevice {
         }
         let submission = queue.submit([encoder.finish()]);
         #[cfg(not(target_arch = "wasm32"))]
-        self.finish_polled(submission)?;
+        self.finish_polled_blocking(submission)?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         Ok(GpuPreparedMeshCleanup {
@@ -792,12 +792,11 @@ async fn map_read<R>(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(submission) = submission
-        && let Err(error) = device.finish_polled(submission)
+        && let Err(error) = device.finish_polled(submission).await
     {
-        // Cancel the pending map so the reused status readback stays usable.
-        buffer.unmap();
         return Err(error.into());
     }
     #[cfg(target_arch = "wasm32")]
@@ -805,6 +804,7 @@ async fn map_read<R>(
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("cleanup map callback dropped".into()))?;
+    pending.settled();
     if let Err(error) = mapped {
         buffer.unmap();
         return Err(GpuMeshAssetError::Execution(error.to_string()).into());

@@ -901,8 +901,10 @@ async fn map_read<R>(
         armed: true,
     };
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(submission) = submission {
-        device.finish_polled_until(submission, || fired.load(Ordering::Acquire))?;
+    match submission {
+        Some(submission) => device.finish_polled_until(submission, || fired.load(Ordering::Acquire)).await?,
+        // A repeated wait: poll until the new mapping is served.
+        None => device.finish_all().await?,
     }
     #[cfg(target_arch = "wasm32")]
     let _ = (submission, &fired);
@@ -2064,7 +2066,7 @@ impl GpuRepairDiagnosis<'_> {
     pub fn wait_resident(&self) -> GpuMeshRepairResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(submission) = &self.submission {
-            self.repair.device.finish_polled(submission.clone())?;
+            self.repair.device.finish_polled_blocking(submission.clone())?;
         }
         Ok(())
     }
@@ -2585,7 +2587,7 @@ impl GpuLeanRepair<'_> {
             repair, submission, ..
         } = &self.state
         {
-            repair.device.finish_polled(submission.clone())?;
+            repair.device.finish_polled_blocking(submission.clone())?;
         }
         Ok(())
     }

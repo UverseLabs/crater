@@ -1646,7 +1646,7 @@ impl GpuPreparedRigidIcp {
 
     /// Runs the prepared ICP from `options.initial_transform`.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuRigidIcpResult> {
-        self.submit()?.finish().await
+        self.start().await?.finish().await
     }
 
     /// Submits a run without waiting, so several prepared registrations
@@ -1658,12 +1658,20 @@ impl GpuPreparedRigidIcp {
     /// before the run completes); in browsers as one submission. Longer
     /// runs are submitted in chunks by `finish`, which stops early once
     /// the run converged.
+    ///
+    /// Natively, a run of more than a few chunks blocks the thread here while
+    /// it reads back which registrations are done. [`Self::run`] does not.
     pub fn submit(&mut self) -> GpuRegistrationResult<GpuRigidIcpRun<'_>> {
-        self.reset()?;
+        pollster::block_on(self.start())
+    }
+
+    /// [`Self::submit`] without blocking the thread.
+    async fn start(&mut self) -> GpuRegistrationResult<GpuRigidIcpRun<'_>> {
+        self.reset().await?;
         let total = self.options.maximum_iterations;
         let pending = if total <= ITERATIONS_PER_SUBMISSION {
             let mut progress = self.submit_leading(total);
-            let encoder = self.continue_run(&mut progress)?;
+            let encoder = self.continue_run(&mut progress).await?;
             // The last flag checks stay in flight (the next `reset` drains
             // them), so the next run's submissions queue behind this one.
             Some(self.submit_final(encoder))
@@ -1686,9 +1694,9 @@ impl GpuPreparedRigidIcp {
     /// before the run completes. In browsers it is one submission, in
     /// which a finished run's remaining iterations launch no work.
     pub fn submit_resident(&mut self) -> GpuRegistrationResult<GpuResidentRigidIcpRun<'_>> {
-        self.reset()?;
+        pollster::block_on(self.reset())?;
         let mut progress = self.submit_leading(self.options.maximum_iterations);
-        let mut encoder = self.continue_run(&mut progress)?;
+        let mut encoder = pollster::block_on(self.continue_run(&mut progress))?;
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("BoolCompute GPU registration final pass"),
@@ -1723,10 +1731,10 @@ impl GpuPreparedRigidIcp {
 
     /// Writes every registration's initial state and the indirect
     /// arguments.
-    fn reset(&mut self) -> GpuRegistrationResult<()> {
+    async fn reset(&mut self) -> GpuRegistrationResult<()> {
         self.device.check_device()?;
         // A run dropped before `finish` may have left flag readbacks.
-        self.drain()?;
+        self.drain().await?;
         let words = (STATE_BYTES / 4) as usize;
         let mut states = vec![0u32; words * self.registrations.len()];
         for ((state, registration), &(rotation, translation, scale)) in states
@@ -1842,7 +1850,7 @@ impl GpuPreparedRigidIcp {
     /// every registration is done, the remaining iterations, which would
     /// launch no work, are not encoded at all. Returns the encoder for the
     /// final pass (with the iterations still to encode, if any).
-    fn continue_run(
+    async fn continue_run(
         &mut self,
         progress: &mut Progress,
     ) -> GpuRegistrationResult<wgpu::CommandEncoder> {
@@ -1852,8 +1860,7 @@ impl GpuPreparedRigidIcp {
         }
         while progress.submitted < progress.total {
             if self.flag_checks.len() == self.flags.len() {
-                let (flag, pending) = self.flag_checks.pop_front().expect("a flag check");
-                let bytes = pending.finish(&self.device, &self.flags[flag], self.states_bytes())?;
+                let (flag, bytes) = self.finish_flag_check().await?.expect("a flag check");
                 let words: &[u32] = bytemuck::cast_slice(&bytes);
                 if words
                     .chunks_exact((STATE_BYTES / 4) as usize)
@@ -1869,11 +1876,23 @@ impl GpuPreparedRigidIcp {
     }
 
     /// Waits for the flag checks still in flight (unmapping their buffers).
-    fn drain(&mut self) -> GpuRegistrationResult<()> {
-        while let Some((flag, pending)) = self.flag_checks.pop_front() {
-            pending.finish(&self.device, &self.flags[flag], self.states_bytes())?;
-        }
+    async fn drain(&mut self) -> GpuRegistrationResult<()> {
+        while self.finish_flag_check().await?.is_some() {}
         Ok(())
+    }
+
+    /// Reads the oldest flag check in flight. It leaves the queue only after
+    /// the wait, so that a dropped future does not lose it.
+    async fn finish_flag_check(&mut self) -> GpuRegistrationResult<Option<(usize, Vec<u8>)>> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((_, pending)) = self.flag_checks.front() {
+            pending.wait(&self.device).await?;
+        }
+        let Some((flag, pending)) = self.flag_checks.pop_front() else {
+            return Ok(None);
+        };
+        let bytes = pending.finish(&self.flags[flag], self.states_bytes())?;
+        Ok(Some((flag, bytes)))
     }
 
     /// Encodes iterations `first..first + count` into a new encoder.
@@ -2138,17 +2157,22 @@ impl FlagRead {
         Self { submission, state }
     }
 
-    fn finish(
-        self,
-        device: &GpuMeshDevice,
-        buffer: &wgpu::Buffer,
-        size: u64,
-    ) -> GpuRegistrationResult<Vec<u8>> {
+    /// Waits until the check's mapping was served.
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn wait(&self, device: &GpuMeshDevice) -> GpuRegistrationResult<()> {
         use std::sync::atomic::Ordering;
-        #[cfg(not(target_arch = "wasm32"))]
-        device.finish_polled_until(self.submission, || self.state.load(Ordering::Acquire) != 0)?;
+        device
+            .finish_polled_until(self.submission.clone(), || {
+                self.state.load(Ordering::Acquire) != 0
+            })
+            .await?;
+        Ok(())
+    }
+
+    fn finish(self, buffer: &wgpu::Buffer, size: u64) -> GpuRegistrationResult<Vec<u8>> {
+        use std::sync::atomic::Ordering;
         #[cfg(target_arch = "wasm32")]
-        let _ = (device, self.submission);
+        let _ = self.submission;
         if self.state.load(Ordering::Acquire) != 1 {
             if self.state.load(Ordering::Acquire) == 2 {
                 buffer.unmap();
@@ -2198,7 +2222,7 @@ impl PendingRead {
         size: u64,
     ) -> GpuRegistrationResult<Vec<u8>> {
         #[cfg(not(target_arch = "wasm32"))]
-        device.finish_polled(self.submission.clone())?;
+        device.finish_polled(self.submission.clone()).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = &self.submission;
         let mapped = (&mut self.receiver).await.map_err(|_| {
@@ -2275,7 +2299,7 @@ impl GpuPreparedSimilarityIcp {
 
     /// Runs the prepared similarity ICP from `options.initial_transform`.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuSimilarityIcpResult> {
-        let bytes = self.inner.submit()?.finish_raw().await?;
+        let bytes = self.inner.start().await?.finish_raw().await?;
         decode_similarity(&self.inner, &bytes, 0)
     }
 }
@@ -2390,7 +2414,7 @@ impl GpuPreparedPointToPlaneIcp {
 
     /// Runs the prepared point-to-plane ICP from the initial transform.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuPointToPlaneIcpResult> {
-        self.submit()?.finish().await
+        GpuPointToPlaneIcpRun { run: self.inner.start().await? }.finish().await
     }
 
     /// Testing: see [`GpuPreparedRigidIcp::set_pipeline_first_chunk`].
@@ -2496,13 +2520,19 @@ impl IcpBatch {
     }
 
     fn submit(&mut self) -> GpuRegistrationResult<IcpBatchRun<'_>> {
+        pollster::block_on(self.start())
+    }
+
+    async fn start(&mut self) -> GpuRegistrationResult<IcpBatchRun<'_>> {
         Ok(match &mut self.runs {
-            BatchRuns::Fused(run) => IcpBatchRun::Fused(run.submit()?),
-            BatchRuns::Separate(runs) => IcpBatchRun::Separate(
-                runs.iter_mut()
-                    .map(GpuPreparedRigidIcp::submit)
-                    .collect::<GpuRegistrationResult<_>>()?,
-            ),
+            BatchRuns::Fused(run) => IcpBatchRun::Fused(run.start().await?),
+            BatchRuns::Separate(runs) => {
+                let mut started = Vec::with_capacity(runs.len());
+                for run in runs {
+                    started.push(run.start().await?);
+                }
+                IcpBatchRun::Separate(started)
+            }
         })
     }
 }
@@ -2569,7 +2599,7 @@ impl GpuPreparedRigidIcpBatch {
     /// Runs every registration; per registration its result or its CPU
     /// registration error.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuIcpBatchResults<GpuRigidIcpResult>> {
-        self.submit()?.finish().await
+        GpuRigidIcpBatchRun { run: self.batch.start().await? }.finish().await
     }
 
     /// Submits the batch without waiting (see [`GpuPreparedRigidIcp::submit`]).
@@ -2623,7 +2653,7 @@ impl GpuPreparedPointToPlaneIcpBatch {
     pub async fn run(
         &mut self,
     ) -> GpuRegistrationResult<GpuIcpBatchResults<GpuPointToPlaneIcpResult>> {
-        self.submit()?.finish().await
+        GpuPointToPlaneIcpBatchRun { run: self.batch.start().await? }.finish().await
     }
 
     /// Submits the batch without waiting.
@@ -2675,20 +2705,22 @@ impl Fence {
 
     /// Waits until the submission completed (once; later calls return).
     async fn wait(&mut self, device: &GpuMeshDevice) -> GpuRegistrationResult<()> {
-        let Some(submission) = self.submission.take() else {
+        let Some(submission) = self.submission.clone() else {
             return Ok(());
         };
         #[cfg(not(target_arch = "wasm32"))]
-        device.finish_polled(submission)?;
+        device.finish_polled(submission).await?;
         #[cfg(target_arch = "wasm32")]
         {
             let _ = submission;
-            if let Some(done) = self.done.take() {
+            if let Some(done) = &mut self.done {
                 done.await.map_err(|_| {
                     GpuMeshAssetError::Execution("registration fence callback dropped".into())
                 })?;
+                self.done = None;
             }
         }
+        self.submission = None;
         device.check_device()?;
         Ok(())
     }

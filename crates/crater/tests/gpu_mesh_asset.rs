@@ -8,6 +8,11 @@ pub use crater::{
 #[path = "../src/screen_env.rs"]
 mod screen_env;
 
+#[path = "../src/gpu_pending_map.rs"]
+mod gpu_pending_map;
+#[path = "../src/gpu_wait.rs"]
+mod gpu_wait;
+
 #[path = "../src/gpu_asset.rs"]
 pub mod gpu_asset;
 

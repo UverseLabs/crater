@@ -627,13 +627,15 @@ async fn read(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled(submission)?;
+    device.finish_polled(submission).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("deformation map callback dropped".into()))?;
+    pending.settled();
     if let Err(error) = mapped {
         buffer.unmap();
         return Err(GpuMeshAssetError::Execution(error.to_string()));

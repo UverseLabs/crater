@@ -668,8 +668,9 @@ async fn read_words(
     slice.map_async(wgpu::MapMode::Read, move |x| {
         let _ = tx.send(x);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&target);
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled(submission)?;
+    device.finish_polled(submission).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     rx.await
@@ -677,6 +678,7 @@ async fn read_words(
             GpuMeshAssetError::Execution("resident simplification readback callback dropped".into())
         })?
         .map_err(|e| GpuMeshAssetError::Execution(e.to_string()))?;
+    pending.settled();
     let data = bytemuck::cast_slice(
         &slice
             .get_mapped_range()

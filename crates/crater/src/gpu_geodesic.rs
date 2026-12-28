@@ -1333,7 +1333,7 @@ impl GpuPreparedGeodesic {
         #[cfg(not(target_arch = "wasm32"))]
         if let Err(error) = self.device.finish_polled_until(submission, move || {
             mapped.load(std::sync::atomic::Ordering::Acquire)
-        }) {
+        }).await {
             readback.unmap();
             return Err(error.into());
         }
@@ -1580,7 +1580,7 @@ impl GpuResidentGeodesicField<'_> {
     /// 16-byte status; runs more rounds or the CPU finish when needed).
     pub async fn wait(&mut self) -> GpuGeodesicResult<GpuGeodesicStats> {
         if let Some(stats) = self.stats {
-            if let Some(submission) = self.submission.take() {
+            if let Some(submission) = self.submission.clone() {
                 read(
                     &self.prepared.device,
                     &self.prepared.status_readback,
@@ -1588,6 +1588,7 @@ impl GpuResidentGeodesicField<'_> {
                     Some(submission),
                 )
                 .await?;
+                self.submission = None;
             }
             return Ok(stats);
         }
@@ -1779,15 +1780,19 @@ async fn map_read<R>(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(submission) = submission {
-        device.finish_polled(submission)?;
+    match submission {
+        Some(submission) => device.finish_polled(submission).await?,
+        // A repeated wait: poll until the new mapping is served.
+        None => device.finish_all().await?,
     }
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("geodesic map callback dropped".into()))?;
+    pending.settled();
     if let Err(error) = mapped {
         buffer.unmap();
         return Err(GpuMeshAssetError::Execution(error.to_string()));

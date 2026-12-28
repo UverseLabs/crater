@@ -678,12 +678,9 @@ impl GpuResidentNeighborhoodGroup<'_> {
             // still poll so the new mapping callbacks fire.
             #[cfg(not(target_arch = "wasm32"))]
             match self.submission.take() {
-                Some(submission) => device.finish_polled(submission)?,
+                Some(submission) => device.finish_polled(submission).await?,
                 None => {
-                    device
-                        .raw_device()
-                        .poll(wgpu::PollType::wait_indefinitely())
-                        .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+                    device.finish_all().await?;
                 }
             }
             #[cfg(target_arch = "wasm32")]
@@ -1301,12 +1298,9 @@ async fn read_words_with<T>(
     // blocking fence wait costs more than these small queries.
     #[cfg(not(target_arch = "wasm32"))]
     match submission {
-        Some(submission) => device.finish_polled(submission)?,
+        Some(submission) => device.finish_polled(submission).await?,
         None => {
-            device
-                .raw_device()
-                .poll(wgpu::PollType::wait_indefinitely())
-                .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+            device.finish_all().await?;
         }
     }
     #[cfg(target_arch = "wasm32")]

@@ -872,7 +872,7 @@ impl GpuConvexHull {
         receivers: impl IntoIterator<Item = MapReceiver>,
     ) -> Result<(), GpuMeshAssetError> {
         #[cfg(not(target_arch = "wasm32"))]
-        self.device.finish_polled(submission)?;
+        self.device.finish_polled(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         for receiver in receivers {

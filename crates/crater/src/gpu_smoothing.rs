@@ -522,13 +522,11 @@ async fn read_buffer<T>(
     });
     let _unmap = Unmap(buffer);
     #[cfg(not(target_arch = "wasm32"))]
-    device
-        .raw_device()
-        .poll(wgpu::PollType::Wait {
-            submission_index: submission,
-            timeout: None,
-        })
-        .map_err(|e| invalid(&e.to_string()))?;
+    match submission {
+        Some(submission) => device.finish_polled(submission).await,
+        None => device.finish_all().await,
+    }
+    .map_err(|e| invalid(&e.to_string()))?;
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     receiver

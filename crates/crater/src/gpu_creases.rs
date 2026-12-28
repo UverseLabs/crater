@@ -708,16 +708,14 @@ async fn read(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     // Without a submission (a retry after a failed wait) still poll, so
     // the new mapping callback fires.
     #[cfg(not(target_arch = "wasm32"))]
     match submission {
-        Some(submission) => device.finish_polled(submission)?,
+        Some(submission) => device.finish_polled(submission).await?,
         None => {
-            device
-                .raw_device()
-                .poll(wgpu::PollType::wait_indefinitely())
-                .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+            device.finish_all().await?;
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -725,6 +723,7 @@ async fn read(
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("crease map callback dropped".into()))?;
+    pending.settled();
     if let Err(error) = mapped {
         buffer.unmap();
         return Err(GpuMeshAssetError::Execution(error.to_string()));

@@ -1870,7 +1870,7 @@ impl GpuFirstHitRayStream<'_> {
                 let mapped = call.mapped.clone();
                 device.finish_polled_until(call.submission.clone(), move || {
                     mapped.load(std::sync::atomic::Ordering::Acquire)
-                })?;
+                }).await?;
             }
             call.receiver
                 .await
@@ -2875,9 +2875,10 @@ async fn finish_submission(
                 early = Some(result);
             }
             early.is_some()
-        })
+        }).await
     } else {
-        Ok(())
+        // A repeated wait: poll until the new mapping is served.
+        device.finish_all().await
     };
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(result) = early {
@@ -3529,7 +3530,7 @@ impl GpuPreparedClosestPointBatch {
                 .map(|(records, _)| mapping_progress::MappingUnmapGuard::new(&records.prefix))
                 .collect();
             #[cfg(not(target_arch = "wasm32"))]
-            device.finish_polled(submission)?;
+            device.finish_polled(submission).await?;
             #[cfg(target_arch = "wasm32")]
             let _ = submission;
             let mut prefixes = Vec::with_capacity(pending.len());
@@ -5855,7 +5856,7 @@ async fn wait_submission(
 ) -> GpuMeshAssetResult<()> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        device.finish_polled(submission)
+        device.finish_polled(submission).await
     }
     #[cfg(target_arch = "wasm32")]
     {

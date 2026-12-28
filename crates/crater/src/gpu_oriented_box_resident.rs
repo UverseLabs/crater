@@ -302,7 +302,7 @@ impl GpuResidentSolidBounds {
     /// that preceded this wait.
     pub async fn wait(&self) -> Result<(), GpuMeshAssetError> {
         #[cfg(not(target_arch = "wasm32"))]
-        self.device.finish_polled(self.submission.clone())?;
+        self.device.finish_polled(self.submission.clone()).await?;
         #[cfg(target_arch = "wasm32")]
         {
             let (sender, receiver) = futures_channel::oneshot::channel();

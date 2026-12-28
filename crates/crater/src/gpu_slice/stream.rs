@@ -104,7 +104,7 @@ impl StagedSlot {
     /// Waits until the slot is mapped (or its mapping failed).
     async fn wait(&mut self, device: &GpuMeshDevice) -> GpuMeshAssetResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(submission) = self.submission.take() {
+        if let Some(submission) = self.submission.clone() {
             let (receiver, mapped) = (&mut self.receiver, &mut self.mapped);
             device.finish_polled_until(submission, || {
                 if mapped.is_none()
@@ -114,7 +114,8 @@ impl StagedSlot {
                     *mapped = Some(result);
                 }
                 mapped.is_some()
-            })?;
+            }).await?;
+            self.submission = None;
         }
         #[cfg(target_arch = "wasm32")]
         let _ = self.submission.take();

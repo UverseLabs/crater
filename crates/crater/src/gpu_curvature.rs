@@ -173,12 +173,13 @@ impl GpuResidentAngleDefects<'_> {
 
     /// Waits for the submission without reading data back.
     pub async fn wait_retain(&mut self) -> GpuMeshAssetResult<()> {
-        let Some(submission) = self.submission.take() else {
+        let Some(submission) = self.submission.clone() else {
             return self.batch.device.check_device();
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.batch.device.finish_polled(submission)?;
+            self.batch.device.finish_polled(submission).await?;
+            self.submission = None;
             self.batch.device.check_device()
         }
         #[cfg(target_arch = "wasm32")]
@@ -194,6 +195,7 @@ impl GpuResidentAngleDefects<'_> {
             receiver
                 .await
                 .map_err(|_| GpuMeshAssetError::Execution("work-done callback dropped".into()))?;
+            self.submission = None;
             self.batch.device.check_device()
         }
     }
@@ -221,18 +223,20 @@ impl GpuResidentAngleDefects<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
+        let pending = crate::gpu_pending_map::PendingMap::new(&batch.readback);
         // The output's pages are faulted in while the pass runs and the copy
         // crosses the bus (the wait below), so the mapped values land in
         // resident memory: at 1.3 M vertices the host copy drops from 0.6 to
         // 0.3 ms.
         values.resize(batch.vertex_count, 0.0f32);
         #[cfg(not(target_arch = "wasm32"))]
-        device.finish_polled(submission)?;
+        device.finish_polled(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         let mapped = receiver.await.map_err(|_| {
             GpuMeshAssetError::Execution("angle-defect map callback dropped".into())
         })?;
+        pending.settled();
         if let Err(error) = mapped {
             batch.readback.unmap();
             return Err(GpuMeshAssetError::Execution(error.to_string()));

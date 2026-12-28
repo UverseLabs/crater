@@ -709,7 +709,7 @@ impl GpuPreparedPlaneSlicer {
         }
         let submission = self.device.raw_queue().submit([encoder.finish()]);
         #[cfg(not(target_arch = "wasm32"))]
-        self.device.finish_polled(submission)?;
+        self.device.finish_polled_blocking(submission)?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         self.device.check_device()
@@ -778,7 +778,7 @@ impl GpuPreparedPlaneSlicer {
         }
         let start = std::time::Instant::now();
         let submission = self.device.raw_queue().submit([encoder.finish()]);
-        self.device.finish_polled(submission)?;
+        self.device.finish_polled_blocking(submission)?;
         Ok(start.elapsed())
     }
 
@@ -2072,8 +2072,10 @@ async fn read_with<T>(
     // The spin also ends once this mapping is ready while later
     // submissions (other slices) keep the queue busy.
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(submission) = submission {
-        device.finish_polled_until(submission, || ready.load(Ordering::Acquire))?;
+    match submission {
+        Some(submission) => device.finish_polled_until(submission, || ready.load(Ordering::Acquire)).await?,
+        // A repeated wait: poll until the new mapping is served.
+        None => device.finish_all().await?,
     }
     #[cfg(target_arch = "wasm32")]
     let _ = (submission, &ready);

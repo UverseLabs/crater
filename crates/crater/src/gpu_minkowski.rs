@@ -271,7 +271,7 @@ impl GpuMinkowskiMesh {
         let slice = readback.slice(..);
         let receiver = map_read(&slice);
         #[cfg(not(target_arch = "wasm32"))]
-        self.device.finish_polled(submission)?;
+        self.device.finish_polled(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         receiver
@@ -1365,7 +1365,7 @@ impl GpuConvexMinkowski {
                 }
                 result.is_some()
             })
-        })?;
+        }).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         for (receiver, result) in receivers {

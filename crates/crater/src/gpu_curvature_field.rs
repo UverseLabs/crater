@@ -484,7 +484,7 @@ impl GpuResidentCurvature<'_> {
     pub async fn wait(self) -> Result<()> {
         let device = &self.batch.device;
         #[cfg(not(target_arch = "wasm32"))]
-        device.finish_polled(self.submission)?;
+        device.finish_polled(self.submission).await?;
         #[cfg(target_arch = "wasm32")]
         {
             let _ = self.submission;
@@ -690,7 +690,7 @@ async fn map_after(
                 early = Some(result);
             }
             early.is_some()
-        })?;
+        }).await?;
         match early {
             Some(result) => result,
             None => receiver

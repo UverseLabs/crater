@@ -245,10 +245,9 @@ async fn submit_and_read(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&readback);
     #[cfg(not(target_arch = "wasm32"))]
-    if let Err(error) = device.finish_polled(submission) {
-        // Cancel the pending map so a cached readback stays usable.
-        readback.unmap();
+    if let Err(error) = device.finish_polled(submission).await {
         return Err(error);
     }
     #[cfg(target_arch = "wasm32")]
@@ -257,6 +256,7 @@ async fn submit_and_read(
         .await
         .map_err(|_| GpuMeshAssetError::Execution("oriented-bounds map callback dropped".into()))?
         .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+    pending.settled();
     let bytes = slice
         .get_mapped_range()
         .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?

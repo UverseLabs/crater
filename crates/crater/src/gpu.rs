@@ -2569,13 +2569,7 @@ impl GpuEngine {
             (None, None)
         };
         #[cfg(not(target_arch = "wasm32"))]
-        self.gpu
-            .device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.gpu.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         vertex_receiver
@@ -2715,13 +2709,7 @@ impl GpuEngine {
             let _ = sender.send(result);
         });
         #[cfg(not(target_arch = "wasm32"))]
-        self.gpu
-            .device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.gpu.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         receiver
@@ -4073,6 +4061,8 @@ impl GpuRenderPipelines {
 }
 
 struct GpuContext {
+    #[cfg(not(target_arch = "wasm32"))]
+    waiter: crate::gpu_wait::GpuWaiter,
     owner: GpuShared<()>,
     instance: wgpu::Instance,
     adapter: wgpu::Adapter,
@@ -4317,6 +4307,8 @@ impl GpuContext {
             return Err(Error::GpuInitialization(error.to_string()));
         }
         Ok(Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            waiter: Default::default(),
             owner: GpuShared::new(()),
             instance,
             adapter,
@@ -4511,6 +4503,15 @@ impl GpuContext {
         (pool.resident_bytes(), pool.entry_count())
     }
 
+    /// Waits for a submission without blocking the thread.
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn finish(&self, submission: wgpu::SubmissionIndex) -> Result<()> {
+        self.waiter
+            .wait(&self.device, submission, || false)
+            .await
+            .map_err(|error| Error::GpuExecution(error.to_string()))
+    }
+
     fn finish_input_preparation(&self) -> Result<()> {
         // BufferInit uploads are queued lazily. Submit them at the import
         // boundary so the first Boolean cannot inherit an arbitrary portion
@@ -4519,11 +4520,7 @@ impl GpuContext {
         // registration and observe the submitted upload before compute.
         let submission = self.queue.submit(std::iter::empty());
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
+        crate::gpu_wait::wait_blocking(&self.device, submission, || false)
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
@@ -5028,13 +5025,9 @@ impl GpuContext {
             surface_receiver
         });
 
+        let pending = crate::gpu_pending_map::PendingMap::new(&scratch.readback);
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
 
@@ -5050,6 +5043,7 @@ impl GpuContext {
                 })?
                 .map_err(|error| Error::GpuExecution(error.to_string()))?;
         }
+        pending.settled();
         let mapped_ready_time = started.elapsed();
         let (field, active_cells) =
             consume_mapped_output(scratch, classify_surface_cells, readback_consumer)?;
@@ -5190,13 +5184,10 @@ impl GpuContext {
             let _ = surface_sender.send(result);
         });
 
+        let pending = crate::gpu_pending_map::PendingMap::new(readback);
+        let pending1 = crate::gpu_pending_map::PendingMap::new(&scratch.surface_readback);
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
 
@@ -5210,6 +5201,8 @@ impl GpuContext {
                 Error::GpuExecution("incremental surface-mask callback was dropped".into())
             })?
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        pending.settled();
+        pending1.settled();
         let view = readback_slice
             .get_mapped_range()
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
@@ -5798,19 +5791,16 @@ impl GpuContext {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
+        let pending = crate::gpu_pending_map::PendingMap::new(readback);
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         receiver
             .await
             .map_err(|_| Error::GpuExecution("render count callback was dropped".into()))?
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        pending.settled();
         let view = slice
             .get_mapped_range()
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
@@ -5912,12 +5902,7 @@ impl GpuContext {
             let _ = sender.send(result);
         });
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         receiver
@@ -6110,13 +6095,9 @@ impl GpuContext {
             let _ = sender.send(result);
         });
 
+        let pending = crate::gpu_pending_map::PendingMap::new(&buffers.readback);
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
 
@@ -6124,6 +6105,7 @@ impl GpuContext {
             .await
             .map_err(|_| Error::GpuExecution("surface append callback was dropped".into()))?
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        pending.settled();
         let view = readback_slice
             .get_mapped_range()
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
@@ -6696,19 +6678,16 @@ impl GpuContext {
             readback_slice.map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
+            let pending = crate::gpu_pending_map::PendingMap::new(&scratch.readback);
             #[cfg(not(target_arch = "wasm32"))]
-            self.device
-                .poll(wgpu::PollType::Wait {
-                    submission_index: Some(submission),
-                    timeout: None,
-                })
-                .map_err(|error| Error::GpuExecution(error.to_string()))?;
+            self.finish(submission).await?;
             #[cfg(target_arch = "wasm32")]
             let _ = submission;
             receiver
                 .await
                 .map_err(|_| Error::GpuExecution("surface-pair callback was dropped".into()))?
                 .map_err(|error| Error::GpuExecution(error.to_string()))?;
+            pending.settled();
             let view = readback_slice
                 .get_mapped_range()
                 .map_err(|error| Error::GpuExecution(error.to_string()))?;
@@ -7042,12 +7021,7 @@ impl GpuContext {
             let _ = sender.send(result);
         });
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         receiver
@@ -7157,12 +7131,7 @@ impl GpuContext {
             let _ = state_sender.send(result);
         });
         #[cfg(not(target_arch = "wasm32"))]
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map_err(|error| Error::GpuExecution(error.to_string()))?;
+        self.finish(submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         output_receiver
@@ -7666,14 +7635,16 @@ impl GpuContext {
             receiver
         });
 
+        // Only the scratch buffers outlive this call.
+        let pending = readback_field.then(|| crate::gpu_pending_map::PendingMap::new(&scratch.readback));
+        let pending_surface =
+            surface_receiver.is_some().then(|| crate::gpu_pending_map::PendingMap::new(&scratch.surface_readback));
+        let pending_timestamp = timestamp
+            .as_ref()
+            .map(|timestamp| crate::gpu_pending_map::PendingMap::new(&timestamp.readback));
         #[cfg(not(target_arch = "wasm32"))]
         if readback_field || profile || wait_for_cache_build {
-            self.device
-                .poll(wgpu::PollType::Wait {
-                    submission_index: Some(submission),
-                    timeout: None,
-                })
-                .map_err(|error| Error::GpuExecution(error.to_string()))?;
+            self.finish(submission).await?;
         }
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
@@ -7708,6 +7679,10 @@ impl GpuContext {
             receiver
                 .await
                 .map_err(|_| Error::GpuExecution("submission callback was dropped".into()))?;
+        }
+
+        for pending in [pending, pending_surface, pending_timestamp].into_iter().flatten() {
+            pending.settled();
         }
 
         if let Some(completion) = &cache_completion {

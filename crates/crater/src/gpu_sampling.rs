@@ -845,8 +845,9 @@ impl GpuResidentSurfaceSamples<'_> {
         // return at once; the browser needs a mapping to observe completion.
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if let Some(submission) = self.submission.take() {
-                device.finish_polled(submission)?;
+            if let Some(submission) = self.submission.clone() {
+                device.finish_polled(submission).await?;
+                self.submission = None;
             }
             device.check_device()?;
             Ok(())
@@ -1112,7 +1113,7 @@ impl GpuResidentSurfaceSamples<'_> {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let mapped = slice.mapped.clone();
-                device.finish_polled_until(slice.submission, move || mapped.load(Ordering::Acquire))?;
+                device.finish_polled_until(slice.submission, move || mapped.load(Ordering::Acquire)).await?;
             }
             #[cfg(target_arch = "wasm32")]
             let _ = (slice.submission, slice.mapped);
@@ -1282,11 +1283,21 @@ impl GpuResidentSurfaceSamples<'_> {
                     .zip(&selected)
                     .map(|(output, (_, member))| &mut output.spare_capacity_mut()[..member.count])
                     .collect();
+                // The first slice waits for the sampling itself, so without
+                // blocking; the ones after it only for their transfers.
+                if let Some(first) = pending.front() {
+                    let mapped = first.mapped.clone();
+                    device
+                        .finish_polled_until(first.submission.clone(), move || {
+                            mapped.load(Ordering::Acquire)
+                        })
+                        .await?;
+                }
                 rayon::in_place_scope(|scope| -> GpuSurfaceSamplingResult<()> {
                     for index in 0..slices.len() {
                         let mut slice = pending.pop_front().expect("one pending slice per index");
                         let mapped = slice.mapped.clone();
-                        device.finish_polled_until(slice.submission, move || {
+                        device.finish_polled_blocking_until(slice.submission, move || {
                             mapped.load(Ordering::Acquire)
                         })?;
                         match slice.receiver.try_recv() {
@@ -1348,7 +1359,7 @@ impl GpuResidentSurfaceSamples<'_> {
                     let mapped = slice.mapped.clone();
                     device.finish_polled_until(slice.submission, move || {
                         mapped.load(Ordering::Acquire)
-                    })?;
+                    }).await?;
                 }
                 #[cfg(target_arch = "wasm32")]
                 let _ = (slice.submission, slice.mapped);
@@ -1752,8 +1763,10 @@ async fn finish_mapped(
     receivers: Vec<oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>>,
 ) -> GpuSurfaceSamplingResult<()> {
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(submission) = submission {
-        device.finish_polled(submission)?;
+    match submission {
+        Some(submission) => device.finish_polled(submission).await?,
+        // A repeated wait: poll until the new mapping is served.
+        None => device.finish_all().await?,
     }
     #[cfg(target_arch = "wasm32")]
     let _ = submission;

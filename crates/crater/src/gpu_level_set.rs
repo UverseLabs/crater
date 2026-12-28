@@ -1626,18 +1626,16 @@ async fn read_with<T>(
         flag.store(true, std::sync::atomic::Ordering::Release);
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     #[cfg(not(target_arch = "wasm32"))]
     match submission {
         // Later download chunks keep the queue busy: stop polling as soon
         // as this buffer's own mapping callback fired.
         Some(submission) => device.finish_polled_until(submission, || {
             fired.load(std::sync::atomic::Ordering::Acquire)
-        })?,
+        }).await?,
         None => {
-            device
-                .raw_device()
-                .poll(wgpu::PollType::wait_indefinitely())
-                .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+            device.finish_all().await?;
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -1645,6 +1643,7 @@ async fn read_with<T>(
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("level-set map callback dropped".into()))?;
+    pending.settled();
     if let Err(error) = mapped {
         buffer.unmap();
         return Err(GpuMeshAssetError::Execution(error.to_string()));

@@ -396,7 +396,7 @@ pub(crate) async fn map_after(
                 early = Some(result);
             }
             early.is_some()
-        })?;
+        }).await?;
         match early {
             Some(result) => result,
             None => receiver

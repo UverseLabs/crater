@@ -609,25 +609,22 @@ async fn read_totals(
             .map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
-        receivers.push(receiver);
+        receivers.push((receiver, crate::gpu_pending_map::PendingMap::new(&member.readback)));
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(submission) = submission.take()
-        && let Err(error) = device.finish_polled(submission)
+        && let Err(error) = device.finish_polled(submission).await
     {
-        // Cancel every pending map, so the readbacks stay usable for the
-        // next evaluation.
-        for member in members {
-            member.readback.unmap();
-        }
         return Err(error);
     }
     #[cfg(target_arch = "wasm32")]
     let _ = submission.take();
     let mut failure = None;
     let mut values = Vec::with_capacity(members.len());
-    for (member, receiver) in members.iter().zip(receivers) {
-        match receiver.await {
+    for (member, (receiver, pending)) in members.iter().zip(receivers) {
+        let mapped = receiver.await;
+        pending.settled();
+        match mapped {
             Ok(Ok(())) => {
                 if failure.is_none() {
                     match member.readback.slice(..).get_mapped_range() {

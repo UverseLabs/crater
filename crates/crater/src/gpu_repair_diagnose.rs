@@ -345,13 +345,15 @@ async fn map_words(
         flag.store(true, Ordering::Release);
         let _ = sender.send(result);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled_until(submission, || fired.load(Ordering::Acquire))?;
+    device.finish_polled_until(submission, || fired.load(Ordering::Acquire)).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = (submission, &fired);
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("repair diagnose map callback dropped".into()))?;
+    pending.settled();
     mapped.map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
     let words = {
         let view = slice

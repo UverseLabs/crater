@@ -910,6 +910,7 @@ impl GpuPreparedOffsetEmbedding {
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
+            // Only after a run that failed between its two halves.
             let mapped = pollster::block_on(finish_read(&self.device, submission, receiver));
             if mapped.is_ok() {
                 self.screen.readback.unmap();
@@ -1546,7 +1547,7 @@ async fn finish_read(
     receiver: oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
 ) -> Result<(), GpuMeshAssetError> {
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled(submission)?;
+    device.finish_polled(submission).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = (device, submission);
     receiver
@@ -1562,7 +1563,10 @@ async fn read_requested(
     submission: wgpu::SubmissionIndex,
     receiver: oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
 ) -> Result<Vec<u8>, GpuMeshAssetError> {
-    if let Err(error) = finish_read(device, submission, receiver).await {
+    let pending = crate::gpu_pending_map::PendingMap::new(buffer);
+    let mapped = finish_read(device, submission, receiver).await;
+    pending.settled();
+    if let Err(error) = mapped {
         buffer.unmap();
         return Err(error);
     }

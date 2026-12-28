@@ -704,7 +704,7 @@ impl GpuResidentSimplifySeed<'_> {
     pub async fn wait_retain(&mut self) -> GpuSimplifyResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(submission) = self.submission.clone() {
-            self.simplifier.device.finish_polled(submission)?;
+            self.simplifier.device.finish_polled(submission).await?;
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -797,8 +797,10 @@ async fn read_costs(
     });
     let _unmap = Unmap(buffer);
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(submission) = submission {
-        device.finish_polled_until(submission, || false)?;
+    match submission {
+        Some(submission) => device.finish_polled(submission).await?,
+        // A repeated wait: poll until the new mapping is served.
+        None => device.finish_all().await?,
     }
     #[cfg(target_arch = "wasm32")]
     let _ = submission;

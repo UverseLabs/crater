@@ -14,6 +14,7 @@
 mod resident;
 pub use resident::{CollisionPairOutput, ResidentCollisionPairs};
 
+use crate::gpu_pending_map::PendingMap;
 use futures_channel::oneshot;
 use glam::{DVec3, Mat4};
 
@@ -675,6 +676,8 @@ struct PendingRead {
     submission: wgpu::SubmissionIndex,
     receiver: oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
     window: u32,
+    /// Takes the mapping back when the call is dropped.
+    mapping: PendingMap,
 }
 
 impl PendingRead {
@@ -689,6 +692,7 @@ impl PendingRead {
             submission,
             receiver,
             window,
+            mapping: PendingMap::new(buffer),
         }
     }
 
@@ -700,13 +704,14 @@ impl PendingRead {
         read: impl FnOnce(&[u8]) -> R,
     ) -> GpuMeshAssetResult<R> {
         #[cfg(not(target_arch = "wasm32"))]
-        device.finish_polled(self.submission)?;
+        device.finish_polled(self.submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = self.submission;
         let mapped = self
             .receiver
             .await
             .map_err(|_| GpuMeshAssetError::Execution("collision map callback dropped".into()))?;
+        self.mapping.settled();
         if let Err(error) = mapped {
             buffer.unmap();
             return Err(GpuMeshAssetError::Execution(error.to_string()));

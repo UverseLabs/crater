@@ -1801,7 +1801,10 @@ impl GpuResidentMeshCopy {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_submission(&self.device, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&self.completion);
+        let mapped = finish_submission(&self.device, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshCopyError::Execution(error.to_string()))?;
@@ -1905,7 +1908,10 @@ impl GpuResidentMeshCopy {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_submission(&self.device, Some(submission), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&readback);
+        let mapped = finish_submission(&self.device, Some(submission), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshCopyError::Execution(error.to_string()))?;
@@ -1983,7 +1989,10 @@ impl GpuResidentMeshCopy {
         // Derive the topology while the copy is in flight.
         let derived = self.derive_topology(inputs)?;
         let (vertex_sources, triangle_sources) = self.derive_sources(inputs)?;
-        finish_submission(&self.device, Some(submission), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&readback);
+        let mapped = finish_submission(&self.device, Some(submission), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshCopyError::Execution(error.to_string()))?;
@@ -2534,7 +2543,10 @@ impl GpuResidentMidpointSubdivision<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_submission(&self.plan.device, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&self.plan.completion);
+        let mapped = finish_submission(&self.plan.device, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshCopyError::Execution(error.to_string()))?;
@@ -2629,7 +2641,10 @@ impl GpuResidentMidpointSubdivision<'_> {
                 child: (output % 4) as u8,
             },
         );
-        finish_submission(&self.plan.device, Some(submission), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&readback);
+        let mapped = finish_submission(&self.plan.device, Some(submission), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshCopyError::Execution(error.to_string()))?;
@@ -3267,10 +3282,11 @@ async fn finish_submission(
                     early = Some(result);
                 }
                 early.is_some()
-            })
+            }).await
             .map_err(GpuMeshCopyError::from)
     } else {
-        Ok(())
+        // A repeated wait: poll until the new mapping is served.
+        device.finish_all().await.map_err(GpuMeshCopyError::from)
     };
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(result) = early {

@@ -636,12 +636,11 @@ impl GpuResidentMeasurement<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
+        let pending = crate::gpu_pending_map::PendingMap::new(&self.batch.readback);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(submission) = self.submission.take()
-            && let Err(error) = device.finish_polled(submission)
+            && let Err(error) = device.finish_polled(submission).await
         {
-            // Cancel the pending map so the readback stays usable.
-            self.batch.readback.unmap();
             return Err(error);
         }
         #[cfg(target_arch = "wasm32")]
@@ -649,6 +648,7 @@ impl GpuResidentMeasurement<'_> {
         let mapped = receiver
             .await
             .map_err(|_| GpuMeshAssetError::Execution("measurement map callback dropped".into()))?;
+        pending.settled();
         if let Err(error) = mapped {
             self.batch.readback.unmap();
             return Err(GpuMeshAssetError::Execution(error.to_string()));
@@ -779,7 +779,7 @@ impl GpuMeasurementStream {
             let mapped = call.mapped.clone();
             if let Err(error) = self.device.finish_polled_until(call.submission.clone(), move || {
                 mapped.load(std::sync::atomic::Ordering::Acquire)
-            }) {
+            }).await {
                 call.buffer.unmap();
                 return Err(error);
             }

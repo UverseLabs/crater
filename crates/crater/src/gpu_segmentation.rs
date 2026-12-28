@@ -1898,6 +1898,7 @@ async fn read_words(
         let _ = sender.send(result);
         flag.store(true, std::sync::atomic::Ordering::Release);
     });
+    let pending = crate::gpu_pending_map::PendingMap::new(&buffer);
     // Done as soon as this mapping fires, even while later submissions
     // (a pipelined next call) keep the queue busy. Without a submission (a
     // retry after a failed wait) still poll, so the new callback fires.
@@ -1905,12 +1906,9 @@ async fn read_words(
     match submission {
         Some(submission) => device.finish_polled_until(submission, || {
             mapped_flag.load(std::sync::atomic::Ordering::Acquire)
-        })?,
+        }).await?,
         None => {
-            device
-                .raw_device()
-                .poll(wgpu::PollType::wait_indefinitely())
-                .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+            device.finish_all().await?;
         }
     }
     #[cfg(target_arch = "wasm32")]
@@ -1918,6 +1916,7 @@ async fn read_words(
     let mapped = receiver
         .await
         .map_err(|_| GpuMeshAssetError::Execution("segmentation map callback dropped".into()))?;
+    pending.settled();
     if let Err(error) = mapped {
         buffer.unmap();
         return Err(GpuMeshAssetError::Execution(error.to_string()).into());

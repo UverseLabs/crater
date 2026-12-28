@@ -64,6 +64,22 @@
 //! leave a few zero-area triangles in it. It never falls back to voxels without being asked;
 //! the voxel method is the separate [`BooleanAlgorithm::Field`].
 //!
+//! # Async GPU calls
+//!
+//! An `async` GPU function gives its thread back while the GPU works: it
+//! checks for up to 2 ms, yielding between the checks, then a helper thread
+//! waits and wakes it. It needs no particular runtime. Dropping such a future
+//! cancels the wait, and the prepared objects stay usable. The `_blocking`
+//! functions hold the thread until the result is there.
+//!
+//! Work on the CPU still runs on the calling thread, also inside `async`
+//! functions: preparing a mesh, building a result and the CPU steps of a
+//! hybrid operation. These also hold the thread for some GPU waits: mesh
+//! offsets, batches of Minkowski sums, downloads of large sets of surface
+//! samples, and functions that are not `async`, such as `submit` of a
+//! registration. In a server or a user interface, run them on a worker
+//! thread.
+//!
 //! # Features
 //!
 //! - `gpu` (default): the GPU operations. For a CPU-only build use
@@ -96,6 +112,12 @@ pub mod geometry64;
 #[cfg(feature = "gpu")]
 mod gpu;
 pub mod gpu_asset;
+#[cfg(feature = "gpu")]
+mod gpu_pending_map;
+#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+mod gpu_wait;
+#[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
+mod gpu_wait_tests;
 #[cfg(feature = "gpu")]
 pub mod gpu_adjacency;
 #[cfg(feature = "gpu")]

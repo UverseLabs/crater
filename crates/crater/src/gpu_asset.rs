@@ -36,9 +36,6 @@ const NORMAL_WORKGROUP_SIZE: u32 = 128;
 const SUM_VERTICES_PER_GROUP: usize = 42;
 #[cfg(feature = "gpu")]
 const MAX_GPU_NORMAL_COORDINATE: f32 = 1.0e30;
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-/// Busy-poll budget for a group completion before blocking on its submission.
-const GROUP_COMPLETION_SPIN: std::time::Duration = std::time::Duration::from_millis(2);
 const NORMAL_WEIGHT_BIN_COUNT: usize = 10;
 const NORMAL_WEIGHT_MIN_LOG2: f32 = -320.0;
 const NORMAL_WEIGHT_BIN_WIDTH: f32 = 64.0;
@@ -810,6 +807,8 @@ enum GpuVertexNormalKernel {
 
 #[cfg(feature = "gpu")]
 struct GpuMeshRuntime {
+    #[cfg(not(target_arch = "wasm32"))]
+    waiter: crate::gpu_wait::GpuWaiter,
     device: wgpu::Device,
     queue: wgpu::Queue,
     /// Explicit layouts of the exact normal kernels (face: bindings 0, 1, 4;
@@ -906,6 +905,20 @@ const EXACT_FACE_PASSES: [ExactNormalKernel; 3] = [
 
 #[cfg(feature = "gpu")]
 impl GpuMeshRuntime {
+    /// Waits for a submission; device loss and recorded errors fail the wait.
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn finish(
+        &self,
+        submission: wgpu::SubmissionIndex,
+        done: impl FnMut() -> bool,
+    ) -> GpuMeshAssetResult<()> {
+        self.waiter
+            .wait(&self.device, submission, done)
+            .await
+            .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+        self.check_device()
+    }
+
     /// The exact face / area / uniform normal pipeline, built on first use.
     fn exact_normal_pipeline(&self, kernel: ExactNormalKernel) -> &wgpu::ComputePipeline {
         self.exact_normal_pipelines[kernel as usize].get_or_init(|| {
@@ -1383,6 +1396,8 @@ impl GpuMeshDevice {
         }
         Ok(Self {
             runtime: GpuShared::new(GpuMeshRuntime {
+                #[cfg(not(target_arch = "wasm32"))]
+                waiter: Default::default(),
                 device,
                 queue,
                 face_normal_layout,
@@ -1469,27 +1484,53 @@ impl GpuMeshDevice {
         &self.runtime.queue
     }
 
-    /// Spins briefly on a submission before blocking (see
-    /// `finish_polled_submission`); also runs pending mapping callbacks.
+    /// Waits for a submission without blocking the thread (see
+    /// [`crate::gpu_wait`]); also runs pending mapping callbacks.
     #[cfg(not(target_arch = "wasm32"))]
-    #[allow(dead_code)]
-    pub(crate) fn finish_polled(
+    pub(crate) async fn finish_polled(
         &self,
         submission: wgpu::SubmissionIndex,
     ) -> GpuMeshAssetResult<()> {
-        finish_polled_submission(&self.runtime, Some(submission), || false)
+        self.runtime.finish(submission, || false).await
     }
 
     /// [`Self::finish_polled`], also done as soon as `done` (checked after
     /// every poll) holds, e.g. when the submission's own mapping callback
     /// fired while later submissions keep the queue busy.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn finish_polled_until(
+    pub(crate) async fn finish_polled_until(
         &self,
         submission: wgpu::SubmissionIndex,
         done: impl FnMut() -> bool,
     ) -> GpuMeshAssetResult<()> {
-        finish_polled_submission(&self.runtime, Some(submission), done)
+        self.runtime.finish(submission, done).await
+    }
+
+    /// Waits for everything submitted so far.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) async fn finish_all(&self) -> GpuMeshAssetResult<()> {
+        self.finish_polled(self.raw_queue().submit(None)).await
+    }
+
+    /// [`Self::finish_polled`] for functions that are not async: blocks.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn finish_polled_blocking(
+        &self,
+        submission: wgpu::SubmissionIndex,
+    ) -> GpuMeshAssetResult<()> {
+        self.finish_polled_blocking_until(submission, || false)
+    }
+
+    /// [`Self::finish_polled_until`], blocking.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn finish_polled_blocking_until(
+        &self,
+        submission: wgpu::SubmissionIndex,
+        done: impl FnMut() -> bool,
+    ) -> GpuMeshAssetResult<()> {
+        crate::gpu_wait::wait_blocking(self.raw_device(), submission, done)
+            .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+        self.check_device()
     }
 
     #[allow(dead_code)]
@@ -3586,7 +3627,10 @@ impl GpuResidentFaceNormals<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&self.asset.completion_readback_buffer);
+        let mapped = finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         self.asset.completion_readback_buffer.unmap();
         Ok(())
     }
@@ -3634,7 +3678,10 @@ impl GpuResidentFaceNormals<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&buffers.readback);
+        let mapped = finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
@@ -3692,13 +3739,16 @@ impl GpuResidentFaceNormalGroup<'_> {
     /// Waits for the single shared completion of every member.
     ///
     /// Native targets observe completion of the group's one submission by
-    /// polling the device briefly (the round trip is usually tens of
-    /// microseconds), then block on that exact submission. No buffer is
-    /// mapped. WebGPU keeps the mapped completion promise.
+    /// polling the device (see [`crate::gpu_wait`]). No buffer is mapped. WebGPU keeps the mapped completion promise.
     pub async fn wait_retain(&mut self) -> GpuMeshAssetResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            finish_polled_submission(&self.assets[0].runtime, self.submission.take(), || false)
+            // Taken only after the wait: a dropped wait can be repeated.
+            if let Some(submission) = self.submission.clone() {
+                self.assets[0].runtime.finish(submission, || false).await?;
+                self.submission = None;
+            }
+            self.assets[0].runtime.check_device()
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -3727,7 +3777,10 @@ impl GpuResidentFaceNormalGroup<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_mapped_submission(&first.runtime, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&first.completion_readback_buffer);
+        let mapped = finish_mapped_submission(&first.runtime, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         first.completion_readback_buffer.unmap();
         Ok(())
     }
@@ -3785,13 +3838,17 @@ impl GpuResidentFaceNormalGroup<'_> {
                 .map_async(wgpu::MapMode::Read, move |result| {
                     let _ = sender.send(result);
                 });
-            receivers.push(receiver);
+            let buffers = asset.face_normal_buffers.as_ref().expect("checked above");
+            receivers.push((receiver, crate::gpu_pending_map::PendingMap::new(&buffers.readback)));
         }
         self.submission = None;
         // Polling an already completed submission returns immediately; each
         // member still observes its own map callback result.
-        for receiver in receivers {
-            finish_mapped_submission(&runtime, Some(submission.clone()), receiver).await?;
+        for (receiver, pending) in receivers {
+            let mapped =
+                finish_mapped_submission(&runtime, Some(submission.clone()), receiver).await;
+            pending.settled();
+            mapped?;
         }
         let mut result = Vec::with_capacity(self.assets.len());
         for (asset, &bytes) in self.assets.iter().zip(&byte_counts) {
@@ -3891,7 +3948,12 @@ impl GpuResidentVertexNormalGroup<'_> {
     pub async fn wait_retain(&mut self) -> GpuMeshAssetResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            finish_polled_submission(&self.assets[0].runtime, self.submission.take(), || false)
+            // Taken only after the wait: a dropped wait can be repeated.
+            if let Some(submission) = self.submission.clone() {
+                self.assets[0].runtime.finish(submission, || false).await?;
+                self.submission = None;
+            }
+            self.assets[0].runtime.check_device()
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -3919,7 +3981,10 @@ impl GpuResidentVertexNormalGroup<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_mapped_submission(&first.runtime, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&first.completion_readback_buffer);
+        let mapped = finish_mapped_submission(&first.runtime, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         first.completion_readback_buffer.unmap();
         Ok(())
     }
@@ -3972,11 +4037,14 @@ impl GpuResidentVertexNormalGroup<'_> {
                     let _ = sender.send(result);
                 },
             );
-            receivers.push(receiver);
+            receivers.push((receiver, crate::gpu_pending_map::PendingMap::new(&asset.normal_readback_buffer)));
         }
         self.submission = None;
-        for receiver in receivers {
-            finish_mapped_submission(&runtime, Some(submission.clone()), receiver).await?;
+        for (receiver, pending) in receivers {
+            let mapped =
+                finish_mapped_submission(&runtime, Some(submission.clone()), receiver).await;
+            pending.settled();
+            mapped?;
         }
         let mut result = Vec::with_capacity(self.assets.len());
         for (asset, &bytes) in self.assets.iter().zip(&byte_counts) {
@@ -4031,7 +4099,10 @@ impl GpuResidentVertexNormals<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&self.asset.completion_readback_buffer);
+        let mapped = finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         self.asset.completion_readback_buffer.unmap();
         Ok(())
     }
@@ -4086,7 +4157,10 @@ impl GpuResidentVertexNormals<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
-        finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await?;
+        let pending = crate::gpu_pending_map::PendingMap::new(&self.asset.normal_readback_buffer);
+        let mapped = finish_mapped_submission(&self.asset.runtime, self.submission.take(), receiver).await;
+        pending.settled();
+        mapped?;
         let mapped = slice
             .get_mapped_range()
             .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
@@ -4167,41 +4241,6 @@ pub(crate) async fn request_instance_adapter(
     request(backends).await
 }
 
-/// Native group completion: busy-poll the device briefly (a round trip is
-/// usually tens of microseconds), then block on the exact submission. No
-/// buffer is mapped; device loss and recorded errors still fail the wait.
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
-fn finish_polled_submission(
-    runtime: &GpuMeshRuntime,
-    submission: Option<wgpu::SubmissionIndex>,
-    mut done: impl FnMut() -> bool,
-) -> GpuMeshAssetResult<()> {
-    let Some(submission) = submission else {
-        return runtime.check_device();
-    };
-    let started = std::time::Instant::now();
-    loop {
-        match runtime.device.poll(wgpu::PollType::Poll) {
-            Ok(wgpu::PollStatus::QueueEmpty) => break,
-            Ok(_) if done() => break,
-            Ok(_) => {}
-            Err(error) => return Err(GpuMeshAssetError::Execution(error.to_string())),
-        }
-        if started.elapsed() >= GROUP_COMPLETION_SPIN {
-            runtime
-                .device
-                .poll(wgpu::PollType::Wait {
-                    submission_index: Some(submission),
-                    timeout: None,
-                })
-                .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
-            break;
-        }
-        std::hint::spin_loop();
-    }
-    runtime.check_device()
-}
-
 #[cfg(feature = "gpu")]
 async fn finish_mapped_submission(
     runtime: &GpuMeshRuntime,
@@ -4209,17 +4248,15 @@ async fn finish_mapped_submission(
     receiver: oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
 ) -> GpuMeshAssetResult<()> {
     #[cfg(not(target_arch = "wasm32"))]
-    let poll_result = if let Some(submission) = submission {
+    let poll_result = {
+        // A repeated wait has no submission left: poll until the new mapping
+        // is served.
+        let submission = submission.unwrap_or_else(|| runtime.queue.submit(None));
         runtime
-            .device
-            .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
-                timeout: None,
-            })
-            .map(|_| ())
+            .waiter
+            .wait(&runtime.device, submission, || false)
+            .await
             .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))
-    } else {
-        Ok(())
     };
     #[cfg(target_arch = "wasm32")]
     let poll_result: GpuMeshAssetResult<()> = {

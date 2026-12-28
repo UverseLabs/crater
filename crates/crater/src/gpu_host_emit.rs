@@ -774,7 +774,7 @@ impl<S: GpuHostEmit> GpuHostEmitter<S> {
 /// Waits until every buffer of the frame is mapped (or failed).
 async fn wait_frame<P>(device: &GpuMeshDevice, frame: &mut Frame<P>) -> GpuMeshAssetResult<()> {
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(submission) = frame.submission.take() {
+    if let Some(submission) = frame.submission.clone() {
         let parts = &mut frame.parts;
         device.finish_polled_until(submission, || {
             let mut all = true;
@@ -788,7 +788,8 @@ async fn wait_frame<P>(device: &GpuMeshDevice, frame: &mut Frame<P>) -> GpuMeshA
                 all &= part.mapped.is_some();
             }
             all
-        })?;
+        }).await?;
+        frame.submission = None;
     }
     #[cfg(target_arch = "wasm32")]
     let _ = frame.submission.take();
@@ -819,7 +820,7 @@ async fn read_mapped(
             let _ = sender.send(result);
         });
     #[cfg(not(target_arch = "wasm32"))]
-    device.finish_polled(submission)?;
+    device.finish_polled(submission).await?;
     #[cfg(target_arch = "wasm32")]
     let _ = submission;
     receiver

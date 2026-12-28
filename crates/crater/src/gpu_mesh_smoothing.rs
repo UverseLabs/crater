@@ -483,13 +483,15 @@ impl GpuResidentMeshSmoothing<'_> {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = sender.send(result);
         });
+        let pending = crate::gpu_pending_map::PendingMap::new(&batch.state_readback);
         #[cfg(not(target_arch = "wasm32"))]
-        batch.device.finish_polled(self.submission)?;
+        batch.device.finish_polled(self.submission).await?;
         #[cfg(target_arch = "wasm32")]
         let _ = self.submission;
         let mapped = receiver
             .await
             .map_err(|_| invalid("smoothing map callback dropped"))?;
+        pending.settled();
         if let Err(error) = mapped {
             batch.state_readback.unmap();
             return Err(invalid(error.to_string()));

@@ -169,7 +169,7 @@ impl Partition {
         }
         let _guard = Unmap(&self.readback);
         #[cfg(not(target_arch = "wasm32"))]
-        if let Err(error) = device.finish_polled_until(submission, || false) {
+        if let Err(error) = device.finish_polled(submission).await {
             device.check_device()?;
             return Err(error);
         }

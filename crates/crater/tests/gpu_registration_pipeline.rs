@@ -277,3 +277,30 @@ fn gpu_point_to_plane_icp_pipelined_runs_equal_one_submission() {
     }
     assert!(stopped_early, "a case must stop encoding early");
 }
+
+/// A run dropped at any wait leaves the prepared registration usable.
+#[test]
+fn a_dropped_run_can_be_repeated() {
+    use std::{future::Future, pin::pin, task::{Context, Poll, Waker}};
+    let Some(device) = device() else { return };
+    let target = ellipsoid(64, 48);
+    let source = moved(target.vertices(), 6.0, Vec3::new(0.05, -0.03, 0.02));
+    let options = RigidIcpOptions {
+        maximum_iterations: 40,
+        ..rigid_cases()[0].1
+    };
+    let query = device.prepare_mesh_query(&target).unwrap();
+    let mut icp = query.prepare_rigid_icp(&source, options).unwrap();
+    let expected = pollster::block_on(icp.run()).unwrap();
+    let mut dropped = 0;
+    for polls in [1, 2, 3, 5, 9, 17, 40, 100, 300, 1000] {
+        {
+            let mut run = pin!(icp.run());
+            let mut cx = Context::from_waker(Waker::noop());
+            dropped += u32::from((0..polls).all(|_| matches!(run.as_mut().poll(&mut cx), Poll::Pending)));
+        }
+        let again = pollster::block_on(icp.run()).unwrap();
+        assert_eq!(format!("{again:?}"), format!("{expected:?}"), "after {polls} polls");
+    }
+    assert!(dropped > 0);
+}
