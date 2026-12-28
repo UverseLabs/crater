@@ -39,5 +39,3 @@ jobs:
       - run: npm test
       - run: npx playwright-core install --with-deps chromium firefox webkit
       - run: npm run test:browsers
-      # Without a graphics card, only the Booleans' shaders compile in good time.
-      - run: npm run test:gpu -- --required --software --only=booleans

@@ -114,7 +114,8 @@ Time for one more cut after moving the tool, on an Apple M1 Max in Chromium:
   for 200,000 triangles and 2 seconds for a million.
 - `LiveBoolean` takes two meshes. Join several tools with `union` first.
 - The first call of each GPU operation is slower, because the browser compiles
-  its shaders.
+  its shaders. The slowest is `levelSet`: on some systems its first call takes
+  7 seconds, and the next one 11 milliseconds.
 - `live.mesh` has no triangles on the CPU, so raycast against the original
   meshes, and use `toMesh` for `wireframe`.
 - Without WebGPU, `loadGpu` rejects with the `code` `no-gpu`. Use the functions
@@ -277,9 +278,13 @@ from. [The complete list](https://github.com/UverseLabs/crater/blob/main/package
 says why each one is not here. A test fails when the engine gets something that
 is neither in the package nor in that list.
 
-**Not tested.** The GPU operations are compared with the CPU on Apple GPUs, in
-Chromium and in WebKit. Graphics cards from Nvidia, AMD and Intel, phones and
-Firefox's WebGPU have not been tested.
+**Not exact.** `fieldBoolean` works on a grid. The CPU and the GPU can differ by
+a few tenths of a percent there, less than the grid is off anyway.
+
+**What is tested.** The GPU operations are compared with the CPU on graphics
+cards from Apple, Nvidia (RTX 4090) and AMD (RDNA 2), in Chromium, and on Apple
+also in WebKit. Intel graphics, phones and Firefox's WebGPU have not been
+tested.
 
 The GPU is not always the faster choice. The time in milliseconds for a mesh
 with 200,000 triangles, or a cloud with 100,000 points, once everything is
