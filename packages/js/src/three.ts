@@ -186,9 +186,9 @@ export const subtract = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBoole
 /** The volume that all meshes share. */
 export const intersect = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBooleanOptions) => combine('intersect', mesh, others, options);
 
-/** Several Booleans in a row: the first mesh, and what to do with each of the next ones. CPU only. */
-export const booleanChain = (mesh: Mesh, steps: (Omit<BooleanStep, 'mesh'> & { mesh: Mesh })[], { into, ...options }: { allowOpen?: boolean; into?: Mesh } = {}): Promise<Mesh> =>
-  together(mesh, steps.map((step) => step.mesh), (first, placed) => crater.booleanChain(first, steps.map((step, i) => ({ ...step, mesh: placed[i] })), options), into);
+/** Several Booleans in a row: the first mesh, and what to do with each of the next ones. */
+export const booleanChain = (mesh: Mesh, steps: (Omit<BooleanStep, 'mesh'> & { mesh: Mesh })[], { into, gpu, ...options }: { allowOpen?: boolean; into?: Mesh } & Where = {}): Promise<Mesh> =>
+  together(mesh, steps.map((step) => step.mesh), (first, placed) => (gpu ?? crater).booleanChain(first, steps.map((step, i) => ({ ...step, mesh: placed[i] })), options), into);
 
 /** A mesh with fewer triangles. Give the result to `LOD`, for example. */
 export async function simplify(mesh: Mesh, { gpu, ...options }: SimplifyOptions & Where): Promise<Mesh> {

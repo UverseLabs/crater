@@ -26,6 +26,21 @@ const sameSolid = async (got, want, tolerance) => {
   const [a, b] = [await crater.inspect(got), await crater.inspect(want)];
   return difference([a.closed, a.volume, a.area, a.size], [b.closed, b.volume, b.area, b.size], tolerance);
 };
+/** The same surface from every mesh and with every material. */
+function areasBy(got, want, tolerance) {
+  const sums = ({ positions: p, indices, operands, materials }) => {
+    const all = {};
+    for (let t = 0; t < operands.length; t++) {
+      const [a, b, c] = [0, 1, 2].map((k) => p.subarray(indices[t * 3 + k] * 3, indices[t * 3 + k] * 3 + 3));
+      const [u, v] = [b, c].map((q) => [0, 1, 2].map((k) => q[k] - a[k]));
+      const key = `${operands[t]}/${materials?.[t] ?? 0}`;
+      all[key] = (all[key] ?? 0) + Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+    }
+    return Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1));
+  };
+  const [a, b] = [sums(got), sums(want)];
+  return a.map(([key]) => key).join() !== b.map(([key]) => key).join() ? `parts ${a.map(([key]) => key)}, not ${b.map(([key]) => key)}` : difference(a.map(([, sum]) => sum), b.map(([, sum]) => sum), tolerance);
+}
 /** The same division, whatever number each part has. */
 const samePartition = (got, want) => {
   if (got.count !== want.count) return `${got.count} parts, not ${want.count}`;
@@ -146,6 +161,45 @@ export async function compareOperations(gpu, problems) {
   await check('uniquePoints', (api) => api.uniquePoints([...cloud.slice(0, 300), ...cloud.slice(30, 90)]));
   await check('outliers', (api) => api.outliers([...scan, 5, 5, 5]));
   await check('outliers by distance', (api) => api.outliers([...scan, 5, 5, 5], { neighbors: 3, distance: 0.1 }));
+
+  // Several Booleans in a row, once back in ordinary memory and once from the GPU.
+  const corners = async (got, want, tolerance) => (await sameSolid(got, want, tolerance)) || difference([!!got.materials, new Set(got.operands).size, new Set(got.materials).size], [!!want.materials, new Set(want.operands).size, new Set(want.materials).size]) || areasBy(got, want, tolerance);
+  const [ball, ring] = [sphere, toMeshData(shapes.torus())].map((mesh) => ({ mesh, matrix: move(0.31, 0.17, 0.07) }));
+  const sheet = { mesh: plane, matrix: new THREE.Matrix4().makeRotationX(0.3).setPosition(0.013, 0.07, 0.021).toArray() };
+  const painted = { ...plain(sphere), materials: Uint32Array.from({ length: sphere.indices.length / 3 }, (_, t) => 3 + (t % 2)) };
+  const steps = {
+    'subtract and union': [{ operation: 'subtract', mesh: ball }, { operation: 'union', mesh: { mesh: meshes.knot, matrix: move(-0.2, 0.33, 0.11) } }],
+    'all three': [{ operation: 'union', mesh: ring }, { operation: 'intersect', mesh: { mesh: sphere, matrix: move(0.05, 0.02, 0.01) } }, { operation: 'subtract', mesh: { mesh: painted, matrix: move(0.4, 0.4, 0.41) } }],
+    'with a stretch': [{ operation: 'subtract', mesh: { mesh: sphere, matrix: new THREE.Matrix4().makeScale(0.3, 0.9, 0.5).setPosition(0.21, 0.13, 0.09).toArray() } }, { operation: 'subtract', mesh: ball }],
+    'one step': [{ operation: 'intersect', mesh: ball }],
+    'an open sheet': [{ operation: 'subtract', mesh: ball }, { operation: 'subtract', mesh: sheet, sheet: true }],
+  };
+  for (const [name, list] of Object.entries(steps)) {
+    await check(`booleanChain, ${name}`, (api) => api.booleanChain(box, list), 1e-5, corners);
+    await check(`booleanChain on the GPU, ${name}`, async (api) => {
+      if (api !== gpu) return api.booleanChain(box, list);
+      const cut = await gpu.resident.booleanChain(box, list);
+      const got = await cut.read();
+      const drawn = cut.groups.reduce((sum, group) => sum + group.count, 0);
+      cut.dispose();
+      if (drawn !== got.indices.length) throw new Error(`${drawn} indices in groups`);
+      return got;
+    }, 1e-5, corners);
+  }
+  await check('booleanChain that moves its last mesh', async (api) => {
+    const [first, last] = steps['subtract and union'];
+    if (api !== gpu) return api.booleanChain(box, [first, { ...last, mesh: { ...last.mesh, matrix: move(0.3, -0.21, 0.05) } }]);
+    const cut = await gpu.resident.booleanChain(box, [first, last]);
+    await cut.update(move(0.3, -0.21, 0.05));
+    const got = await cut.read();
+    cut.dispose();
+    return got;
+  }, 1e-5, corners);
+  await check('booleanChain without steps', (api) => api.booleanChain(ball, []), 1e-5, corners);
+  const away = { mesh: sphere, matrix: move(9, 0, 0) };
+  await check('booleanChain that loses everything', (api) => api.booleanChain(box, [{ operation: 'intersect', mesh: away }, { operation: 'subtract', mesh: ball }]));
+  await check('booleanChain that starts again', (api) => api.booleanChain(box, [{ operation: 'intersect', mesh: away }, { operation: 'union', mesh: ball }]), 1e-5, corners);
+  for (const [name, list] of Object.entries({ open: [{ operation: 'union', mesh: plane }], 'unknown operation': [{ operation: 'glue', mesh: box }], 'open at the end': [{ operation: 'subtract', mesh: ball }, { operation: 'union', mesh: plane }] })) await check(`booleanChain, ${name}`, (api) => api.booleanChain(box, list));
 
   // Results on the GPU: a later call must not write over them.
   const own = gpu.mesh(meshes.knot);

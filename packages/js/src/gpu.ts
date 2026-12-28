@@ -6,14 +6,14 @@
  * All of it runs on the calling thread, because GPU buffers cannot leave it.
  */
 import type { Cut, GpuArrays, GpuBooleanEngine, GpuMeshCache, GpuMeshEngine, MeshHandle, Merger } from '../wasm-gpu/crater_js_gpu.js';
-import { doubles, extras, fieldSize, pointsOf, sheetsOf, type Shapes } from './arguments.ts';
+import { doubles, extras, fieldSize, oneOf, pointsOf, sheetsOf, type Shapes } from './arguments.ts';
 import { asCraterError, checkClosed, checkMesh, floats } from './decode.ts';
 import { GpuMesh, GpuResult, onlyValues, whole, type MeshOnGpu } from './gpu-mesh.ts';
 import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
 import { compactShader, placeShader } from './shaders.ts';
 import { CraterError } from './types.ts';
 import type {
-  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, CollisionOptions, ConnectOptions, Contour, Curvature, DeformOptions, DeformResult,
+  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, CollisionOptions, ConnectOptions, Contour, Curvature, DeformOptions, DeformResult,
   DownsampleOptions, Field, FieldBooleanOptions, FieldOptions, LoadOptions, MeshComparison, MeshData, MeshReport, NearestPoints, NeighborLists, NeighborOptions, NormalOptions,
   Numbers, ThickenOptions, OffsetOptions, OffsetResult, Operand, OrientedBox, OutlierOptions, Plane, PointNeighbors, RayHits, UniquePointOptions, ReducedPoints, RepairOptions, RepairResult,
   SampleOptions, SegmentOptions, SheetOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfaceSamples, TriangleLabels,
@@ -27,8 +27,8 @@ export type { MeshOnGpu, ValuesOnGpu } from './gpu-mesh.ts';
 export interface GpuGroup {
   start: number;
   count: number;
-  /** 0 for a surface of the first mesh, 1 for the second. */
-  operand: 0 | 1;
+  /** 0 for a surface of the first mesh, 1 for the second, and so on. */
+  operand: number;
   /** The number from the mesh's `materials`, or 0. */
   material: number;
 }
@@ -162,6 +162,11 @@ export class CraterGpu {
   /** The volume that all meshes share. */
   intersect(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<BooleanResult> {
     return this.#combine('intersect', mesh, others, options);
+  }
+
+  /** Several Booleans in a row: the first mesh, and what to do with each of the next ones. */
+  booleanChain(mesh: Operand, steps: BooleanStep[], options?: { allowOpen?: boolean }): Promise<BooleanResult> {
+    return this.#chain(mesh, steps, options).then(({ left, finish }) => finish(left));
   }
 
   /**
@@ -515,29 +520,52 @@ export class CraterGpu {
   }
 
   async #combine(operation: BooleanOperation, mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<BooleanResult> {
-    const list = Array.isArray(others) ? others : [others];
-    const placed = (operand: Operand) => ('mesh' in operand ? operand : { mesh: operand, matrix: IDENTITY });
+    const { left, finish } = await this.#chain(mesh, (Array.isArray(others) ? others : [others]).map((mesh) => ({ operation, mesh })), options);
+    return finish(left);
+  }
+
+  /** One Boolean after the other. `left` is what they leave, with names in place of its materials. */
+  async #chain(mesh: Operand, steps: BooleanStep[], { allowOpen = false, sheets }: BooleanOptions = {}): Promise<{ left: MeshData; named: (operand: Operand, number: number) => PlacedMesh; finish: (left: MeshData) => BooleanResult; names: Names }> {
+    for (const { operation } of steps) oneOf('operation', operation, ['union', 'subtract', 'intersect']);
+    const placed = (operand: Operand): PlacedMesh => ('mesh' in operand ? operand : { mesh: operand, matrix: IDENTITY });
     // The engine carries one number per triangle through every cut, so for the
     // time of the work it names the mesh and the material together.
-    const names: { operand: number; material: number }[] = [];
-    const named = ({ mesh: { materials, ...data }, matrix }: { mesh: MeshData; matrix: Numbers }, operand: number): MeshData => {
+    const names: Names = { list: [], painted: [mesh, ...steps.map((step) => step.mesh)].some((operand) => !!placed(operand).mesh.materials) };
+    const named = (operand: Operand, number: number): PlacedMesh => {
+      const { mesh: { materials, ...data }, matrix } = placed(operand);
       checkMesh(data);
       const ids = new Map<number, number>();
       const id = (material: number) => {
-        if (!ids.has(material)) ids.set(material, names.push({ operand, material }) - 1);
+        if (!ids.has(material)) ids.set(material, names.list.push({ operand: number, material }) - 1);
         return ids.get(material)!;
       };
-      const numbers = Uint32Array.from({ length: data.indices.length / 3 }, (_, t) => id(materials?.[t] ?? 0));
-      return transformed({ ...data, materials: numbers }, matrix);
+      return { mesh: { ...data, materials: Uint32Array.from({ length: data.indices.length / 3 }, (_, t) => id(materials?.[t] ?? 0)) }, matrix };
     };
-    let left = named(placed(mesh), 0);
-    for (const [i, other] of list.entries()) {
-      // Nothing is left to cut.
-      if (!left.indices.length && operation !== 'union') break;
-      const right = placed(other);
+    const whole = ({ mesh, matrix }: PlacedMesh) => transformed(mesh, matrix);
+    let left = whole(named(mesh, 0));
+    const [firstSheet] = sheetsOf(sheets, true);
+    /** What a cut would refuse, for a mesh that none looks at. */
+    const check = (own: MeshData, name: string) => {
+      const handle = this.handle(own);
+      try {
+        checkClosed(handle, name, 'allowOpen');
+      } finally {
+        handle.free();
+      }
+    };
+    if (!steps.length && !allowOpen && !firstSheet) check(left, 'The first mesh');
+    let cutBefore = false;
+    for (const [i, step] of steps.entries()) {
+      const { operation, sheet = sheets === 'others' } = step;
+      const right = named(step.mesh, i + 1);
+      if (!left.indices.length) {
+        if (!allowOpen && !sheet) check(right.mesh, `Mesh ${i + 2}`);
+        // Nothing is left to cut.
+        if (operation === 'union') left = whole(right);
+        continue;
+      }
       // Where a result touches itself, two of its points can be at one place. It is a solid all the same.
-      const open = options?.allowOpen ?? false;
-      const cut = new GpuBoolean(this, operation, left, named({ mesh: right.mesh, matrix: IDENTITY }, i + 1), { allowOpen: open, sheets: options?.sheets }, i > 0);
+      const cut = new GpuBoolean(this, operation, left, right.mesh, { allowOpen, sheets: sheet ? 'others' : sheets }, cutBefore, sheet);
       try {
         await cut.update(right.matrix);
         const { operands: _, ...result } = await cut.read();
@@ -545,11 +573,34 @@ export class CraterGpu {
       } finally {
         cut.dispose();
       }
+      cutBefore = true;
     }
-    const { materials: ids = new Uint32Array(), ...result } = left;
-    const operands = Uint16Array.from(ids, (id) => names[id].operand);
-    const painted = [mesh, ...list].some((operand) => placed(operand).mesh.materials);
-    return { ...result, ...(painted && { materials: ids.map((id) => names[id].material) }), operands };
+    const finish = ({ materials: ids = new Uint32Array(), ...result }: MeshData): BooleanResult => ({
+      ...(ids.length ? result : { positions: result.positions, indices: result.indices }),
+      ...(names.painted && ids.length && { materials: ids.map((id) => names.list[id].material) }),
+      operands: Uint16Array.from(ids, (id) => names.list[id].operand),
+    });
+    return { left, named, finish, names };
+  }
+
+  /** @internal The last step stays on the GPU. */
+  async chained(mesh: Operand, steps: BooleanStep[], options?: BooleanOptions): Promise<GpuBoolean> {
+    const last = steps.at(-1);
+    if (!last) throw new CraterError('A chain that stays on the GPU needs a step');
+    oneOf('operation', last.operation, ['union', 'subtract', 'intersect']);
+    const { left, named, names } = await this.#chain(mesh, steps.slice(0, -1), options);
+    if (!left.indices.length) throw new CraterError('Nothing is left for the last step to cut');
+    const { mesh: own, matrix } = named(last.mesh, steps.length);
+    names.painted ||= !!('mesh' in last.mesh ? last.mesh.mesh : last.mesh).materials;
+    const sheet = last.sheet ?? options?.sheets === 'others';
+    const cut = new GpuBoolean(this, last.operation, left, own, options, steps.length > 1, sheet, names);
+    try {
+      await cut.update(matrix);
+      return cut;
+    } catch (error) {
+      cut.dispose();
+      throw error;
+    }
   }
 
   /** @internal */
@@ -609,6 +660,15 @@ export class GpuResident {
     return this.#kept((engine) => engine.merge(this.#gpu.merger(meshes)), whole<MeshData>);
   }
 
+  /**
+   * Several Booleans in a row, the last one with its result on the GPU. Its
+   * `update` moves the mesh of the last step and cuts again; the steps before
+   * it stay as they are.
+   */
+  booleanChain(mesh: Operand, steps: BooleanStep[], options?: { allowOpen?: boolean }): Promise<GpuBoolean> {
+    return this.#gpu.chained(mesh, steps, options);
+  }
+
   /** The surface where a field has the value `level`. Smaller values are inside. */
   levelSet(field: Field, level = 0): Promise<GpuResult<MeshData, MeshOnGpu>> {
     return this.#kept((engine) => engine.levelSet(doubles(field.values), fieldSize(field), doubles(field.min), doubles(field.max), level), whole<MeshData>);
@@ -633,6 +693,10 @@ export class GpuResident {
     return this.#gpu.queue(async (engine) => new GpuResult<T, B>(this.#gpu, await work(engine), finish));
   }
 }
+
+type PlacedMesh = { mesh: MeshData; matrix: Numbers };
+/** What the numbers in the materials of a chain stand for. */
+type Names = { list: { operand: number; material: number }[]; painted: boolean };
 
 /** Both meshes the way the shaders and the cut use them. */
 interface Prepared {
@@ -666,6 +730,7 @@ export class GpuBoolean {
   /** Whether each mesh may be open. */
   #open: [boolean, boolean];
   #sheets: Uint8Array;
+  #names: Names | undefined;
   #prepared: Prepared | undefined;
   #vertexCapacity = 0;
   #patch: MeshData = { positions: new Float32Array(), indices: new Uint32Array() };
@@ -675,11 +740,13 @@ export class GpuBoolean {
   #disposed = false;
 
   /** @internal */
-  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, { allowOpen = false, sheets }: BooleanOptions = {}, cutBefore = false) {
+  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, { allowOpen = false, sheets }: BooleanOptions = {}, cutBefore = false, sheet = false, names?: Names) {
     this.#gpu = gpu;
     this.#operation = operation;
     this.#inputs = matched(first, second);
     this.#sheets = sheetsOf(sheets, !cutBefore);
+    if (sheet) this.#sheets[1] = 1;
+    this.#names = names;
     this.#open = [allowOpen || cutBefore || !!this.#sheets[0], allowOpen || !!this.#sheets[1]];
   }
 
@@ -887,7 +954,8 @@ export class GpuBoolean {
     device.queue.submit([encoder.finish()]);
 
     const groups: GpuGroup[] = [];
-    const add = (group: GpuGroup) => {
+    const add = (part: GpuGroup) => {
+      const group = this.#names ? { ...part, ...this.#names.list[part.material] } : part;
       const last = groups.at(-1);
       if (!group.count) return;
       if (last && last.operand === group.operand && last.material === group.material && last.start + last.count === group.start) last.count += group.count;
@@ -949,7 +1017,7 @@ export class GpuBoolean {
       return out;
     };
     const operands = new Uint16Array(from.length / 3);
-    const materials = prepared.sources.some((mesh) => mesh.materials) ? new Uint32Array(operands.length) : undefined;
+    const materials = (this.#names ? this.#names.painted : prepared.sources.some((mesh) => mesh.materials)) ? new Uint32Array(operands.length) : undefined;
     for (const { start, count, operand, material } of this.groups) {
       operands.fill(operand, start / 3, (start + count) / 3);
       materials?.fill(material, start / 3, (start + count) / 3);

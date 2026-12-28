@@ -10,8 +10,8 @@ operations, each for plain arrays and for three.js meshes.
   that starts by itself.
 - **Your materials stay.** Normals, UVs, colours and materials follow their
   triangles through every cut. [A few operations](#limits) return the bare shape.
-- **CPU or GPU.** All 85 operations run on the CPU everywhere. With WebGPU, 55
-  of them also run on the GPU, and 24 of those can leave their result in GPU
+- **CPU or GPU.** All 85 operations run on the CPU everywhere. With WebGPU, 56
+  of them also run on the GPU, and 25 of those can leave their result in GPU
   memory. [The full list](#all-operations) shows which.
 - **The same everywhere.** On the CPU, Chrome, Firefox, WebKit (the engine of
   Safari) and Node give the same result, byte for byte.
@@ -156,6 +156,9 @@ draw(cut.buffers, cut.groups);  // positions, normals, uvs, …, indices
 const mesh = await cut.read();  // back to arrays
 ```
 
+`gpu.resident.booleanChain(part, steps)` does several cuts in a row and returns
+the same kind of object. Its `update` moves the mesh of the last step.
+
 ## With plain arrays
 
 ```js
@@ -184,7 +187,7 @@ a part of the work and the CPU the rest.
 | Operation | What it does | CPU | GPU → CPU | Stays on GPU |
 | --- | --- | :-: | :-: | :-: |
 | `subtract`, `union`, `intersect` | Booleans of two or more meshes | ✓ | ◐ | ✓ two meshes |
-| `booleanChain` | Several different Booleans, one after another | ✓ | | |
+| `booleanChain` | Several different Booleans, one after another | ✓ | ✓ | ✓ |
 | `fieldBoolean` | A Boolean on a grid, for shapes that are not clean; rounds edges | ✓ | ◐ | |
 | `imprint`, `selfImprint` | Draws the lines where surfaces cross into the mesh | ✓ | | |
 | `split` | Both halves, closed | ✓ | ◐ | |
