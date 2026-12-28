@@ -121,9 +121,10 @@ pub enum Origin {
         operand: usize,
         triangle: u32,
     },
-    /// A cap with this material.
+    /// A cap with this material and direction.
     New {
         material: u32,
+        normal: Vec3,
     },
 }
 
@@ -188,7 +189,12 @@ pub fn attach(result: &Mesh, sources: &[Placed], origin: impl Fn(usize) -> Origi
         let mut output = [NONE; 3];
         let mut values = None;
         let material = match origin(t) {
-            Origin::New { material } => material,
+            Origin::New { material, normal } => {
+                let mut corner = flat_corner(points);
+                corner[NORMAL..NORMAL + 3].copy_from_slice(&normal.to_array());
+                values = Some([corner; 3]);
+                material
+            }
             Origin::Source {
                 operand,
                 triangle: of,

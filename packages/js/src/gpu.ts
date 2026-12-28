@@ -1,16 +1,23 @@
 /// <reference types="@webgpu/types" preserve="true" />
 /**
- * Booleans whose result stays on the GPU. The cut is decided by the same exact
- * code as everywhere else in Crater. WebGPU then puts the result together
- * from meshes that are already in its memory, so nothing large is copied.
- * It runs on the calling thread, because GPU buffers cannot leave it.
+ * Crater on the GPU. The functions of `CraterGpu` have the names and the
+ * results of the CPU's. `boolean` and `mesh` give results that stay in GPU
+ * memory, ready to draw or to use in shaders of your own.
+ * All of it runs on the calling thread, because GPU buffers cannot leave it.
  */
-import type { Cut, GpuBooleanEngine, MeshHandle } from '../wasm-gpu/crater_js_gpu.js';
+import type { Cut, GpuBooleanEngine, GpuMeshCache, GpuMeshEngine, MeshHandle } from '../wasm-gpu/crater_js_gpu.js';
+import { asCraterError, checkMesh } from './decode.ts';
+import { GpuMesh } from './gpu-mesh.ts';
 import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
 import { compactShader, placeShader } from './shaders.ts';
-import { CraterError, type BooleanOptions, type BooleanResult, type LoadOptions, type MeshData, type Numbers } from './types.ts';
+import { CraterError } from './types.ts';
+import type {
+  BooleanOptions, BooleanResult, Contour, LoadOptions, MeshData, MeshReport, NearestPoints, Numbers, Operand,
+  Plane, RayHits, RepairOptions, RepairResult, SimplifyOptions, SplitOptions, SplitResult,
+} from './types.ts';
 
 export * from './types.ts';
+export { GpuInside, GpuMesh, GpuNearestPoints, GpuRayHits } from './gpu-mesh.ts';
 
 export type BooleanOperation = 'union' | 'subtract' | 'intersect';
 
@@ -64,8 +71,17 @@ export async function loadGpu({ wasm }: LoadOptions = {}): Promise<CraterGpu> {
   } catch (error) {
     throw new CraterError(`WebGPU did not start: ${error instanceof Error ? error.message : error}`, 'no-gpu');
   }
-  return new CraterGpu(engine, glue.MeshHandle);
+  return new CraterGpu(engine, glue);
 }
+
+/** The result in ordinary memory; the GPU's copy goes. */
+async function copied<T>(found: { read(): Promise<T>; dispose(): void }): Promise<T> {
+  const result = await found.read();
+  found.dispose();
+  return result;
+}
+
+type Glue = { MeshHandle: typeof MeshHandle; GpuMeshCache: typeof GpuMeshCache };
 
 /** Get one with `loadGpu`. */
 export class CraterGpu {
@@ -73,13 +89,15 @@ export class CraterGpu {
   readonly device: GPUDevice;
   /** @internal */ readonly pipelines: Record<'compact' | 'place', GPUComputePipeline>;
   #engine: GpuBooleanEngine;
-  #Handle: typeof MeshHandle;
+  #glue: Glue;
+  #meshEngine: Promise<GpuMeshEngine> | undefined;
+  #meshes = new WeakMap<MeshData, GpuMesh>();
   #last: Promise<unknown> = Promise.resolve();
 
   /** @internal */
-  constructor(engine: GpuBooleanEngine, Handle: typeof MeshHandle) {
+  constructor(engine: GpuBooleanEngine, glue: Glue) {
     this.#engine = engine;
-    this.#Handle = Handle;
+    this.#glue = glue;
     this.device = engine.device() as GPUDevice;
     const pipeline = (code: string) => this.device.createComputePipeline({ layout: 'auto', compute: { module: this.device.createShaderModule({ code }) } });
     this.pipelines = { compact: pipeline(compactShader), place: pipeline(placeShader) };
@@ -87,12 +105,143 @@ export class CraterGpu {
 
   /** Copies two meshes to the GPU. Call `update` on the result to cut. */
   boolean(operation: BooleanOperation, first: MeshData, second: MeshData, options?: BooleanOptions): GpuBoolean {
-    return new GpuBoolean(this, operation, first, second, options);
+    return new GpuBoolean(this, operation, first, second, options?.allowOpen);
+  }
+
+  /** Copies a mesh to the GPU, for operations whose results stay there. */
+  mesh(mesh: MeshData): GpuMesh {
+    return new GpuMesh(this, mesh);
+  }
+
+  /** The volume of all meshes together. */
+  union(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<BooleanResult> {
+    return this.#combine('union', mesh, others, options);
+  }
+
+  /** `mesh` without the volume of the others. */
+  subtract(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<BooleanResult> {
+    return this.#combine('subtract', mesh, others, options);
+  }
+
+  /** The volume that all meshes share. */
+  intersect(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<BooleanResult> {
+    return this.#combine('intersect', mesh, others, options);
+  }
+
+  /** Joins loose triangles, removes duplicates, fills holes and turns every face outwards. */
+  repair(mesh: MeshData, options?: RepairOptions): Promise<RepairResult> {
+    return this.#with(mesh, (own) => own.repair(options));
+  }
+
+  /** Fewer triangles for nearly the same shape. Keeps UVs, colours and materials, and looks up the normals again. */
+  simplify(mesh: MeshData, options: SimplifyOptions): Promise<MeshData> {
+    return this.#with(mesh, (own) => own.simplify(options));
+  }
+
+  /** Cuts the mesh in two along a plane. */
+  split(mesh: MeshData, plane: Plane, options?: SplitOptions): Promise<SplitResult> {
+    return this.#with(mesh, (own) => own.split(plane, options));
+  }
+
+  /** The outlines where planes cut the mesh. Pass several points for one list of outlines per layer. */
+  slice(mesh: MeshData, plane: Plane): Promise<Contour[]>;
+  slice(mesh: MeshData, planes: { points: Numbers[]; normal: Numbers }): Promise<Contour[][]>;
+  slice(mesh: MeshData, planes: object): Promise<Contour[] | Contour[][]> {
+    return this.#with(mesh, (own) => own.slice(planes as Plane));
+  }
+
+  /** The first triangle on each ray. `rays` holds the start and the direction of each: x, y, z, dx, dy, dz. */
+  raycast(mesh: MeshData, rays: Numbers, maxDistance?: number): Promise<RayHits> {
+    return this.#with(mesh, async (own) => copied(await own.raycast(rays, maxDistance)));
+  }
+
+  /** The nearest place on the surface for each point (x, y, z). */
+  closestPoints(mesh: MeshData, points: Numbers): Promise<NearestPoints> {
+    return this.#with(mesh, async (own) => copied(await own.closestPoints(points)));
+  }
+
+  /** 1 for each point (x, y, z) inside the closed mesh, 0 for the others. */
+  contains(mesh: MeshData, points: Numbers): Promise<Uint8Array> {
+    return this.#with(mesh, async (own) => copied(await own.contains(points)));
+  }
+
+  /** Whether the mesh is closed, its faults, size, area and volume. */
+  inspect(mesh: MeshData): Promise<MeshReport> {
+    return this.#with(mesh, (own) => own.inspect());
+  }
+
+  /** Frees what was prepared for a mesh. Needed only after changing its arrays, or to free memory early. */
+  release(mesh: MeshData): void {
+    this.#meshes.get(mesh)?.dispose();
+    this.#meshes.delete(mesh);
+  }
+
+  async #with<T>(mesh: MeshData, work: (own: GpuMesh) => Promise<T>): Promise<T> {
+    let own = this.#meshes.get(mesh);
+    if (!own) {
+      own = this.mesh(mesh);
+      this.#meshes.set(mesh, own);
+    }
+    return work(own);
+  }
+
+  async #combine(operation: BooleanOperation, mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<BooleanResult> {
+    const list = Array.isArray(others) ? others : [others];
+    const placed = (operand: Operand) => ('mesh' in operand ? operand : { mesh: operand, matrix: IDENTITY });
+    // The engine carries one number per triangle through every cut, so for the
+    // time of the work it names the mesh and the material together.
+    const names: { operand: number; material: number }[] = [];
+    const named = ({ mesh: { materials, ...data }, matrix }: { mesh: MeshData; matrix: Numbers }, operand: number): MeshData => {
+      checkMesh(data);
+      const ids = new Map<number, number>();
+      const id = (material: number) => {
+        if (!ids.has(material)) ids.set(material, names.push({ operand, material }) - 1);
+        return ids.get(material)!;
+      };
+      const numbers = Uint32Array.from({ length: data.indices.length / 3 }, (_, t) => id(materials?.[t] ?? 0));
+      return transformed({ ...data, materials: numbers }, matrix);
+    };
+    let left = named(placed(mesh), 0);
+    for (const [i, other] of list.entries()) {
+      // Nothing is left to cut.
+      if (!left.indices.length && operation !== 'union') break;
+      const right = placed(other);
+      // Where a result touches itself, two of its points can be at one place. It is a solid all the same.
+      const open = options?.allowOpen ?? false;
+      const cut = new GpuBoolean(this, operation, left, named({ mesh: right.mesh, matrix: IDENTITY }, i + 1), [open || i > 0, open]);
+      try {
+        await cut.update(right.matrix);
+        const { operands: _, ...result } = await cut.read();
+        left = result;
+      } finally {
+        cut.dispose();
+      }
+    }
+    const { materials: ids = new Uint32Array(), ...result } = left;
+    const operands = Uint16Array.from(ids, (id) => names[id].operand);
+    const painted = [mesh, ...list].some((operand) => placed(operand).mesh.materials);
+    return { ...result, ...(painted && { materials: ids.map((id) => names[id].material) }), operands };
+  }
+
+  /** @internal */
+  cache(): GpuMeshCache {
+    return new this.#glue.GpuMeshCache();
+  }
+
+  /** @internal The engine takes one operation at a time. */
+  queue<T>(work: (engine: GpuMeshEngine) => Promise<T> | T): Promise<T> {
+    const next = this.#last.then(async () => {
+      const making = (this.#meshEngine ??= this.#engine.mesh_engine());
+      making.catch(() => (this.#meshEngine = undefined));
+      return work(await making);
+    });
+    this.#last = next.catch(() => {});
+    return next.catch((error: unknown) => Promise.reject(asCraterError(error)));
   }
 
   /** @internal */
   handle(mesh: MeshData): MeshHandle {
-    return new this.#Handle(mesh.positions, mesh.indices, mesh.normals, mesh.tangents, mesh.uvs, mesh.colors, mesh.materials);
+    return new this.#glue.MeshHandle(mesh.positions, mesh.indices, mesh.normals, mesh.tangents, mesh.uvs, mesh.colors, mesh.materials);
   }
 
   /** @internal The engine takes one cut at a time. */
@@ -132,7 +281,8 @@ export class GpuBoolean {
   #gpu: CraterGpu;
   #operation: BooleanOperation;
   #inputs: [Source, Source];
-  #open: boolean;
+  /** Whether each mesh may be open. */
+  #open: [boolean, boolean];
   #prepared: Prepared | undefined;
   #vertexCapacity = 0;
   #patch: MeshData = { positions: new Float32Array(), indices: new Uint32Array() };
@@ -142,11 +292,11 @@ export class GpuBoolean {
   #disposed = false;
 
   /** @internal */
-  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, { allowOpen = false }: BooleanOptions = {}) {
+  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, allowOpen: boolean | [boolean, boolean] = false) {
     this.#gpu = gpu;
     this.#operation = operation;
     this.#inputs = matched(first, second);
-    this.#open = allowOpen;
+    this.#open = Array.isArray(allowOpen) ? allowOpen : [allowOpen, allowOpen];
   }
 
   /** The number of vertices in the buffers. Some are not used by any triangle. */
@@ -224,11 +374,7 @@ export class GpuBoolean {
   }
 
   #queue<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.#last.then(work).catch((error: unknown) => {
-      if (error instanceof CraterError) throw error;
-      const crashed = error instanceof WebAssembly.RuntimeError;
-      throw new CraterError(error instanceof Error ? error.message : String(error), crashed ? 'crashed' : 'invalid');
-    });
+    const next = this.#last.then(work).catch((error: unknown) => Promise.reject(asCraterError(error)));
     this.#last = next.catch(() => {});
     return next;
   }
@@ -247,7 +393,7 @@ export class GpuBoolean {
     const { device } = this.#gpu;
     const handles = sources.map((mesh) => this.#gpu.handle(mesh)) as [MeshHandle, MeshHandle];
     handles.forEach((handle, i) => {
-      const faults = this.#open ? 0 : handle.faults();
+      const faults = this.#open[i] ? 0 : handle.faults();
       if (!faults) return;
       for (const each of handles) each.free();
       throw new CraterError(`The ${i ? 'second' : 'first'} mesh is not closed: ${faults} of its edges do not join exactly two triangles. Repair it first, or pass allowOpen.`, 'open-mesh');

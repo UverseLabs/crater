@@ -1316,3 +1316,34 @@ fn refittable_query_matches_cpu_after_deformation() {
         }
     }
 }
+
+#[test]
+fn first_hits_name_the_triangle_on_the_device_of_the_boolean_engine() {
+    let Ok(engine) = crater::GpuEngine::new_blocking() else {
+        eprintln!("skipped because no WebGPU adapter is available");
+        return;
+    };
+    let device = pollster::block_on(engine.mesh_device()).unwrap();
+    let mesh = crater::primitives::uv_sphere(1.0, 48, 24).unwrap();
+    let rays: Vec<_> = (0..500)
+        .map(|i| {
+            let angle = i as f32 * 0.7;
+            let origin = Vec3::new(angle.cos() * 2.0, (i as f32 / 250.0) - 1.0, angle.sin() * 2.0);
+            let toward = Vec3::new((i % 7) as f32 * 0.2 - 0.6, 0.1, (i % 5) as f32 * 0.4 - 0.8);
+            (Ray::new(origin, toward - origin).unwrap(), 10.0)
+        })
+        .collect();
+    let cpu = MeshQuery::new(&mesh).raycast_max_batch(&rays);
+    let found = device.prepare_mesh_query(&mesh).unwrap().first_hits(&rays).unwrap();
+    assert_eq!(found.row_buffer().size(), 500 * 16);
+    assert_eq!(found.triangle_buffer().size(), 500 * 4);
+    let gpu = pollster::block_on(found.download()).unwrap();
+    let places: Vec<_> = gpu.iter().map(|hit| hit.map(|(place, _)| place)).collect();
+    assert_ray_projection_fields_close(&cpu, &places);
+    let hits = cpu.iter().flatten().zip(gpu.iter().flatten());
+    let (same, all) = hits.fold((0, 0), |(same, all), (cpu, (_, triangle))| {
+        (same + usize::from(cpu.triangle == *triangle), all + 1)
+    });
+    // On a shared edge both triangles are right.
+    assert!(all > 200 && same * 50 >= all * 49, "{same} of {all} name the same triangle");
+}

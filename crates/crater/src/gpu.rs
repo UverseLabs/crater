@@ -1387,6 +1387,22 @@ impl GpuEngine {
         &self.gpu.queue
     }
 
+    /// The device of the other GPU operations, on this engine's own
+    /// `wgpu::Device`, so that one renderer can draw the results of both.
+    pub async fn mesh_device(
+        &self,
+    ) -> crate::gpu_asset::GpuMeshAssetResult<crate::gpu_asset::GpuMeshDevice> {
+        let info = self.gpu.adapter.get_info();
+        crate::gpu_asset::GpuMeshDevice::from_device(
+            self.gpu.device.clone(),
+            self.gpu.queue.clone(),
+            self.gpu.device.limits(),
+            info.name,
+            info.backend,
+        )
+        .await
+    }
+
     pub fn clear_cache(&self) {
         self.cpu.clear_cache();
         self.gpu.clear_cache();

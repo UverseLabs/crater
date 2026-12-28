@@ -6,6 +6,8 @@
 mod attributes;
 #[cfg(feature = "gpu")]
 mod gpu;
+#[cfg(feature = "gpu")]
+mod gpu_mesh;
 
 use std::cell::OnceCell;
 
@@ -16,15 +18,15 @@ use crater::mesh_io::{
 };
 use crater::repair::{
     BoundaryStitchPolicy, DuplicateFacetPolicy, HoleFillOutcome, HoleFillPolicy,
-    HoleMaterialPolicy, MeshRepairOptions, UnfillableHolePolicy, repair_mesh,
+    HoleMaterialPolicy, MeshRepairOptions, MeshRepairResult, UnfillableHolePolicy, repair_mesh,
 };
 use crater::{
     Backend, BooleanOperand, BooleanOperation, BooleanRequest, BooleanResult, DegenerateFacePolicy,
     DuplicateFacePolicy, Engine, FillRule, Mat4, Mesh, MeshAttributes, MeshCleanupOptions,
     MeshInstance, MeshQuery, MeshSimplifyOptions, OrientationOptions, PlaneSplitOptions,
-    PreparedPlaneSlicer, Ray, SimplifyPlacement, SimplifyTarget, SliceOptions, SlicePlane,
-    SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh, measure_mesh, orient_mesh, simplify_mesh,
-    split_mesh_by_plane,
+    PreparedPlaneSlicer, Ray, SimplifyPlacement, SimplifyTarget, SliceError, SliceOptions,
+    SlicePlane, SliceResult, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh, measure_mesh,
+    orient_mesh, simplify_mesh, split_mesh_by_plane, split_mesh_by_plane_keeping_flat,
 };
 use js_sys::{Float32Array, Float64Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
@@ -81,6 +83,219 @@ impl MeshHandle {
 
     fn query(&self) -> &MeshQuery {
         self.query.get_or_init(|| MeshQuery::new(&self.mesh))
+    }
+
+    /// Puts the channels of this mesh back onto both halves of its shape.
+    fn split_parts(
+        &self,
+        split: crater::PlaneSplit,
+        plane: SlicePlane,
+        cap_material: u32,
+    ) -> Result<SplitParts> {
+        let shape = self.shape()?;
+        let normal = Vec3::from(plane.normal().map(|v| v as f32));
+        let part = |side: crater::SplitMeshSide, normal: Vec3| -> Result<Option<MeshHandle>> {
+            let Some(mesh) = side.mesh else {
+                return Ok(None);
+            };
+            let placed = Placed {
+                source: &self.mesh,
+                shape,
+                matrix: Mat4::IDENTITY,
+                flipped: false,
+            };
+            let full = attach(&mesh, &[placed], |t| match side.triangle_provenance[t] {
+                SplitTriangleSource::Source { triangle } => Origin::Source {
+                    operand: 0,
+                    triangle,
+                },
+                SplitTriangleSource::Cap { .. } => Origin::New {
+                    material: cap_material,
+                    normal,
+                },
+            })?;
+            Ok(Some(MeshHandle::from_result(full, mesh)))
+        };
+        Ok(SplitParts {
+            front: part(split.positive, -normal)?,
+            back: part(split.negative, normal)?,
+        })
+    }
+
+    /// Cuts where the plain split could not make caps.
+    fn split_again(&self, plane: SlicePlane, cap_material: u32) -> Result<SplitParts> {
+        let shape = &self.shape()?.mesh;
+        match split_mesh_by_plane_keeping_flat(shape, plane, split_options(true)) {
+            Ok(split) => self.split_parts(split, plane, cap_material),
+            Err(_) => self.split_by_solid(plane, cap_material),
+        }
+    }
+
+    /// Cuts with a box that fills the space in front of the plane. This is
+    /// slower, but the exact Boolean closes both halves also where the plane
+    /// touches the surface, runs along it or cuts off less than rounding keeps.
+    fn split_by_solid(&self, plane: SlicePlane, cap_material: u32) -> Result<SplitParts> {
+        let shape = self.shape()?;
+        let bounds = shape.mesh.bounds();
+        let normal = Vec3::from(plane.normal().map(|v| v as f32));
+        let (side, up) = normal.any_orthonormal_pair();
+        let center = (bounds.min + bounds.max) * 0.5;
+        let distance = plane.signed_distance(center.to_array().map(f64::from));
+        let on_plane = center - normal * distance as f32;
+        let size = (bounds.max - bounds.min).length() * 2.0 + (center - on_plane).length();
+        let corners = (0..8).map(|i| {
+            let reach = |bit: i32| if i & bit == 0 { -size } else { size };
+            let depth = if i & 4 == 0 { 0.0 } else { size };
+            (on_plane + side * reach(1) + up * reach(2) + normal * depth).to_array()
+        });
+        // Counterclockwise from outside, because side × up is the normal.
+        let faces = [
+            [0, 2, 3],
+            [0, 3, 1],
+            [4, 5, 7],
+            [4, 7, 6],
+            [0, 1, 5],
+            [0, 5, 4],
+            [2, 6, 7],
+            [2, 7, 3],
+            [0, 4, 6],
+            [0, 6, 2],
+            [1, 3, 7],
+            [1, 7, 5],
+        ];
+        let solid =
+            MeshHandle::from_mesh(Mesh::new(corners.collect(), faces.to_vec()).map_err(err)?);
+        let engine = BooleanEngine::new().engine;
+        let identity = Mat4::IDENTITY.to_cols_array();
+        let pair = Pair::new(self, &identity, &solid, &identity)?;
+        let part = |operation, normal| -> Result<Option<MeshHandle>> {
+            let request = BooleanRequest {
+                operation,
+                backend: Backend::Cpu,
+                ..Default::default()
+            };
+            let (left, right) = pair.instances();
+            let result = engine
+                .boolean_instances(left, right, request)
+                .map_err(err)?;
+            if result.mesh.triangle_count() == 0 {
+                return Ok(None);
+            }
+            let sources = result.triangle_provenance.as_deref().unwrap_or(&[]);
+            let [own, _] = pair.placed(operation);
+            let full = attach(&result.mesh, &[own], |t| match sources[t].operand {
+                BooleanOperand::B => Origin::New {
+                    material: cap_material,
+                    normal,
+                },
+                _ => Origin::Source {
+                    operand: 0,
+                    triangle: sources[t].source_triangle,
+                },
+            })?;
+            Ok(Some(MeshHandle::from_result(full, result.mesh)))
+        };
+        Ok(SplitParts {
+            front: part(BooleanOperation::Intersection, -normal)?,
+            back: part(BooleanOperation::Difference, normal)?,
+        })
+    }
+
+    /// The mesh without flat and double triangles, and how many those were.
+    fn welded(&self) -> Result<(Mesh, usize)> {
+        let options = MeshCleanupOptions {
+            weld: VertexWeld::Exact,
+            degenerate_faces: DegenerateFacePolicy::Remove { minimum_area: 0.0 },
+            duplicate_faces: DuplicateFacePolicy::SameWinding,
+            ..Default::default()
+        };
+        let welded = cleanup_mesh(&self.shape()?.mesh, options)
+            .map_err(err)?
+            .mesh;
+        let removed = self.mesh.triangle_count() - welded.triangle_count();
+        Ok((welded, removed))
+    }
+
+    /// The shape, when no UV, colour or material has to stay in its place.
+    /// Normals do not hold anything back; they are looked up afterwards.
+    fn plain_shape(&self) -> Result<Option<&Mesh>> {
+        let channels = self.mesh.attributes();
+        let plain = channels.tex_coords_0.is_none()
+            && channels.colors_0.is_none()
+            && self.mesh.triangle_materials().is_none();
+        Ok(if plain {
+            Some(&self.shape()?.mesh)
+        } else {
+            None
+        })
+    }
+
+    /// Edges where the UV, colour or material changes stay where they are.
+    fn simplify_channels(&self, target: SimplifyTarget) -> Result<Mesh> {
+        let options = MeshSimplifyOptions {
+            target,
+            placement: SimplifyPlacement::Unconstrained,
+            ..Default::default()
+        };
+        let simplified = simplify_mesh(&join_identical(&self.mesh)?, options);
+        Ok(simplified.map_err(err)?.mesh)
+    }
+}
+
+fn split_options(cap: bool) -> PlaneSplitOptions {
+    PlaneSplitOptions {
+        cap,
+        ..Default::default()
+    }
+}
+
+fn simplify_target(target: f64, is_count: bool) -> SimplifyTarget {
+    if is_count {
+        SimplifyTarget::TriangleCount(target as usize)
+    } else {
+        SimplifyTarget::TriangleRatio(target as f32)
+    }
+}
+
+fn repair_options(fill: bool) -> MeshRepairOptions {
+    MeshRepairOptions {
+        boundary_stitch: BoundaryStitchPolicy::ExactCoincidentLoops,
+        hole_fill: if fill {
+            HoleFillPolicy::PlanarEarClipping {
+                max_edges_per_hole: 256,
+                material: HoleMaterialPolicy::MajorityBoundary,
+                unfillable: UnfillableHolePolicy::Preserve,
+            }
+        } else {
+            HoleFillPolicy::Disabled
+        },
+        duplicate_facets: DuplicateFacetPolicy::RemoveCertified,
+        ..Default::default()
+    }
+}
+
+/// Turns the faces outwards. `removed` triangles went before.
+fn finish_repair(repaired: MeshRepairResult, removed: usize) -> RepairedMesh {
+    let filled = |fill: &&crater::repair::HoleFillRecord| {
+        matches!(fill.outcome, HoleFillOutcome::Filled { .. })
+    };
+    let holes_filled = repaired.report.hole_fills.iter().filter(filled).count();
+    let duplicates = repaired.report.removed_duplicate_facets.len();
+    // A surface without a consistent side (a Möbius strip, an edge with
+    // three faces) keeps the faces as they are.
+    let (mesh, flipped) = match orient_mesh(&repaired.mesh, OrientationOptions::default()) {
+        Ok(oriented) => {
+            let faces = oriented.report.provenance.iter();
+            let flipped = faces.filter(|face| face.flipped).count();
+            (oriented.mesh, flipped)
+        }
+        Err(_) => (repaired.mesh, 0),
+    };
+    RepairedMesh {
+        mesh: Some(MeshHandle::from_mesh(mesh)),
+        holes_filled: holes_filled as u32,
+        triangles_removed: (removed + duplicates) as u32,
+        triangles_flipped: flipped as u32,
     }
 }
 
@@ -181,95 +396,28 @@ impl MeshHandle {
 
     /// Joins, cleans and turns the faces outwards. `fill` closes flat holes.
     pub fn repair(&self, fill: bool) -> Result<RepairedMesh> {
-        let source = self.shape()?;
-        let welded = cleanup_mesh(
-            &source.mesh,
-            MeshCleanupOptions {
-                weld: VertexWeld::Exact,
-                degenerate_faces: DegenerateFacePolicy::Remove { minimum_area: 0.0 },
-                duplicate_faces: DuplicateFacePolicy::SameWinding,
-                ..Default::default()
-            },
-        )
-        .map_err(err)?
-        .mesh;
-        let cleaned = self.mesh.triangle_count() - welded.triangle_count();
-        let repaired = repair_mesh(
-            &welded,
-            MeshRepairOptions {
-                boundary_stitch: BoundaryStitchPolicy::ExactCoincidentLoops,
-                hole_fill: if fill {
-                    HoleFillPolicy::PlanarEarClipping {
-                        max_edges_per_hole: 256,
-                        material: HoleMaterialPolicy::MajorityBoundary,
-                        unfillable: UnfillableHolePolicy::Preserve,
-                    }
-                } else {
-                    HoleFillPolicy::Disabled
-                },
-                duplicate_facets: DuplicateFacetPolicy::RemoveCertified,
-                ..Default::default()
-            },
-        )
-        .map_err(err)?;
-        let filled = |fill: &&crater::repair::HoleFillRecord| {
-            matches!(fill.outcome, HoleFillOutcome::Filled { .. })
-        };
-        let holes_filled = repaired.report.hole_fills.iter().filter(filled).count();
-        let duplicates = repaired.report.removed_duplicate_facets.len();
-        // A surface without a consistent side (a Möbius strip, an edge with
-        // three faces) keeps the faces as they are.
-        let (mesh, flipped) = match orient_mesh(&repaired.mesh, OrientationOptions::default()) {
-            Ok(oriented) => {
-                let flipped = oriented
-                    .report
-                    .provenance
-                    .iter()
-                    .filter(|face| face.flipped)
-                    .count();
-                (oriented.mesh, flipped)
-            }
-            Err(_) => (repaired.mesh, 0),
-        };
-        Ok(RepairedMesh {
-            mesh: Some(MeshHandle::from_mesh(mesh)),
-            holes_filled: holes_filled as u32,
-            triangles_removed: (cleaned + duplicates) as u32,
-            triangles_flipped: flipped as u32,
-        })
+        let (welded, removed) = self.welded()?;
+        let repaired = repair_mesh(&welded, repair_options(fill)).map_err(err)?;
+        Ok(finish_repair(repaired, removed))
     }
 
     /// `target` is a share of the triangles up to 1, or a number of them.
     pub fn simplify(&self, target: f64, is_count: bool) -> Result<MeshHandle> {
-        let target = if is_count {
-            SimplifyTarget::TriangleCount(target as usize)
-        } else {
-            SimplifyTarget::TriangleRatio(target as f32)
+        let target = simplify_target(target, is_count);
+        let mesh = match self.plain_shape()? {
+            Some(shape) => shape.simplified_surface(target).map_err(err)?.mesh,
+            None => self.simplify_channels(target)?,
         };
-        let channels = self.mesh.attributes();
-        // Edges where the UV, colour or material changes stay where they are.
-        // Normals do not hold anything back; they are looked up afterwards.
-        let plain = channels.tex_coords_0.is_none()
-            && channels.colors_0.is_none()
-            && self.mesh.triangle_materials().is_none();
-        let shape = if plain {
-            self.shape()?.mesh.clone()
-        } else {
-            join_identical(&self.mesh)?
-        };
-        let result = if plain {
-            shape.simplified_surface(target)
-        } else {
-            let options = MeshSimplifyOptions {
-                target,
-                placement: SimplifyPlacement::Unconstrained,
-                ..Default::default()
-            };
-            simplify_mesh(&shape, options)
-        };
-        let mesh = result.map_err(err)?.mesh;
-        let mesh = match &channels.normals {
-            Some(normals) => with_nearest_normals(&mesh, self.query(), normals)?,
+        let mesh = match &self.mesh.attributes().normals {
+            Some(normals) => {
+                let nearest: Vec<_> = self
+                    .query()
+                    .closest_points(&normal_lookups(&mesh))
+                    .iter()
+                    .map(|hit| (hit.triangle, hit.barycentric))
+                    .collect();
+                with_nearest_normals(&mesh, &self.mesh, normals, &nearest)?
+            }
             None => mesh,
         };
         Ok(Self::from_mesh(mesh))
@@ -283,38 +431,12 @@ impl MeshHandle {
         cap: bool,
         cap_material: u32,
     ) -> Result<SplitParts> {
-        let shape = self.shape()?;
-        let options = PlaneSplitOptions {
-            cap,
-            ..Default::default()
-        };
-        let split =
-            split_mesh_by_plane(&shape.mesh, plane(point, normal)?, options).map_err(err)?;
-        let part = |side: crater::SplitMeshSide| -> Result<Option<MeshHandle>> {
-            let Some(mesh) = side.mesh else {
-                return Ok(None);
-            };
-            let placed = Placed {
-                source: &self.mesh,
-                shape,
-                matrix: Mat4::IDENTITY,
-                flipped: false,
-            };
-            let full = attach(&mesh, &[placed], |t| match side.triangle_provenance[t] {
-                SplitTriangleSource::Source { triangle } => Origin::Source {
-                    operand: 0,
-                    triangle,
-                },
-                SplitTriangleSource::Cap { .. } => Origin::New {
-                    material: cap_material,
-                },
-            })?;
-            Ok(Some(MeshHandle::from_result(full, mesh)))
-        };
-        Ok(SplitParts {
-            front: part(split.positive)?,
-            back: part(split.negative)?,
-        })
+        let shape = &self.shape()?.mesh;
+        let plane = plane(point, normal)?;
+        match split_mesh_by_plane(shape, plane, split_options(cap)) {
+            Err(SliceError::CannotCap { .. }) => self.split_again(plane, cap_material),
+            split => self.split_parts(split.map_err(err)?, plane, cap_material),
+        }
     }
 
     /// Contours of the planes through `points` (three numbers each) with one
@@ -326,18 +448,7 @@ impl MeshHandle {
             let slice = slicer
                 .slice(plane(point, normal)?, SliceOptions::default())
                 .map_err(err)?;
-            for line in &slice.polylines {
-                // A closed line repeats its first point; `closed` says it already.
-                let keep = line.points.len() - usize::from(line.closed);
-                contours.points.extend(
-                    line.points[..keep]
-                        .iter()
-                        .flat_map(|&p| slice.points[p as usize].position),
-                );
-                contours.sizes.push(keep as u32);
-                contours.closed.push(line.closed.into());
-            }
-            contours.layers.push(slice.polylines.len() as u32);
+            contours.add(&slice);
         }
         Ok(contours)
     }
@@ -380,8 +491,7 @@ impl MeshHandle {
     pub fn raycast(&self, rays: &[f32], max_distance: f32) -> Result<Float32Array> {
         let mut out = Vec::with_capacity(rays.len() / 6 * 8);
         let query = self.query();
-        for [x, y, z, dx, dy, dz] in rows::<_, 6>(rays, "rays")? {
-            let ray = Ray::new(Vec3::new(x, y, z), Vec3::new(dx, dy, dz)).map_err(err)?;
+        for ray in rays_of(rays)? {
             match query.raycast_max(ray, max_distance) {
                 Some(hit) => {
                     out.extend([hit.distance, f32::from_bits(hit.triangle)]);
@@ -397,13 +507,7 @@ impl MeshHandle {
     /// Three numbers per point in; five per point out: distance, triangle,
     /// nearest point.
     pub fn closest(&self, points: &[f32]) -> Result<Float32Array> {
-        let points: Vec<_> = rows::<_, 3>(points, "points")?
-            .into_iter()
-            .map(Vec3::from)
-            .collect();
-        if points.iter().any(|point| !point.is_finite()) {
-            return Err(err("a point contains a value that is not a finite number"));
-        }
+        let points = points_of(points)?;
         let mut out = Vec::with_capacity(points.len() * 5);
         for hit in self.query().closest_points(&points) {
             out.extend([hit.distance(), f32::from_bits(hit.triangle)]);
@@ -421,6 +525,26 @@ impl MeshHandle {
             .collect();
         Ok(inside.as_slice().into())
     }
+}
+
+fn rays_of(rays: &[f32]) -> Result<Vec<Ray>> {
+    rows::<_, 6>(rays, "rays")?
+        .into_iter()
+        .map(|[x, y, z, dx, dy, dz]| {
+            Ray::new(Vec3::new(x, y, z), Vec3::new(dx, dy, dz)).map_err(err)
+        })
+        .collect()
+}
+
+fn points_of(points: &[f32]) -> Result<Vec<Vec3>> {
+    let points: Vec<_> = rows::<_, 3>(points, "points")?
+        .into_iter()
+        .map(Vec3::from)
+        .collect();
+    if points.iter().any(|point| !point.is_finite()) {
+        return Err(err("a point contains a value that is not a finite number"));
+    }
+    Ok(points)
 }
 
 /// Joins vertices whose position, UV and colour are the same, and drops the
@@ -468,16 +592,32 @@ fn join_identical(mesh: &Mesh) -> Result<Mesh> {
     .map_err(err)
 }
 
-/// Every corner takes the normal of the nearest point of the original surface.
-/// The lookup is a little inside the triangle, so that both sides of a sharp
-/// edge keep their own normal.
-fn with_nearest_normals(mesh: &Mesh, original: &MeshQuery, normals: &[[f32; 3]]) -> Result<Mesh> {
+/// Where to look up the normal of every corner: a little inside the triangle,
+/// so that both sides of a sharp edge keep their own normal.
+fn normal_lookups(mesh: &Mesh) -> Vec<Vec3> {
     let mut points = Vec::with_capacity(mesh.triangle_count() * 3);
     for triangle in mesh.triangles() {
         let corners = triangle.map(|v| Vec3::from(mesh.vertices()[v as usize]));
         let center = (corners[0] + corners[1] + corners[2]) / 3.0;
         points.extend(corners.map(|corner| corner.lerp(center, 1e-2)));
     }
+    points
+}
+
+fn flat_normal(mesh: &Mesh, triangle: usize) -> Vec3 {
+    let [a, b, c] = mesh.triangles()[triangle].map(|v| Vec3::from(mesh.vertices()[v as usize]));
+    (b - a).cross(c - a).normalize_or_zero()
+}
+
+/// Every corner takes the normal of the nearest point of the original surface.
+/// `nearest` has the triangle and the weights of its corners for each of
+/// [`normal_lookups`].
+fn with_nearest_normals(
+    mesh: &Mesh,
+    original: &Mesh,
+    normals: &[[f32; 3]],
+    nearest: &[(u32, Vec3)],
+) -> Result<Mesh> {
     let source = mesh.attributes();
     let corners: Vec<usize> = mesh
         .triangles()
@@ -485,17 +625,15 @@ fn with_nearest_normals(mesh: &Mesh, original: &MeshQuery, normals: &[[f32; 3]])
         .iter()
         .map(|&v| v as usize)
         .collect();
-    let nearest = original.closest_points(&points);
-    let looked_up = nearest.iter().enumerate().map(|(corner, hit)| {
-        let [a, b, c] =
-            mesh.triangles()[corner / 3].map(|v| Vec3::from(mesh.vertices()[v as usize]));
-        let flat = (b - a).cross(c - a).normalize_or_zero();
-        let triangle = original.mesh().triangles()[hit.triangle as usize];
-        let weights = hit.barycentric.to_array();
+    let looked_up = nearest.iter().enumerate().map(|(corner, &(id, weights))| {
+        let flat = flat_normal(mesh, corner / 3);
+        let triangle = original.triangles()[id as usize];
         let sum: Vec3 = (0..3)
             .map(|i| Vec3::from(normals[triangle[i] as usize]) * weights[i])
             .sum();
-        let normal = sum.try_normalize().unwrap_or(hit.geometric_normal);
+        let normal = sum
+            .try_normalize()
+            .unwrap_or_else(|| flat_normal(original, id as usize));
         // On a much coarser surface the nearest point can be on another side.
         if normal.dot(flat) > 0.5 || flat == Vec3::ZERO {
             normal
@@ -606,6 +744,21 @@ pub struct Contours {
     sizes: Vec<u32>,
     closed: Vec<u8>,
     layers: Vec<u32>,
+}
+
+impl Contours {
+    fn add(&mut self, slice: &SliceResult) {
+        for line in &slice.polylines {
+            // A closed line repeats its first point; `closed` says it already.
+            let keep = line.points.len() - usize::from(line.closed);
+            let points = line.points[..keep].iter();
+            self.points
+                .extend(points.flat_map(|&p| slice.points[p as usize].position));
+            self.sizes.push(keep as u32);
+            self.closed.push(line.closed.into());
+        }
+        self.layers.push(slice.polylines.len() as u32);
+    }
 }
 
 #[wasm_bindgen]

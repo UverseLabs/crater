@@ -3,6 +3,7 @@ import { subtract, toMeshData } from '@uverse.dev/crater/three';
 import { LiveBoolean, loadGpu } from '@uverse.dev/crater/three-gpu';
 import * as THREE from 'three/webgpu';
 import { shapes, worstNormal } from '../shapes.mjs';
+import { compareMeshes, measureMeshes } from './meshes.js';
 
 const at = (x, y, z, { turn = 0.4, scale = [1, 1, 1] } = {}) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn, turn / 2, 0.1)), new THREE.Vector3(...scale));
@@ -193,9 +194,10 @@ async function run() {
   const open = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]) };
   const refused = await gpu.boolean('subtract', open, open).update().then(() => null, (error) => error.code);
   if (refused !== 'open-mesh') problems.push(`an open mesh: ${refused}`);
-  const checked = await compare(gpu, problems);
+  const booleans = await compare(gpu, problems);
+  const checked = booleans + (await compareMeshes(gpu, problems));
   const different = await draw(gpu, problems);
-  const speed = new URLSearchParams(location.search).has('measure') ? await measure(gpu) : [];
+  const speed = new URLSearchParams(location.search).has('measure') ? [...(await measure(gpu)), ...(await measureMeshes(gpu))] : [];
   return { ready, checked, different, speed, problems };
 }
 

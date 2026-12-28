@@ -52,6 +52,12 @@ impl GpuBooleanEngine {
         Ok(device.clone().into())
     }
 
+    /// The other operations, on the same device.
+    pub async fn mesh_engine(&self) -> Result<crate::gpu_mesh::GpuMeshEngine> {
+        let device = self.engine.mesh_device().await.map_err(err)?;
+        Ok(crate::gpu_mesh::GpuMeshEngine::new(device))
+    }
+
     /// The result stands in the space of `a`. `matrix_b` goes from `b` to `a`.
     pub async fn cut(
         &self,

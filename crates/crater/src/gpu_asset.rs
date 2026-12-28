@@ -866,6 +866,8 @@ struct GpuMeshRuntime {
     pointcloud_fallback_pipeline: wgpu::ComputePipeline,
     first_hit_raycast_pipeline: wgpu::ComputePipeline,
     first_hit_raycast_split_pipeline: wgpu::ComputePipeline,
+    /// The split kernel that also writes the triangle of each hit.
+    first_hit_triangle_pipeline: std::sync::OnceLock<wgpu::ComputePipeline>,
     limits: wgpu::Limits,
     adapter_name: String,
     adapter_backend: wgpu::Backend,
@@ -1171,6 +1173,17 @@ impl GpuMeshDevice {
             })
             .await
             .map_err(|error| GpuMeshAssetError::DeviceRequest(error.to_string()))?;
+        Self::from_device(device, queue, limits, adapter_name, adapter_backend).await
+    }
+
+    /// Builds the shared pipelines on a device that already exists.
+    pub(crate) async fn from_device(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        limits: wgpu::Limits,
+        adapter_name: String,
+        adapter_backend: wgpu::Backend,
+    ) -> GpuMeshAssetResult<Self> {
         let device_error = ErrorShared::new(Mutex::new(None));
         let lost_state = device_error.clone();
         device.set_device_lost_callback(move |reason, message| {
@@ -1401,6 +1414,7 @@ impl GpuMeshDevice {
                 pointcloud_fallback_pipeline,
                 first_hit_raycast_pipeline,
                 first_hit_raycast_split_pipeline,
+                first_hit_triangle_pipeline: std::sync::OnceLock::new(),
                 limits,
                 adapter_name,
                 adapter_backend,
@@ -1851,6 +1865,32 @@ impl GpuMeshDevice {
     #[allow(dead_code)]
     pub(crate) fn first_hit_raycast_split_pipeline(&self) -> &wgpu::ComputePipeline {
         &self.runtime.first_hit_raycast_split_pipeline
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn first_hit_triangle_pipeline(&self) -> &wgpu::ComputePipeline {
+        self.runtime.first_hit_triangle_pipeline.get_or_init(|| {
+            const DECIDED: &str = "        if !valid || triangle == 0xffffffffu {";
+            let source = include_str!("shaders/gpu_mesh_raycast.wgsl");
+            debug_assert_eq!(source.matches(DECIDED).count(), 1);
+            let source = source.replace(
+                DECIDED,
+                &format!("        output_triangles[ray_index] = triangle;\n{DECIDED}"),
+            ) + "\n@group(0) @binding(5) var<storage, read_write> output_triangles: array<u32>;\n";
+            let device = &self.runtime.device;
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Crater first-hit rays with triangles"),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
+            });
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("Crater first-hit rays with triangles"),
+                layout: None,
+                module: &module,
+                entry_point: Some("first_hits_split"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                cache: None,
+            })
+        })
     }
 
     #[allow(dead_code)]

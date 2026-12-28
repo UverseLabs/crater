@@ -1,0 +1,381 @@
+//! The operations on one mesh that run on the GPU. Each has the result of its
+//! CPU form in `lib.rs`. The TypeScript half runs one call at a time, so the
+//! cells below are never borrowed twice.
+#![allow(clippy::await_holding_refcell_ref)]
+use std::cell::{OnceCell, RefCell};
+
+use crater::gpu_asset::{GpuMeshAsset, GpuMeshDevice};
+use crater::gpu_measure::GpuPreparedMeasurement;
+use crater::gpu_mesh_query::{GpuFirstHits, GpuPreparedClosestPointBatch, GpuPreparedMeshQuery};
+use crater::gpu_repair::GpuMeshRepair;
+use crater::gpu_simplify::GpuPreparedSurfaceSimplifier;
+use crater::gpu_slice::GpuPreparedPlaneSlicer;
+use crater::gpu_split::{GpuPreparedPlaneSplitter, GpuSplitError};
+use crater::repair::{RepairResourceLimits, SelfIntersectionPolicy};
+use crater::{FillRule, Mesh, SliceError, SliceOptions, Vec3};
+use js_sys::{Float32Array, Float64Array, Uint8Array};
+use wasm_bindgen::prelude::*;
+
+use crate::{
+    Contours, MeshHandle, RepairedMesh, Result, SplitParts, err, finish_repair, flat_normal,
+    normal_lookups, plane, points_of, rays_of, repair_options, simplify_target, split_options,
+    with_nearest_normals,
+};
+
+fn js(buffer: &wgpu::Buffer) -> Result<JsValue> {
+    let buffer = buffer.as_webgpu();
+    let buffer = buffer.ok_or_else(|| err("WebGPU is not available"))?;
+    Ok(buffer.clone().into())
+}
+
+#[wasm_bindgen]
+pub struct GpuMeshEngine {
+    device: GpuMeshDevice,
+    repair: RefCell<Option<GpuMeshRepair>>,
+}
+
+impl GpuMeshEngine {
+    pub(crate) fn new(device: GpuMeshDevice) -> Self {
+        Self {
+            device,
+            repair: RefCell::new(None),
+        }
+    }
+
+    fn with_repair(&self) -> Result<std::cell::RefMut<'_, GpuMeshRepair>> {
+        let mut slot = self.repair.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(self.device.mesh_repair().map_err(err)?);
+        }
+        Ok(std::cell::RefMut::map(slot, |slot| {
+            slot.as_mut().expect("just made")
+        }))
+    }
+}
+
+/// What the GPU holds for one mesh. Each part is made when it is first needed.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct GpuMeshCache {
+    /// All triangles, for rays and nearest points.
+    surface: OnceCell<GpuPreparedMeshQuery>,
+    /// The mesh with one vertex per position, for everything about the solid.
+    solid: OnceCell<GpuPreparedMeshQuery>,
+    asset: OnceCell<GpuMeshAsset>,
+    measure: OnceCell<RefCell<GpuPreparedMeasurement>>,
+    slicer: OnceCell<RefCell<GpuPreparedPlaneSlicer>>,
+    splitter: OnceCell<RefCell<GpuPreparedPlaneSplitter>>,
+    simplifier: OnceCell<RefCell<GpuPreparedSurfaceSimplifier>>,
+}
+
+fn made<T, E: std::fmt::Display>(
+    cell: &OnceCell<T>,
+    make: impl FnOnce() -> std::result::Result<T, E>,
+) -> Result<&T> {
+    if cell.get().is_none() {
+        let _ = cell.set(make().map_err(err)?);
+    }
+    Ok(cell.get().expect("just made"))
+}
+
+#[wasm_bindgen]
+impl GpuMeshCache {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> GpuMeshCache {
+        Self::default()
+    }
+}
+
+impl GpuMeshCache {
+    fn asset(&self, device: &GpuMeshDevice, mesh: &Mesh) -> Result<&GpuMeshAsset> {
+        made(&self.asset, || device.prepare_mesh(mesh))
+    }
+}
+
+#[wasm_bindgen]
+impl GpuMeshEngine {
+    pub fn raycast(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        rays: &[f32],
+        max_distance: f32,
+    ) -> Result<Hits> {
+        let query = made(&cache.surface, || {
+            self.device.prepare_mesh_query(&mesh.mesh)
+        })?;
+        let rays: Vec<_> = rays_of(rays)?
+            .into_iter()
+            .map(|ray| (ray, max_distance))
+            .collect();
+        Ok(Hits {
+            hits: query.first_hits(&rays).map_err(err)?,
+            mesh: mesh.mesh.clone(),
+        })
+    }
+
+    pub async fn closest(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        points: Vec<f32>,
+    ) -> Result<Nearest> {
+        let query = made(&cache.surface, || {
+            self.device.prepare_mesh_query(&mesh.mesh)
+        })?;
+        nearest(query, &points_of(&points)?).await
+    }
+
+    /// The nearest points of the solid; the sign of the squared distance says
+    /// whether the point is inside.
+    pub async fn contains(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        points: Vec<f32>,
+    ) -> Result<Nearest> {
+        let shape = &mesh.shape()?.mesh;
+        let query = made(&cache.solid, || self.device.prepare_mesh_query(shape))?;
+        let mut batch = query
+            .prepare_signed_distances(&points_of(&points)?, FillRule::EvenOdd)
+            .map_err(err)?;
+        let mut running = batch.project_resident().map_err(err)?;
+        running.wait_retain().await.map_err(err)?;
+        Ok(Nearest(RefCell::new(batch)))
+    }
+
+    /// The numbers of [`MeshHandle::inspect`].
+    pub async fn inspect(&self, mesh: &MeshHandle, cache: &GpuMeshCache) -> Result<Float64Array> {
+        let shape = &mesh.shape()?.mesh;
+        let asset = cache.asset(&self.device, shape)?;
+        let measure = made(&cache.measure, || {
+            self.device.prepare_measurement(asset).map(RefCell::new)
+        })?;
+        let mut measure = measure.borrow_mut();
+        // Sent before the diagnosis, so that both run while this waits.
+        let totals = measure.measure_resident().map_err(err)?;
+        let mut repair = self.with_repair()?;
+        let policy = SelfIntersectionPolicy::Disabled;
+        let found = repair
+            .diagnose(shape, policy, RepairResourceLimits::default())
+            .await
+            .map_err(err)?;
+        let totals = totals.download().await.map_err(err)?;
+        let (topology, bounds) = (found.topology, shape.bounds());
+        let mut values = vec![
+            shape.triangle_count() as f64,
+            topology.boundary_edges as f64,
+            topology.non_manifold_edges as f64,
+            topology.orientation_conflicts as f64,
+            totals.surface_area,
+            totals.signed_volume,
+        ];
+        for corner in [bounds.min, bounds.max] {
+            values.extend(corner.to_array().map(f64::from));
+        }
+        Ok(values.as_slice().into())
+    }
+
+    pub async fn slice(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        points: Vec<f64>,
+        normal: Vec<f64>,
+    ) -> Result<Contours> {
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        let slicer = made(&cache.slicer, || {
+            self.device.prepare_plane_slicer(asset).map(RefCell::new)
+        })?;
+        let mut slicer = slicer.borrow_mut();
+        let mut contours = Contours::default();
+        for point in points.chunks_exact(3) {
+            let slice = slicer
+                .slice_resident(asset, plane(point, &normal)?, SliceOptions::default())
+                .map_err(err)?;
+            contours.add(&slice.download().await.map_err(err)?);
+        }
+        Ok(contours)
+    }
+
+    pub async fn split(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        point: Vec<f64>,
+        normal: Vec<f64>,
+        cap: bool,
+        cap_material: u32,
+    ) -> Result<SplitParts> {
+        let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
+        let splitter = made(&cache.splitter, || {
+            self.device.prepare_plane_splitter(asset).map(RefCell::new)
+        })?;
+        let mut splitter = splitter.borrow_mut();
+        let plane = plane(&point, &normal)?;
+        let split = splitter.split_resident(asset, plane, split_options(cap));
+        match split.map_err(err)?.download().await {
+            Err(GpuSplitError::Slice(SliceError::CannotCap { .. })) => {
+                mesh.split_again(plane, cap_material)
+            }
+            split => mesh.split_parts(split.map_err(err)?, plane, cap_material),
+        }
+    }
+
+    pub async fn repair(&self, mesh: &MeshHandle, fill: bool) -> Result<RepairedMesh> {
+        let (welded, removed) = mesh.welded()?;
+        let mut repair = self.with_repair()?;
+        let repaired = repair.repair(&welded, repair_options(fill)).await;
+        Ok(finish_repair(repaired.map_err(err)?, removed))
+    }
+
+    pub async fn simplify(
+        &self,
+        mesh: &MeshHandle,
+        cache: &GpuMeshCache,
+        target: f64,
+        is_count: bool,
+    ) -> Result<MeshHandle> {
+        let target = simplify_target(target, is_count);
+        let simple = match mesh.plain_shape()? {
+            Some(shape) => {
+                let asset = cache.asset(&self.device, shape)?;
+                let simplifier = made(&cache.simplifier, || {
+                    self.device
+                        .prepare_surface_simplifier(asset, shape)
+                        .map(RefCell::new)
+                })?;
+                let mut simplifier = simplifier.borrow_mut();
+                let result = simplifier.simplify_async(asset, target).await;
+                result.map_err(err)?.mesh
+            }
+            None => mesh.simplify_channels(target)?,
+        };
+        let Some(normals) = &mesh.mesh.attributes().normals else {
+            return Ok(MeshHandle::from_mesh(simple));
+        };
+        let query = made(&cache.surface, || {
+            self.device.prepare_mesh_query(&mesh.mesh)
+        })?;
+        let found = nearest(query, &normal_lookups(&simple)).await?;
+        let weights: Vec<_> = found
+            .rows()
+            .await?
+            .into_iter()
+            .map(|(point, _, triangle)| (triangle, weights(&mesh.mesh, triangle, point)))
+            .collect();
+        let full = with_nearest_normals(&simple, &mesh.mesh, normals, &weights)?;
+        Ok(MeshHandle::from_mesh(full))
+    }
+}
+
+/// How much each corner of the triangle counts at a point on it.
+fn weights(mesh: &Mesh, triangle: u32, point: Vec3) -> Vec3 {
+    let corners =
+        mesh.triangles()[triangle as usize].map(|v| Vec3::from(mesh.vertices()[v as usize]));
+    let [a, b, c] = corners;
+    let (ab, ac, ap) = (b - a, c - a, point - a);
+    let (d00, d01, d11) = (ab.dot(ab), ab.dot(ac), ac.dot(ac));
+    let (d20, d21) = (ap.dot(ab), ap.dot(ac));
+    let area = d00 * d11 - d01 * d01;
+    if area > 1e-6 * d00 * d11 {
+        let v = ((d11 * d20 - d01 * d21) / area).clamp(0.0, 1.0);
+        let w = ((d00 * d21 - d01 * d20) / area).clamp(0.0, 1.0 - v);
+        return Vec3::new(1.0 - v - w, v, w);
+    }
+    // A triangle without width, as at the pole of a sphere, is its longest side.
+    let length = |&[i, j]: &[usize; 2]| corners[i].distance_squared(corners[j]);
+    let sides = [[0, 1], [1, 2], [2, 0]];
+    let longest = sides.iter().max_by(|s, t| length(s).total_cmp(&length(t)));
+    let &[from, to] = longest.expect("three sides");
+    let side = corners[to] - corners[from];
+    let along = (point - corners[from]).dot(side) / side.length_squared().max(f32::MIN_POSITIVE);
+    let mut weights = [0.0; 3];
+    weights[from] = 1.0 - along.clamp(0.0, 1.0);
+    weights[to] = along.clamp(0.0, 1.0);
+    weights.into()
+}
+
+async fn nearest(query: &GpuPreparedMeshQuery, points: &[Vec3]) -> Result<Nearest> {
+    let mut batch = query
+        .prepare_closest_points_with_triangles(points)
+        .map_err(err)?;
+    let mut running = batch.project_resident().map_err(err)?;
+    running.wait_retain().await.map_err(err)?;
+    Ok(Nearest(RefCell::new(batch)))
+}
+
+/// First hits in GPU memory.
+#[wasm_bindgen]
+pub struct Hits {
+    hits: GpuFirstHits,
+    mesh: Mesh,
+}
+
+#[wasm_bindgen]
+impl Hits {
+    pub fn rows(&self) -> Result<JsValue> {
+        js(self.hits.row_buffer())
+    }
+    pub fn triangles(&self) -> Result<JsValue> {
+        js(self.hits.triangle_buffer())
+    }
+    /// The numbers of [`MeshHandle::raycast`].
+    pub async fn read(&self) -> Result<Float32Array> {
+        let hits = self.hits.download().await.map_err(err)?;
+        let mut out = Vec::with_capacity(hits.len() * 8);
+        for hit in hits {
+            let Some((hit, triangle)) = hit else {
+                out.extend([-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+                continue;
+            };
+            out.extend([hit.distance, f32::from_bits(triangle)]);
+            out.extend(hit.position.to_array());
+            out.extend(flat_normal(&self.mesh, triangle as usize).to_array());
+        }
+        Ok(out.as_slice().into())
+    }
+}
+
+/// Nearest points in GPU memory: x, y, z and the squared distance of each.
+#[wasm_bindgen]
+pub struct Nearest(RefCell<GpuPreparedClosestPointBatch>);
+
+impl Nearest {
+    async fn rows(&self) -> Result<Vec<(Vec3, f32, u32)>> {
+        let mut batch = self.0.borrow_mut();
+        let found = batch.project_resident().map_err(err)?;
+        let (points, triangles) = found.download_with_triangles().await.map_err(err)?;
+        let rows = points.iter().zip(triangles);
+        Ok(rows
+            .map(|(hit, triangle)| (hit.position, hit.distance_squared.sqrt(), triangle))
+            .collect())
+    }
+}
+
+#[wasm_bindgen]
+impl Nearest {
+    pub fn buffer(&self) -> Result<JsValue> {
+        js(self.0.borrow().output_buffer())
+    }
+    /// The numbers of [`MeshHandle::closest`].
+    pub async fn read(&self) -> Result<Float32Array> {
+        let mut out = Vec::new();
+        for (point, distance, triangle) in self.rows().await? {
+            out.extend([distance, f32::from_bits(triangle)]);
+            out.extend(point.to_array());
+        }
+        Ok(out.as_slice().into())
+    }
+    /// 1 for every point inside.
+    pub async fn inside(&self) -> Result<Uint8Array> {
+        let mut batch = self.0.borrow_mut();
+        let found = batch.project_resident().map_err(err)?;
+        let signed = found.download().await.map_err(err)?;
+        let inside: Vec<u8> = signed
+            .iter()
+            .map(|hit| u8::from(hit.distance_squared.is_sign_negative()))
+            .collect();
+        Ok(inside.as_slice().into())
+    }
+}

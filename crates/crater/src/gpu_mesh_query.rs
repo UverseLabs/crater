@@ -3338,6 +3338,121 @@ impl GpuPreparedFirstHitRayBatch {
     }
 }
 
+/// First hits that stay on the GPU, with the triangle of each.
+pub struct GpuFirstHits {
+    query: QueryShared<PreparedMeshQueryInner>,
+    rows: wgpu::Buffer,
+    triangles: wgpu::Buffer,
+    ray_count: usize,
+}
+
+impl GpuPreparedMeshQuery {
+    /// Casts one batch of rays. The kernel is that of
+    /// [`GpuPreparedFirstHitRayBatch::raycast_first_resident`].
+    pub fn first_hits(&self, rays: &[(Ray, f32)]) -> GpuMeshAssetResult<GpuFirstHits> {
+        let batch = self.prepare_first_hit_rays(rays)?;
+        let device = &self.inner.device;
+        let raw = device.raw_device();
+        let triangles = raw.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Crater first-hit triangles"),
+            size: bytes::<u32>(rays.len())?,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let pipeline = device.first_hit_triangle_pipeline();
+        let buffers = [
+            &self.inner.positions,
+            &self.inner.ordered_triangles,
+            &self.inner.nodes,
+            &batch.ray_buffer,
+            &batch.output,
+            &triangles,
+        ];
+        let entries: Vec<_> = buffers
+            .iter()
+            .enumerate()
+            .map(|(binding, buffer)| wgpu::BindGroupEntry {
+                binding: binding as u32,
+                resource: buffer.as_entire_binding(),
+            })
+            .collect();
+        let bind_group = raw.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Crater first-hit rays with triangles"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &entries,
+        });
+        let mut encoder = raw.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &bind_group, &[]);
+            pass.dispatch_workgroups(batch.split_dispatch_x, batch.split_dispatch_y, 1);
+        }
+        device.raw_queue().submit([encoder.finish()]);
+        Ok(GpuFirstHits {
+            query: self.inner.clone(),
+            rows: batch.output.clone(),
+            triangles,
+            ray_count: rays.len(),
+        })
+    }
+}
+
+impl GpuFirstHits {
+    /// Four `f32` per ray: the hit position, then the distance, which is
+    /// negative for a miss.
+    pub fn row_buffer(&self) -> &wgpu::Buffer {
+        &self.rows
+    }
+
+    /// The source triangle per ray, `u32::MAX` for a miss.
+    pub fn triangle_buffer(&self) -> &wgpu::Buffer {
+        &self.triangles
+    }
+
+    /// Copies the hits and their triangles to the CPU.
+    pub async fn download(&self) -> GpuMeshAssetResult<Vec<Option<(GpuRayHitProjection, u32)>>> {
+        let device = &self.query.device;
+        device.check_device()?;
+        let (row_bytes, triangle_bytes) =
+            (bytes::<PackedProjection>(self.ray_count)?, bytes::<u32>(self.ray_count)?);
+        let copy = device.raw_device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Crater first-hit readback"),
+            size: row_bytes + triangle_bytes,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = device.raw_device().create_command_encoder(&Default::default());
+        encoder.copy_buffer_to_buffer(&self.rows, 0, &copy, 0, row_bytes);
+        encoder.copy_buffer_to_buffer(&self.triangles, 0, &copy, row_bytes, triangle_bytes);
+        let submission = device.raw_queue().submit([encoder.finish()]);
+        let receiver = map_read(&copy, row_bytes + triangle_bytes);
+        finish_submission(device, Some(submission), receiver).await?;
+        let words = mapped_words(&copy, row_bytes + triangle_bytes)?;
+        let (rows, triangles) = words.split_at(self.ray_count * 4);
+        rows.as_chunks::<4>()
+            .0
+            .iter()
+            .zip(triangles)
+            .enumerate()
+            .map(|(index, (row, &triangle))| {
+                let [x, y, z, distance] = row.map(f32::from_bits);
+                if triangle == u32::MAX {
+                    return Ok(None);
+                }
+                let position = Vec3::new(x, y, z);
+                if !position.is_finite()
+                    || !distance.is_finite()
+                    || triangle as usize >= self.query.triangle_count
+                {
+                    return Err(GpuMeshAssetError::InvalidRayProjectionOutput { index });
+                }
+                Ok(Some((GpuRayHitProjection { position, distance }, triangle)))
+            })
+            .collect()
+    }
+}
+
 impl GpuPreparedPointCloudClosestBatch {
     /// Group hook: no exact-sign records.
     fn reset_uncertain(&mut self) {}

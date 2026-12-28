@@ -597,8 +597,14 @@ fn improve_triangle_shapes<'p>(
 ) -> Vec<[u32; 3]> {
     if triangles.len() >= LAWSON_RESUME_MIN_TRIANGLES
         && crate::exact::triangulate::split_shortcuts_enabled()
-        && let Some(improved) =
-            improve_triangle_shapes_resumed(triangles, constraint_edges, axis, point_of, on_edges)
+        && let Some(improved) = improve_triangle_shapes_resumed(
+            triangles,
+            constraint_edges,
+            axis,
+            point_of,
+            on_edges,
+            LAWSON_TABLE_MAX_POINTS,
+        )
     {
         return improved;
     }
@@ -607,7 +613,7 @@ fn improve_triangle_shapes<'p>(
 
 /// Fewer triangles than this are scanned faster than a table is built.
 const LAWSON_RESUME_MIN_TRIANGLES: usize = 6;
-/// More local points than this keep the restarting scan (the directed-edge
+/// More local points than this keep their edges in a hash table (the full
 /// table is quadratic in the points).
 const LAWSON_TABLE_MAX_POINTS: usize = 1_024;
 
@@ -615,29 +621,33 @@ const LAWSON_TABLE_MAX_POINTS: usize = 1_024;
 /// `0..count`: the one triangle that has the edge, in that direction.
 struct DirectedEdgeOwners {
     count: usize,
-    owner: Vec<u32>,
+    /// A slot per pair of points, or empty when `sparse` is used.
+    dense: Vec<u32>,
+    sparse: std::collections::HashMap<(u32, u32), u32>,
 }
 
 impl DirectedEdgeOwners {
     const NONE: u32 = u32::MAX;
 
-    /// `None` when a directed edge has two owners (not a triangulation), or
-    /// for too many points.
-    fn build(triangles: &[[u32; 3]], count: usize) -> Option<Self> {
-        if count > LAWSON_TABLE_MAX_POINTS {
-            return None;
-        }
+    /// `None` when a directed edge has two owners (not a triangulation).
+    fn build(triangles: &[[u32; 3]], count: usize, table_max_points: usize) -> Option<Self> {
+        let dense = count <= table_max_points;
         let mut owners = Self {
             count,
-            owner: vec![Self::NONE; count * count],
+            dense: vec![Self::NONE; if dense { count * count } else { 0 }],
+            sparse: std::collections::HashMap::with_capacity(if dense {
+                0
+            } else {
+                triangles.len() * 3
+            }),
         };
         for (index, triangle) in triangles.iter().enumerate() {
             for corner in 0..3 {
-                let slot = owners.slot(triangle[corner], triangle[(corner + 1) % 3]);
-                if owners.owner[slot] != Self::NONE {
+                let (from, to) = (triangle[corner], triangle[(corner + 1) % 3]);
+                if owners.get(from, to).is_some() {
                     return None;
                 }
-                owners.owner[slot] = index as u32;
+                owners.set(from, to, index as u32);
             }
         }
         Some(owners)
@@ -647,9 +657,23 @@ impl DirectedEdgeOwners {
         from as usize * self.count + to as usize
     }
 
+    fn set(&mut self, from: u32, to: u32, owner: u32) {
+        if !self.dense.is_empty() {
+            let slot = self.slot(from, to);
+            self.dense[slot] = owner;
+        } else if owner == Self::NONE {
+            self.sparse.remove(&(from, to));
+        } else {
+            self.sparse.insert((from, to), owner);
+        }
+    }
+
     /// The triangle with the directed edge `from -> to`.
     fn get(&self, from: u32, to: u32) -> Option<usize> {
-        let owner = self.owner[self.slot(from, to)];
+        if self.dense.is_empty() {
+            return self.sparse.get(&(from, to)).map(|&owner| owner as usize);
+        }
+        let owner = self.dense[self.slot(from, to)];
         (owner != Self::NONE).then_some(owner as usize)
     }
 }
@@ -674,6 +698,7 @@ fn improve_triangle_shapes_resumed<'p>(
     axis: usize,
     point_of: &dyn Fn(u32) -> &'p Point,
     on_edges: &dyn Fn(u32) -> u8,
+    table_max_points: usize,
 ) -> Option<Vec<[u32; 3]>> {
     let mut triangles = triangles.to_vec();
     let orientation = orient2d_points(axis, triangles[0].map(point_of));
@@ -682,7 +707,7 @@ fn improve_triangle_shapes_resumed<'p>(
         .flatten()
         .max()
         .map_or(0, |&max| max as usize + 1);
-    let mut owners = DirectedEdgeOwners::build(&triangles, count)?;
+    let mut owners = DirectedEdgeOwners::build(&triangles, count, table_max_points)?;
     let approximate: SmallVec<[P3; 16]> = (0..count as u32)
         .map(|index| point_of(index).approx())
         .collect();
@@ -694,7 +719,8 @@ fn improve_triangle_shapes_resumed<'p>(
             .binary_search(&(u.min(v), u.max(v)))
             .is_ok()
     };
-    let limit = 8 * triangles.len() * triangles.len();
+    // 32-bit targets would overflow.
+    let limit = triangles.len().saturating_mul(triangles.len()).saturating_mul(8);
     let mut flips = 0;
     let mut quality: SmallVec<[f64; 16]> = triangles.iter().map(|&t| min_angle_cos(t)).collect();
     // The restarting scan's decision at one position; applies the flip and
@@ -760,8 +786,7 @@ fn improve_triangle_shapes_resumed<'p>(
             (v, a, second as u32),
             (a, b, second as u32),
         ] {
-            let slot = owners.slot(from, to);
-            owners.owner[slot] = owner;
+            owners.set(from, to, owner);
         }
         triangles[first] = new1;
         triangles[second] = new2;
@@ -878,7 +903,8 @@ fn improve_triangle_shapes_restarting<'p>(
             .binary_search(&(u.min(v), u.max(v)))
             .is_ok()
     };
-    let limit = 8 * triangles.len() * triangles.len();
+    // 32-bit targets would overflow.
+    let limit = triangles.len().saturating_mul(triangles.len()).saturating_mul(8);
     let mut flips = 0;
     // Quality of every current triangle, updated on each flip.
     let mut quality: SmallVec<[f64; 16]> = triangles.iter().map(|&t| min_angle_cos(t)).collect();
@@ -1180,7 +1206,11 @@ fn split_triangle(
     let owners = (triangles.len() >= LAWSON_RESUME_MIN_TRIANGLES
         && crate::exact::triangulate::split_shortcuts_enabled())
     .then(|| {
-        DirectedEdgeOwners::build(triangles, 3 + extras.len() + local.crossings.len())
+        DirectedEdgeOwners::build(
+            triangles,
+            3 + extras.len() + local.crossings.len(),
+            LAWSON_TABLE_MAX_POINTS,
+        )
     })
     .flatten();
     for (index, triangle) in triangles.iter().enumerate() {
@@ -4026,15 +4056,19 @@ mod tests {
                 &point_of,
                 &on_edges,
             );
-            let resumed = improve_triangle_shapes_resumed(
-                &local.triangles,
-                &local.constraint_edges,
-                2,
-                &point_of,
-                &on_edges,
-            )
-            .expect("a triangulation has one owner per directed edge");
-            assert_eq!(resumed, restarting);
+            // With the full table and with the hash table of large triangles.
+            for table_max_points in [LAWSON_TABLE_MAX_POINTS, 0] {
+                let resumed = improve_triangle_shapes_resumed(
+                    &local.triangles,
+                    &local.constraint_edges,
+                    2,
+                    &point_of,
+                    &on_edges,
+                    table_max_points,
+                )
+                .expect("a triangulation has one owner per directed edge");
+                assert_eq!(resumed, restarting);
+            }
             resumed_runs += 1;
             changed += usize::from(restarting != local.triangles);
         }

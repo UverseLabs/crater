@@ -1,10 +1,13 @@
 // Builds crates/crater-js twice: wasm/ for the CPU and wasm-gpu/ with WebGPU. Needs Rust and wasm-pack.
+// `cpu` or `gpu` as an argument builds only that one.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
+const only = process.argv[2];
 for (const [folder, name, ...features] of [['wasm', 'crater_js'], ['wasm-gpu', 'crater_js_gpu', '--features', 'gpu']]) {
+  if (only && only !== (features.length ? 'gpu' : 'cpu')) continue;
   const build = ['build', 'crates/crater-js', '--target', 'web', '--release', '--no-pack', '--out-dir', `../../packages/js/${folder}`, '--out-name', name, '--', ...features];
   const { status, error } = spawnSync('wasm-pack', build, { cwd: root, stdio: 'inherit' });
   if (error) throw error;

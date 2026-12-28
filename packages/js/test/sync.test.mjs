@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CylinderGeometry, Matrix4 } from 'three';
+import { BoxGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
 import { load, CraterError } from '@uverse.dev/crater/sync';
 import { toMeshData } from '@uverse.dev/crater/three';
 import { shapes, worstNormal } from './shapes.mjs';
@@ -217,4 +217,31 @@ test('changed arrays are read again after release', () => {
   near(crater.inspect(box).volume, 1);
   crater.release(box);
   near(crater.inspect(box).volume, 8);
+});
+
+test('every plane can cut: through dense meshes, along faces and rows of vertices, and where it only touches', () => {
+  const at = (y) => ({ point: [0, y, 0], normal: [0, 1, 0] });
+  const plain = (geometry) => (({ positions, indices }) => ({ positions, indices }))(toMeshData(geometry, false));
+  const cases = [
+    [plain(new TorusKnotGeometry(0.75, 0.24, 1000, 100)), Array.from({ length: 30 }, (_, i) => ({ point: [0.001 * i, 0, 0], normal: [1, 0.2, 0.1] }))],
+    [toMeshData(new BoxGeometry(1, 1, 1, 4, 4, 4)), [-0.5, -0.25, 0, 0.25, 0.5].map(at)],
+    [toMeshData(new SphereGeometry(1, 32, 16)), [-1, 0, 1].map(at)],
+    [toMeshData(new TorusGeometry(0.5, 0.2, 16, 48)), [0.3, 0.7, -0.3, 0].map(at)],
+  ];
+  for (const [mesh, planes] of cases) {
+    const { volume } = crater.inspect(mesh);
+    for (const plane of planes) {
+      const { front, back } = crater.split(mesh, plane);
+      const sum = [front, back].reduce((sum, part) => sum + (part ? solid(part).volume : 0), 0);
+      near(sum, volume, 1e-5);
+    }
+  }
+});
+
+test('a large flat triangle takes thousands of cut points', () => {
+  const mesh = toMeshData(new TorusKnotGeometry(0.75, 0.24, 2000, 170), false);
+  const box = toMeshData(new BoxGeometry(8, 8, 8), false);
+  const cut = crater.subtract(mesh, { mesh: box, matrix: new Matrix4().makeRotationZ(0.2).setPosition(3.9, 0.8, 0).toArray() });
+  assert.ok(cut.indices.length > 100_000);
+  solid(cut);
 });

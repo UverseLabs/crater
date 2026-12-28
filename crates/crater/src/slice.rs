@@ -2063,11 +2063,36 @@ pub fn split_mesh_by_plane(
     split_mesh_by_plane_general(mesh, plane, options)
 }
 
+/// [`split_mesh_by_plane`] that keeps new triangles without area.
+///
+/// On a dense mesh the cut leaves triangles that rounding to mesh precision
+/// flattens to a line. Without them the surface has gaps, so the strict split
+/// refuses to cap it. Here they stay: both sides are closed, and
+/// [`TopologyReport::degenerate_triangles`](crate::TopologyReport) can be
+/// above zero.
+pub fn split_mesh_by_plane_keeping_flat(
+    mesh: &Mesh,
+    plane: SlicePlane,
+    options: PlaneSplitOptions,
+) -> Result<PlaneSplit, SliceError> {
+    validate_options(options.slice)?;
+    split_mesh_by_plane_serial(mesh, plane, options, true)
+}
+
 // Serial reference and fallback after validating the slice options.
 fn split_mesh_by_plane_general(
     mesh: &Mesh,
     plane: SlicePlane,
     options: PlaneSplitOptions,
+) -> Result<PlaneSplit, SliceError> {
+    split_mesh_by_plane_serial(mesh, plane, options, false)
+}
+
+fn split_mesh_by_plane_serial(
+    mesh: &Mesh,
+    plane: SlicePlane,
+    options: PlaneSplitOptions,
+    keep_flat: bool,
 ) -> Result<PlaneSplit, SliceError> {
     let values = mesh
         .vertices()
@@ -2106,6 +2131,8 @@ fn split_mesh_by_plane_general(
     let material_channel = mesh.triangle_materials().is_some() || options.cap_material.is_some();
     let mut negative = SideBuilder::new(mesh, &values, material_channel);
     let mut positive = SideBuilder::new(mesh, &values, material_channel);
+    negative.keep_flat = keep_flat;
+    positive.keep_flat = keep_flat;
     let signs = values
         .iter()
         .map(|&value| classify(value, options.slice.tolerance))
@@ -2143,9 +2170,13 @@ fn split_mesh_by_plane_general(
     let capped = options.cap && has_cut;
     if capped
         && [&negative, &positive].into_iter().any(|side| {
-            side.mesh
-                .as_ref()
-                .is_none_or(|mesh| !mesh.topology_report().is_closed_manifold())
+            side.mesh.as_ref().is_none_or(|mesh| {
+                let mut topology = mesh.topology_report();
+                if keep_flat {
+                    topology.degenerate_triangles = 0;
+                }
+                !topology.is_closed_manifold()
+            })
         })
     {
         return Err(SliceError::CannotCap {
@@ -2236,6 +2267,8 @@ fn push_distinct_hit(output: &mut Vec<PointHit>, hit: PointHit) {
 }
 
 struct SideBuilder<'a> {
+    /// Keep triangles without area.
+    keep_flat: bool,
     source: &'a Mesh,
     values: &'a [f64],
     vertices: Vec<[f32; 3]>,
@@ -2254,6 +2287,7 @@ impl<'a> SideBuilder<'a> {
     fn new(source: &'a Mesh, values: &'a [f64], material_channel: bool) -> Self {
         let attributes = source.attributes();
         Self {
+            keep_flat: false,
             source,
             values,
             vertices: Vec::new(),
@@ -2338,7 +2372,7 @@ impl<'a> SideBuilder<'a> {
             return false;
         }
         let [a, b, c] = triangle.map(|index| to_f64(self.vertices[index as usize]));
-        if squared_length(cross(subtract(b, a), subtract(c, a))) == 0.0 {
+        if !self.keep_flat && squared_length(cross(subtract(b, a), subtract(c, a))) == 0.0 {
             return false;
         }
         self.triangles.push(triangle);
@@ -4304,4 +4338,38 @@ mod tests {
     fn milliseconds(duration: Duration) -> f64 {
         duration.as_secs_f64() * 1_000.0
     }
+
+    /// Planes through a dense torus that the strict split refuses.
+    #[test]
+    fn keeping_flat_triangles_closes_what_rounding_opens() {
+        let mesh = crate::generators::torus(crate::generators::TorusOptions {
+            major_radius: 0.75,
+            minor_radius: 0.24,
+            major_segments: 600,
+            minor_segments: 120,
+            ..Default::default()
+        })
+        .unwrap();
+        let volume = mesh.topology_report().signed_volume;
+        let options = PlaneSplitOptions { cap: true, ..Default::default() };
+        let mut refused = 0;
+        for step in 0..40 {
+            let point = [0.001 * f64::from(step) + 0.0003, 0.0, 0.0];
+            let plane = SlicePlane::from_point_normal(point, [1.0, 0.2, 0.1]).unwrap();
+            refused += usize::from(split_mesh_by_plane(&mesh, plane, options).is_err());
+            let split = split_mesh_by_plane_keeping_flat(&mesh, plane, options).unwrap();
+            let mut sum = 0.0;
+            for side in [split.negative, split.positive] {
+                let topology = side.mesh.unwrap().topology_report();
+                assert_eq!(
+                    (topology.boundary_edges, topology.non_manifold_edges, topology.orientation_conflicts),
+                    (0, 0, 0),
+                );
+                sum += topology.signed_volume;
+            }
+            assert!((sum - volume).abs() < 1.0e-5 * volume.abs());
+        }
+        assert!(refused > 0, "the planes no longer show the problem");
+    }
+
 }
