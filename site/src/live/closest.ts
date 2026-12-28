@@ -5,6 +5,7 @@
 // is the point here: the pointer turns and tilts the ring.
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
+import { aimAt, levelFrame, type Vec3 } from './aim';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
 import { LiveLines, LivePoints } from './kit';
 import { showModel, useMesh } from './models';
@@ -66,8 +67,12 @@ export function closestDriver(meshName = 'csg'): LiveDriver {
       const n = Math.min(COUNTS[level], params.queries as number);
       const spread = params.spread as number;
       count = n;
-      const spin = pointer ? pointer.x * Math.PI : t * 0.5;
-      const tilt = pointer ? pointer.y * 1.2 : 0.55 + 0.35 * Math.sin(t * 0.31);
+      // With the pointer, the ring's near side follows it, however the view is turned.
+      const view = pointer && context ? levelFrame(aimAt(context, pointer)) : undefined;
+      const right: Vec3 = view?.right ?? [1, 0, 0];
+      const near: Vec3 = view?.near ?? [0, 0, 1];
+      const spin = pointer ? -pointer.x * Math.PI : t * 0.5;
+      const tilt = pointer ? -pointer.y * 1.2 : 0.55 + 0.35 * Math.sin(t * 0.31);
       const points = new Float32Array(n * 3);
       const [cx, cy, cz] = box.c;
       for (let i = 0; i < n; i++) {
@@ -77,9 +82,10 @@ export function closestDriver(meshName = 'csg'): LiveDriver {
         const x = Math.cos(a + spin) * r;
         const z = Math.sin(a + spin) * r;
         const y = box.r * 0.25 * Math.sin(a * 3 - t * 0.9);
-        points[i * 3] = cx + x;
+        const out = y * Math.sin(tilt) + z * Math.cos(tilt);
+        points[i * 3] = cx + right[0] * x + near[0] * out;
         points[i * 3 + 1] = cy + y * Math.cos(tilt) - z * Math.sin(tilt);
-        points[i * 3 + 2] = cz + y * Math.sin(tilt) + z * Math.cos(tilt);
+        points[i * 3 + 2] = cz + right[2] * x + near[2] * out;
       }
       if (lane === 'resident') {
         const ctx = context;

@@ -4,6 +4,7 @@
 // options are the sources passed to the solve: how many there are, and the
 // latitude the walking one follows. Position is the point here: the pointer
 // places the walking source.
+import { aimAt, vertexAt } from './aim';
 import { BufferAttribute } from 'three';
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
@@ -80,6 +81,7 @@ export function geodesicDriver(meshName = 'geodesic'): LiveDriver {
   let direct: SimplifiedView | undefined;
   let context: LiveContext | undefined;
   let positions: Float32Array = new Float32Array(0);
+  let indices: ArrayLike<number> = [];
   let field: BufferAttribute | undefined;
   let restore = () => {};
   let fixed: number[] = [];
@@ -113,6 +115,7 @@ export function geodesicDriver(meshName = 'geodesic'): LiveDriver {
     name = `${meshName}-coarse`;
     await crater().registerArrays(name, coarse.positions, coarse.indices);
     positions = coarse.positions;
+    indices = coarse.indices;
     field = new BufferAttribute(new Float32Array(positions.length / 3).fill(1), 1);
     surface!.setIndexed(positions, coarse.indices, { field });
     fixed = FIXED.map((d) => facing(...d));
@@ -134,6 +137,7 @@ export function geodesicDriver(meshName = 'geodesic'): LiveDriver {
       name = meshName;
       applied = 0;
       positions = mesh.positions;
+      indices = mesh.indices;
       field = new BufferAttribute(new Float32Array(positions.length / 3).fill(1), 1);
       surface = new LiveSurface(ctx.plate, ctx.model, { field: true });
       surface.setIndexed(positions, mesh.indices, { field });
@@ -150,9 +154,9 @@ export function geodesicDriver(meshName = 'geodesic'): LiveDriver {
         applied = level;
         if (level >= 1) await coarser();
       }
-      const az = pointer ? pointer.x * Math.PI : t * 0.32;
-      const el = pointer ? pointer.y * 1.2 : ((params.height as number) * Math.PI) / 180;
-      const walker = facing(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      const az = t * 0.32;
+      const el = ((params.height as number) * Math.PI) / 180;
+      const walker = pointer ? vertexAt(aimAt(ctx, pointer), positions, indices) : facing(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
       const list = [walker, ...fixed.slice(0, (params.sources as number) - 1)];
       sources = list.length;
       const seeds = new Uint32Array(list);

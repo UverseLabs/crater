@@ -24,7 +24,8 @@ import { GPU_CUT_DECLINED, GPU_NO_DEFORMATION, LANE_NAMES, type GpuIssue, type L
 import { modePicker } from './modes';
 import { ParamModel, ParamPanel, type ParamSpec, type ParamValues } from './params';
 
-/** Pointer position over the tile, -1..1 on both axes, y up. */
+/** Pointer position over the tile, -1..1 on both axes, y up. A demo turns it
+ * into a place on the model with `aim.ts`, because the view can be orbited. */
 export interface PointerInput {
   x: number;
   y: number;
@@ -1034,7 +1035,8 @@ export class LivePlate {
           } else this.plate.rotateBy(dx * 0.01);
           return;
         }
-        if (!this.dragging) steer(e);
+        // Also while orbiting: the input stays under the pointer as the view turns.
+        steer(e);
       } else if (this.dragging) {
         steer(e);
       }

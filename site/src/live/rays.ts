@@ -2,11 +2,12 @@
 // every frame; Crater returns the first hits, drawn as ink points that fade.
 // Options: the block's spread, its rays per side and each ray's maximum
 // distance (the API's per-ray limit). Position is the point here, so the
-// pointer moves the scanner.
+// scanner's middle ray goes to what is under the pointer.
 import { BufferAttribute, BufferGeometry, Points, PointsMaterial, Sphere, Vector3, type Group } from 'three';
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
+import { aimAt, scannerAt, type Vec3 } from './aim';
 import type { Lane } from './protocol';
 import { showModel, useMesh } from './models';
 
@@ -44,10 +45,13 @@ export function raysDriver(meshName = 'csg'): LiveDriver {
     return geometry;
   }
 
-  function rays(azimuth: number, elevation: number, spread: number, reach: number): Float32Array {
-    const d = EYE;
-    const eye = [Math.sin(azimuth) * Math.cos(elevation) * d, Math.sin(elevation) * d, Math.cos(azimuth) * Math.cos(elevation) * d];
-    const f = [-eye[0] / d, -eye[1] / d, -eye[2] / d];
+  /** The scanner on its own orbit, looking at the part's centre. */
+  function orbit(azimuth: number, elevation: number): { eye: Vec3; dir: Vec3 } {
+    const out: Vec3 = [Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation)];
+    return { eye: [out[0] * EYE, out[1] * EYE, out[2] * EYE], dir: [-out[0], -out[1], -out[2]] };
+  }
+
+  function rays({ eye, dir: f }: { eye: Vec3; dir: Vec3 }, spread: number, reach: number): Float32Array {
     const rl = Math.hypot(f[2], f[0]) || 1;
     const r = [-f[2] / rl, 0, f[0] / rl];
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
@@ -93,9 +97,9 @@ export function raysDriver(meshName = 'csg'): LiveDriver {
         n = side;
         build();
       }
-      const azimuth = pointer ? pointer.x * Math.PI : t * 0.9;
-      const elevation = pointer ? pointer.y * 1.1 : 0.45 * Math.sin(t * 0.37);
-      const block = rays(azimuth, elevation, params.spread as number, params.reach as number);
+      if (!ctx) return null;
+      const scanner = pointer ? scannerAt(aimAt(ctx, pointer), [0, 0, 0], EYE) : orbit(t * 0.9, 0.45 * Math.sin(t * 0.37));
+      const block = rays(scanner, params.spread as number, params.reach as number);
       if (lane === 'resident') {
         if (!ctx) return null;
         direct ??= new SimplifiedView(ctx);

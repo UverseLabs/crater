@@ -125,7 +125,7 @@ export class CpuBooleanSurface {
   toolFromPointer(p: PointerInput, model: import('three').Object3D): Vec3 {
     const camera = this.plate.view;
     camera.updateMatrixWorld();
-    model.updateMatrixWorld();
+    model.updateWorldMatrix(true, false);
     const origin = new Vector3().setFromMatrixPosition(model.matrixWorld);
     const normal = camera.getWorldDirection(new Vector3());
     const ray = new Vector3(p.x, p.y, 0.5).unproject(camera).sub(camera.position).normalize();

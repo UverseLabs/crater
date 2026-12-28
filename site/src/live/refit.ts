@@ -1,13 +1,14 @@
 // Moving-mesh queries, live every frame: the part ripples, and every frame
 // Crater takes the new vertex positions, refits its search tree in place and
 // casts a block of rays from an orbiting scanner; the first hits are ink
-// points on the moving surface. The pointer moves the scanner (where the rays
-// come from is the point here). Its options are the query's inputs: how far
+// points on the moving surface. The scanner's middle ray goes to what is
+// under the pointer. Its options are the query's inputs: how far
 // the surface moves (the ripple's amplitude) and the rays per side.
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
 import { bounds } from './closest';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
+import { aimAt, scannerAt, type Vec3 } from './aim';
 import { LivePoints, LiveSurface, takeOver } from './kit';
 import { useMesh } from './models';
 
@@ -43,11 +44,15 @@ export function refitDriver(meshName = 'csg'): LiveDriver {
     return out;
   }
 
-  function rays(azimuth: number, elevation: number, n: number): Float32Array {
+  /** The scanner on its own orbit, looking at the part's centre. */
+  function orbit(azimuth: number, elevation: number): { eye: Vec3; dir: Vec3 } {
     const d = box.r * 3;
     const [cx, cy, cz] = box.c;
-    const eye = [cx + Math.sin(azimuth) * Math.cos(elevation) * d, cy + Math.sin(elevation) * d, cz + Math.cos(azimuth) * Math.cos(elevation) * d];
-    const f = [(cx - eye[0]) / d, (cy - eye[1]) / d, (cz - eye[2]) / d];
+    const out: Vec3 = [Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation)];
+    return { eye: [cx + out[0] * d, cy + out[1] * d, cz + out[2] * d], dir: [-out[0], -out[1], -out[2]] };
+  }
+
+  function rays({ eye, dir: f }: { eye: Vec3; dir: Vec3 }, n: number): Float32Array {
     const rl = Math.hypot(f[2], f[0]) || 1;
     const r = [-f[2] / rl, 0, f[0] / rl];
     const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
@@ -83,9 +88,9 @@ export function refitDriver(meshName = 'csg'): LiveDriver {
     },
     async step(t: number, lane, pointer: PointerInput | null, params) {
       const moved = ripple(t, (params.amplitude as number) / 100);
-      const azimuth = pointer ? pointer.x * Math.PI : t * 0.6;
-      const elevation = pointer ? pointer.y * 1.1 : 0.4 * Math.sin(t * 0.29);
-      const block = rays(azimuth, elevation, Math.min(SIZES[level], params.rays as number));
+      if (!context) return null;
+      const scanner = pointer ? scannerAt(aimAt(context, pointer), box.c, box.r * 3) : orbit(t * 0.6, 0.4 * Math.sin(t * 0.29));
+      const block = rays(scanner, Math.min(SIZES[level], params.rays as number));
       if (lane === 'resident') {
         if (!context) return null;
         direct ??= new SimplifiedView(context);

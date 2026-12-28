@@ -1,4 +1,5 @@
 import { DataTexture, FloatType, LinearFilter, Mesh, PlaneGeometry, RedFormat, type Group } from 'three';
+import { aimAt, alongAxis, clamp } from './aim';
 import { distanceMaterial } from '../lib/plate';
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
@@ -52,9 +53,12 @@ export function distanceDriver(meshName = 'csg'): LiveDriver {
       group.add(plane);
     },
     async step(_t: number, lane: Lane, pointer: PointerInput | null, params) {
-      const height = pointer ? pointer.y * 0.9 : (params.height as number);
       const axis = params.axis as 'X' | 'Y' | 'Z';
       const fixed = { X: 0, Y: 1, Z: 2 }[axis];
+      const direction: Vec3 = [0, 0, 0];
+      direction[fixed] = 1;
+      // The plane goes to where the pointer is along its axis.
+      const height = pointer && ctx ? clamp(alongAxis(aimAt(ctx, pointer), [0, 0, 0], direction), -0.9, 0.9) : (params.height as number);
       const n = gridSize;
       // Texel centres span the displayed rectangle. The wire format is X-major.
       const edge = EXTENT * (1 - 1 / n);

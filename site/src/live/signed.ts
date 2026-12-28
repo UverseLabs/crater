@@ -8,6 +8,7 @@ import type { PointsMaterial } from 'three';
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
 import { bounds } from './closest';
+import { aimAt, alongAxis, clamp, levelFrame, type Vec3 } from './aim';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
 import { LivePoints } from './kit';
 import { showModel, useMesh } from './models';
@@ -63,7 +64,12 @@ export function signedDriver(meshName = 'csg'): LiveDriver {
     async step(t: number, lane, pointer: PointerInput | null, params) {
       const n = Math.min(GRIDS[level], params.grid as number);
       const band = ((params.band as number) / 100) * box.r;
-      const offset = pointer ? pointer.y * 0.9 : 0.85 * Math.sin(t * 0.45);
+      // With the pointer, the sheet sits at its height and tips towards the viewer.
+      const aim = pointer && context ? aimAt(context, pointer) : undefined;
+      const view = aim && levelFrame(aim);
+      const right: Vec3 = view?.right ?? [1, 0, 0];
+      const front: Vec3 = view?.near ?? [0, 0, 1];
+      const offset = aim ? clamp(alongAxis(aim, box.c, [0, 1, 0]) / halfHeight, -0.95, 0.95) : 0.85 * Math.sin(t * 0.45);
       const tilt = pointer ? pointer.x * 0.9 : 0.35 * Math.sin(t * 0.23);
       const [cx, cy, cz] = box.c;
       const half = box.r * 1.05;
@@ -72,13 +78,14 @@ export function signedDriver(meshName = 'csg'): LiveDriver {
         for (let i = 0; i < n; i++) {
           const u = ((i + 0.5) / n) * 2 - 1;
           const v = ((j + 0.5) / n) * 2 - 1;
-          // A horizontal sheet, tilted about x, moving up and down.
+          // A horizontal sheet, tilted about the view's level axis, moving up and down.
           const y = offset * halfHeight;
           const z = v * half;
           const k = (j * n + i) * 3;
-          points[k] = cx + u * half;
-          points[k + 1] = cy + y * Math.cos(tilt) - z * Math.sin(tilt);
-          points[k + 2] = cz + y * Math.sin(tilt) + z * Math.cos(tilt);
+          const out = aim ? z * Math.cos(tilt) : y * Math.sin(tilt) + z * Math.cos(tilt);
+          points[k] = cx + right[0] * u * half + front[0] * out;
+          points[k + 1] = cy + (aim ? y : y * Math.cos(tilt)) - z * Math.sin(tilt);
+          points[k + 2] = cz + right[2] * u * half + front[2] * out;
         }
       }
       if (lane === 'resident') {

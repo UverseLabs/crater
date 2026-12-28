@@ -6,6 +6,7 @@
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
 import { bounds } from './closest';
+import { aimAt, levelFrame, type Vec3 } from './aim';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
 import { LiveLines, LivePoints, takeOver } from './kit';
 import { useMesh } from './models';
@@ -54,8 +55,12 @@ export function knnDriver(meshName = 'csg'): LiveDriver {
       const n = PROBES[level];
       k = params.k as number;
       const ring = params.radius as number;
-      const spin = pointer ? pointer.x * Math.PI : t * 0.4;
-      const tilt = pointer ? pointer.y * 1.2 : 0.5 + 0.4 * Math.sin(t * 0.27);
+      // With the pointer, the ring's near side follows it, however the view is turned.
+      const view = pointer && context ? levelFrame(aimAt(context, pointer)) : undefined;
+      const right: Vec3 = view?.right ?? [1, 0, 0];
+      const near: Vec3 = view?.near ?? [0, 0, 1];
+      const spin = pointer ? -pointer.x * Math.PI : t * 0.4;
+      const tilt = pointer ? -pointer.y * 1.2 : 0.5 + 0.4 * Math.sin(t * 0.27);
       const [cx, cy, cz] = box.c;
       const q = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -65,9 +70,10 @@ export function knnDriver(meshName = 'csg'): LiveDriver {
         const x = Math.cos(a + spin) * r;
         const z = Math.sin(a + spin) * r;
         const y = box.r * 0.15 * Math.sin(a * 3 + t * 0.7);
-        q[i * 3] = cx + x;
+        const out = y * Math.sin(tilt) + z * Math.cos(tilt);
+        q[i * 3] = cx + right[0] * x + near[0] * out;
         q[i * 3 + 1] = cy + y * Math.cos(tilt) - z * Math.sin(tilt);
-        q[i * 3 + 2] = cz + y * Math.sin(tilt) + z * Math.cos(tilt);
+        q[i * 3 + 2] = cz + right[2] * x + near[2] * out;
       }
       if (lane === 'resident') {
         if (!context) return null;

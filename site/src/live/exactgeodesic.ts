@@ -5,6 +5,7 @@
 // isolines. Its options pick the source vertex (each new source is a new
 // exact solve; a new target only traces its path) and the height of the
 // target's orbit. Position is the point here: the pointer steers the target.
+import { aimAt, vertexAt } from './aim';
 import { BufferAttribute } from 'three';
 import { crater } from './client';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
@@ -25,6 +26,8 @@ export function exactGeodesicDriver(meshName = 'blob'): LiveDriver {
   let field: BufferAttribute | undefined;
   let restore = () => {};
   let positions: Float32Array = new Float32Array(0);
+  let indices: ArrayLike<number> = [];
+  let context: LiveContext | undefined;
   let length = NaN;
 
   /** The vertex that sticks out furthest towards a direction. */
@@ -74,7 +77,9 @@ export function exactGeodesicDriver(meshName = 'blob'): LiveDriver {
     ],
     async open(ctx: LiveContext) {
       const mesh = await useMesh(meshName, ctx.meshBase);
+      context = ctx;
       positions = mesh.positions;
+      indices = mesh.indices;
       field = new BufferAttribute(new Float32Array(positions.length / 3).fill(1), 1);
       surface = new LiveSurface(ctx.plate, ctx.model, { field: true });
       surface.setIndexed(positions, mesh.indices, { field });
@@ -85,9 +90,9 @@ export function exactGeodesicDriver(meshName = 'blob'): LiveDriver {
     },
     async step(t: number, _lane, pointer: PointerInput | null, params) {
       const source = facing(...(SOURCES[params.source as string] ?? SOURCES.under));
-      const az = pointer ? pointer.x * Math.PI : t * 0.45;
-      const el = pointer ? pointer.y * 1.2 : ((params.height as number) * Math.PI) / 180;
-      const target = facing(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      const az = t * 0.45;
+      const el = ((params.height as number) * Math.PI) / 180;
+      const target = pointer && context ? vertexAt(aimAt(context, pointer), positions, indices) : facing(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
       const reply = await crater().site<{ distances: Float32Array; path: Float32Array; length: number }>(meshName, 'exactGeodesic', source, target);
       const { distances, path: points } = reply.value;
       length = reply.value.length;
@@ -104,6 +109,7 @@ export function exactGeodesicDriver(meshName = 'blob'): LiveDriver {
     get triangleCount() { return surface?.triangleCount; },
     status: () => `exact path ${Number.isFinite(length) ? length.toFixed(4) : '–'} · ${(positions.length / 3).toLocaleString('en-US')} vertices`,
     close() {
+      context = undefined;
       surface?.dispose();
       path?.dispose();
       ends?.dispose();

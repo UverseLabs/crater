@@ -3,6 +3,7 @@
 // are hatched in ink. Its options set the second solid's pose: its size and
 // how far its path runs from the part's centre. Position is the point here: the
 // pointer moves the second solid.
+import { aimAt, onFacingPlane } from './aim';
 import { crater } from './client';
 import { SimplifiedView } from './resident-canvas';
 import type { LiveContext, LiveDriver, PointerInput } from './controller';
@@ -98,9 +99,13 @@ export function collisionDriver(meshName = 'csg', toolName = 'minkowski'): LiveD
       }
       graphKey = '';
       graphStatus = '';
-      const x = pointer ? pointer.x * 1.1 : 1.05 * Math.sin(t * 0.42);
-      const y = pointer ? pointer.y * 0.9 : 0.35 * Math.sin(t * 0.27 + 1);
-      const z = params.depth as number;
+      const depth = params.depth as number;
+      let [x, y, z] = [1.05 * Math.sin(t * 0.42), 0.35 * Math.sin(t * 0.27 + 1), depth];
+      if (pointer && context) {
+        // Under the pointer, `depth` in front of the part's centre as seen now.
+        const aim = aimAt(context, pointer);
+        [x, y, z] = onFacingPlane(aim, [aim.back[0] * depth, aim.back[1] * depth, aim.back[2] * depth]);
+      }
       const m = pose(t * 0.3, 0.4, x, y, z, params.size as number);
       let ms: number;
       if (lane === 'resident') {
