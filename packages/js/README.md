@@ -120,6 +120,8 @@ Time for one more cut after moving the tool, on an Apple M1 Max in Chromium:
 - Without WebGPU, `loadGpu` rejects with the `code` `no-gpu`. Use the functions
   above there. It works in Chrome and in Safari's engine, and has not been
   tested in Firefox.
+- When the graphics card refuses some work, or a mesh is too large for it, the
+  call rejects with the `code` `gpu-failed`. Do the same on the CPU then.
 - For TypeScript, install `@webgpu/types`, unless you have `@types/three`.
 
 Other results can stay on the GPU as well, and three.js draws them from there:

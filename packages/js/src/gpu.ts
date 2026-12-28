@@ -69,13 +69,43 @@ export async function loadGpu({ wasm }: LoadOptions = {}): Promise<CraterGpu> {
   // A failed download can be tried again.
   loading.catch(() => module === loading && (module = undefined));
   const glue = await loading;
-  let engine: GpuBooleanEngine;
   try {
-    engine = await glue.GpuBooleanEngine.create();
+    const engine = await glue.GpuBooleanEngine.create();
+    const device = engine.device() as GPUDevice;
+    return await guarded(device, () => new CraterGpu(engine, glue));
   } catch (error) {
     throw new CraterError(`WebGPU did not start: ${error instanceof Error ? error.message : error}`, 'no-gpu');
   }
-  return new CraterGpu(engine, glue);
+}
+
+/** When the engine stops inside one of the browser's callbacks, nobody would answer the call that waits for it. */
+function crashes(): { happened: Promise<never>; stop: () => void } {
+  let stop = () => {};
+  const happened = new Promise<never>((_, reject) => {
+    const listen = (event: Event) => {
+      const error: unknown = (event as ErrorEvent).error ?? (event as PromiseRejectionEvent).reason;
+      if (error instanceof WebAssembly.RuntimeError) reject(error);
+    };
+    const events = ['error', 'unhandledrejection'];
+    for (const name of events) globalThis.addEventListener?.(name, listen);
+    stop = () => events.forEach((name) => globalThis.removeEventListener?.(name, listen));
+  });
+  return { happened, stop };
+}
+
+const FILTERS = ['validation', 'out-of-memory', 'internal'] as const;
+
+/** WebGPU does not throw when it fails, and goes on with nothing. This turns that into an error, so that no wrong result gets out. */
+async function guarded<T>(device: GPUDevice, work: () => Promise<T> | T): Promise<T> {
+  for (const filter of FILTERS) device.pushErrorScope(filter);
+  const crash = crashes();
+  const settled = await Promise.race([Promise.resolve().then(work), crash.happened]).then((value) => ({ value }), (error: unknown) => ({ error }));
+  crash.stop();
+  const faults = await Promise.all(FILTERS.map(() => device.popErrorScope())).catch((error: Error) => [error]);
+  const fault = faults.find(Boolean);
+  if (fault) throw new CraterError(`The GPU failed: ${fault.message}`, 'gpu-failed');
+  if ('error' in settled) throw settled.error;
+  return settled.value;
 }
 
 /** The result in ordinary memory; the GPU's copy goes. */
@@ -97,6 +127,7 @@ export class CraterGpu {
   #meshEngine: Promise<GpuMeshEngine> | undefined;
   #meshes = new WeakMap<MeshData, GpuMesh>();
   #last: Promise<unknown> = Promise.resolve();
+  #lost: string | undefined;
   /** The functions that need no `GpuMesh`, with results that stay on the GPU. */
   readonly resident = new GpuResident(this);
 
@@ -105,6 +136,7 @@ export class CraterGpu {
     this.#engine = engine;
     this.#glue = glue;
     this.device = engine.device() as GPUDevice;
+    void this.device.lost.then(({ message }) => (this.#lost = message || 'the device is gone'));
     const pipeline = (code: string) => this.device.createComputePipeline({ layout: 'auto', compute: { module: this.device.createShaderModule({ code }) } });
     this.pipelines = { compact: pipeline(compactShader), place: pipeline(placeShader) };
   }
@@ -342,6 +374,7 @@ export class CraterGpu {
   pointNeighbors(points: Numbers, queries: Numbers = points, { count, distance }: { count?: number; distance?: number } = {}): Promise<PointNeighbors> {
     if (distance === undefined) return this.resident.pointNeighbors(points, queries, { count }).then(copied);
     if (queries !== points) return Promise.reject(new CraterError("Within a distance, the GPU finds the neighbours of the cloud's own points only"));
+    if (!(distance >= 0 && distance < Infinity)) return Promise.reject(new CraterError('distance must be a number from 0 up'));
     return this.queue((engine) => engine.pointsWithin(floats(points), distance));
   }
 
@@ -362,6 +395,7 @@ export class CraterGpu {
 
   /** The numbers of the points that are far away from the others. Without a `distance`, at most 30 `neighbors` count. */
   outliers(points: Numbers, { neighbors = 16, deviations = 2, distance }: OutlierOptions = {}): Promise<Uint32Array> {
+    if (distance !== undefined && !(distance > 0 && distance < Infinity)) return Promise.reject(new CraterError('distance must be a number above 0'));
     return this.queue((engine) => engine.outliers(floats(points), neighbors, distance, deviations));
   }
 
@@ -481,10 +515,26 @@ export class CraterGpu {
 
   /** @internal The engine takes one operation at a time. */
   queue<T>(work: (engine: GpuMeshEngine) => Promise<T> | T): Promise<T> {
-    const next = this.#last.then(async () => {
+    return this.alone(async () => {
       const making = (this.#meshEngine ??= this.#engine.mesh_engine());
       making.catch(() => (this.#meshEngine = undefined));
       return work(await making);
+    });
+  }
+
+  /** @internal Nothing else of Crater's runs on the GPU meanwhile, so what fails belongs to this work. */
+  alone<T>(work: () => Promise<T> | T): Promise<T> {
+    const next = this.#last.then(async () => {
+      const check = () => {
+        if (this.#lost) throw new CraterError(`The GPU failed: ${this.#lost}. Call loadGpu again.`, 'gpu-failed');
+      };
+      check();
+      try {
+        return await guarded(this.device, work);
+      } finally {
+        // Whatever came out then, right or wrong, the reason is this.
+        check();
+      }
     });
     this.#last = next.catch(() => {});
     return next.catch((error: unknown) => Promise.reject(asCraterError(error)));
@@ -495,11 +545,9 @@ export class CraterGpu {
     return new this.#glue.MeshHandle(mesh.positions, mesh.indices, mesh.normals, mesh.tangents, mesh.uvs, mesh.colors, mesh.materials);
   }
 
-  /** @internal The engine takes one cut at a time. */
+  /** @internal Only inside `alone`. */
   cut(operation: BooleanOperation, a: MeshHandle, b: MeshHandle, matrix: Float32Array): Promise<Cut> {
-    const next = this.#last.then(() => this.#engine.cut(operation, a, b, matrix));
-    this.#last = next.catch(() => {});
-    return next;
+    return this.#engine.cut(operation, a, b, matrix);
   }
 }
 
@@ -664,7 +712,7 @@ export class GpuBoolean {
   }
 
   #queue<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.#last.then(work).catch((error: unknown) => Promise.reject(asCraterError(error)));
+    const next = this.#last.then(() => this.#gpu.alone(work));
     this.#last = next.catch(() => {});
     return next;
   }

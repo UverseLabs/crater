@@ -214,6 +214,63 @@ export async function compareHelpers(gpu, problems) {
   return Object.keys(calls).length;
 }
 
+/** When the GPU fails, there must be an error, never a wrong result. */
+export async function compareFailures(load, problems) {
+  const [knot, ball] = [toMeshData(shapes.knot()), toMeshData(shapes.sphere())];
+  const plane = await crater.shape('plane', { segments: 4 });
+  const field = await crater.distanceField(ball, { size: [12, 12, 12] });
+  const points = spread(500, 1, numbers(9));
+  const calls = {
+    union: (api) => api.union(knot, ball), subtract: (api) => api.subtract(knot, ball), intersect: (api) => api.intersect(knot, ball), repair: (api) => api.repair(knot),
+    simplify: (api) => api.simplify(knot, { ratio: 0.3 }), split: (api) => api.split(knot, { point: [0, 0, 0], normal: [0, 1, 0] }), slice: (api) => api.slice(knot, { point: [0, 0, 0], normal: [0, 1, 0] }),
+    raycast: (api) => api.raycast(knot, points.slice(0, 600)), closestPoints: (api) => api.closestPoints(knot, points), contains: (api) => api.contains(knot, points), inspect: (api) => api.inspect(knot),
+    smooth: (api) => api.smooth(knot), subdivide: (api) => api.subdivide(knot), offset: (api) => api.offset(knot, 0.01), thicken: (api) => api.thicken(plane, 0.1), weld: (api) => api.weld(knot), orient: (api) => api.orient(knot),
+    merge: (api) => api.merge([knot, ball]), extract: (api) => api.extract(knot, [1, 2]), deform: (api) => api.deform(ball, [0, 200], [0, 1, 0, 0, -1, 0]), separate: (api) => api.separate(knot), components: (api) => api.components(knot),
+    segment: (api) => api.segment(knot), curvature: (api) => api.curvature(knot), geodesicDistances: (api) => api.geodesicDistances(knot, [0]), collisions: (api) => api.collisions(knot, ball), compare: (api) => api.compare(knot, ball),
+    align: (api) => api.align(knot, knot, { method: 'points' }), sharpEdges: (api) => api.sharpEdges(knot, 5), vertexNormals: (api) => api.vertexNormals(knot), faceNormals: (api) => api.faceNormals(knot), sampleSurface: (api) => api.sampleSurface(knot, 50),
+    signedDistances: (api) => api.signedDistances(knot, points), distanceField: (api) => api.distanceField(knot, { size: [6, 6, 6] }), vertexNeighbors: (api) => api.vertexNeighbors(knot, { rings: 2 }), convexHull: (api) => api.convexHull(knot),
+    minkowskiSum: (api) => api.minkowskiSum(knot, ball), minkowskiDifference: (api) => api.minkowskiDifference(knot, ball), levelSet: (api) => api.levelSet(field), orientedBox: (api) => api.orientedBox(knot), pointNeighbors: (api) => api.pointNeighbors(points, undefined, { count: 3 }),
+    'pointNeighbors within': (api) => api.pointNeighbors(points, undefined, { distance: 0.1 }), estimateNormals: (api) => api.estimateNormals(points), downsample: (api) => api.downsample(points, 0.2), uniquePoints: (api) => api.uniquePoints(points),
+    outliers: (api) => api.outliers(points), shape: (api) => api.shape('sphere'), writeMesh: (api) => api.writeMesh({ positions: ball.positions, indices: ball.indices }, 'ply'),
+    moveVertices: async (api) => { const own = structuredClone(ball); await api.moveVertices(own, own.positions.map((v) => v * 2)); return (await api.closestPoints(own, points)).distances; },
+  };
+  // What a refusing driver does: the calls return objects that are not valid.
+  const faults = {
+    shaders: (device) => { device.createComputePipeline = () => GPUDevice.prototype.createComputePipeline.call(device, { layout: 'auto', compute: { module: device.createShaderModule({ code: 'broken' }) } }); },
+    bindings: (device) => { device.createBindGroup = (options) => GPUDevice.prototype.createBindGroup.call(device, { ...options, entries: [] }); },
+  };
+  let refused = 0;
+  const { createComputePipeline } = GPUDevice.prototype;
+  GPUDevice.prototype.createComputePipeline = function () {
+    return createComputePipeline.call(this, { layout: 'auto', compute: { module: this.createShaderModule({ code: 'broken' }) } });
+  };
+  const start = await load().then(() => 'worked', (error) => error.code);
+  GPUDevice.prototype.createComputePipeline = createComputePipeline;
+  if (start !== 'no-gpu') problems.push(`starting on a broken GPU: ${start}`);
+  for (const [fault, breaks] of Object.entries(faults)) {
+    for (const [name, call] of Object.entries(calls)) {
+      const gpu = await load();
+      breaks(gpu.device);
+      const got = await Promise.race([call(gpu).then((value) => ({ value }), (error) => ({ error })), new Promise((done) => setTimeout(done, 5000, { hangs: true }))]);
+      if (got.hangs) problems.push(`${name} hangs with broken ${fault}`);
+      else if (got.error?.code === 'gpu-failed') refused++;
+      else if (got.error) problems.push(`${name} with broken ${fault}: ${got.error.code}: ${got.error.message.slice(0, 200)}`);
+      else {
+        const want = await call(crater);
+        const wrong = got.value.operands ? await sameSolid(got.value, want, 1e-4) : difference(got.value, want, 1e-3);
+        if (wrong) problems.push(`${name} with broken ${fault} is wrong without an error: ${wrong}`);
+      }
+      gpu.device.destroy();
+      await gpu.device.lost;
+      if (!got.hangs) {
+        const late = await gpu.weld(ball).then(() => 'nothing', (error) => error.code);
+        if (late !== 'gpu-failed') problems.push(`after the device was lost: ${late}`);
+      }
+    }
+  }
+  return refused;
+}
+
 export async function measureOperations(gpu, [name, width, height] = ['200k', 1000, 100]) {
   const random = numbers(3);
   const mesh = (({ positions, indices }) => ({ positions, indices }))(toMeshData(new THREE.TorusKnotGeometry(0.75, 0.24, width, height)));

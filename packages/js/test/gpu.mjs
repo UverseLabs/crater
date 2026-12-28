@@ -1,7 +1,7 @@
 // Compares WebGPU results with the CPU's in real browsers: the numbers after
 // copying them back, and the pictures that three.js draws without copying.
 //
-//   node test/gpu.mjs [--measure] [--only=booleans,meshes,operations,helpers,pictures] [chromium webkit firefox]
+//   node test/gpu.mjs [--measure] [--only=booleans,meshes,operations,helpers,failures,pictures] [chromium webkit firefox]
 //
 // A browser without WebGPU must say so and is not a failure. `--required`
 // makes it one. `--software` is for machines without a graphics card.
@@ -27,13 +27,13 @@ const launch = {
 
 const measured = options.filter((option) => /^--(measure|operation=)/.test(option)).map((option) => option.slice(2));
 const only = options.find((option) => option.startsWith('--only='))?.slice(7).split(',');
-const parts = only ?? ['booleans', 'meshes', 'operations', 'helpers', 'pictures', ...(options.includes('--measure') ? ['speed', 'speed-operations'] : [])];
+const parts = only ?? ['booleans', 'meshes', 'operations', 'helpers', 'failures', 'pictures', ...(options.includes('--measure') ? ['speed', 'speed-operations'] : [])];
 
 let failed = false;
 for (const name of names.length ? names : ['chromium']) {
-  const browser = await playwright[name].launch(launch[name]);
-  // Each part gets a page and a time limit of its own.
+  // Each part gets a browser and a time limit of its own.
   for (const part of parts) {
+    const browser = await playwright[name].launch(launch[name]);
     const page = await browser.newPage();
     const messages = [];
     page.on('console', (message) => ['error', 'warning'].includes(message.type()) && messages.push(message.text().slice(0, 500)));
@@ -47,20 +47,20 @@ for (const name of names.length ? names : ['chromium']) {
       if (result.missing) {
         if (options.includes('--required')) throw new Error(result.missing);
         console.log(`– ${name} ${browser.version()}: ${result.missing}`);
+        await browser.close();
         break;
       }
       if (result.problems.length) throw new Error(result.problems.slice(0, 40).join('\n'));
       const seconds = ((performance.now() - started) / 1000).toFixed(0);
-      const done = result.different ? `pixels that differ: ${JSON.stringify(result.different)}` : result.checked ? `${result.checked} results equal the CPU's` : 'measured';
+      const done = result.different ? `pixels that differ: ${JSON.stringify(result.different)}` : part === 'failures' ? `${result.checked} failures are reported` : result.checked ? `${result.checked} results equal the CPU's` : 'measured';
       console.log(`✔ ${name} ${browser.version()}, ${part}: ${done} (${seconds} s)`);
       for (const { name, error, ...modes } of result.speed ?? []) console.log(`  ${name}: ${error ? `${error}, ` : ''}${Object.entries(modes).map(([mode, { first, again }]) => `${mode} ${again.toFixed(1)} ms (first ${first.toFixed(0)})`).join(', ')}`);
     } catch (error) {
       failed = true;
       console.log(`✖ ${name}, ${part}: ${error.message}\n${messages.slice(0, 10).join('\n')}`);
     }
-    await page.close();
+    await browser.close();
   }
-  await browser.close();
 }
 await server.close();
 rmSync(outDir, { recursive: true, force: true });

@@ -12,6 +12,7 @@
 ### Fixed
 
 - `@uverse.dev/crater`: `split` closes some cuts that it could not close before, and a cut with more than 1,024 points on one flat triangle no longer hangs.
+- `@uverse.dev/crater`: when the graphics card fails during a cut, there is an error with the code `gpu-failed`. Before, the result could be wrong without a word.
 
 ### Changed
 

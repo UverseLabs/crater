@@ -134,5 +134,9 @@ export function asCraterError(error: unknown): CraterError {
   if (error instanceof WebAssembly.RuntimeError) {
     return new CraterError(`Crater stopped with an internal error (${error.message}). Please report it with the mesh.`, 'crashed');
   }
-  return new CraterError(error instanceof Error ? error.message : String(error));
+  const message = error instanceof Error ? error.message : String(error);
+  return new CraterError(message, GPU_FAULT.test(message) ? 'gpu-failed' : undefined);
 }
+
+/** How the engine words what the graphics card did not do, in contrast to what the caller did wrong. */
+const GPU_FAULT = /WebGPU|GPU (mesh copy )?execution failed|GPU device|device limit|allocation failed|could not allocate|invalid status|returned an invalid/;

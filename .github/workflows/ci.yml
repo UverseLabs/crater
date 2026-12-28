@@ -53,7 +53,11 @@ jobs:
   js-gpu:
     needs: js
     # The Macs have a GPU.
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
       run:

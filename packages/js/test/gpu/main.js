@@ -4,7 +4,7 @@ import { LiveBoolean, loadGpu, toGpuGeometry } from '@uverse.dev/crater/three-gp
 import * as THREE from 'three/webgpu';
 import { shapes, worstNormal } from '../shapes.mjs';
 import { compareMeshes, measureMeshes } from './meshes.js';
-import { compareHelpers, compareOperations, measureOperations } from './operations.js';
+import { compareFailures, compareHelpers, compareOperations, measureOperations } from './operations.js';
 
 const at = (x, y, z, { turn = 0.4, scale = [1, 1, 1] } = {}) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn, turn / 2, 0.1)), new THREE.Vector3(...scale));
@@ -235,6 +235,7 @@ async function run() {
     meshes: () => compareMeshes(gpu, problems),
     operations: () => compareOperations(gpu, problems),
     helpers: () => compareHelpers(gpu, problems),
+    failures: () => compareFailures(loadGpu, problems),
     pictures: async () => ((different = await draw(gpu, problems)), 0),
     speed: async () => (speed.push(...(await measure(gpu)), ...(await measureMeshes(gpu))), 0),
     'speed-operations': async () => (speed.push(...(await measureOperations(gpu))), 0),
