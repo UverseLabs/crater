@@ -164,7 +164,8 @@ async function draw(gpu, problems) {
   for (const [name, [result, object]] of Object.entries(results)) {
     const copy = await result.read();
     const plain = copy.indices ? toGeometry(copy) : new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(copy.points ?? copy, 3));
-    if (copy.indices) plain.clearGroups();
+    // three.js itself draws a few pixels differently with 16-bit indices.
+    if (copy.indices) plain.setIndex(new THREE.BufferAttribute(Uint32Array.from(plain.index.array), 1)).clearGroups();
     const geometry = await toGpuGeometry(gpu, renderer, result);
     if (copy.indices && !copy.normals) plain.deleteAttribute('normal');
     const [a, b] = [await picture(object(geometry)), await picture(object(plain))];

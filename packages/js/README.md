@@ -284,7 +284,8 @@ a few tenths of a percent there, less than the grid is off anyway.
 **What is tested.** The GPU operations are compared with the CPU on graphics
 cards from Apple, Nvidia (RTX 4090) and AMD (RDNA 2), in Chromium, and on Apple
 also in WebKit. Intel graphics, phones and Firefox's WebGPU have not been
-tested.
+tested. The three.js helpers and drawing from GPU memory were tested with
+three.js r170 to r188, and six of the helpers also with r150 and r160.
 
 The GPU is not always the faster choice. The time in milliseconds for a mesh
 with 200,000 triangles, or a cloud with 100,000 points, once everything is
@@ -359,6 +360,9 @@ import { configure } from '@uverse.dev/crater';
 
 configure({ wasm: '/assets/crater.wasm', worker: () => new Worker('/assets/crater-worker.js', { type: 'module' }) });
 ```
+
+For the GPU, also copy `@uverse.dev/crater/crater-gpu.wasm` and call
+`loadGpu({ wasm: '/assets/crater-gpu.wasm' })`.
 
 The WebAssembly file is 2.1 MB with gzip (1.5 MB with Brotli) and is loaded with
 the first call, or earlier with `ready()`. `loadGpu` loads a second file of
