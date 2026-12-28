@@ -4,7 +4,8 @@
 //   node test/gpu.mjs [--measure] [--only=booleans,meshes,operations,helpers,failures,pictures] [chromium webkit firefox]
 //
 // A browser without WebGPU must say so and is not a failure. `--required`
-// makes it one. `--software` is for machines without a graphics card.
+// makes it one. `--software` is for machines without a graphics card,
+// `--may-refuse=inspect,repair` for drivers that cannot compile every shader.
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { build, preview } from 'vite';
@@ -25,7 +26,7 @@ const launch = {
   webkit: {},
 };
 
-const measured = options.filter((option) => /^--(measure|operation=)/.test(option)).map((option) => option.slice(2));
+const measured = options.filter((option) => /^--(measure|operation=|may-refuse=)/.test(option)).map((option) => option.slice(2));
 const only = options.find((option) => option.startsWith('--only='))?.slice(7).split(',');
 const parts = only ?? ['booleans', 'meshes', 'operations', 'helpers', 'failures', 'pictures', ...(options.includes('--measure') ? ['speed', 'speed-operations'] : [])];
 
@@ -53,7 +54,7 @@ for (const name of names.length ? names : ['chromium']) {
       if (result.problems.length) throw new Error(result.problems.slice(0, 40).join('\n'));
       const seconds = ((performance.now() - started) / 1000).toFixed(0);
       const done = result.different ? `pixels that differ: ${JSON.stringify(result.different)}` : part === 'failures' ? `${result.checked} failures are reported` : result.checked ? `${result.checked} results equal the CPU's` : 'measured';
-      console.log(`✔ ${name} ${browser.version()}, ${part}: ${done} (${seconds} s)`);
+      console.log(`✔ ${name} ${browser.version()}, ${part}: ${done}${result.refused.length ? `, but this driver refused ${result.refused.join(', ')}` : ''} (${seconds} s)`);
       for (const { name, error, ...modes } of result.speed ?? []) console.log(`  ${name}: ${error ? `${error}, ` : ''}${Object.entries(modes).map(([mode, { first, again }]) => `${mode} ${again.toFixed(1)} ms (first ${first.toFixed(0)})`).join(', ')}`);
     } catch (error) {
       failed = true;

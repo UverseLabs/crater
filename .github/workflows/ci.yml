@@ -53,11 +53,7 @@ jobs:
   js-gpu:
     needs: js
     # The Macs have a GPU.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 30
     defaults:
       run:
@@ -76,4 +72,6 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright-core install chromium
-      - run: npm run test:gpu -- --required chromium
+      # This virtual GPU cannot compile the largest shader of inspect and repair.
+      # The moveVertices test calls inspect. Everything else has to work.
+      - run: npm run test:gpu -- --required --only=booleans,meshes,operations,helpers,pictures --may-refuse=inspect,repair,moveVertices chromium

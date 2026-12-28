@@ -18,6 +18,15 @@ function raysAt(count, random) {
   return Float32Array.from({ length: count * 6 }, (_, i) => (i % 6 < 3 ? from : to)[Math.floor(i / 6) * 3 + (i % 3)] - (i % 6 < 3 ? 0 : from[Math.floor(i / 6) * 3 + (i % 3)]));
 }
 
+/** `--may-refuse=inspect,…` names what a weak driver may refuse. It has to do so with an error; a wrong result is never fine. */
+const mayRefuse = new URLSearchParams(location.search).get('may-refuse')?.split(',') ?? [];
+export const refusals = new Set();
+export function refused(what, code) {
+  if (code !== 'gpu-failed' || !mayRefuse.includes(what)) return false;
+  refusals.add(what);
+  return true;
+}
+
 /** What is different between two results, down to `tolerance` relative to 1. */
 export function difference(got, want, tolerance = 0, path = 'the result') {
   if (ArrayBuffer.isView(want) || Array.isArray(want)) {
@@ -51,6 +60,7 @@ export async function compareMeshes(gpu, problems) {
       checked++;
       const result = (api) => run(api).then((value) => ({ value }), (error) => ({ code: error.code, message: error.message }));
       const [got, want] = [await result(gpu), await result(crater)];
+      if (refused(what, got.code)) return;
       const wrong = got.message || want.message ? (got.code === want.code ? '' : `GPU: ${got.message ?? 'worked'}, CPU: ${want.message ?? 'worked'}`) : same(got.value, want.value, tolerance);
       if (wrong) problems.push(`${what}, ${name}: ${wrong}`);
     };

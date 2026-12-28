@@ -3,7 +3,7 @@ import { subtract, toGeometry, toMeshData } from '@uverse.dev/crater/three';
 import { LiveBoolean, loadGpu, toGpuGeometry } from '@uverse.dev/crater/three-gpu';
 import * as THREE from 'three/webgpu';
 import { shapes, worstNormal } from '../shapes.mjs';
-import { compareMeshes, measureMeshes } from './meshes.js';
+import { compareMeshes, measureMeshes, refusals } from './meshes.js';
 import { compareFailures, compareHelpers, compareOperations, measureOperations } from './operations.js';
 
 const at = (x, y, z, { turn = 0.4, scale = [1, 1, 1] } = {}) =>
@@ -244,7 +244,7 @@ async function run() {
   const speed = [];
   const wanted = query.get('only')?.split(',') ?? Object.keys(parts).filter((name) => !name.startsWith('speed') || query.has('measure'));
   for (const part of wanted) checked += await parts[part]();
-  return { ready, checked, different, speed, problems };
+  return { ready, checked, different, speed, problems, refused: [...refusals] };
 }
 
 run().then(

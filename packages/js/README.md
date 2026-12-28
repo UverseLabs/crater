@@ -122,6 +122,8 @@ Time for one more cut after moving the tool, on an Apple M1 Max in Chromium:
   tested in Firefox.
 - When the graphics card refuses some work, or a mesh is too large for it, the
   call rejects with the `code` `gpu-failed`. Do the same on the CPU then.
+  `inspect` and `repair` need one very large shader, which the virtual Macs of
+  GitHub refuse to compile, so other weak drivers may do so too.
 - For TypeScript, install `@webgpu/types`, unless you have `@types/three`.
 
 Other results can stay on the GPU as well, and three.js draws them from there:

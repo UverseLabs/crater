@@ -3,7 +3,7 @@ import * as crater from '@uverse.dev/crater';
 import * as three from '@uverse.dev/crater/three';
 import * as THREE from 'three/webgpu';
 import { shapes } from '../shapes.mjs';
-import { difference, numbers, spread } from './meshes.js';
+import { difference, numbers, refused, spread } from './meshes.js';
 
 const { toMeshData } = three;
 const middle = (values) => values.sort((a, b) => a - b)[values.length >> 1];
@@ -58,6 +58,7 @@ export async function compareOperations(gpu, problems) {
     checked++;
     const result = (api) => run(api).then((value) => ({ value }), (error) => ({ code: error.code, message: error.message }));
     const [got, want] = [await result(gpu), await result(crater)];
+    if (refused(what.split(',')[0], got.code)) return;
     const wrong = got.message || want.message ? (got.code === want.code && got.message && want.message ? '' : `GPU: ${got.message ?? 'worked'}, CPU: ${want.message ?? 'worked'}`) : await same(got.value, want.value, tolerance);
     if (wrong) problems.push(`${what}: ${wrong}`);
   };
@@ -207,7 +208,8 @@ export async function compareHelpers(gpu, problems) {
     return Object.fromEntries(Object.entries(value).filter(([key]) => !['object', 'faceIndex', 'iterations'].includes(key)).map(([key, item]) => [key, seen(item)]));
   };
   for (const [name, call] of Object.entries(calls)) {
-    const [got, want] = [await call({ gpu }).catch((error) => error.message), await call({}).catch((error) => error.message)];
+    const [got, want] = [await call({ gpu }).catch((error) => (refused(name, error.code) ? null : error.message)), await call({}).catch((error) => error.message)];
+    if (got === null) continue;
     const wrong = typeof got === 'string' || typeof want === 'string' ? `${got}, CPU: ${want}` : difference({ all: seen(got) }, { all: seen(want) }, 2e-3);
     if (wrong) problems.push(`three.js, ${name}: ${wrong}`);
   }
