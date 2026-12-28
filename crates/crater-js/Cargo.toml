@@ -1,6 +1,6 @@
 [package]
 name = "crater-js"
-description = "WebAssembly half of the @uverse/crater npm package (packages/js)"
+description = "WebAssembly half of the @uverse.dev/crater npm package (packages/js)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

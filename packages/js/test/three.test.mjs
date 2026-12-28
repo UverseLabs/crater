@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import * as crater from '@uverse/crater';
-import { intersect, repair, simplify, split, subtract, toGeometry, toMeshData, union } from '@uverse/crater/three';
+import * as crater from '@uverse.dev/crater';
+import { intersect, repair, simplify, split, subtract, toGeometry, toMeshData, union } from '@uverse.dev/crater/three';
 import { shapes, worstNormal } from './shapes.mjs';
 
 const [red, blue, green] = ['red', 'blue', 'green'].map((color) => new THREE.MeshStandardMaterial({ color, name: color }));

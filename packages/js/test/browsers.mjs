@@ -13,7 +13,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { build, createServer, preview } from 'vite';
-import * as crater from '@uverse/crater';
+import * as crater from '@uverse.dev/crater';
 import { work } from './work.mjs';
 
 const names = process.argv.length > 2 ? process.argv.slice(2) : ['chromium', 'firefox', 'webkit'];
@@ -22,7 +22,7 @@ const base = fileURLToPath(new URL('..', import.meta.url));
 const expected = await work(crater);
 const outDir = mkdtempSync(join(tmpdir(), 'crater-js-'));
 
-const shared = { root, configFile: false, logLevel: 'warn', optimizeDeps: { exclude: ['@uverse/crater'] } };
+const shared = { root, configFile: false, logLevel: 'warn', optimizeDeps: { exclude: ['@uverse.dev/crater'] } };
 await build({ ...shared, base: './', build: { outDir, target: 'es2022', emptyOutDir: true }, worker: { format: 'es' } });
 const built = await preview({ ...shared, build: { outDir }, preview: { port: 0, host: '127.0.0.1' } });
 const dev = await createServer({ ...shared, server: { port: 0, host: '127.0.0.1', fs: { allow: [base] }, watch: null } });
@@ -40,7 +40,7 @@ const file = (response, path) => {
   }
 };
 const cdn = await serve((request, response) => file(response, join(base, normalize(new URL(request.url, 'http://x').pathname))));
-const imports = { three: `${cdn.url}/node_modules/three/build/three.module.js`, '@uverse/crater': `${cdn.url}/dist/index.js`, '@uverse/crater/three': `${cdn.url}/dist/three.js` };
+const imports = { three: `${cdn.url}/node_modules/three/build/three.module.js`, '@uverse.dev/crater': `${cdn.url}/dist/index.js`, '@uverse.dev/crater/three': `${cdn.url}/dist/three.js` };
 const plain = await serve((request, response) => {
   const { pathname } = new URL(request.url, 'http://x');
   if (pathname === '/') response.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><script type="importmap">${JSON.stringify({ imports })}</script><script type="module" src="/page/main.js"></script>`);

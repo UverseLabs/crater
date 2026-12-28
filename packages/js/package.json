@@ -1,5 +1,5 @@
 {
-  "name": "@uverse/crater",
+  "name": "@uverse.dev/crater",
   "version": "1.0.0",
   "description": "Fast mesh Booleans, repair, simplification, slicing and queries for JavaScript and three.js. Runs in the background, in browsers and Node.",
   "keywords": [
@@ -27,6 +27,7 @@
     "directory": "packages/js"
   },
   "bugs": "https://github.com/UverseLabs/crater/issues",
+  "publishConfig": { "access": "public" },
   "type": "module",
   "sideEffects": [
     "./dist/worker.js"

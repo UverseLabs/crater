@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CylinderGeometry, Matrix4 } from 'three';
-import { load, CraterError } from '@uverse/crater/sync';
-import { toMeshData } from '@uverse/crater/three';
+import { load, CraterError } from '@uverse.dev/crater/sync';
+import { toMeshData } from '@uverse.dev/crater/three';
 import { shapes, worstNormal } from './shapes.mjs';
 
 const crater = await load();

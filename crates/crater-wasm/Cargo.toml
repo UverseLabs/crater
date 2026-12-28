@@ -11,7 +11,7 @@ readme = "README.md"
 publish = false
 
 [package.metadata.npm]
-name = "@uverse/crater"
+name = "@uverse.dev/crater"
 
 [features]
 wasm-threads = ["crater/wasm-threads", "dep:wasm-bindgen-rayon"]

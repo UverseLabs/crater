@@ -1,4 +1,4 @@
-# @uverse/crater
+# @uverse.dev/crater
 
 Fast mesh geometry for JavaScript and three.js: cut, join, repair, simplify,
 slice and measure 3D models, in the browser and in Node.
@@ -16,13 +16,13 @@ slice and measure 3D models, in the browser and in Node.
 [Source](https://github.com/UverseLabs/crater/tree/main/packages/js) · MIT
 
 ```sh
-npm install @uverse/crater
+npm install @uverse.dev/crater
 ```
 
 ## With three.js
 
 ```js
-import { subtract } from '@uverse/crater/three';
+import { subtract } from '@uverse.dev/crater/three';
 
 const result = await subtract(wall, door); // three.js meshes in, mesh out
 wall.parent.add(result);
@@ -58,13 +58,13 @@ async function cut() {
 ```
 
 What Crater prepares for a mesh is kept, so moving a cutter is much faster than
-the first cut. [The live cut example](examples/live-cut/main.js) shows all of
+the first cut. [The live cut example](https://github.com/UverseLabs/crater/blob/main/packages/js/examples/live-cut/main.js) shows all of
 it: run `npm run example` in this folder.
 
 ## With plain arrays
 
 ```js
-import { readMesh, repair, subtract, writeMesh } from '@uverse/crater';
+import { readMesh, repair, subtract, writeMesh } from '@uverse.dev/crater';
 
 const part = await readMesh(await file.arrayBuffer()); // STL, OBJ or PLY
 const { mesh, closed } = await repair(part);
@@ -99,11 +99,11 @@ with a `CraterError` whose `code` is `open-mesh`. Call `repair` first, or pass
 `needsUpdate` as usual. With plain arrays, call `release(mesh)` after changing
 them.
 
-**In your own worker, or in a script.** `@uverse/crater/sync` has the same
+**In your own worker, or in a script.** `@uverse.dev/crater/sync` has the same
 functions without promises:
 
 ```js
-import { load } from '@uverse/crater/sync';
+import { load } from '@uverse.dev/crater/sync';
 
 const crater = await load();
 const result = crater.subtract(a, b);
@@ -112,16 +112,16 @@ const result = crater.subtract(a, b);
 **Vite.** The dev server needs one line, the build needs none:
 
 ```js
-export default { optimizeDeps: { exclude: ['@uverse/crater'] } };
+export default { optimizeDeps: { exclude: ['@uverse.dev/crater'] } };
 ```
 
 **Other bundlers.** webpack 5 finds the worker and the WebAssembly file by
 itself. If yours does not, as with esbuild, copy
-`@uverse/crater/crater.wasm`, bundle `@uverse/crater/worker` into a file of its
+`@uverse.dev/crater/crater.wasm`, bundle `@uverse.dev/crater/worker` into a file of its
 own, and say where they are:
 
 ```js
-import { configure } from '@uverse/crater';
+import { configure } from '@uverse.dev/crater';
 
 configure({ wasm: '/assets/crater.wasm', worker: () => new Worker('/assets/crater-worker.js', { type: 'module' }) });
 ```

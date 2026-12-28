@@ -1,6 +1,6 @@
-import * as crater from '@uverse/crater';
+import * as crater from '@uverse.dev/crater';
 import * as THREE from 'three';
-import { subtract } from '@uverse/crater/three';
+import { subtract } from '@uverse.dev/crater/three';
 import { work } from '../work.mjs';
 
 const workers = [];

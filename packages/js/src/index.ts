@@ -20,7 +20,7 @@ interface Backend {
 }
 
 export interface ConfigureOptions extends LoadOptions {
-  /** `false` runs everything on the calling thread. A function starts the worker your own way: it must load `@uverse/crater`'s worker file. */
+  /** `false` runs everything on the calling thread. A function starts the worker your own way: it must load `@uverse.dev/crater`'s worker file. */
   worker?: boolean | (() => Worker);
 }
 

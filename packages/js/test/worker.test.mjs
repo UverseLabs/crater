@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import * as crater from '@uverse/crater';
-import { load } from '@uverse/crater/sync';
-import { toMeshData } from '@uverse/crater/three';
+import * as crater from '@uverse.dev/crater';
+import { load } from '@uverse.dev/crater/sync';
+import { toMeshData } from '@uverse.dev/crater/three';
 import { shapes } from './shapes.mjs';
 
 /** Runs the real worker file against a stand-in for the browser's Worker. */
@@ -28,7 +28,7 @@ class StandIn {
   }
 }
 globalThis.Worker = StandIn;
-const loaded = import('@uverse/crater/worker');
+const loaded = import('@uverse.dev/crater/worker');
 crater.configure({ worker: () => new StandIn() });
 
 test('the worker gets a mesh once, and a new one after a crash or release', async () => {

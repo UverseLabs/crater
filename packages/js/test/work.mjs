@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import { toMeshData } from '@uverse/crater/three';
+import { toMeshData } from '@uverse.dev/crater/three';
 import { shapes } from './shapes.mjs';
 
 /** The same work everywhere. Returns one checksum per step, so that a difference names its step. */

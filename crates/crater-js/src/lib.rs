@@ -1,4 +1,4 @@
-//! The WebAssembly half of the `@uverse/crater` npm package. It runs on one
+//! The WebAssembly half of the `@uverse.dev/crater` npm package. It runs on one
 //! CPU thread and contains no GPU code, which keeps the download small. The
 //! TypeScript half (`packages/js`) is the only caller: it owns the handles
 //! below and frees them.

@@ -4,7 +4,7 @@
 
 ### Added
 
-- `packages/js`: the JavaScript package `@uverse/crater`. Booleans, repair, simplification, splitting, slicing, rays, nearest points and STL, OBJ and PLY files, in a background worker or in Node. `@uverse/crater/three` takes and returns three.js meshes and keeps their UVs, colours and materials.
+- `packages/js`: the JavaScript package `@uverse.dev/crater`. Booleans, repair, simplification, splitting, slicing, rays, nearest points and STL, OBJ and PLY files, in a background worker or in Node. `@uverse.dev/crater/three` takes and returns three.js meshes and keeps their UVs, colours and materials.
 
 ## [1.0.0] - 2026-12-23
 
