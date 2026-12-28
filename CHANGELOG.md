@@ -19,7 +19,7 @@
 
 ### Changed
 
-- The WebAssembly file of `@uverse.dev/crater` grew to 2.1 MB with gzip, the one for the GPU to 3.2 MB.
+- The WebAssembly file of `@uverse.dev/crater` grew to 2.1 MB with gzip, the one for the GPU to 3.4 MB.
 - `@uverse.dev/crater` puts normals, UVs, colours and materials back faster after a cut.
 - On the web, `GpuEngine` asks for the device features that a renderer may need, such as compressed textures.
 

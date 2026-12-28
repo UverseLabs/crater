@@ -412,4 +412,4 @@ For the GPU, also copy `@uverse.dev/crater/crater-gpu.wasm` and call
 
 The WebAssembly file is 2.1 MB with gzip (1.5 MB with Brotli) and is loaded with
 the first call, or earlier with `ready()`. `loadGpu` loads a second file of
-3.2 MB (2.2 MB).
+3.4 MB (2.4 MB).
