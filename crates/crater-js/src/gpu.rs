@@ -77,6 +77,38 @@ impl GpuBooleanEngine {
         Ok(crate::ops::mesh_data(&result.map_err(err)?.mesh))
     }
 
+    /// The same with its surface left on the GPU.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = fieldOnGpu)]
+    pub async fn field_on_gpu(
+        &self,
+        operation: String,
+        a: &MeshHandle,
+        matrix_a: Vec<f32>,
+        b: &MeshHandle,
+        matrix_b: Vec<f32>,
+        resolution: u32,
+        sheets: Vec<u8>,
+    ) -> Result<FieldSurface> {
+        let request = crate::field_request(&operation, resolution, &sheets, Backend::Gpu)?;
+        let pair = Pair::new(a, &matrix_a, b, &matrix_b)?;
+        let (left, right) = pair.instances();
+        let field = self
+            .engine
+            .dispatch_resident_instances(left, right, request);
+        let mesh = self.engine.prepare_render_mesh(field.await.map_err(err)?);
+        let mesh = mesh.map_err(err)?;
+        let info = self.engine.inspect_render_mesh(&mesh).await.map_err(err)?;
+        if info.capacity_overflow {
+            return Err(err("GPU execution failed: the surface did not fit"));
+        }
+        Ok(FieldSurface {
+            mesh,
+            vertices: info.vertices,
+            indices: info.indices,
+        })
+    }
+
     /// The result stands in the space of `a`. `matrix_b` goes from `b` to `a`.
     pub async fn cut(
         &self,
@@ -156,5 +188,22 @@ impl Cut {
         sources
             .map(|s| u8::from(s.operand == BooleanOperand::B))
             .collect()
+    }
+}
+
+/// The surface of a Boolean on a grid, in buffers of the engine.
+#[wasm_bindgen]
+pub struct FieldSurface {
+    mesh: crater::GpuResidentRenderMesh,
+    pub(crate) vertices: usize,
+    pub(crate) indices: usize,
+}
+
+impl FieldSurface {
+    pub(crate) fn positions(&self) -> Option<&wgpu::Buffer> {
+        self.mesh.vertex_buffer()
+    }
+    pub(crate) fn order(&self) -> Option<&wgpu::Buffer> {
+        self.mesh.index_buffer()
     }
 }

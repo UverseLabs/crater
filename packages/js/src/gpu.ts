@@ -8,7 +8,7 @@
 import type { Cut, GpuArrays, GpuBooleanEngine, GpuMeshCache, GpuMeshEngine, MeshHandle, Merger } from '../wasm-gpu/crater_js_gpu.js';
 import { doubles, extras, fieldSize, oneOf, pointsOf, sheetsOf, type Shapes } from './arguments.ts';
 import { asCraterError, checkClosed, checkMesh, floats } from './decode.ts';
-import { GpuMesh, GpuResult, onlyValues, whole, type MeshOnGpu } from './gpu-mesh.ts';
+import { GpuMesh, GpuResult, onlyValues, sent, whole, type MeshOnGpu } from './gpu-mesh.ts';
 import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
 import { compactShader, placeShader } from './shaders.ts';
 import { CraterError } from './types.ts';
@@ -20,7 +20,7 @@ import type {
 } from './types.ts';
 
 export * from './types.ts';
-export { GpuInside, GpuMesh, GpuNearestPoints, GpuRayHits, GpuResult } from './gpu-mesh.ts';
+export { GpuInside, GpuMesh, GpuMeshResident, GpuNearestPoints, GpuRayHits, GpuResult } from './gpu-mesh.ts';
 export type { MeshOnGpu, ValuesOnGpu } from './gpu-mesh.ts';
 
 /** A range of the index buffer. */
@@ -113,6 +113,14 @@ async function copied<T>(found: { read(): Promise<T>; dispose(): void }): Promis
   return result;
 }
 
+/** Which meshes of a field Boolean may be open. */
+function openings(a: MeshHandle, b: MeshHandle, sheets: BooleanOptions['sheets'], allowOpen?: boolean): Uint8Array {
+  const open = sheetsOf(sheets, true);
+  if (!allowOpen && !open[0]) checkClosed(a, 'The first mesh', 'allowOpen');
+  if (!allowOpen && !open[1]) checkClosed(b, 'The second mesh', 'allowOpen');
+  return open;
+}
+
 type Glue = { MeshHandle: typeof MeshHandle; GpuMeshCache: typeof GpuMeshCache; Merger: typeof Merger };
 
 /** Get one with `loadGpu`. */
@@ -175,11 +183,18 @@ export class CraterGpu {
    * without UVs, colours or materials. Details below one grid step are lost.
    */
   async fieldBoolean(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen }: FieldBooleanOptions = {}): Promise<MeshData> {
-    return this.#pair(a, b, (_, a, placeA, b, placeB) => {
-      const open = sheetsOf(sheets, true);
-      if (!allowOpen && !open[0]) checkClosed(a, 'The first mesh', 'allowOpen');
-      if (!allowOpen && !open[1]) checkClosed(b, 'The second mesh', 'allowOpen');
-      return this.#engine.field(operation, a, placeA, b, placeB, resolution, open);
+    return this.pair(a, b, (_, a, placeA, b, placeB) => this.#engine.field(operation, a, placeA, b, placeB, resolution, openings(a, b, sheets, allowOpen)));
+  }
+
+  /** @internal */
+  fieldSurface(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen }: FieldBooleanOptions = {}): Promise<GpuArrays> {
+    return this.pair(a, b, async (engine, a, placeA, b, placeB) => {
+      const surface = await this.#engine.fieldOnGpu(operation, a, placeA, b, placeB, resolution, openings(a, b, sheets, allowOpen));
+      try {
+        return engine.fieldSurface(surface);
+      } finally {
+        surface.free();
+      }
     });
   }
 
@@ -333,12 +348,17 @@ export class CraterGpu {
 
   /** The triangles of two meshes that touch or cut each other, as pairs: first mesh, second mesh. */
   collisions(a: Operand, b: Operand, options?: CollisionOptions): Promise<Uint32Array> {
-    return this.#pair(a, b, (engine, ...pair) => engine.collisions(...pair, extras(options)));
+    return this.pair(a, b, (engine, ...pair) => engine.collisions(...pair, extras(options)));
   }
 
   /** How different two surfaces are, for example before and after `simplify`. `detail` squared points are measured on every triangle. */
   compare(a: Operand, b: Operand, detail = 2): Promise<MeshComparison> {
-    return this.#pair(a, b, (engine, ...pair) => engine.compare(...pair, detail));
+    return this.pair(a, b, async (engine, ...pair) => {
+      const found = await engine.compare(...pair, detail);
+      const { result } = found.fields() as { result: MeshComparison };
+      found.free();
+      return result;
+    });
   }
 
   /** The movement that lays points, or the vertices of a mesh, onto the surface of `target` (ICP registration). */
@@ -492,7 +512,8 @@ export class CraterGpu {
     return { handle, matrix: Float32Array.from(even ? matrix : IDENTITY) };
   }
 
-  #pair<T>(a: Operand, b: Operand, work: (engine: GpuMeshEngine, a: MeshHandle, placeA: Float32Array, b: MeshHandle, placeB: Float32Array) => Promise<T>): Promise<T> {
+  /** @internal */
+  pair<T>(a: Operand, b: Operand, work: (engine: GpuMeshEngine, a: MeshHandle, placeA: Float32Array, b: MeshHandle, placeB: Float32Array) => Promise<T>): Promise<T> {
     return this.queue(async (engine) => {
       const temporary: MeshHandle[] = [];
       try {
@@ -679,8 +700,12 @@ export class GpuResident {
     return this.#kept((engine) => engine.sphere(radius, segments, rings), whole<MeshData>);
   }
 
-  /** The `count` nearest points of the cloud for each query, at most 32. */
-  pointNeighbors(points: Numbers, queries: Numbers = points, { count = 1 }: { count?: number } = {}): Promise<GpuResult<PointNeighbors, { points: GPUBuffer; distances: GPUBuffer }>> {
+  /** The `count` nearest points of the cloud for each query, at most 32. Within a `distance`, `uploaded` is true. */
+  async pointNeighbors(points: Numbers, queries: Numbers = points, { count = 1, distance }: { count?: number; distance?: number } = {}): Promise<GpuResult<PointNeighbors, { points: GPUBuffer; distances: GPUBuffer }>> {
+    if (distance !== undefined) {
+      const { offsets, points: near, distances } = await this.#gpu.pointNeighbors(points, queries, { distance });
+      return this.#gpu.queue(() => new GpuResult<PointNeighbors, { points: GPUBuffer; distances: GPUBuffer }>(this.#gpu, sent(this.#gpu.device, { points: near, distances }, { offsets }), whole<PointNeighbors>, true));
+    }
     return this.#kept((engine) => engine.pointNeighbors(floats(points), floats(queries), count), whole<PointNeighbors>);
   }
 
@@ -689,10 +714,116 @@ export class GpuResident {
     return this.#kept((engine) => engine.estimateNormals(floats(points), neighbors, floats(towards ?? awayFrom ?? []), !!towards), onlyValues);
   }
 
+  /**
+   * Booleans of several meshes, one after another. `update` on the result
+   * moves the last of them. For two meshes, `gpu.boolean` does the same.
+   */
+  union(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<GpuBoolean> {
+    return this.#gpu.chained(mesh, steps('union', others), options);
+  }
+
+  /** `mesh` without the volume of the others. `update` on the result moves the last of them. */
+  subtract(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<GpuBoolean> {
+    return this.#gpu.chained(mesh, steps('subtract', others), options);
+  }
+
+  /** The volume that all meshes share. `update` on the result moves the last of them. */
+  intersect(mesh: Operand, others: Operand | Operand[], options?: BooleanOptions): Promise<GpuBoolean> {
+    return this.#gpu.chained(mesh, steps('intersect', others), options);
+  }
+
+  /** An approximate Boolean on a grid. In the buffers, neighbouring triangles do not always share their vertices; `read` joins them. */
+  async fieldBoolean(operation: BooleanOperation, a: Operand, b: Operand, options?: FieldBooleanOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    const found = await this.#gpu.fieldSurface(operation, a, b, options);
+    return this.#gpu.queue((engine) => new GpuResult<MeshData, MeshOnGpu>(this.#gpu, found, async (mesh: MeshData) => {
+      if (!mesh.indices.length) return mesh;
+      const handle = this.#gpu.handle(mesh);
+      try {
+        return (await engine.weld(handle, {})) as MeshData;
+      } finally {
+        handle.free();
+      }
+    }));
+  }
+
+  /** Pairs of triangles that touch: first mesh, second mesh. `uploaded` is true when the CPU had to decide some of them. */
+  async collisions(a: Operand, b: Operand, options?: CollisionOptions): Promise<GpuResult<Uint32Array>> {
+    const found = await this.#gpu.pair(a, b, (engine, ...pair) => engine.collisionsOnGpu(...pair, extras(options)));
+    return this.#either(found, ({ values }: { values: Uint32Array }) => values, () => this.#gpu.collisions(a, b, options), (values) => ({ values }));
+  }
+
+  /**
+   * How different two surfaces are. Each buffer holds eight numbers for one
+   * direction: the sum of distance × area and of distance² × area, then the
+   * area, each as two numbers to add up, then the largest distance.
+   */
+  async compare(a: Operand, b: Operand, detail = 2): Promise<GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>> {
+    const found = await this.#gpu.pair(a, b, (engine, ...pair) => engine.compare(...pair, detail));
+    return this.#gpu.queue(() => new GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>(this.#gpu, found, ({ result }: { result: MeshComparison }) => result));
+  }
+
+  /** The smallest convex mesh around points or around a mesh. `uploaded` is true where the CPU had to decide. */
+  async convexHull(points: Numbers | MeshData): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    const found = await this.#gpu.queue((engine) => engine.hullOnGpu(pointsOf(points)));
+    return this.#either(found, whole<MeshData>, () => this.#gpu.convexHull(points), ({ positions, indices }) => ({ positions, indices }));
+  }
+
+  /** The space that one convex shape covers while it moves over another. `uploaded` is true where the CPU had to decide. */
+  minkowskiSum(a: Numbers | MeshData, b: Numbers | MeshData): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#minkowski(a, b, false);
+  }
+
+  /** All differences between points of two convex shapes. `uploaded` is true where the CPU had to decide. */
+  minkowskiDifference(a: Numbers | MeshData, b: Numbers | MeshData): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#minkowski(a, b, true);
+  }
+
+  async #minkowski(a: Numbers | MeshData, b: Numbers | MeshData, difference: boolean): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    const found = await this.#gpu.queue((engine) => engine.minkowskiOnGpu(pointsOf(a), pointsOf(b), difference));
+    return this.#either(found, whole<MeshData>, () => (difference ? this.#gpu.minkowskiDifference(a, b) : this.#gpu.minkowskiSum(a, b)), ({ positions, indices }) => ({ positions, indices }));
+  }
+
+  /** The box that fits best. `values` holds the centre, the three axes and half of the size along each: 15 numbers. `uploaded` is true for flat things. */
+  async orientedBox(points: Numbers | MeshData, options: { tight?: boolean } = {}): Promise<GpuResult<OrientedBox>> {
+    const found = await this.#gpu.queue((engine) => engine.orientedBoxOnGpu(pointsOf(points), !!options.tight));
+    return this.#either(
+      found,
+      ({ box }: { box: OrientedBox }) => box,
+      () => this.#gpu.orientedBox(points, options),
+      ({ center, axes, size }) => ({ values: Float32Array.from([...center, ...axes.flatMap((axis) => [...axis]), ...size.map((v) => v / 2)]) }),
+      (box) => ({ box }),
+    );
+  }
+
+  /** One point for every cube of this size. */
+  downsample(points: Numbers, size: number, options?: DownsampleOptions): Promise<GpuResult<ReducedPoints, { points: GPUBuffer; indices: GPUBuffer }>> {
+    return this.#kept((engine) => engine.downsampleOnGpu(floats(points), size, extras(options)), whole<ReducedPoints>);
+  }
+
+  /** The cloud without repeated points. */
+  uniquePoints(points: Numbers, options?: UniquePointOptions): Promise<GpuResult<ReducedPoints, { points: GPUBuffer; indices: GPUBuffer }>> {
+    return this.#kept((engine) => engine.uniquePointsOnGpu(floats(points), extras(options)), whole<ReducedPoints>);
+  }
+
+  /** The numbers of the points that are far away from the others. With a `distance`, `uploaded` is true. */
+  async outliers(points: Numbers, options: OutlierOptions = {}): Promise<GpuResult<Uint32Array>> {
+    const { neighbors = 16, deviations = 2, distance } = options;
+    const found = distance === undefined ? await this.#gpu.queue((engine) => engine.outliersOnGpu(floats(points), neighbors, deviations)) : undefined;
+    return this.#either(found, ({ values }: { values: Uint32Array }) => values, () => this.#gpu.outliers(points, options), (values) => ({ values }));
+  }
+
+  /** The engine's GPU form, or else the plain result, uploaded. */
+  async #either<T, B, F>(found: GpuArrays | undefined, finish: (found: F) => T, plain: () => Promise<T>, lists: (result: T) => Parameters<typeof sent>[1], fields: (result: T) => object = () => ({})): Promise<GpuResult<T, B>> {
+    const result = found ? undefined : await plain();
+    return this.#gpu.queue(() => new GpuResult<T, B>(this.#gpu, found ?? sent(this.#gpu.device, lists(result!), fields(result!)), finish as (found: never) => T, !found));
+  }
+
   #kept<T, B>(work: (engine: GpuMeshEngine) => Promise<GpuArrays>, finish: (found: never) => T): Promise<GpuResult<T, B>> {
     return this.#gpu.queue(async (engine) => new GpuResult<T, B>(this.#gpu, await work(engine), finish));
   }
 }
+
+const steps = (operation: BooleanOperation, others: Operand | Operand[]): BooleanStep[] => (Array.isArray(others) ? others : [others]).map((mesh) => ({ operation, mesh }));
 
 type PlacedMesh = { mesh: MeshData; matrix: Numbers };
 /** What the numbers in the materials of a chain stand for. */

@@ -72,10 +72,10 @@ pub struct GpuMeshCache {
     asset: OnceCell<GpuMeshAsset>,
     /// For the operations in `gpu_ops.rs`.
     pub(crate) kept: Kept,
-    measure: OnceCell<RefCell<GpuPreparedMeasurement>>,
+    pub(crate) measure: OnceCell<RefCell<GpuPreparedMeasurement>>,
     slicer: OnceCell<RefCell<GpuPreparedPlaneSlicer>>,
     splitter: OnceCell<RefCell<GpuPreparedPlaneSplitter>>,
-    simplifier: OnceCell<RefCell<GpuPreparedSurfaceSimplifier>>,
+    pub(crate) simplifier: OnceCell<RefCell<GpuPreparedSurfaceSimplifier>>,
 }
 
 pub(crate) fn made<T, E: std::fmt::Display>(
@@ -295,14 +295,7 @@ impl GpuMeshEngine {
         settings: JsValue,
     ) -> Result<MeshHandle> {
         let settings = Settings(&settings);
-        settings.refuse(&[
-            "maxError",
-            "maxTurn",
-            "keepBorders",
-            "keepSeams",
-            "fast",
-            "onEdges",
-        ])?;
+        self.refuse_simplify(&settings)?;
         let target = simplify_target(target, is_count);
         let simple = match mesh.plain_shape()? {
             Some(shape) => {
@@ -331,6 +324,19 @@ impl GpuMeshEngine {
             .collect();
         let full = with_nearest_normals(&simple, &mesh.mesh, normals, &weights)?;
         Ok(MeshHandle::from_mesh(full))
+    }
+}
+
+impl GpuMeshEngine {
+    pub(crate) fn refuse_simplify(&self, settings: &Settings<'_>) -> Result<()> {
+        settings.refuse(&[
+            "maxError",
+            "maxTurn",
+            "keepBorders",
+            "keepSeams",
+            "fast",
+            "onEdges",
+        ])
     }
 }
 

@@ -7,22 +7,22 @@ import { difference, numbers, refused, spread } from './meshes.js';
 
 const { toMeshData } = three;
 const middle = (values) => values.sort((a, b) => a - b)[values.length >> 1];
-const largest = ({ positions }) => positions.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
-const move = (x, y, z) => new THREE.Matrix4().makeRotationX(0.4).setPosition(x, y, z).toArray();
+export const largest = ({ positions }) => positions.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+export const move = (x, y, z) => new THREE.Matrix4().makeRotationX(0.4).setPosition(x, y, z).toArray();
 /** The same rows, whatever their order. */
 const rows = (values, width) => {
   const list = [];
   for (let i = 0; i < values.length; i += width) list.push(Array.from(values.slice(i, i + width), (v) => v.toFixed(4).replace('-0.0000', '0.0000')).join());
   return list.sort();
 };
-const sameRows = (width) => (got, want) => {
+export const sameRows = (width) => (got, want) => {
   const [a, b] = [rows(got, width), rows(want, width)];
   if (a.length !== b.length) return `${a.length} rows, not ${b.length}`;
   const at = a.findIndex((row, i) => row !== b[i]);
   return at < 0 ? '' : `row ${at} is ${a[at]}, not ${b[at]}`;
 };
 /** Different triangles for the same solid. */
-const sameSolid = async (got, want, tolerance) => {
+export const sameSolid = async (got, want, tolerance) => {
   const [a, b] = [await crater.inspect(got), await crater.inspect(want)];
   return difference([a.closed, a.volume, a.area, a.size], [b.closed, b.volume, b.area, b.size], tolerance);
 };
@@ -42,7 +42,7 @@ function areasBy(got, want, tolerance) {
   return a.map(([key]) => key).join() !== b.map(([key]) => key).join() ? `parts ${a.map(([key]) => key)}, not ${b.map(([key]) => key)}` : difference(a.map(([, sum]) => sum), b.map(([, sum]) => sum), tolerance);
 }
 /** The same division, whatever number each part has. */
-const samePartition = (got, want) => {
+export const samePartition = (got, want) => {
   if (got.count !== want.count) return `${got.count} parts, not ${want.count}`;
   const [there, back] = [new Map(), new Map()];
   for (const [t, a] of got.labels.entries()) {
@@ -54,7 +54,7 @@ const samePartition = (got, want) => {
   return '';
 };
 /** Numbers of 32 bits, except for a few at places where the exact answer jumps. */
-const mostly = (part) => (got, want, tolerance) => {
+export const mostly = (part) => (got, want, tolerance) => {
   let wrong = 0;
   for (let i = 0; i < want.length; i++) if (difference(got[i], want[i], tolerance) && !(Number.isNaN(got[i]) && Number.isNaN(want[i]))) wrong++;
   return got.length !== want.length ? 'another length' : wrong > part * want.length ? `${wrong} of ${want.length} numbers differ` : '';

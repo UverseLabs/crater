@@ -32,8 +32,8 @@ function attach(backend: Backend, attribute: BufferAttribute, buffer: GPUBuffer,
   Object.assign(attribute, { count });
 }
 
-/** What can be drawn: a mesh, the points of `sampleSurface`, or the lines of `sharpEdges`. */
-export type Drawable = { positions: GPUBuffer; indices: GPUBuffer } | { points: GPUBuffer; normals: GPUBuffer } | { values: GPUBuffer };
+/** What can be drawn: a mesh, points as from `sampleSurface` or `downsample`, or lines as from `sharpEdges`, `edges` or `slice`. */
+export type Drawable = { positions: GPUBuffer; indices: GPUBuffer } | { points: GPUBuffer } | { values: GPUBuffer };
 
 /**
  * A geometry that three.js draws from the GPU memory of a result: for a `Mesh`,
@@ -55,11 +55,12 @@ export async function toGpuGeometry(gpu: CraterGpu, renderer: WebGPURenderer, re
     attach(backend, geometry.getAttribute(attribute) as BufferAttribute, buffer, lengths[name] / size);
     if (channel === 'positions') vertices = lengths[name] / size;
   }
-  if ('indices' in result.buffers) {
+  // Next to points, `indices` says where each old point went.
+  if ('indices' in result.buffers && 'positions' in result.buffers) {
     geometry.setIndex(new BufferAttribute(new Uint32Array(0), 1));
     attach(backend, geometry.index!, result.buffers.indices, lengths.indices);
   }
-  geometry.setDrawRange(0, lengths.indices ?? vertices);
+  geometry.setDrawRange(0, geometry.index ? lengths.indices : vertices);
   // Nobody on the CPU knows the size, so it always counts as on screen.
   geometry.boundingSphere = new Sphere(undefined, Infinity);
   geometry.addEventListener('dispose', () => result.dispose());

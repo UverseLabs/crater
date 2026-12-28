@@ -4,6 +4,7 @@ import { LiveBoolean, loadGpu, toGpuGeometry } from '@uverse.dev/crater/three-gp
 import * as THREE from 'three/webgpu';
 import { shapes, worstNormal } from '../shapes.mjs';
 import { compareMeshes, measureMeshes, refusals } from './meshes.js';
+import { compareResident } from './resident.js';
 import { compareFailures, compareHelpers, compareOperations, compareSettings, measureOperations } from './operations.js';
 
 const at = (x, y, z, { turn = 0.4, scale = [1, 1, 1] } = {}) =>
@@ -236,6 +237,7 @@ async function run() {
     meshes: () => compareMeshes(gpu, problems),
     operations: () => compareOperations(gpu, problems),
     settings: () => compareSettings(gpu, problems),
+    resident: () => compareResident(gpu, problems),
     helpers: () => compareHelpers(gpu, problems),
     failures: () => compareFailures(loadGpu, problems),
     pictures: async () => ((different = await draw(gpu, problems)), 0),
@@ -246,7 +248,7 @@ async function run() {
   const speed = [];
   const wanted = query.get('only')?.split(',') ?? Object.keys(parts).filter((name) => !name.startsWith('speed') || query.has('measure'));
   for (const part of wanted) checked += await parts[part]();
-  return { ready, checked, different, speed, problems, refused: [...refusals] };
+  return { ready, checked, different, speed, problems, refused: [...refusals], uploaded: compareResident.uploaded };
 }
 
 run().then(

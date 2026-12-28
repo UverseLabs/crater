@@ -11,8 +11,9 @@ operations, each for plain arrays and for three.js meshes.
 - **Your materials stay.** Normals, UVs, colours and materials follow their
   triangles through every cut. [A few operations](#limits) return the bare shape.
 - **CPU or GPU.** All 85 operations run on the CPU everywhere. With WebGPU, 56
-  of them also run on the GPU, and 25 of those can leave their result in GPU
-  memory. [The full list](#all-operations) shows which.
+  of them also run on the GPU, and 51 of those can leave their result in GPU
+  memory. The other 5 are copied there. [The full list](#all-operations) shows
+  which.
 - **The same everywhere.** On the CPU, Chrome, Firefox, WebKit (the engine of
   Safari) and Node give the same result, byte for byte.
 
@@ -139,10 +140,14 @@ scene.add(new Mesh(await toGpuGeometry(gpu, renderer, smoothed), material));
 const data = await smoothed.read();               // back to arrays, if you need them
 ```
 
-`toGpuGeometry` takes the results of `smooth`, `extract`, `merge`, `levelSet`
-and `sphere` for a `Mesh`, of `sampleSurface` for `Points` and of `sharpEdges`
-for `LineSegments`. The rest are numbers, such as distances and curvature, in
-buffers for your own shaders. What needs no single mesh is in `gpu.resident`.
+`toGpuGeometry` takes every result that is a mesh, a cloud (for `Points`) or
+lines (for `LineSegments`). The rest are numbers, such as distances and
+curvature, in buffers for your own shaders.
+
+`scan.smooth()`, `extract`, `segment`, distances and normals always stay on the
+GPU. Others, such as `scan.subdivide()`, return arrays, and
+`scan.resident.subdivide()` keeps the same result on the GPU. What needs more
+than one mesh, or none, is in `gpu.resident`.
 
 Without three.js, `@uverse.dev/crater/gpu` gives you the `GPUBuffer`s:
 
@@ -181,34 +186,38 @@ functions for the GPU: `await gpu.repair(part)`.
 
 **CPU** works everywhere. **GPU → CPU** means `gpu.name(…)`, or `{ gpu }` in
 three.js: the GPU works and you get arrays or a mesh. **Stays on GPU** means
-that the result can remain in GPU memory. ◐ marks operations where the GPU does
-a part of the work and the CPU the rest.
+that the result can remain in GPU memory. ◐ marks operations where the CPU does
+a part of the work, always or for some meshes and settings. ↑ means that the CPU
+finishes the result and Crater copies it to the GPU for you.
+
+Every result on the GPU says which it was: `uploaded` is `true` when it came
+from the CPU.
 
 | Operation | What it does | CPU | GPU → CPU | Stays on GPU |
 | --- | --- | :-: | :-: | :-: |
-| `subtract`, `union`, `intersect` | Booleans of two or more meshes | ✓ | ◐ | ✓ two meshes |
+| `subtract`, `union`, `intersect` | Booleans of two or more meshes | ✓ | ◐ | ✓ |
 | `booleanChain` | Several different Booleans, one after another | ✓ | ✓ | ✓ |
-| `fieldBoolean` | A Boolean on a grid, for shapes that are not clean; rounds edges | ✓ | ◐ | |
+| `fieldBoolean` | A Boolean on a grid, for shapes that are not clean; rounds edges | ✓ | ◐ | ✓ |
 | `imprint`, `selfImprint` | Draws the lines where surfaces cross into the mesh | ✓ | | |
-| `split` | Both halves, closed | ✓ | ◐ | |
-| `slice` | The outlines on one plane or many | ✓ | ◐ | |
-| `repair` | Joins loose triangles, fills holes, turns faces outwards | ✓ | ◐ | |
-| `simplify` | Fewer triangles for nearly the same shape | ✓ | ◐ | |
+| `split` | Both halves, closed | ✓ | ◐ | ◐ |
+| `slice` | The outlines on one plane or many | ✓ | ◐ | ↑ |
+| `repair` | Joins loose triangles, fills holes, turns faces outwards | ✓ | ◐ | ↑ |
+| `simplify` | Fewer triangles for nearly the same shape | ✓ | ◐ | ◐ |
 | `remesh` | Even triangles of one size | ✓ | | |
-| `subdivide` | More triangles, rounder or in the same shape | ✓ | ◐ | |
+| `subdivide` | More triangles, rounder or in the same shape | ✓ | ◐ | ✓ |
 | `smooth` | Takes noise and steps out of a surface | ✓ | ✓ | ✓ |
-| `offset` | Moves the surface outwards or inwards | ✓ | ◐ | |
-| `thicken` | A closed plate from an open surface | ✓ | ◐ | |
-| `weld` | Joins equal vertices; on the CPU also near ones | ✓ | ◐ | |
-| `orient` | Turns all faces outwards | ✓ | ◐ | |
+| `offset` | Moves the surface outwards or inwards | ✓ | ◐ | ◐ |
+| `thicken` | A closed plate from an open surface | ✓ | ◐ | ↑ |
+| `weld` | Joins equal vertices; on the CPU also near ones | ✓ | ◐ | ✓ |
+| `orient` | Turns all faces outwards | ✓ | ◐ | ✓ |
 | `flip` | Turns all faces around | ✓ | | |
-| `deform` | Pulls some vertices, the surface follows | ✓ | ◐ | |
+| `deform` | Pulls some vertices, the surface follows | ✓ | ◐ | ◐ |
 | `merge` | Several meshes as one, without cutting | ✓ | ✓ | ✓ |
 | `extract` | Only some of the triangles | ✓ | ✓ | ✓ |
-| `separate` | One mesh for each connected part | ✓ | ◐ | |
+| `separate` | One mesh for each connected part | ✓ | ◐ | ✓ |
 | `outerShell` | Only what can be seen from outside | ✓ | | |
 | `volumes` | One mesh for each enclosed space | ✓ | | |
-| `inspect` | Open edges, area, volume and size | ✓ | ◐ | |
+| `inspect` | Open edges, area, volume and size | ✓ | ◐ | ◐ |
 | `measure` | Centre of mass, edges, tunnels and more | ✓ | | |
 | `raycast` | The first triangle on each ray | ✓ | ✓ | ✓ |
 | `raycastAll` | All triangles on each ray | ✓ | | |
@@ -218,42 +227,42 @@ a part of the work and the CPU the rest.
 | `signedDistances` | Distances to the surface, negative inside | ✓ | ✓ | ✓ |
 | `distanceField` | The same on a grid | ✓ | ✓ | ✓ |
 | `levelSet` | The surface of a field | ✓ | ✓ | ✓ |
-| `collisions` | Triangles of two meshes that touch | ✓ | ◐ | |
+| `collisions` | Triangles of two meshes that touch | ✓ | ◐ | ◐ |
 | `contacts` | The same, with the points where they meet | ✓ | | |
 | `selfCollisions` | Triangles of one mesh that cut each other | ✓ | | |
 | `intersectionLines`, `selfIntersectionLines` | The lines where surfaces cross | ✓ | | |
 | `intersectionNetwork` | The same lines for many meshes at once | ✓ | | |
 | `distance` | The smallest distance between two meshes | ✓ | | |
-| `compare` | How different two surfaces are | ✓ | ◐ | |
-| `align` | Lays a scan onto a mesh | ✓ | ◐ | |
-| `segmentFrom` | Parts that grow from triangles you choose | ✓ | ◐ | |
+| `compare` | How different two surfaces are | ✓ | ◐ | ✓ |
+| `align` | Lays a scan onto a mesh | ✓ | ◐ | ✓ |
+| `segmentFrom` | Parts that grow from triangles you choose | ✓ | ◐ | ◐ |
 | `components`, `segment` | Connected parts, and parts between sharp edges | ✓ | ✓ | ✓ |
 | `sharpEdges` | The edges above an angle | ✓ | ✓ | ✓ |
-| `openEdges` | The rims of holes | ✓ | ◐ | |
+| `openEdges` | The rims of holes | ✓ | ◐ | ↑ |
 | `featureLines` | Sharp, open and material edges as lines, and the patches between them | ✓ | | |
-| `edges`, `triangleNeighbors` | All edges, and the triangles next to each one | ✓ | ◐ | |
+| `edges`, `triangleNeighbors` | All edges, and the triangles next to each one | ✓ | ◐ | ✓ |
 | `curvature` | How strongly the surface bends | ✓ | ✓ | ✓ |
 | `curvatureDirections` | The directions of the strongest and weakest bend | ✓ | | |
 | `geodesicDistances` | The way along the surface; `exact` on the CPU only | ✓ | ✓ | ✓ |
-| `geodesicPath` | The shortest way between two vertices; on the GPU up to a few percent longer, with `exact: false` | ✓ | ◐ | |
-| `nearestSources` | Which of some vertices is nearest along the surface | ✓ | ◐ | |
+| `geodesicPath` | The shortest way between two vertices; on the GPU up to a few percent longer, with `exact: false` | ✓ | ◐ | ↑ |
+| `nearestSources` | Which of some vertices is nearest along the surface | ✓ | ◐ | ✓ |
 | `isolines`, `isobands` | Lines and strips of equal values | ✓ | | |
 | `vertexNormals`, `faceNormals` | Normals | ✓ | ✓ | ✓ |
-| `vertexNeighbors` | Vertices nearby; more than two rings on the CPU only | ✓ | ◐ | |
+| `vertexNeighbors` | Vertices nearby; more than two rings on the CPU only | ✓ | ◐ | ◐ |
 | `moveVertices` | New positions for an animated mesh, without preparing it again | ✓ | ✓ | ✓ |
 | `sampleSurface` | Evenly spread points | ✓ | ✓ | ✓ |
-| `convexHull`, `minkowskiSum`, `minkowskiDifference` | Convex shapes | ✓ | ◐ | |
-| `orientedBox` | The box that fits best | ✓ | ◐ | |
+| `convexHull`, `minkowskiSum`, `minkowskiDifference` | Convex shapes | ✓ | ◐ | ◐ |
+| `orientedBox` | The box that fits best | ✓ | ◐ | ◐ |
 | `convexHull2d`, `triangulate`, `triangulatePoints` | Flat outlines and points | ✓ | | |
 | `fromPolygons` | A mesh from faces with any number of corners | ✓ | | |
 | `pointNeighbors` | The nearest points of a cloud, or all within a distance | ✓ | ✓ up to 32 | ✓ up to 32 |
 | `alignPoints`, `fitPoints`, `comparePoints`, `measurePoints` | Lays clouds onto each other, and compares and measures them | ✓ | | |
 | `estimateNormals` | Normals for a point cloud | ✓ | ✓ up to 31 neighbours | ✓ |
-| `downsample`, `uniquePoints`, `outliers` | Cleans a point cloud | ✓ | ◐ | |
+| `downsample`, `uniquePoints`, `outliers` | Cleans a point cloud | ✓ | ◐ | ✓, `outliers` ◐ |
 | `reconstruct` | A surface through scanned points | ✓ | | |
 | `shape` | Box, sphere, cylinder, torus and more | ✓ | ✓ sphere | ✓ sphere |
 | `readMesh` | Opens STL, OBJ and PLY | ✓ | | |
-| `writeMesh` | Writes STL, OBJ and PLY | ✓ | ◐ PLY | |
+| `writeMesh` | Writes STL, OBJ and PLY | ✓ | ◐ PLY | ◐ PLY |
 
 `outerShell` cannot solve a connected part that cuts through itself.
 
@@ -269,6 +278,13 @@ surface, and of `simplify` `keepBorders`, `keepSeams`, `maxError`, `maxTurn`,
 **Where `gpu.name(…)` still works on the CPU.** `simplify` uses the GPU for the
 triangles only when the mesh has no UVs, colours or materials. With them, the
 CPU does that part, and the GPU looks up the normals.
+
+**When a result comes from the CPU.** With `scan.resident`, `simplify` and
+`split` need a mesh of positions and indices only, and `split` also needs
+`cap: false`. `collisions` stays on the GPU only when every hit is clear, and
+convex shapes often do not when they have large flat faces. Otherwise `uploaded`
+is `true`. `subdivide`, `separate` and `align` read some numbers back on the
+way, but make their result on the GPU.
 
 **Without UVs, colours and materials.** `repair`, `fieldBoolean`, `levelSet`,
 `reconstruct`, `convexHull` and `minkowskiSum` and `minkowskiDifference` return
