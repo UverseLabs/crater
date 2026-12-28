@@ -1,9 +1,7 @@
 //! Operations that work on several meshes at once, on lines along edges, on
 //! pairs of points, and numbers that describe a mesh.
-use crater::arrangement::{ArrangedMesh, ArrangementOptions};
-use crater::curvature::{
-    PrincipalCurvatureDirectionOptions, analyze_principal_curvature_directions,
-};
+use crater::arrangement::ArrangedMesh;
+use crater::curvature::analyze_principal_curvature_directions;
 use crater::features::{FeatureSelection, MeshFeatureOptions, MeshFeatures, extract_mesh_features};
 use crater::geometry64::{
     FrameSelection64, Geometry64Limits, MeshConditioningOptions64, MeshFrame64,
@@ -11,23 +9,29 @@ use crater::geometry64::{
     PositionLossPolicy64,
 };
 use crater::nary_intersection::{
-    NaryIntersectionOptions, NaryIntersectionSource, trace_nary_mesh_intersection_rounded,
+    NaryIntersectionOptions, NaryIntersectionSource, NaryTriangle,
+    trace_nary_mesh_intersection_rounded,
 };
 use crater::point_statistics;
 use crater::registration::{
-    ObbCoarseAlignmentOptions, ReflectionHandling, RigidFitOptions, SoftKnnIcpOptions,
+    DirectionalChamferReport, PointCloudDistanceStatus, RigidFitOptions, SoftKnnIcpOptions,
     TrimmedChamferOptions, align_point_clouds_obb_coarse, fit_rigid_correspondences,
     register_points_soft_knn, trimmed_point_cloud_chamfer,
 };
-use crater::repair::{RepairResourceLimits, SelfIntersectionPolicy, diagnose_mesh_repair};
+use crater::repair::{
+    RepairResourceLimits, SelfContactKind, SelfIntersectionPolicy, diagnose_mesh_repair,
+};
 use crater::segmentation::{
     FaceSegmentationSignals, SegmentationSeed, UnseededFacePolicy, segment_mesh_from_seeds,
 };
-use crater::similarity_registration::{SimilarityFitOptions, fit_similarity_correspondences};
+use crater::similarity_registration::fit_similarity_correspondences;
 use crater::triangulation::{
     DelaunayDuplicatePolicy, DelaunayPointSetOptions, triangulate_delaunay_points_with_options,
 };
-use crater::{ArrangedBooleanChainOptions, BooleanStage, EulerValidity, MeshAdjacency};
+use crater::{
+    ArrangedBooleanChainOptions, BooleanStage, EulerValidity, MeshAdjacency,
+    MeshConcatenationOptions,
+};
 use js_sys::Int32Array;
 
 use super::*;
@@ -91,6 +95,14 @@ impl MeshHandle {
             })
             .collect();
         self.labels(&labels, count as usize)
+    }
+
+    /// The number of lines along which the material changes.
+    pub(crate) fn material_seams(&self) -> Result<usize> {
+        if self.mesh.triangle_materials().is_none() {
+            return Ok(0);
+        }
+        Ok(self.features("materials", 180.0)?.1.polylines.len())
     }
 
     /// The mesh with everything but the lines of `kind` left out.
@@ -161,6 +173,10 @@ impl MeshHandle {
         }
         let options = MeshFeatureOptions {
             crease_angle_radians: angle.to_radians(),
+            // The other seams would divide the patches.
+            detect_material_seams: kind == "materials",
+            detect_normal_seams: kind == "normals",
+            detect_uv_seams: kind == "uvs",
             selection,
             ..Default::default()
         };
@@ -208,14 +224,35 @@ fn line(points: &[f64], closed: bool) -> Reply {
 #[wasm_bindgen]
 impl MeshHandle {
     /// Numbers that `inspect` leaves out.
-    pub fn measure(&self) -> Result<JsValue> {
+    /// `crossings` also looks for places where the surface cuts itself.
+    pub fn measure(&self, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let check = if settings.flag("crossings")? == Some(true) {
+            SelfIntersectionPolicy::Diagnose
+        } else {
+            SelfIntersectionPolicy::Disabled
+        };
         let shape = &self.shape()?.mesh;
         let measured = measure_mesh(shape);
         let adjacency = MeshAdjacency::build(shape).map_err(err)?;
         let euler = adjacency.euler_characteristic();
-        let limits = RepairResourceLimits::default();
-        let faults =
-            diagnose_mesh_repair(shape, SelfIntersectionPolicy::Disabled, limits).map_err(err)?;
+        let limits = settings.limits::<RepairResourceLimits>()?;
+        let faults = diagnose_mesh_repair(shape, check, limits).map_err(err)?;
+        let whole = self.shape()?;
+        let contacts = &faults.self_intersections.contacts;
+        let crossings: Vec<_> = contacts
+            .iter()
+            .flat_map(|c| [whole.source(c.triangle_a), whole.source(c.triangle_b)])
+            .collect();
+        let kinds: Vec<u8> = contacts
+            .iter()
+            .map(|c| match c.kind {
+                SelfContactKind::ProperCrossing => 0,
+                SelfContactKind::CoplanarAreaOverlap => 1,
+                SelfContactKind::BoundaryOnlyContact => 2,
+            })
+            .collect();
+        let checked = check != SelfIntersectionPolicy::Disabled;
         let doubles: Vec<_> = faults
             .duplicate_facets
             .iter()
@@ -234,6 +271,11 @@ impl MeshHandle {
             holes.map(|holes| (2 * parts as i128 - holes as i128 - euler.value) as f64 / 2.0);
         let (points, edges) = (&measured.points, &measured.edges);
         Ok(Reply::new()
+            .some("crossings", checked.then(|| u32s(&crossings)))
+            .some(
+                "crossingKinds",
+                checked.then(|| Uint8Array::from(kinds.as_slice())),
+            )
             .set(
                 "centerOfMass",
                 measured
@@ -264,11 +306,8 @@ impl MeshHandle {
 
     /// The directions in which the surface bends least and most.
     #[wasm_bindgen(js_name = curvatureDirections)]
-    pub fn curvature_directions(&self, rings: u32) -> Result<JsValue> {
-        let options = PrincipalCurvatureDirectionOptions {
-            neighborhood_rings: rings as usize,
-            ..Default::default()
-        };
+    pub fn curvature_directions(&self, rings: u32, settings: &JsValue) -> Result<JsValue> {
+        let options = Settings(settings).directions(rings)?;
         let found =
             analyze_principal_curvature_directions(&self.shape()?.mesh, options).map_err(err)?;
         let nothing = [f32::NAN; 3];
@@ -355,6 +394,7 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
+        settings: &JsValue,
     ) -> Result<JsValue> {
         let (place_a, place_b) = (matrix(matrix_a)?, matrix(matrix_b)?);
         let (a, b) = (self.collider()?, other.collider()?);
@@ -363,7 +403,7 @@ impl MeshHandle {
             .map_err(err)?
             .arrange_intersection_rounded(
                 b.instance(place_b).map_err(err)?,
-                ArrangementOptions::default(),
+                Settings(settings).arrangement()?,
             )
             .map_err(err)?;
         Ok(list([
@@ -374,9 +414,10 @@ impl MeshHandle {
 
     /// The same for a surface that cuts itself.
     #[wasm_bindgen(js_name = selfImprint)]
-    pub fn self_imprint(&self) -> Result<JsValue> {
-        let mut options = ArrangementOptions::default();
-        options.intersection.self_collision = crater::SelfCollisionFilter::ExcludeSharedVertex;
+    pub fn self_imprint(&self, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let mut options = settings.arrangement()?;
+        options.intersection.self_collision = settings.neighbors_skipped()?;
         let found = self
             .collider()?
             .arrange_self_intersection_rounded(Mat4::IDENTITY, options)
@@ -422,9 +463,10 @@ impl MeshHandle {
     /// For every vertex the place in `sources` of the source with the
     /// shortest way over the surface, -1 without one.
     #[wasm_bindgen(js_name = nearestSources)]
-    pub fn nearest_sources(&self, sources: &[u32]) -> Result<Int32Array> {
+    pub fn nearest_sources(&self, sources: &[u32], settings: &JsValue) -> Result<Int32Array> {
+        let settings = Settings(settings);
         let joined = self.joined_ids(sources)?;
-        let surface = self.geodesic_surface(false)?;
+        let surface = self.geodesic_surface(settings.flag("exact")? == Some(true), &settings)?;
         let field = surface.distances(&joined).map_err(err)?;
         let count = self.shape()?.mesh.vertex_count() as u32;
         let nearest: Vec<_> = (0..count)
@@ -621,11 +663,14 @@ impl Group {
     }
 
     /// The lines where any two of the meshes cross, in one network.
-    pub fn lines(&self) -> Result<JsValue> {
+    pub fn lines(&self, settings: &JsValue) -> Result<JsValue> {
         let inputs = self.instances();
-        let found =
-            trace_nary_mesh_intersection_rounded(&inputs, NaryIntersectionOptions::default())
-                .map_err(err)?;
+        let settings = Settings(settings);
+        let options = NaryIntersectionOptions {
+            intersection: settings.intersection()?,
+            arrangement_limits: settings.limits()?,
+        };
+        let found = trace_nary_mesh_intersection_rounded(&inputs, options).map_err(err)?;
         let place = |p: u32| found.points[p as usize].position;
         let lines = found.paths.iter().map(|path| {
             let repeats = path.closed && path.points.first() == path.points.last();
@@ -646,19 +691,42 @@ impl Group {
                 .collect();
             meshes.sort_unstable();
             meshes.dedup();
+            let kinds = path.segments.iter().map(|&s| &found.segments[s as usize]);
+            let kinds: Vec<_> = kinds.map(|s| crate::ops::segment_kind(s.kind)).collect();
             line(points.as_flattened(), path.closed)
+                .set("kinds", js_sys::Uint8Array::from(&kinds[..]))
                 .set("meshes", u32s(&meshes))
                 .done()
         });
         let corners: Vec<_> = found.junctions.iter().map(|j| place(j.point)).collect();
+        let areas = found.coplanar_overlaps.iter().map(|area| {
+            let sides = [area.pair.a, area.pair.b];
+            let source = |side: NaryTriangle| {
+                let (_, shape, _) = &self.meshes[side.input as usize];
+                shape.source(side.triangle)
+            };
+            let points: Vec<_> = area.points.iter().map(|&p| place(p)).collect();
+            Reply::new()
+                .set("meshes", u32s(&sides.map(|side| side.input)))
+                .set("triangles", u32s(&sides.map(source)))
+                .set("points", f64s(points.as_flattened()))
+                .done()
+        });
+        let touches = found.point_contacts.iter();
+        let mut touches: Vec<_> = touches.map(|contact| contact.point).collect();
+        touches.sort_unstable();
+        touches.dedup();
+        let touches: Vec<_> = touches.into_iter().map(place).collect();
         Ok(Reply::new()
             .set("lines", list(lines))
             .set("corners", f64s(corners.as_flattened()))
+            .set("areas", list(areas))
+            .set("touches", f64s(touches.as_flattened()))
             .done())
     }
 
     /// All Booleans in one step: the surfaces are cut only once.
-    pub fn chain(&self) -> Result<JsValue> {
+    pub fn chain(&self, settings: &JsValue) -> Result<JsValue> {
         let placed = self.instances();
         let stages: Vec<_> = placed[1..]
             .iter()
@@ -674,7 +742,7 @@ impl Group {
             fill_rule_a: self.first.unwrap_or(FillRule::EvenOdd),
             ..Default::default()
         };
-        let options = ArrangedBooleanChainOptions::default();
+        let options = chain_options(&Settings(settings), stages.len())?;
         let result = BooleanEngine::new()
             .engine
             .boolean_chain_arranged_instances(placed[0], &stages, request, options)
@@ -714,13 +782,20 @@ impl Group {
     }
 }
 
-fn mirrors(settings: &Settings) -> Result<ReflectionHandling> {
-    // The nearest turn, instead of an error, for points that are mirrored.
-    Ok(if settings.flag("allowMirrored")? == Some(true) {
-        ReflectionHandling::ClosestProperRotation
-    } else {
-        ReflectionHandling::Reject
-    })
+/// The number of meshes in one chain has no limit of its own.
+pub(crate) fn chain_options(
+    settings: &Settings,
+    steps: usize,
+) -> Result<ArrangedBooleanChainOptions> {
+    let mut options = ArrangedBooleanChainOptions {
+        outer_shell: settings.outer_shell()?,
+        concatenation: MeshConcatenationOptions {
+            limits: settings.limits()?,
+        },
+        ..settings.limits()?
+    };
+    options.max_operands = options.max_operands.max(steps + 1);
+    Ok(options)
 }
 
 /// The movement that lays one cloud onto another.
@@ -740,6 +815,7 @@ pub fn align_points(
             let mut options = SoftKnnIcpOptions {
                 rigid: settings.icp(initial, iterations)?,
                 capture_neighbor_provenance: false,
+                resource_limits: settings.limits()?,
                 ..Default::default()
             };
             if let Some(neighbors) = settings.number("neighbors")? {
@@ -749,18 +825,21 @@ pub fn align_points(
                 options.gaussian_sigma = softness;
             }
             let fit = register_points_soft_knn(&source, &target, options).map_err(err)?;
-            Ok(pose_reply(fit.transform, fit.report.iterations.len(), 1.0))
+            let report = &fit.report;
+            Ok(pose_reply(
+                fit.transform,
+                report.iterations.len(),
+                1.0,
+                report.final_root_mean_square_error,
+                Some(report.termination),
+            ))
         }
         "boxes" => {
-            let mut options = ObbCoarseAlignmentOptions {
-                estimate_uniform_scale: settings.flag("scale")?.unwrap_or(false),
-                ..Default::default()
-            };
-            if let Some(share) = settings.number("share")? {
-                options.trim_fraction = share as f32;
-            }
+            let options = settings.boxes()?;
             let fit = align_point_clouds_obb_coarse(&source, &target, options).map_err(err)?;
-            Ok(pose_reply(fit.transform, 1, fit.uniform_scale))
+            let rms =
+                fit.candidates[fit.selected_candidate].symmetric_trimmed_root_mean_square_distance;
+            Ok(pose_reply(fit.transform, 1, fit.uniform_scale, rms, None))
         }
         _ => Err(err("the method must be boxes or soft")),
     }
@@ -776,14 +855,10 @@ pub fn fit_points(
     settings: &JsValue,
 ) -> Result<JsValue> {
     let (source, target) = (points_of(source)?, points_of(target)?);
-    let reflection_handling = mirrors(&Settings(settings))?;
+    let settings = Settings(settings);
     let weights = weights.as_deref();
     let (transform, scale, average, largest) = if scale {
-        let options = SimilarityFitOptions {
-            reflection_handling,
-            capture_correspondence_provenance: false,
-            ..Default::default()
-        };
+        let options = settings.scaled_fit()?;
         let fit =
             fit_similarity_correspondences(&source, &target, weights, options).map_err(err)?;
         let report = &fit.report;
@@ -794,10 +869,13 @@ pub fn fit_points(
             report.maximum_error,
         )
     } else {
-        let options = RigidFitOptions {
-            reflection_handling,
+        let mut options = RigidFitOptions {
+            reflection_handling: settings.mirrors()?,
             ..Default::default()
         };
+        if let Some(tolerance) = settings.number("degenerate")? {
+            options.degeneracy_tolerance = tolerance;
+        }
         let fit = fit_rigid_correspondences(&source, &target, weights, options).map_err(err)?;
         (
             fit.transform,
@@ -834,10 +912,17 @@ pub fn measure_points(points: &[f32]) -> Result<JsValue> {
 
 /// Triangles between loose flat points (Delaunay).
 #[wasm_bindgen(js_name = triangulatePoints)]
-pub fn triangulate_points(points: &[f64]) -> Result<Uint32Array> {
+pub fn triangulate_points(points: &[f64], settings: &JsValue) -> Result<Uint32Array> {
+    let settings = Settings(settings);
+    let duplicates = [
+        ("merge", DelaunayDuplicatePolicy::Merge),
+        ("stop", DelaunayDuplicatePolicy::Reject),
+    ];
     let options = DelaunayPointSetOptions {
-        duplicate_policy: DelaunayDuplicatePolicy::Merge,
-        ..Default::default()
+        duplicate_policy: settings
+            .choice("duplicates", &duplicates)?
+            .unwrap_or(DelaunayDuplicatePolicy::Merge),
+        ..settings.limits()?
     };
     let found =
         triangulate_delaunay_points_with_options(&rows::<_, 2>(points, "points")?, &options)
@@ -859,7 +944,7 @@ pub fn from_polygons(
     settings: &JsValue,
 ) -> Result<JsValue> {
     let settings = Settings(settings);
-    let limits = Geometry64Limits {
+    let mut limits = Geometry64Limits {
         max_vertices: usize::MAX,
         max_faces: usize::MAX,
         max_face_corners: usize::MAX,
@@ -867,6 +952,7 @@ pub fn from_polygons(
         max_workspace_bytes: usize::MAX,
         ..Default::default()
     };
+    settings.grow(&mut limits)?;
     let soup = PolygonSoup64::new(
         rows::<_, 3>(positions, "positions")?,
         crate::ops::offsets(sizes.iter().map(|&n| n as usize)),
@@ -892,8 +978,8 @@ pub fn from_polygons(
         },
         // Corners stored as 32-bit numbers are never quite in one plane.
         relative_planarity_tolerance: if bent { 4.0 } else { 1.0e-6 },
+        absolute_planarity_tolerance: settings.number("maxDent")?.unwrap_or(0.0),
         limits,
-        ..Default::default()
     };
     let found = soup.triangulate(options).map_err(err)?;
     let faces: Vec<_> = found
@@ -937,10 +1023,35 @@ pub fn compare_points(a: &[f32], b: &[f32], settings: &JsValue) -> Result<JsValu
     if let Some(distance) = settings.number("maxDistance")? {
         options.maximum_distance = distance;
     }
+    if let Some(samples) = settings.number("samples")? {
+        options.maximum_samples_per_direction = samples.is_finite().then_some(samples as usize);
+    }
+    options.capture_provenance = settings.flag("pairs")? == Some(true);
+    settings.grow(&mut options.resource_limits)?;
     let found =
         trimmed_point_cloud_chamfer(&points_of(a)?, &points_of(b)?, options).map_err(err)?;
     let (there, back) = (&found.source_to_target, &found.target_to_source);
+    // The nearest point of the other cloud, and what became of each pair.
+    let pairs = |found: &DirectionalChamferReport| {
+        let pairs = &found.correspondences;
+        let ends = pairs
+            .iter()
+            .flat_map(|p| [p.source_index as u32, p.target_index as u32]);
+        let far: Vec<_> = pairs.iter().map(|p| p.distance as f32).collect();
+        let kept: Vec<_> = pairs
+            .iter()
+            .map(|p| u8::from(p.status == PointCloudDistanceStatus::Retained))
+            .collect();
+        Reply::new()
+            .set("points", u32s(&ends.collect::<Vec<_>>()))
+            .set("distances", f32s(&far))
+            .set("used", Uint8Array::from(kept.as_slice()))
+            .done()
+    };
+    let details = options.capture_provenance;
     Ok(Reply::new()
+        .some("pairsAToB", details.then(|| pairs(there)))
+        .some("pairsBToA", details.then(|| pairs(back)))
         .set("rms", found.symmetric_root_mean_square_distance)
         .set("max", there.maximum_distance.max(back.maximum_distance))
         .set("rmsAToB", there.root_mean_square_distance)

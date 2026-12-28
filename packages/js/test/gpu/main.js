@@ -1,3 +1,4 @@
+import { compareEverySetting } from './settings.js';
 import * as crater from '@uverse.dev/crater';
 import { subtract, toGeometry, toMeshData } from '@uverse.dev/crater/three';
 import { LiveBoolean, loadGpu, toGpuGeometry } from '@uverse.dev/crater/three-gpu';
@@ -236,7 +237,7 @@ async function run() {
     booleans: () => compare(gpu, problems),
     meshes: () => compareMeshes(gpu, problems),
     operations: () => compareOperations(gpu, problems),
-    settings: () => compareSettings(gpu, problems),
+    settings: async () => (await compareSettings(gpu, problems)) + (await compareEverySetting(gpu, problems)),
     resident: () => compareResident(gpu, problems),
     helpers: () => compareHelpers(gpu, problems),
     failures: () => compareFailures(loadGpu, problems),

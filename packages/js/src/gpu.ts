@@ -6,17 +6,20 @@
  * All of it runs on the calling thread, because GPU buffers cannot leave it.
  */
 import type { Cut, GpuArrays, GpuBooleanEngine, GpuMeshCache, GpuMeshEngine, MeshHandle, Merger } from '../wasm-gpu/crater_js_gpu.js';
-import { doubles, extras, fieldSize, oneOf, pointsOf, sheetsOf, type Shapes } from './arguments.ts';
-import { asCraterError, checkClosed, checkMesh, floats } from './decode.ts';
+import { doubles, fieldSize, oneOf, pointsOf, sheetsOf, type Shapes } from './arguments.ts';
+import { asCraterError, checkClosed, checkDefects, checkMesh, floats } from './decode.ts';
+import { extras, onCpuOnly } from './settings.ts';
 import { GpuMesh, GpuResult, onlyValues, sent, whole, type MeshOnGpu } from './gpu-mesh.ts';
 import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
 import { compactShader, placeShader } from './shaders.ts';
 import { CraterError } from './types.ts';
 import type {
-  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, CollisionOptions, ConnectOptions, Contour, Curvature, DeformOptions, DeformResult,
-  DownsampleOptions, Field, FieldBooleanOptions, FieldOptions, LoadOptions, MeshComparison, MeshData, MeshReport, NearestPoints, NeighborLists, NeighborOptions, NormalOptions,
-  Numbers, ThickenOptions, OffsetOptions, OffsetResult, Operand, OrientedBox, OutlierOptions, Plane, PointNeighbors, RayHits, UniquePointOptions, ReducedPoints, RepairOptions, RepairResult,
-  SampleOptions, SegmentOptions, SheetOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfaceSamples, TriangleLabels,
+  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, ChainOptions, CheckOptions, CollisionOptions, ConnectOptions, Contour, Curvature,
+  CurvatureOptions, DeformOptions, DeformResult, DownsampleOptions, ExtractOptions, Field, FieldBooleanOptions, FieldOptions, GeodesicOptions, HullOptions, LimitOptions,
+  LoadOptions, MergeOptions, MergeResult, MeshComparison, MeshData, MeshReport, NearestPoints, NeighborLists, NeighborOptions, NormalOptions, Numbers,
+  OffsetOptions, OffsetResult, Operand, OrientOptions, OrientedBox, OutlierOptions, PathOptions, Plane, PointNeighbors, RayHits, ReducedPoints, RepairOptions,
+  RepairResult, SampleOptions, SegmentOptions, SheetOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfacePath,
+  SurfaceSamples, ThickenOptions, TriangleLabels, UniquePointOptions, WeldOptions,
 } from './types.ts';
 
 export * from './types.ts';
@@ -172,8 +175,8 @@ export class CraterGpu {
     return this.#combine('intersect', mesh, others, options);
   }
 
-  /** Several Booleans in a row: the first mesh, and what to do with each of the next ones. */
-  booleanChain(mesh: Operand, steps: BooleanStep[], options?: { allowOpen?: boolean }): Promise<BooleanResult> {
+  /** Several Booleans in a row: the first mesh, and what to do with each of the next ones. One cut comes after the other, so the settings of `MeetOptions` exist on the CPU only. */
+  booleanChain(mesh: Operand, steps: BooleanStep[], options?: ChainOptions): Promise<BooleanResult> {
     return this.#chain(mesh, steps, options).then(({ left, finish }) => finish(left));
   }
 
@@ -182,13 +185,13 @@ export class CraterGpu {
    * become distances on a grid, and the result gets a whole new surface,
    * without UVs, colours or materials. Details below one grid step are lost.
    */
-  async fieldBoolean(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen }: FieldBooleanOptions = {}): Promise<MeshData> {
-    return this.pair(a, b, (_, a, placeA, b, placeB) => this.#engine.field(operation, a, placeA, b, placeB, resolution, openings(a, b, sheets, allowOpen)));
+  async fieldBoolean(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen, ...rest }: FieldBooleanOptions = {}): Promise<MeshData> {
+    return this.pair(a, b, rest, (_, a, placeA, b, placeB) => this.#engine.field(operation, a, placeA, b, placeB, resolution, openings(a, b, sheets, allowOpen)));
   }
 
   /** @internal */
-  fieldSurface(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen }: FieldBooleanOptions = {}): Promise<GpuArrays> {
-    return this.pair(a, b, async (engine, a, placeA, b, placeB) => {
+  fieldSurface(operation: BooleanOperation, a: Operand, b: Operand, { resolution = 64, sheets, allowOpen, ...rest }: FieldBooleanOptions = {}): Promise<GpuArrays> {
+    return this.pair(a, b, rest, async (engine, a, placeA, b, placeB) => {
       const surface = await this.#engine.fieldOnGpu(operation, a, placeA, b, placeB, resolution, openings(a, b, sheets, allowOpen));
       try {
         return engine.fieldSurface(surface);
@@ -221,13 +224,13 @@ export class CraterGpu {
   }
 
   /** The first triangle on each ray. `rays` holds the start and the direction of each: x, y, z, dx, dy, dz. */
-  raycast(mesh: MeshData, rays: Numbers, maxDistance?: number): Promise<RayHits> {
-    return this.#with(mesh, async (own) => copied(await own.raycast(rays, maxDistance)));
+  raycast(mesh: MeshData, rays: Numbers, maxDistance?: number, options?: CheckOptions): Promise<RayHits> {
+    return this.#with(mesh, async (own) => copied(await own.raycast(rays, maxDistance, options)));
   }
 
   /** The nearest place on the surface for each point (x, y, z). */
-  closestPoints(mesh: MeshData, points: Numbers): Promise<NearestPoints> {
-    return this.#with(mesh, async (own) => copied(await own.closestPoints(points)));
+  closestPoints(mesh: MeshData, points: Numbers, options?: CheckOptions): Promise<NearestPoints> {
+    return this.#with(mesh, async (own) => copied(await own.closestPoints(points, options)));
   }
 
   /** 1 for each point (x, y, z) inside the closed mesh, 0 for the others. */
@@ -263,24 +266,24 @@ export class CraterGpu {
   }
 
   /** Joins equal vertices, and removes flat and double triangles. Joining near ones exists on the CPU only. */
-  weld(mesh: MeshData, distance = 0, options?: { average?: boolean }): Promise<MeshData> {
+  weld(mesh: MeshData, distance = 0, options?: WeldOptions): Promise<MeshData> {
     if (distance) return Promise.reject(new CraterError('Joining near vertices exists on the CPU only'));
     return this.#with(mesh, (own) => own.weld(options));
   }
 
   /** Turns all faces outwards. `flipped` counts the triangles that changed. */
-  orient(mesh: MeshData, options?: { outwards?: boolean }): Promise<MeshData & { flipped: number }> {
+  orient(mesh: MeshData, options?: OrientOptions): Promise<MeshData & { flipped: number }> {
     return this.#with(mesh, (own) => own.orient(options));
   }
 
   /** Puts several meshes into one, without cutting them. */
-  merge(meshes: Operand[]): Promise<MeshData> {
-    return this.resident.merge(meshes).then(copied);
+  merge(meshes: Operand[], options?: MergeOptions): Promise<MergeResult> {
+    return this.resident.merge(meshes, options).then(copied);
   }
 
   /** Only the triangles with these numbers. */
-  extract(mesh: MeshData, triangles: Numbers): Promise<MeshData> {
-    return this.#with(mesh, async (own) => copied(await own.extract(triangles)));
+  extract(mesh: MeshData, triangles: Numbers, options?: ExtractOptions): Promise<MeshData> {
+    return this.#with(mesh, async (own) => copied(await own.extract(triangles, options)));
   }
 
   /** Moves some vertices to `targets` (x, y, z each); the surface follows smoothly. Vertices that should not move need a target, too. */
@@ -311,50 +314,53 @@ export class CraterGpu {
   }
 
   /** How strongly the surface bends at each vertex. */
-  curvature(mesh: MeshData, options?: { areas?: 'voronoi' | 'barycentric' }): Promise<Curvature> {
+  curvature(mesh: MeshData, options?: CurvatureOptions): Promise<Curvature> {
     return this.#with(mesh, async (own) => copied(await own.curvature(options)));
   }
 
   /** The way along the surface from the nearest of the `sources` (vertices) to every vertex, up to a few percent too long. The CPU's `exact` form does not exist here. */
-  geodesicDistances(mesh: MeshData, sources: Numbers): Promise<Float32Array> {
-    return this.#with(mesh, async (own) => copied(await own.geodesicDistances(sources)));
+  geodesicDistances(mesh: MeshData, sources: Numbers, options?: GeodesicOptions): Promise<Float32Array> {
+    return this.#with(mesh, async (own) => copied(await own.geodesicDistances(sources, options)));
   }
 
   /** The way along the surface between two vertices, up to a few percent longer than the shortest. The exact way exists on the CPU only, so `exact: false` has to be there. */
-  geodesicPath(mesh: MeshData, from: number, to: number, options: { exact: false }): Promise<Float64Array | null> {
+  geodesicPath(mesh: MeshData, from: number, to: number, options: PathOptions & { exact: false; details: true }): Promise<SurfacePath | null>;
+  geodesicPath(mesh: MeshData, from: number, to: number, options: PathOptions & { exact: false; details?: false }): Promise<Float64Array | null>;
+  geodesicPath(mesh: MeshData, from: number, to: number, options: PathOptions & { exact: false }): Promise<SurfacePath | Float64Array | null>;
+  geodesicPath(mesh: MeshData, from: number, to: number, options: PathOptions & { exact: false }): Promise<SurfacePath | Float64Array | null> {
     if (options?.exact !== false) return Promise.reject(new CraterError('The exact way exists on the CPU only. The GPU needs `exact: false`'));
-    return this.#with(mesh, (own) => own.geodesicPath(from, to));
+    return this.#with(mesh, (own) => own.geodesicPath(from, to, options));
   }
 
   /** For every vertex the nearest of the `sources` (vertices) along the surface, as its place in the list. -1 where none can be reached. */
-  nearestSources(mesh: MeshData, sources: Numbers): Promise<Int32Array> {
-    return this.#with(mesh, (own) => own.nearestSources(sources));
+  nearestSources(mesh: MeshData, sources: Numbers, options?: GeodesicOptions): Promise<Int32Array> {
+    return this.#with(mesh, (own) => own.nearestSources(sources, options));
   }
 
   /** The rims of holes and of open surfaces, in the direction of the triangles along them. */
-  openEdges(mesh: MeshData): Promise<Contour[]> {
-    return this.#with(mesh, (own) => own.openEdges());
+  openEdges(mesh: MeshData, options?: CheckOptions): Promise<Contour[]> {
+    return this.#with(mesh, (own) => own.openEdges(options));
   }
 
   /** Every edge once: x, y, z of both ends, ready for `LineSegments`. */
-  edges(mesh: MeshData): Promise<Float32Array> {
-    return this.#with(mesh, (own) => own.edges());
+  edges(mesh: MeshData, options?: CheckOptions): Promise<Float32Array> {
+    return this.#with(mesh, (own) => own.edges(options));
   }
 
   /** The three neighbours of every triangle, across its first, second and third edge. -1 where there is none or more than one. */
-  triangleNeighbors(mesh: MeshData): Promise<Int32Array> {
-    return this.#with(mesh, (own) => own.triangleNeighbors());
+  triangleNeighbors(mesh: MeshData, options?: CheckOptions): Promise<Int32Array> {
+    return this.#with(mesh, (own) => own.triangleNeighbors(options));
   }
 
   /** The triangles of two meshes that touch or cut each other, as pairs: first mesh, second mesh. */
   collisions(a: Operand, b: Operand, options?: CollisionOptions): Promise<Uint32Array> {
-    return this.pair(a, b, (engine, ...pair) => engine.collisions(...pair, extras(options)));
+    return this.pair(a, b, options, (engine, ...pair) => engine.collisions(...pair, extras('collisions', options)));
   }
 
   /** How different two surfaces are, for example before and after `simplify`. `detail` squared points are measured on every triangle. */
-  compare(a: Operand, b: Operand, detail = 2): Promise<MeshComparison> {
-    return this.pair(a, b, async (engine, ...pair) => {
-      const found = await engine.compare(...pair, detail);
+  compare(a: Operand, b: Operand, detail = 2, options?: CheckOptions): Promise<MeshComparison> {
+    return this.pair(a, b, options, async (engine, ...pair) => {
+      const found = await engine.compare(...pair, detail, extras('compare', options));
       const { result } = found.fields() as { result: MeshComparison };
       found.free();
       return result;
@@ -367,18 +373,18 @@ export class CraterGpu {
   }
 
   /** The edges that are sharper than `angle` degrees: x, y, z of both ends, ready for `LineSegments`. */
-  sharpEdges(mesh: MeshData, angle?: number): Promise<Float32Array> {
-    return this.#with(mesh, async (own) => copied(await own.sharpEdges(angle)));
+  sharpEdges(mesh: MeshData, angle?: number, options?: CheckOptions): Promise<Float32Array> {
+    return this.#with(mesh, async (own) => copied(await own.sharpEdges(angle, options)));
   }
 
   /** A smooth normal for every vertex: x, y, z. */
-  vertexNormals(mesh: MeshData, options?: { weights?: 'area' | 'angle' | 'equal' }): Promise<Float32Array> {
+  vertexNormals(mesh: MeshData, options?: CheckOptions & { weights?: 'area' | 'angle' | 'equal' }): Promise<Float32Array> {
     return this.#with(mesh, async (own) => copied(await own.vertexNormals(options)));
   }
 
   /** The flat normal of every triangle: x, y, z. */
-  faceNormals(mesh: MeshData): Promise<Float32Array> {
-    return this.#with(mesh, async (own) => copied(await own.faceNormals()));
+  faceNormals(mesh: MeshData, options?: CheckOptions): Promise<Float32Array> {
+    return this.#with(mesh, async (own) => copied(await own.faceNormals(options)));
   }
 
   /** Points spread evenly over the surface. The same `seed` gives the same points. */
@@ -413,23 +419,23 @@ export class CraterGpu {
   // Meshes from other things
 
   /** The smallest convex mesh around points or around a mesh. */
-  convexHull(points: Numbers | MeshData): Promise<MeshData> {
-    return this.queue((engine) => engine.convexHull(pointsOf(points)));
+  convexHull(points: Numbers | MeshData, options?: HullOptions): Promise<MeshData> {
+    return this.queue((engine) => engine.convexHull(pointsOf(points), extras('convexHull', options)));
   }
 
   /** The space that one convex shape covers while it moves over another. Shapes that are not convex count as their hull. */
-  minkowskiSum(a: Numbers | MeshData, b: Numbers | MeshData): Promise<MeshData> {
-    return this.queue((engine) => engine.minkowski(pointsOf(a), pointsOf(b), false));
+  minkowskiSum(a: Numbers | MeshData, b: Numbers | MeshData, options?: LimitOptions): Promise<MeshData> {
+    return this.queue((engine) => engine.minkowski(pointsOf(a), pointsOf(b), false, extras('minkowski', options)));
   }
 
   /** All differences between points of two convex shapes. It contains the origin exactly when the shapes touch. */
-  minkowskiDifference(a: Numbers | MeshData, b: Numbers | MeshData): Promise<MeshData> {
-    return this.queue((engine) => engine.minkowski(pointsOf(a), pointsOf(b), true));
+  minkowskiDifference(a: Numbers | MeshData, b: Numbers | MeshData, options?: LimitOptions): Promise<MeshData> {
+    return this.queue((engine) => engine.minkowski(pointsOf(a), pointsOf(b), true, extras('minkowski', options)));
   }
 
   /** The surface where a field has the value `level`. Smaller values are inside. */
-  levelSet(field: Field, level?: number): Promise<MeshData> {
-    return this.resident.levelSet(field, level).then(copied);
+  levelSet(field: Field, level?: number, options?: LimitOptions): Promise<MeshData> {
+    return this.resident.levelSet(field, level, options).then(copied);
   }
 
   /** The box that fits points or a mesh best. `tight` takes longer and finds a smaller one. */
@@ -454,18 +460,18 @@ export class CraterGpu {
 
   /** One point for every cube of this size. */
   downsample(points: Numbers, size: number, options?: DownsampleOptions): Promise<ReducedPoints> {
-    return this.queue((engine) => engine.downsample(floats(points), size, extras(options)));
+    return this.queue((engine) => engine.downsample(floats(points), size, extras('downsample', options)));
   }
 
   /** The cloud without repeated points. With `normals`, points at one place only count as repeated when their normals are equal, too. */
   uniquePoints(points: Numbers, options?: UniquePointOptions): Promise<ReducedPoints> {
-    return this.queue((engine) => engine.uniquePoints(floats(points), extras(options)));
+    return this.queue((engine) => engine.uniquePoints(floats(points), extras('uniquePoints', options)));
   }
 
   /** The numbers of the points that are far away from the others. Without a `distance`, at most 30 `neighbors` count. */
-  outliers(points: Numbers, { neighbors = 16, deviations = 2, distance }: OutlierOptions = {}): Promise<Uint32Array> {
+  outliers(points: Numbers, { neighbors = 16, deviations = 2, distance, ...rest }: OutlierOptions = {}): Promise<Uint32Array> {
     if (distance !== undefined && !(distance > 0 && distance < Infinity)) return Promise.reject(new CraterError('distance must be a number above 0'));
-    return this.queue((engine) => engine.outliers(floats(points), neighbors, distance, deviations));
+    return this.queue((engine) => engine.outliers(floats(points), neighbors, distance, deviations, extras('outliers', rest)));
   }
 
   /** A sphere with normals. The other shapes exist on the CPU only. */
@@ -477,18 +483,18 @@ export class CraterGpu {
   // Files
 
   /** The bytes of a binary PLY file. The GPU writes meshes that have only positions and indices, and the CPU all others. */
-  writeMesh(mesh: MeshData, format: 'ply'): Promise<Uint8Array> {
+  writeMesh(mesh: MeshData, format: 'ply', options?: CheckOptions): Promise<Uint8Array> {
     if (format !== 'ply') return Promise.reject(new CraterError('The GPU writes PLY files only'));
-    return this.#with(mesh, (own) => own.ply());
+    return this.#with(mesh, (own) => own.ply(options));
   }
 
   /** @internal */
-  merger(meshes: Operand[]): Merger {
+  merger(meshes: Operand[], options?: CheckOptions): Merger {
     const merger = new this.#glue.Merger();
     const temporary: MeshHandle[] = [];
     try {
       for (const mesh of meshes) {
-        const placed = this.#place(mesh, temporary);
+        const placed = this.#place(mesh, temporary, options);
         merger.add(placed.handle, placed.matrix);
       }
       return merger;
@@ -501,7 +507,7 @@ export class CraterGpu {
   }
 
   /** `temporary` gets the handle, which the caller has to free. */
-  #place(operand: Operand, temporary: MeshHandle[]): { handle: MeshHandle; matrix: Float32Array } {
+  #place(operand: Operand, temporary: MeshHandle[], options?: CheckOptions): { handle: MeshHandle; matrix: Float32Array } {
     const { mesh, matrix } = 'mesh' in operand ? operand : { mesh: operand, matrix: IDENTITY };
     if (matrix.length !== 16) throw new CraterError('a matrix has 16 numbers');
     checkMesh(mesh);
@@ -509,15 +515,25 @@ export class CraterGpu {
     const even = scalesEvenly(matrix);
     const handle = this.handle(even ? mesh : transformed(mesh, matrix));
     temporary.push(handle);
+    checkDefects(handle, options);
     return { handle, matrix: Float32Array.from(even ? matrix : IDENTITY) };
   }
 
+  #refuse(operand: Operand, options: CheckOptions) {
+    const temporary: MeshHandle[] = [];
+    try {
+      this.#place(operand, temporary, options);
+    } finally {
+      for (const handle of temporary) handle.free();
+    }
+  }
+
   /** @internal */
-  pair<T>(a: Operand, b: Operand, work: (engine: GpuMeshEngine, a: MeshHandle, placeA: Float32Array, b: MeshHandle, placeB: Float32Array) => Promise<T>): Promise<T> {
+  pair<T>(a: Operand, b: Operand, options: CheckOptions | undefined, work: (engine: GpuMeshEngine, a: MeshHandle, placeA: Float32Array, b: MeshHandle, placeB: Float32Array) => Promise<T>): Promise<T> {
     return this.queue(async (engine) => {
       const temporary: MeshHandle[] = [];
       try {
-        const [left, right] = [this.#place(a, temporary), this.#place(b, temporary)];
+        const [left, right] = [this.#place(a, temporary, options), this.#place(b, temporary, options)];
         return await work(engine, left.handle, left.matrix, right.handle, right.matrix);
       } finally {
         for (const handle of temporary) handle.free();
@@ -546,7 +562,10 @@ export class CraterGpu {
   }
 
   /** One Boolean after the other. `left` is what they leave, with names in place of its materials. */
-  async #chain(mesh: Operand, steps: BooleanStep[], { allowOpen = false, sheets }: BooleanOptions = {}): Promise<{ left: MeshData; named: (operand: Operand, number: number) => PlacedMesh; finish: (left: MeshData) => BooleanResult; names: Names }> {
+  async #chain(mesh: Operand, steps: BooleanStep[], { allowOpen = false, sheets, ...rest }: BooleanOptions & ChainOptions = {}): Promise<{ left: MeshData; named: (operand: Operand, number: number) => PlacedMesh; finish: (left: MeshData) => BooleanResult; names: Names }> {
+    const settings = extras('booleanChain', rest);
+    onCpuOnly(settings, Object.keys(settings).join(' '));
+    if (rest.reject?.length) for (const operand of [mesh, ...steps.map((step) => step.mesh)]) this.#refuse(operand, rest);
     for (const { operation } of steps) oneOf('operation', operation, ['union', 'subtract', 'intersect']);
     const placed = (operand: Operand): PlacedMesh => ('mesh' in operand ? operand : { mesh: operand, matrix: IDENTITY });
     // The engine carries one number per triangle through every cut, so for the
@@ -609,12 +628,15 @@ export class CraterGpu {
     const last = steps.at(-1);
     if (!last) throw new CraterError('A chain that stays on the GPU needs a step');
     oneOf('operation', last.operation, ['union', 'subtract', 'intersect']);
+    // Only the meshes that come in are looked at, not what the steps make of them.
+    const { reject, creaseAngle, ...rest } = options ?? {};
+    if (reject?.length) this.#refuse(last.mesh, { reject, creaseAngle });
     const { left, named, names } = await this.#chain(mesh, steps.slice(0, -1), options);
     if (!left.indices.length) throw new CraterError('Nothing is left for the last step to cut');
     const { mesh: own, matrix } = named(last.mesh, steps.length);
     names.painted ||= !!('mesh' in last.mesh ? last.mesh.mesh : last.mesh).materials;
     const sheet = last.sheet ?? options?.sheets === 'others';
-    const cut = new GpuBoolean(this, last.operation, left, own, options, steps.length > 1, sheet, names);
+    const cut = new GpuBoolean(this, last.operation, left, own, rest, steps.length > 1, sheet, names);
     try {
       await cut.update(matrix);
       return cut;
@@ -677,8 +699,8 @@ export class GpuResident {
   }
 
   /** Puts several meshes into one, without cutting them. */
-  merge(meshes: Operand[]): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    return this.#kept((engine) => engine.merge(this.#gpu.merger(meshes)), whole<MeshData>);
+  merge(meshes: Operand[], options?: MergeOptions): Promise<GpuResult<MergeResult, MeshOnGpu>> {
+    return this.#kept((engine) => engine.merge(this.#gpu.merger(meshes, options), extras('merge', options)), whole<MergeResult>);
   }
 
   /**
@@ -686,13 +708,13 @@ export class GpuResident {
    * `update` moves the mesh of the last step and cuts again; the steps before
    * it stay as they are.
    */
-  booleanChain(mesh: Operand, steps: BooleanStep[], options?: { allowOpen?: boolean }): Promise<GpuBoolean> {
+  booleanChain(mesh: Operand, steps: BooleanStep[], options?: ChainOptions): Promise<GpuBoolean> {
     return this.#gpu.chained(mesh, steps, options);
   }
 
   /** The surface where a field has the value `level`. Smaller values are inside. */
-  levelSet(field: Field, level = 0): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    return this.#kept((engine) => engine.levelSet(doubles(field.values), fieldSize(field), doubles(field.min), doubles(field.max), level), whole<MeshData>);
+  levelSet(field: Field, level = 0, options?: LimitOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#kept((engine) => engine.levelSet(doubles(field.values), fieldSize(field), doubles(field.min), doubles(field.max), level, extras('levelSet', options)), whole<MeshData>);
   }
 
   /** A sphere with normals. */
@@ -710,8 +732,8 @@ export class GpuResident {
   }
 
   /** A normal for every point, from its neighbours, at most 31. */
-  estimateNormals(points: Numbers, { neighbors = 16, awayFrom, towards }: NormalOptions = {}): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine) => engine.estimateNormals(floats(points), neighbors, floats(towards ?? awayFrom ?? []), !!towards), onlyValues);
+  estimateNormals(points: Numbers, { neighbors = 16, awayFrom, towards, ...rest }: NormalOptions = {}): Promise<GpuResult<Float32Array>> {
+    return this.#kept((engine) => engine.estimateNormals(floats(points), neighbors, floats(towards ?? awayFrom ?? []), !!towards, extras('estimateNormals', rest)), onlyValues);
   }
 
   /**
@@ -748,7 +770,7 @@ export class GpuResident {
 
   /** Pairs of triangles that touch: first mesh, second mesh. `uploaded` is true when the CPU had to decide some of them. */
   async collisions(a: Operand, b: Operand, options?: CollisionOptions): Promise<GpuResult<Uint32Array>> {
-    const found = await this.#gpu.pair(a, b, (engine, ...pair) => engine.collisionsOnGpu(...pair, extras(options)));
+    const found = await this.#gpu.pair(a, b, options, (engine, ...pair) => engine.collisionsOnGpu(...pair, extras('collisions', options)));
     return this.#either(found, ({ values }: { values: Uint32Array }) => values, () => this.#gpu.collisions(a, b, options), (values) => ({ values }));
   }
 
@@ -757,30 +779,30 @@ export class GpuResident {
    * direction: the sum of distance × area and of distance² × area, then the
    * area, each as two numbers to add up, then the largest distance.
    */
-  async compare(a: Operand, b: Operand, detail = 2): Promise<GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>> {
-    const found = await this.#gpu.pair(a, b, (engine, ...pair) => engine.compare(...pair, detail));
+  async compare(a: Operand, b: Operand, detail = 2, options?: CheckOptions): Promise<GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>> {
+    const found = await this.#gpu.pair(a, b, options, (engine, ...pair) => engine.compare(...pair, detail, extras('compare', options)));
     return this.#gpu.queue(() => new GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>(this.#gpu, found, ({ result }: { result: MeshComparison }) => result));
   }
 
   /** The smallest convex mesh around points or around a mesh. `uploaded` is true where the CPU had to decide. */
-  async convexHull(points: Numbers | MeshData): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    const found = await this.#gpu.queue((engine) => engine.hullOnGpu(pointsOf(points)));
-    return this.#either(found, whole<MeshData>, () => this.#gpu.convexHull(points), ({ positions, indices }) => ({ positions, indices }));
+  async convexHull(points: Numbers | MeshData, options?: HullOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    const found = await this.#gpu.queue((engine) => engine.hullOnGpu(pointsOf(points), extras('convexHull', options)));
+    return this.#either(found, whole<MeshData>, () => this.#gpu.convexHull(points, options), ({ positions, indices }) => ({ positions, indices }));
   }
 
   /** The space that one convex shape covers while it moves over another. `uploaded` is true where the CPU had to decide. */
-  minkowskiSum(a: Numbers | MeshData, b: Numbers | MeshData): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    return this.#minkowski(a, b, false);
+  minkowskiSum(a: Numbers | MeshData, b: Numbers | MeshData, options?: LimitOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#minkowski(a, b, false, options);
   }
 
   /** All differences between points of two convex shapes. `uploaded` is true where the CPU had to decide. */
-  minkowskiDifference(a: Numbers | MeshData, b: Numbers | MeshData): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    return this.#minkowski(a, b, true);
+  minkowskiDifference(a: Numbers | MeshData, b: Numbers | MeshData, options?: LimitOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#minkowski(a, b, true, options);
   }
 
-  async #minkowski(a: Numbers | MeshData, b: Numbers | MeshData, difference: boolean): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    const found = await this.#gpu.queue((engine) => engine.minkowskiOnGpu(pointsOf(a), pointsOf(b), difference));
-    return this.#either(found, whole<MeshData>, () => (difference ? this.#gpu.minkowskiDifference(a, b) : this.#gpu.minkowskiSum(a, b)), ({ positions, indices }) => ({ positions, indices }));
+  async #minkowski(a: Numbers | MeshData, b: Numbers | MeshData, difference: boolean, options?: LimitOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    const found = await this.#gpu.queue((engine) => engine.minkowskiOnGpu(pointsOf(a), pointsOf(b), difference, extras('minkowski', options)));
+    return this.#either(found, whole<MeshData>, () => (difference ? this.#gpu.minkowskiDifference(a, b, options) : this.#gpu.minkowskiSum(a, b, options)), ({ positions, indices }) => ({ positions, indices }));
   }
 
   /** The box that fits best. `values` holds the centre, the three axes and half of the size along each: 15 numbers. `uploaded` is true for flat things. */
@@ -797,18 +819,18 @@ export class GpuResident {
 
   /** One point for every cube of this size. */
   downsample(points: Numbers, size: number, options?: DownsampleOptions): Promise<GpuResult<ReducedPoints, { points: GPUBuffer; indices: GPUBuffer }>> {
-    return this.#kept((engine) => engine.downsampleOnGpu(floats(points), size, extras(options)), whole<ReducedPoints>);
+    return this.#kept((engine) => engine.downsampleOnGpu(floats(points), size, extras('downsample', options)), whole<ReducedPoints>);
   }
 
   /** The cloud without repeated points. */
   uniquePoints(points: Numbers, options?: UniquePointOptions): Promise<GpuResult<ReducedPoints, { points: GPUBuffer; indices: GPUBuffer }>> {
-    return this.#kept((engine) => engine.uniquePointsOnGpu(floats(points), extras(options)), whole<ReducedPoints>);
+    return this.#kept((engine) => engine.uniquePointsOnGpu(floats(points), extras('uniquePoints', options)), whole<ReducedPoints>);
   }
 
   /** The numbers of the points that are far away from the others. With a `distance`, `uploaded` is true. */
   async outliers(points: Numbers, options: OutlierOptions = {}): Promise<GpuResult<Uint32Array>> {
-    const { neighbors = 16, deviations = 2, distance } = options;
-    const found = distance === undefined ? await this.#gpu.queue((engine) => engine.outliersOnGpu(floats(points), neighbors, deviations)) : undefined;
+    const { neighbors = 16, deviations = 2, distance, ...rest } = options;
+    const found = distance === undefined ? await this.#gpu.queue((engine) => engine.outliersOnGpu(floats(points), neighbors, deviations, extras('outliers', rest))) : undefined;
     return this.#either(found, ({ values }: { values: Uint32Array }) => values, () => this.#gpu.outliers(points, options), (values) => ({ values }));
   }
 
@@ -862,6 +884,7 @@ export class GpuBoolean {
   #open: [boolean, boolean];
   #sheets: Uint8Array;
   #names: Names | undefined;
+  #reject: CheckOptions;
   #prepared: Prepared | undefined;
   #vertexCapacity = 0;
   #patch: MeshData = { positions: new Float32Array(), indices: new Uint32Array() };
@@ -871,13 +894,14 @@ export class GpuBoolean {
   #disposed = false;
 
   /** @internal */
-  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, { allowOpen = false, sheets }: BooleanOptions = {}, cutBefore = false, sheet = false, names?: Names) {
+  constructor(gpu: CraterGpu, operation: BooleanOperation, first: MeshData, second: MeshData, { allowOpen = false, sheets, reject, creaseAngle }: BooleanOptions = {}, cutBefore = false, sheet = false, names?: Names) {
     this.#gpu = gpu;
     this.#operation = operation;
     this.#inputs = matched(first, second);
     this.#sheets = sheetsOf(sheets, !cutBefore);
     if (sheet) this.#sheets[1] = 1;
     this.#names = names;
+    this.#reject = { reject, creaseAngle };
     this.#open = [allowOpen || cutBefore || !!this.#sheets[0], allowOpen || !!this.#sheets[1]];
   }
 
@@ -975,6 +999,12 @@ export class GpuBoolean {
     const { device } = this.#gpu;
     const handles = sources.map((mesh) => this.#gpu.handle(mesh)) as [MeshHandle, MeshHandle];
     handles.forEach((handle, i) => {
+      try {
+        checkDefects(handle, this.#reject);
+      } catch (error) {
+        for (const each of handles) each.free();
+        throw error;
+      }
       const faults = this.#open[i] ? 0 : handle.faults();
       if (!faults) return;
       for (const each of handles) each.free();

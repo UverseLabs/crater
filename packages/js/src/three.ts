@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Plane, Vector3, type InterleavedBufferAttribute, type Material } from 'three';
 import * as crater from './index.ts';
 import type { Where } from './three-operations.ts';
-import type { BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, MeshData, PlacedMesh, RepairOptions, RepairResult, SimplifyOptions } from './index.ts';
+import type { BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, ChainOptions, MeshData, PlacedMesh, RepairOptions, RepairResult, SimplifyOptions, SplitOptions } from './index.ts';
 
 export { CraterError, configure, ready } from './index.ts';
 export * from './three-operations.ts';
@@ -12,11 +12,9 @@ export interface ThreeBooleanOptions extends BooleanOptions, Where {
   into?: Mesh;
 }
 
-export interface ThreeSplitOptions extends Where {
+export interface ThreeSplitOptions extends Omit<SplitOptions, 'cap' | 'capMaterial'>, Where {
   /** The material of the cut faces, or `false` to leave them open. Default: the mesh's first material. */
   cap?: Material | false;
-  /** Vertices this close to the plane count as on it, in the mesh's own space. Default: 0. */
-  tolerance?: number;
 }
 
 type Attribute = BufferAttribute | InterleavedBufferAttribute;
@@ -187,7 +185,7 @@ export const subtract = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBoole
 export const intersect = (mesh: Mesh, others: Mesh | Mesh[], options?: ThreeBooleanOptions) => combine('intersect', mesh, others, options);
 
 /** Several Booleans in a row: the first mesh, and what to do with each of the next ones. */
-export const booleanChain = (mesh: Mesh, steps: (Omit<BooleanStep, 'mesh'> & { mesh: Mesh })[], { into, gpu, ...options }: { allowOpen?: boolean; into?: Mesh } & Where = {}): Promise<Mesh> =>
+export const booleanChain = (mesh: Mesh, steps: (Omit<BooleanStep, 'mesh'> & { mesh: Mesh })[], { into, gpu, ...options }: ChainOptions & { into?: Mesh } & Where = {}): Promise<Mesh> =>
   together(mesh, steps.map((step) => step.mesh), (first, placed) => (gpu ?? crater).booleanChain(first, steps.map((step, i) => ({ ...step, mesh: placed[i] })), options), into);
 
 /** A mesh with fewer triangles. Give the result to `LOD`, for example. */
@@ -195,15 +193,14 @@ export async function simplify(mesh: Mesh, { gpu, ...options }: SimplifyOptions 
   return show(await (gpu ?? crater).simplify(dataOf(mesh), options), mesh.material, mesh);
 }
 
-/** A closed mesh without duplicate or loose triangles. UVs and colours are not kept. */
+/** A closed mesh without duplicate or loose triangles. It keeps the materials, and no UVs or colours. */
 export async function repair(mesh: Mesh, { gpu, ...options }: RepairOptions & Where = {}): Promise<Omit<RepairResult, 'mesh'> & { mesh: Mesh }> {
-  const { positions, indices } = toMeshData(mesh.geometry, false);
-  const result = await (gpu ?? crater).repair({ positions, indices }, options);
-  return { ...result, mesh: show(result.mesh, materialsOf(mesh)[0], mesh) };
+  const result = await (gpu ?? crater).repair(dataOf(mesh), options);
+  return { ...result, mesh: show(result.mesh, result.mesh.materials ? mesh.material : materialsOf(mesh)[0], mesh) };
 }
 
 /** Cuts a mesh in two along a plane in world space. `front` is the side the plane's normal points to. */
-export async function split(mesh: Mesh, plane: Plane, { cap, tolerance, gpu }: ThreeSplitOptions = {}): Promise<{ front: Mesh | null; back: Mesh | null }> {
+export async function split(mesh: Mesh, plane: Plane, { cap, gpu, ...options }: ThreeSplitOptions = {}): Promise<{ front: Mesh | null; back: Mesh | null }> {
   mesh.updateWorldMatrix(true, false);
   const local = plane.clone().applyMatrix4(new Matrix4().copy(mesh.matrixWorld).invert());
   const materials = materialsOf(mesh);
@@ -215,6 +212,6 @@ export async function split(mesh: Mesh, plane: Plane, { cap, tolerance, gpu }: T
     material = [...materials, cap];
     data = data.materials ? data : { ...data, materials: new Uint32Array(data.indices.length / 3) };
   } else if (cap) capMaterial = materials.indexOf(cap);
-  const { front, back } = await (gpu ?? crater).split(data, { point: local.coplanarPoint(new Vector3()).toArray(), normal: local.normal.toArray() }, { cap: cap !== false, capMaterial, tolerance });
+  const { front, back } = await (gpu ?? crater).split(data, { point: local.coplanarPoint(new Vector3()).toArray(), normal: local.normal.toArray() }, { ...options, cap: cap !== false, capMaterial });
   return { front: front && show(front, material, mesh), back: back && show(back, material, mesh) };
 }

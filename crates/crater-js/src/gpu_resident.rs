@@ -5,7 +5,7 @@ use super::*;
 
 use crater::gpu_collision::CollisionPairOutput;
 use crater::gpu_convex::{GpuHullOutput, GpuResidentHullBuilder};
-use crater::minkowski::{ConvexMinkowskiLimits, MinkowskiOperand, PreparedMinkowskiOperand};
+use crater::minkowski::{MinkowskiOperand, PreparedMinkowskiOperand};
 
 use crate::gpu::FieldSurface;
 use crate::{simplify_target, split_options};
@@ -140,7 +140,7 @@ impl GpuMeshEngine {
         }
         let settings = Settings(&settings);
         let copies = self.copies().await?;
-        let limits = MeshOpsLimits::default();
+        let limits = settings.limits::<MeshOpsLimits>()?;
         let mut channels = mesh.channels()?;
         for level in 1..=levels {
             let asset = self.device.prepare_mesh(&channels).map_err(err)?;
@@ -285,7 +285,7 @@ impl GpuMeshEngine {
         let mut meshes = Vec::with_capacity(parts.len());
         for triangles in &parts {
             let part = GpuMeshCopyInstance::subset(asset, Mat4::IDENTITY, triangles);
-            meshes.push(self.copied(&[part], VertexIndexingPolicy::Compact).await?);
+            meshes.push(self.copied(&[part], MeshSubsetOptions::default()).await?);
         }
         Ok(meshes)
     }
@@ -359,7 +359,12 @@ impl GpuMeshEngine {
         distance: f64,
         settings: JsValue,
     ) -> Result<Option<GpuArrays>> {
-        let options = Settings(&settings).offset()?;
+        let settings = Settings(&settings);
+        let options = settings.offset()?;
+        // The shader gives every vertex its new normal and nothing else.
+        if settings.layer_normals()? != OffsetAttributePolicy::LayerAware {
+            return Ok(None);
+        }
         let shape = &mesh.shape()?.mesh;
         let offset = PreparedMeshOffset::new(shape, options).map_err(err)?;
         let prepared = offset.try_prepare_certified_surface_gpu(&self.device);
@@ -374,20 +379,36 @@ impl GpuMeshEngine {
         let positions = self.empty(count * 3);
         self.gather(found.buffer(), &positions, count, layout(3, 4, 26), None);
         let moved = self.moved_gpu(mesh, cache, &positions, 3)?;
-        Ok(Some(moved.field("crossings", u32s(&[]))))
+        Ok(Some(
+            moved
+                .field("crossings", u32s(&[]))
+                .field("crossingKinds", Uint8Array::new_with_length(0)),
+        ))
     }
 
     #[wasm_bindgen(js_name = hullOnGpu)]
-    pub async fn hull_on_gpu(&self, points: Vec<f32>) -> Result<Option<GpuArrays>> {
+    pub async fn hull_on_gpu(
+        &self,
+        points: Vec<f32>,
+        settings: JsValue,
+    ) -> Result<Option<GpuArrays>> {
+        let options = Settings(&settings).hull()?;
         // The engine takes no repeated points here. They change nothing.
         let mut seen = std::collections::HashSet::new();
-        let mut points: Vec<[f32; 3]> = cells(&points)?;
+        let mut points = rows::<_, 3>(&points, "points")?;
+        if options.non_finite == NonFinitePointPolicy::Ignore {
+            points.retain(|point| point.iter().all(|v| v.is_finite()));
+        }
+        let count = points.len();
         points.retain(|point| seen.insert(point.map(|v| (v + 0.0).to_bits())));
+        if points.len() < count && options.duplicates == DuplicatePointPolicy::Reject {
+            return Err(err("two points are the same"));
+        }
         let builder = made(&self.tools.whole_hull, || {
             GpuResidentHullBuilder::new(&self.device)
         })?;
         let builder = builder.complete_resident();
-        let found = builder.hull_3d(&points, ConvexHullOptions::default());
+        let found = builder.hull_3d(&points, options);
         let GpuHullOutput::Resident(hull) = found.await.map_err(err)? else {
             return Ok(None);
         };
@@ -413,7 +434,10 @@ impl GpuMeshEngine {
         a: Vec<f32>,
         b: Vec<f32>,
         difference: bool,
+        settings: JsValue,
     ) -> Result<Option<GpuArrays>> {
+        let settings = Settings(&settings);
+        let limits = settings.limits::<ConvexMinkowskiLimits>()?;
         let engine = made(&self.tools.minkowski, || {
             GpuConvexMinkowski::new(&self.device)
         })?;
@@ -423,7 +447,6 @@ impl GpuMeshEngine {
             ConvexMinkowskiOperation::Sum
         };
         let operand = async |points: &[f32], side| {
-            let limits = ConvexMinkowskiLimits::default();
             let host = PreparedMinkowskiOperand::from_points(&cells(points)?, side, limits);
             let prepared = engine.prepare_operand(&host.map_err(err)?).await;
             prepared.map_err(err)
@@ -431,7 +454,7 @@ impl GpuMeshEngine {
         let left = operand(&a, MinkowskiOperand::Left).await?;
         let right = operand(&b, MinkowskiOperand::Right).await?;
         let builder = engine.resident_hull_builder().map_err(err)?;
-        let options = ConvexMinkowskiOptions::default();
+        let options = ConvexMinkowskiOptions { limits };
         let found = builder.try_resident_mesh(&left, &right, operation, options);
         let Some(found) = found.await.map_err(err)? else {
             return Ok(None);
@@ -474,13 +497,14 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: Vec<u32>,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
         let joined = mesh.joined_ids(&sources)?;
         let mut places = vec![NONE; mesh.shape()?.mesh.vertex_count()];
         for (place, &v) in joined.iter().enumerate().rev() {
             places[v as usize] = place as u32;
         }
-        let surface = self.geodesic_graph(mesh, cache)?;
+        let surface = self.geodesic_graph(mesh, cache, &Settings(&settings))?;
         let mut surface = surface.borrow_mut();
         let mut running = surface.distances_resident(&joined).map_err(err)?;
         running.wait().await.map_err(err)?;
@@ -611,8 +635,15 @@ impl GpuMeshEngine {
         let [starts, vertices] = [count + 1, near].map(|n| self.empty(n));
         self.gather(from, &starts, count + 1, layout(1, 1, 0), None);
         self.gather(ids, &vertices, near, layout(1, 1, 0), None);
+        // `read` tells the first ring from the second with it.
+        let centers = 0..count as u32;
+        let ring = centers.map(|v| index.adjacent_vertices(v).unwrap_or(&[]).to_vec());
+        let ring: Vec<_> = ring.collect();
+        let sizes: Vec<_> = ring.iter().map(|near| near.len() as u32).collect();
         Ok(Some(
             GpuArrays::new()
+                .field("ringSizes", u32s(&sizes))
+                .field("ring", u32s(&ring.concat()))
                 .with("offsets", "u32", starts, count + 1)
                 .with("vertices", "u32", vertices, near),
         ))
@@ -797,7 +828,9 @@ impl GpuMeshEngine {
         points: Vec<f32>,
         count: u32,
         deviations: f64,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        Settings(&settings).refuse(&["limits"])?;
         let cloud = cloud(&points)?;
         let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
         let scores = query.prepare_statistical_outliers(&cloud, count as usize);

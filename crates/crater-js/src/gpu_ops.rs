@@ -8,14 +8,13 @@
 mod resident;
 
 use std::cell::{OnceCell, RefCell};
+use std::rc::Rc;
 
-use crater::convex::ConvexHullOptions;
+use crater::convex::{DuplicatePointPolicy, NonFinitePointPolicy};
 use crater::curvature::CurvatureOptions;
-use crater::deformation::{
-    DeformationConstraints, MeshDeformationOptions, PreparedMeshDeformation,
-};
+use crater::deformation::{DeformationConstraints, PreparedMeshDeformation};
 use crater::distance_map::DistanceGrid;
-use crater::geodesic::GeodesicField;
+use crater::geodesic::{GeodesicField, GeodesicOptions};
 use crater::gpu_adjacency::GpuEdgeFaceCsr;
 use crater::gpu_asset::{GpuMeshAsset, GpuMeshDevice};
 use crater::gpu_components::GpuPreparedComponents;
@@ -35,19 +34,20 @@ use crater::gpu_sampling::GpuPreparedSurfaceSampler;
 use crater::gpu_segmentation::GpuPreparedSegmentation;
 use crater::level_set::PreparedLevelSet;
 use crater::mesh_io::MeshExportOptions;
-use crater::minkowski::{ConvexMinkowskiOperation, ConvexMinkowskiOptions};
+use crater::minkowski::{ConvexMinkowskiLimits, ConvexMinkowskiOperation, ConvexMinkowskiOptions};
 use crater::offset::{
-    MeshOffsetOptions, OffsetIntersectionPolicy, OffsetOperation, PreparedMeshOffset, offset_mesh,
+    MeshOffsetOptions, OffsetAttributePolicy, OffsetIntersectionPolicy, OffsetOperation,
+    PreparedMeshOffset, offset_mesh,
 };
 use crater::oriented_bounds::{BoundsMethod, PreparedOrientedBounds};
 use crater::sampling::{PreparedSurfaceSampler, SurfaceSamplerPreparationOptions};
 use crater::segmentation::{FaceSegmentationSignals, UnseededFacePolicy};
 use crater::{
-    ComponentConnectivity, KRingSelection, Mat4, Mesh, MeshOpsLimits, NeighborhoodLimits,
-    NeighborhoodOptions, PreparedMeshSmoothing, SubdivisionScheme, Vec3, VertexIndexingPolicy,
-    VertexNeighborhoodIndex, VertexNormalWeighting,
+    ComponentConnectivity, KRingSelection, Mat4, Mesh, MeshOpsLimits, MeshSubsetOptions,
+    NeighborhoodLimits, NeighborhoodOptions, PreparedMeshSmoothing, SubdivisionScheme, Vec3,
+    VertexIndexingPolicy, VertexNeighborhoodIndex, VertexNormalWeighting,
 };
-use js_sys::{Array, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array};
+use js_sys::{Array, Float32Array, Int32Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
 use wgpu::BufferUsages as Usage;
 use wgpu::util::DeviceExt;
@@ -55,7 +55,7 @@ use wgpu::util::DeviceExt;
 use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine, js, made};
 use crate::ops::*;
 use crate::settings::Settings;
-use crate::{Contours, MeshHandle, Result, err, limits, matrix, points_of};
+use crate::{Contours, MeshHandle, Result, err, limits, matrix, points_of, rows};
 
 const NAN: u32 = 0x7fc0_0000;
 const INFINITY: u32 = 0x7f80_0000;
@@ -85,7 +85,8 @@ pub(crate) struct Kept {
     normals: OnceCell<RefCell<GpuMeshAsset>>,
     smoothing: OnceCell<RefCell<GpuPreparedMeshSmoothing>>,
     curvature: OnceCell<RefCell<GpuPreparedCurvature>>,
-    geodesic: OnceCell<RefCell<GpuPreparedGeodesic>>,
+    /// One graph for every way to build it.
+    geodesic: RefCell<Vec<(GeodesicOptions, Rc<RefCell<GpuPreparedGeodesic>>)>>,
     components: OnceCell<RefCell<GpuPreparedComponents>>,
     /// Parts that hang together at single corners, too.
     touching: OnceCell<RefCell<GpuPreparedComponents>>,
@@ -540,25 +541,31 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: &[u32],
+        settings: &Settings<'_>,
     ) -> Result<GeodesicField> {
-        let surface = self.geodesic_graph(mesh, cache)?;
+        let surface = self.geodesic_graph(mesh, cache, settings)?;
         let mut surface = surface.borrow_mut();
         let running = surface.distances_resident(sources).map_err(err)?;
         running.download().await.map_err(err)
     }
 
-    fn geodesic_graph<'a>(
+    fn geodesic_graph(
         &self,
         mesh: &MeshHandle,
-        cache: &'a GpuMeshCache,
-    ) -> Result<&'a RefCell<GpuPreparedGeodesic>> {
-        if let Some(surface) = cache.kept.geodesic.get() {
-            return Ok(surface);
+        cache: &GpuMeshCache,
+        settings: &Settings<'_>,
+    ) -> Result<Rc<RefCell<GpuPreparedGeodesic>>> {
+        settings.refuse(&["exact"])?;
+        let options = settings.geodesic(false)?;
+        let mut kept = cache.kept.geodesic.borrow_mut();
+        if let Some((_, graph)) = kept.iter().find(|(of, _)| *of == options) {
+            return Ok(graph.clone());
         }
-        let graph = mesh.geodesic_surface(false)?;
-        made(&cache.kept.geodesic, || {
-            self.device.prepare_geodesic(&graph).map(RefCell::new)
-        })
+        let graph = mesh.geodesic_surface(false, settings)?;
+        let graph = self.device.prepare_geodesic(&graph).map_err(err)?;
+        let graph = Rc::new(RefCell::new(graph));
+        kept.push((options, graph.clone()));
+        Ok(graph)
     }
 
     async fn copies(&self) -> Result<&GpuMeshCopyEngine> {
@@ -707,8 +714,16 @@ impl GpuMeshEngine {
             let (values, length) = self.per_vertex_gpu(mesh, cache, running.buffer(), row, NAN)?;
             arrays = arrays.with(name, "f32", values, length);
         }
-        running.wait().await.map_err(err)?;
-        Ok(arrays)
+        if Settings(&settings).flag("details")? != Some(true) {
+            running.wait().await.map_err(err)?;
+            return Ok(arrays);
+        }
+        let found = running.download().await.map_err(err)?;
+        let (kinds, index, curvedness) = mesh.curvature_details(&found)?;
+        Ok(arrays
+            .field("kinds", kinds)
+            .field("shapeIndex", index)
+            .field("curvedness", curvedness))
     }
 
     pub async fn geodesics(
@@ -716,9 +731,10 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: Vec<u32>,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
         let sources = mesh.joined_ids(&sources)?;
-        let surface = self.geodesic_graph(mesh, cache)?;
+        let surface = self.geodesic_graph(mesh, cache, &Settings(&settings))?;
         let mut surface = surface.borrow_mut();
         let mut running = surface.distances_resident(&sources).map_err(err)?;
         running.wait().await.map_err(err)?;
@@ -736,10 +752,12 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         from: u32,
         to: u32,
-    ) -> Result<Option<Float64Array>> {
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let settings = Settings(&settings);
         let ends = mesh.joined_ids(&[from, to])?;
-        let field = self.geodesic_field(mesh, cache, &ends[..1]).await?;
-        walked_path(&field, ends[1])
+        let field = self.geodesic_field(mesh, cache, &ends[..1], &settings);
+        mesh.walked_path(&field.await?, ends[1])
     }
 
     #[wasm_bindgen(js_name = nearestSources)]
@@ -748,9 +766,11 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: Vec<u32>,
+        settings: JsValue,
     ) -> Result<Int32Array> {
+        let settings = Settings(&settings);
         let joined = mesh.joined_ids(&sources)?;
-        let field = self.geodesic_field(mesh, cache, &joined).await?;
+        let field = self.geodesic_field(mesh, cache, &joined, &settings).await?;
         let count = mesh.shape()?.mesh.vertex_count() as u32;
         let nearest: Vec<_> = (0..count)
             .map(|v| Ok(field.nearest_source(v).map_err(err)?.unwrap_or(NONE)))
@@ -947,7 +967,7 @@ impl GpuMeshEngine {
         settings: JsValue,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
-        settings.refuse(&["minDistance"])?;
+        settings.refuse(&["minDistance", "attempts", "exactCount"])?;
         let options = settings.sampling(count, seed)?;
         let sampler = match cache.kept.sampler.get() {
             Some(sampler) => sampler,
@@ -1007,12 +1027,22 @@ impl GpuMeshEngine {
         size: Vec<u32>,
         padding: f64,
         sign: String,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let settings = Settings(&settings);
         // The CPU's request holds the checks.
-        let request = distance_request(&size, padding, &sign)?;
+        let request = distance_request(&size, padding, &sign, &settings)?;
         let dimensions = request.dimensions;
         if dimensions.contains(&0) || !(padding >= 0.0 && padding.is_finite()) {
             return Err(err("the grid needs a size and a padding of 0 or more"));
+        }
+        let samples = dimensions.into_iter().map(u64::from);
+        let samples = samples.fold(1, u64::saturating_mul);
+        if samples > request.limits.max_samples {
+            return Err(err(format!(
+                "a distance field of {samples} samples is above the limit of {}",
+                request.limits.max_samples
+            )));
         }
         let bounds = mesh.shape()?.mesh.bounds();
         let [min, max] = [bounds.min, bounds.max].map(|p| p.as_dvec3().to_array());
@@ -1029,10 +1059,22 @@ impl GpuMeshEngine {
             }
         }
         let query = self.solid(mesh, cache)?;
-        let mut batch = query
-            .prepare_distance_map(grid, request.sign)
-            .map_err(err)?;
-        let mut arrays = self.distances_of(&mut batch).await?;
+        let mut arrays = if settings.flag("triangles")? == Some(true) {
+            let batch = query.prepare_distance_map_with_triangles(grid, request.sign);
+            let mut batch = batch.map_err(err)?;
+            let running = batch.project_resident().map_err(err)?;
+            let found = running.download_signed_distances_with_triangles().await;
+            let (values, nearest) = found.map_err(err)?;
+            let shape = mesh.shape()?;
+            let nearest: Vec<_> = nearest.into_iter().map(|t| shape.source(t)).collect();
+            let values: Vec<_> = values.iter().map(|v| v.to_bits()).collect();
+            GpuArrays::new()
+                .with("values", "f32", self.words(&values), values.len())
+                .with("triangles", "u32", self.words(&nearest), nearest.len())
+        } else {
+            let batch = query.prepare_distance_map(grid, request.sign);
+            self.distances_of(&mut batch.map_err(err)?).await?
+        };
         arrays.fields = field_reply(&grid);
         Ok(arrays)
     }
@@ -1046,13 +1088,15 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         triangles: Vec<u32>,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        let options = Settings(&settings).subset()?;
         let asset = made(&cache.kept.whole, || self.device.prepare_mesh(&mesh.mesh))?;
         let part = GpuMeshCopyInstance::subset(asset, Mat4::IDENTITY, &triangles);
-        self.copied(&[part], VertexIndexingPolicy::Compact).await
+        self.copied(&[part], options).await
     }
 
-    pub async fn merge(&self, mut meshes: Merger) -> Result<GpuArrays> {
+    pub async fn merge(&self, mut meshes: Merger, settings: JsValue) -> Result<GpuArrays> {
         meshes.match_channels()?;
         let assets = meshes
             .0
@@ -1063,7 +1107,16 @@ impl GpuMeshEngine {
         let placed: Vec<_> = placed
             .map(|(asset, (_, matrix))| GpuMeshCopyInstance::all(asset, *matrix))
             .collect();
-        self.copied(&placed, VertexIndexingPolicy::Preserve).await
+        let options = MeshSubsetOptions {
+            vertex_indexing: VertexIndexingPolicy::Preserve,
+            limits: Settings(&settings).limits()?,
+        };
+        let [vertices, triangles] = meshes.starts();
+        Ok(self
+            .copied(&placed, options)
+            .await?
+            .field("vertexStarts", u32s(&vertices))
+            .field("triangleStarts", u32s(&triangles)))
     }
 }
 
@@ -1071,10 +1124,11 @@ impl GpuMeshEngine {
     async fn copied(
         &self,
         parts: &[GpuMeshCopyInstance<'_>],
-        vertex_indexing: VertexIndexingPolicy,
+        options: MeshSubsetOptions,
     ) -> Result<GpuArrays> {
         let options = GpuMeshCopyOptions {
-            vertex_indexing,
+            vertex_indexing: options.vertex_indexing,
+            limits: options.limits,
             ..Default::default()
         };
         let copies = self.copies().await?;
@@ -1171,7 +1225,7 @@ impl GpuMeshEngine {
         settings: JsValue,
     ) -> Result<JsValue> {
         let settings = Settings(&settings);
-        let (options, wall) = (settings.offset()?, settings.wall()?);
+        let options = settings.offset()?;
         let shape = &mesh.shape()?.mesh;
         let operation = plate(thickness, &side)?;
         let unchecked = MeshOffsetOptions {
@@ -1183,7 +1237,7 @@ impl GpuMeshEngine {
         let mut embedding = self.device.prepare_offset_embedding(&first).map_err(err)?;
         let offset = PreparedMeshOffset::new(shape, options).map_err(err)?;
         let result = offset.apply_gpu(operation, &mut embedding).await;
-        mesh.plate_reply(&result.map_err(err)?, wall)
+        mesh.plate_reply(&result.map_err(err)?, &settings)
     }
 
     pub async fn subdivide(
@@ -1198,7 +1252,7 @@ impl GpuMeshEngine {
         let next = async |mesh: Mesh, scheme| -> Result<Mesh> {
             let asset = self.device.prepare_mesh(&mesh).map_err(err)?;
             let options = settings.subdivision(scheme)?;
-            let limits = MeshOpsLimits::default();
+            let limits = settings.limits::<MeshOpsLimits>()?;
             let mut plan = copies
                 .prepare_subdivision(&asset, options, limits)
                 .map_err(err)?;
@@ -1226,14 +1280,15 @@ impl GpuMeshEngine {
         distance: f64,
         settings: JsValue,
     ) -> Result<JsValue> {
-        let options = Settings(&settings).offset()?;
+        let settings = Settings(&settings);
+        let options = settings.offset()?;
         let shape = &mesh.shape()?.mesh;
         let offset = PreparedMeshOffset::new(shape, options).map_err(err)?;
         // The result has the triangles of the source.
         let mut embedding = self.device.prepare_offset_embedding(shape).map_err(err)?;
         let operation = OffsetOperation::Surface { distance };
         let result = offset.apply_gpu(operation, &mut embedding).await;
-        mesh.offset_reply(&result.map_err(err)?)
+        mesh.offset_reply(&result.map_err(err)?, &settings)
     }
 
     /// Equal vertices only: the engine joins near ones on the CPU.
@@ -1324,7 +1379,9 @@ impl GpuMeshEngine {
         b: &MeshHandle,
         matrix_b: Vec<f32>,
         detail: u32,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
+        Settings(&settings).refuse(&["limits"])?;
         let placed = |mesh: &MeshHandle, place: &[f32]| -> Result<Mesh> {
             let (shape, place) = (&mesh.shape()?.mesh, matrix(place)?);
             if place == Mat4::IDENTITY {
@@ -1385,21 +1442,39 @@ impl GpuMeshEngine {
                 let options = settings.icp(&initial, iterations)?;
                 let mut fit = query.prepare_rigid_icp(&points, options).map_err(err)?;
                 let fit = fit.run().await.map_err(err)?;
-                let rounds = fit.report.iterations.len();
-                Ok(pose_reply(fit.transform, rounds, 1.0))
+                let report = &fit.report;
+                Ok(pose_reply(
+                    fit.transform,
+                    report.iterations.len(),
+                    1.0,
+                    report.final_root_mean_square_error,
+                    Some(report.termination),
+                ))
             }
             "planes" => {
                 let options = settings.planes(&initial, iterations)?;
                 let fit = query.prepare_point_to_plane_icp(None, &points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
-                Ok(pose_reply(fit.transform, fit.iterations.len(), 1.0))
+                Ok(pose_reply(
+                    fit.transform,
+                    fit.iterations.len(),
+                    1.0,
+                    fit.final_root_mean_square_plane_error,
+                    Some(fit.termination),
+                ))
             }
             "scaled" => {
                 let options = similarity_options(&settings, &initial, iterations)?;
                 let fit = query.prepare_similarity_icp(&points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
-                let (rounds, scale) = (fit.report.iterations.len(), fit.report.final_scale);
-                Ok(pose_reply(fit.transform, rounds, scale))
+                let report = &fit.report;
+                Ok(pose_reply(
+                    fit.transform,
+                    report.iterations.len(),
+                    report.final_scale,
+                    report.final_root_mean_square_error,
+                    Some(report.termination),
+                ))
             }
             _ => Err(err("the method must be points, planes or scaled")),
         }
@@ -1410,35 +1485,44 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         rings: u32,
         distance: Option<f64>,
+        settings: JsValue,
     ) -> Result<JsValue> {
+        let settings = Settings(&settings);
         let shape = &mesh.shape()?.mesh;
-        let limits = NeighborhoodLimits::default();
+        let limits = settings.limits::<NeighborhoodLimits>()?;
         let index = VertexNeighborhoodIndex::new(shape, limits).map_err(err)?;
-        let options = NeighborhoodOptions::default();
+        let options = settings.neighborhood()?;
         let Some(distance) = distance else {
             match rings {
                 1 => {
                     let within = KRingSelection::Within;
                     let near = index.all_k_ring_neighborhoods(1, within, options, limits);
                     let near = near.map_err(err)?;
+                    let centers = 0..shape.vertex_count() as u32;
+                    let hops = centers.flat_map(|v| near.hop_distances(v).unwrap_or(&[]));
+                    let hops: Vec<_> = hops.copied().collect();
                     let vertices = near.packed_neighbor_vertices();
-                    return mesh.neighbor_reply(near.packed_offsets(), vertices);
+                    return mesh.neighbor_reply(near.packed_offsets(), vertices, &hops);
                 }
                 2 => (),
                 _ => return Err(err("the GPU knows 1 or 2 rings; the CPU takes any number")),
             }
-            let options = self.two_rings(&index)?;
-            let prepared = self.device.prepare_vertex_neighborhoods(&index, options);
+            let room = self.two_rings(&index)?;
+            let prepared = self.device.prepare_vertex_neighborhoods(&index, room);
             let mut prepared = prepared.await.map_err(err)?;
             let running = prepared.compute_resident().map_err(err)?;
             let found = running.download().await.map_err(err)?;
             let starts: Vec<_> = found.offsets.iter().map(|&v| v as usize).collect();
-            return mesh.neighbor_reply(&starts, &found.vertices);
+            return mesh.two_ring_reply(&index, &starts, &found.vertices, options);
         };
         let mut tree = index.prepare_gpu_euclidean(&self.device).map_err(err)?;
         let found = index.all_euclidean_neighbor_ids_gpu(&mut tree, distance, options, limits);
         let found = found.await.map_err(err)?;
-        mesh.neighbor_reply(found.packed_offsets(), found.packed_neighbor_vertices())
+        mesh.neighbor_reply(
+            found.packed_offsets(),
+            found.packed_neighbor_vertices(),
+            &[],
+        )
     }
 }
 
@@ -1453,9 +1537,10 @@ impl GpuMeshEngine {
         min: Vec<f64>,
         max: Vec<f64>,
         level: f64,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
         let grid = level_grid(&size, &min, &max)?;
-        let options = level_options(level);
+        let options = level_options(level, &Settings(&settings))?;
         let host = PreparedLevelSet::from_dense_samples(grid, &values, options.limits);
         let prepared = self.device.prepare_level_set(host.map_err(err)?);
         let mut prepared = prepared.map_err(err)?;
@@ -1542,14 +1627,20 @@ impl GpuMeshEngine {
     }
 
     #[wasm_bindgen(js_name = convexHull)]
-    pub async fn convex_hull(&self, points: Vec<f32>) -> Result<JsValue> {
+    pub async fn convex_hull(&self, points: Vec<f32>, settings: JsValue) -> Result<JsValue> {
         let engine = made(&self.tools.hull, || GpuConvexHull::new(&self.device))?;
-        let points = cells(&points)?;
-        let hull = engine.hull_geometry_3d(&points, ConvexHullOptions::default());
+        let points = rows::<_, 3>(&points, "points")?;
+        let hull = engine.hull_geometry_3d(&points, Settings(&settings).hull()?);
         Ok(mesh_data(hull_mesh(&hull.await.map_err(err)?)?))
     }
 
-    pub async fn minkowski(&self, a: Vec<f32>, b: Vec<f32>, difference: bool) -> Result<JsValue> {
+    pub async fn minkowski(
+        &self,
+        a: Vec<f32>,
+        b: Vec<f32>,
+        difference: bool,
+        settings: JsValue,
+    ) -> Result<JsValue> {
         let engine = made(&self.tools.minkowski, || {
             GpuConvexMinkowski::new(&self.device)
         })?;
@@ -1559,7 +1650,9 @@ impl GpuMeshEngine {
             ConvexMinkowskiOperation::Sum
         };
         let (a, b) = (cells(&a)?, cells(&b)?);
-        let options = ConvexMinkowskiOptions::default();
+        let options = ConvexMinkowskiOptions {
+            limits: Settings(&settings).limits()?,
+        };
         let result = engine.minkowski_points(&a, &b, operation, options).await;
         let result = result.map_err(err)?;
         Ok(mesh_data(hull_mesh(&result.candidate_hull.geometry)?))
@@ -1606,9 +1699,12 @@ impl GpuMeshEngine {
         neighbors: u32,
         place: Vec<f32>,
         towards: bool,
+        settings: JsValue,
     ) -> Result<GpuArrays> {
         let cloud = cloud(&points)?;
-        let options = normal_options(neighbors, &place, towards)?;
+        let settings = Settings(&settings);
+        settings.refuse(&["unoriented"])?;
+        let options = normal_options(neighbors, &place, towards, &settings)?;
         let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
         let estimation = query.prepare_normal_estimation(&cloud, options.neighbor_count);
         let mut estimation = estimation.map_err(err)?;
@@ -1658,7 +1754,9 @@ impl GpuMeshEngine {
         count: u32,
         radius: Option<f64>,
         deviations: f64,
+        settings: JsValue,
     ) -> Result<Uint32Array> {
+        Settings(&settings).refuse(&["limits"])?;
         let cloud = cloud(&points)?;
         let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
         if let Some(radius) = radius {
@@ -1693,19 +1791,16 @@ impl GpuMeshEngine {
         Ok(self.tools.ply.get().expect("just made"))
     }
 
-    /// For weights other than the usual ones, prepared for one call.
+    /// For settings other than the usual ones, prepared for one call.
     fn own_deformation(
         &self,
         mesh: &MeshHandle,
         settings: &Settings<'_>,
     ) -> Result<Option<PreparedMeshDeformation>> {
-        let Some(weighting) = settings.deformation_weights()? else {
+        let options = settings.deformation()?;
+        if options == deformation_options() {
             return Ok(None);
-        };
-        let options = MeshDeformationOptions {
-            weighting,
-            ..deformation_options()
-        };
+        }
         let prepared = PreparedMeshDeformation::new(&mesh.shape()?.mesh, options);
         prepared.map(Some).map_err(err)
     }

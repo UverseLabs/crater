@@ -243,7 +243,7 @@ impl GpuMeshEngine {
             let slice = slicer
                 .slice_resident(asset, plane(point, &normal)?, options)
                 .map_err(err)?;
-            contours.add(&slice.download().await.map_err(err)?);
+            contours.add(&slice.download().await.map_err(err)?, mesh.shape()?);
         }
         Ok(contours)
     }
@@ -279,11 +279,14 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         fill: bool,
         stitch: Option<f32>,
+        settings: JsValue,
     ) -> Result<RepairedMesh> {
-        let (welded, removed) = mesh.welded()?;
+        let settings = Settings(&settings);
+        let welded = mesh.welded(&settings)?;
+        let options = repair_options(fill, stitch, &settings)?;
         let mut repair = self.with_repair()?;
-        let repaired = repair.repair(&welded, repair_options(fill, stitch)).await;
-        Ok(finish_repair(repaired.map_err(err)?, removed))
+        let repaired = repair.repair(&welded.mesh, options).await;
+        finish_repair(mesh, repaired.map_err(err)?, &welded.report)
     }
 
     pub async fn simplify(

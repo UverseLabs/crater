@@ -1,44 +1,46 @@
 /** Turns the arguments of the operations into what the WebAssembly files take. */
 import { floats } from './decode.ts';
+import { extras, without } from './settings.ts';
 import { CraterError } from './types.ts';
-import type { AlignOptions, AlignPointsOptions, BooleanOptions, Field, FieldOptions, MeshData, Numbers } from './types.ts';
+import type { AlignOptions, AlignPointsOptions, BooleanOptions, Field, FieldOptions, MeshData, Numbers, RepairOptions } from './types.ts';
 
 /** @internal */
 export const uints = (values: Numbers) => (values instanceof Uint32Array ? values : Uint32Array.from(values));
 /** @internal */
 export const doubles = (values: Numbers) => (values instanceof Float64Array ? values : Float64Array.from(values));
-const whole = new Set(['protect', 'regions', 'free', 'groups']);
-const real = new Set(['curvature', 'origin']);
-const names = new Set(
-  'allowMirrored areas average bent borders connectedBy curvature curvatureStep damping falloff fast flat flatEdges free groups keep keepBorders keepSeams materials maxDistance maxError maxScale maxTurn method minDistance minScale neighbors normalAngle normals onEdges open origin outwards padding pattern protect radius recenter regions robust robustSize samples scale share sheet softness strength tolerance unclear wallMaterial weights'.split(' '),
-);
 /** Says so when a setting has a value that does not exist, instead of using another one. @internal */
 export function oneOf<T>(name: string, value: T, known: readonly unknown[]): T {
   if (!known.includes(value)) throw new CraterError(`${name} must be one of ${known.join(', ')}`);
   return value;
 }
-/** What is left of the options after the usual ones, the way the engine reads them. A name that no operation knows is an error. @internal */
-export function extras(options: object = {}): object {
-  const set = Object.entries(options).filter(([, value]) => value !== undefined);
-  for (const [name] of set) if (!names.has(name)) throw new CraterError(`There is no setting "${name}"`);
-  return Object.fromEntries(set.map(([name, value]) => [name, whole.has(name) ? uints(value) : real.has(name) || (name === 'normals' && typeof value === 'object') ? doubles(value as Numbers) : value]));
-}
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** Says so when a setting belongs to another method, instead of ignoring it. */
-function only(method: string, options: object, others: Record<string, string[]>): void {
-  for (const name of others[method] ?? []) {
-    if ((options as Record<string, unknown>)[name] !== undefined) throw new CraterError(`The method "${method}" has no setting "${name}"`);
-  }
-}
+const only = (method: string, options: object, others: Record<string, string>) => others[method] && without(options, others[method], `is not a setting of the method "${method}"`);
+const SCALED = 'maxScale minCorrelation minScale minScaleStep scaleLimit';
+const PLANES = 'damping maxMoveStep maxTurnStep normals rank';
 /** @internal */
 export function alignment({ method = 'planes', start = IDENTITY, iterations = 50, ...rest }: AlignOptions = {}): [string, Float32Array, number, object] {
-  only(method, rest, { planes: ['minScale', 'maxScale'], points: ['minScale', 'maxScale', 'normals', 'damping'], scaled: ['normals', 'damping'] });
-  return [method, floats(start), iterations, extras(rest)];
+  only(method, rest, { planes: SCALED, points: `${SCALED} ${PLANES} limits`, scaled: PLANES });
+  return [method, floats(start), iterations, extras('align', rest)];
 }
 /** @internal */
 export function cloudAlignment({ method = 'both', start, iterations = 50, ...rest }: AlignPointsOptions = {}): { method: string; start: Float32Array; iterations: number; settings: object } {
-  only(method, { ...rest, start }, { boxes: ['start', 'neighbors', 'softness', 'maxDistance'], both: ['start'], soft: ['scale'] });
-  return { method, start: floats(start ?? IDENTITY), iterations, settings: extras(rest) };
+  only(method, { ...rest, start }, {
+    boxes: 'allowMirrored degenerate maxDistance minMove minPoints minTurn neighbors robust robustSize softness start stopBelow',
+    both: 'start',
+    soft: 'maxScale minScale scale',
+  });
+  if (!rest.scale) without(rest, 'maxScale minScale', 'needs `scale: true`');
+  return { method, start: floats(start ?? IDENTITY), iterations, settings: extras('alignPoints', rest) };
+}
+
+/** @internal */
+export function mending({ holes = 'all', stitch, ...rest }: RepairOptions = {}): { all: boolean; fill: boolean; stitch: number | undefined; settings: object } {
+  oneOf('holes', holes, ['all', 'flat', 'none']);
+  if (holes !== 'flat') without(rest, 'holeMaterial maxHoleEdges strict', 'needs `holes: "flat"`');
+  if (holes === 'all' && rest.duplicates === 'keep') throw new CraterError('`duplicates: "keep"` needs `holes: "flat"` or `"none"`');
+  if (rest.join === false && stitch !== undefined) throw new CraterError('`stitch` joins edges, and `join: false` forbids it');
+  return { all: holes === 'all', fill: holes !== 'none', stitch, settings: extras('repair', rest) };
 }
 
 /** Which of the two meshes are open sheets. @internal */

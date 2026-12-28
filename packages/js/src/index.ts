@@ -7,8 +7,8 @@ import { forWorker, mapMeshes, type MeshRef, type Reply, type Request } from './
 import type { Shapes } from './arguments.ts';
 import { CraterError, load, type Crater } from './sync.ts';
 import type {
-  BooleanOptions, BooleanResult, Contour, FileFormat, LoadOptions, MeshData, MeshReport, NearestPoints,
-  Numbers, Operand, Plane, RayHits, RepairOptions, RepairResult, SheetOptions, SimplifyOptions, SliceOptions, SplitOptions, SplitResult,
+  BooleanOptions, BooleanResult, CheckOptions, Contour, FileFormat, LoadOptions, MeshData, MeshReport, NearestPoints,
+  Numbers, Operand, PathOptions, Plane, RayHits, ReadOptions, RepairOptions, RepairResult, SheetOptions, SimplifyOptions, SliceOptions, SplitOptions, SplitResult, SurfacePath,
 } from './types.ts';
 
 export * from './types.ts';
@@ -186,10 +186,10 @@ export function slice(mesh: MeshData, planes: object, options?: SliceOptions): P
 }
 
 /** The first triangle on each ray. `rays` holds the start and the direction of each: x, y, z, dx, dy, dz. */
-export const raycast = (mesh: MeshData, rays: Numbers, maxDistance?: number) => call<RayHits>('raycast', mesh, rays, maxDistance);
+export const raycast = (mesh: MeshData, rays: Numbers, maxDistance?: number, options?: CheckOptions) => call<RayHits>('raycast', mesh, rays, maxDistance, options);
 
 /** The nearest place on the surface for each point (x, y, z). */
-export const closestPoints = (mesh: MeshData, points: Numbers) => call<NearestPoints>('closestPoints', mesh, points);
+export const closestPoints = (mesh: MeshData, points: Numbers, options?: CheckOptions) => call<NearestPoints>('closestPoints', mesh, points, options);
 
 /** 1 for each point (x, y, z) inside the closed mesh, 0 for the others. */
 export const contains = (mesh: MeshData, points: Numbers, options?: SheetOptions) => call<Uint8Array>('contains', mesh, points, options);
@@ -255,7 +255,12 @@ export const curvature = /* @__PURE__ */ operation('curvature');
 export const geodesicDistances = /* @__PURE__ */ operation('geodesicDistances');
 
 /** The shortest way along the surface between two vertices: x, y, z per point. `null` when the vertices are not connected. With `exact: false` it is faster and up to a few percent longer. */
-export const geodesicPath = /* @__PURE__ */ operation('geodesicPath');
+export function geodesicPath(mesh: MeshData, from: number, to: number, options: PathOptions & { details: true }): Promise<SurfacePath | null>;
+export function geodesicPath(mesh: MeshData, from: number, to: number, options?: PathOptions & { details?: false }): Promise<Float64Array | null>;
+export function geodesicPath(mesh: MeshData, from: number, to: number, options?: PathOptions): Promise<SurfacePath | Float64Array | null>;
+export function geodesicPath(mesh: MeshData, from: number, to: number, options?: PathOptions): Promise<SurfacePath | Float64Array | null> {
+  return call('geodesicPath', mesh, from, to, options);
+}
 
 /** The triangles of two meshes that touch or cut each other, as pairs: first mesh, second mesh. */
 export const collisions = /* @__PURE__ */ operation('collisions');
@@ -361,10 +366,10 @@ export async function moveVertices(mesh: MeshData, positions: Numbers = mesh.pos
 export const shape = <K extends keyof Shapes>(kind: K, options?: Shapes[K]) => call<MeshData>('shape', kind, options);
 
 /** Opens an STL, OBJ or PLY file. */
-export const readMesh = (file: ArrayBuffer | Uint8Array) => call<MeshData>('readMesh', file);
+export const readMesh = (file: ArrayBuffer | Uint8Array, options?: ReadOptions) => call<MeshData>('readMesh', file, options);
 
 /** The bytes of a file. `stl` and `ply` are the binary forms. */
-export const writeMesh = (mesh: MeshData, format: FileFormat) => call<Uint8Array>('writeMesh', mesh, format);
+export const writeMesh = (mesh: MeshData, format: FileFormat, options?: CheckOptions) => call<Uint8Array>('writeMesh', mesh, format, options);
 
 /** Frees what was prepared for a mesh. Needed only after changing its arrays, or to free memory early. */
 export async function release(mesh: MeshData): Promise<void> {
@@ -374,7 +379,8 @@ export async function release(mesh: MeshData): Promise<void> {
 /**
  * Several Booleans in a row: the first mesh, and what to do with each of
  * the next ones. All surfaces are cut at once where that works, and one
- * after the other where it does not.
+ * after the other where it does not. With any of the settings of
+ * `MeetOptions`, only all at once.
  */
 export const booleanChain = /* @__PURE__ */ operation('booleanChain');
 

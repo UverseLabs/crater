@@ -10,6 +10,10 @@ export interface Sealed extends MeshData {
   holes: number;
   /** Faces taken out: three or more on one edge, or loose flat scraps. */
   removed: number;
+  /** For every face the one of the file, or -1 for a new one. */
+  sources: Int32Array;
+  /** For every corner of the file the new one, or -1 when it is gone. */
+  vertices: Int32Array;
   /** The rims of the closed holes, two corners per edge. */
   rims: Uint32Array;
 }
@@ -174,8 +178,8 @@ function piecesOf(indices: number[], n: number): { ids: Int32Array; count: numbe
 export function seal(mesh: MeshData): Sealed {
   const positions = Array.from(mesh.positions);
   let indices = Array.from(mesh.indices);
-  /** Per face: 1 when it is one of the file's own. */
-  let own: number[] = new Array(indices.length / 3).fill(1);
+  /** Per face: which of the file's own it is, or -1. */
+  let own: number[] = Array.from({ length: indices.length / 3 }, (_, f) => f);
   const closed: number[][] = [];
   // Taking out faces opens new holes; a few rounds settle almost every file.
   for (let round = 0; round < 12; round++) {
@@ -204,7 +208,7 @@ export function seal(mesh: MeshData): Sealed {
     const use = (faces: number[]) => {
       for (let t = 0; t < faces.length; t += 3) for (let k = 0; k < 3; k++) near.add(edgeKey(faces[t + k], faces[t + ((k + 1) % 3)], n));
       for (const v of faces) indices.push(v);
-      for (let t = 0; t < faces.length; t += 3) own.push(0);
+      for (let t = 0; t < faces.length; t += 3) own.push(-1);
     };
     for (const whole of rims) {
       closed.push(whole);
@@ -241,7 +245,8 @@ export function seal(mesh: MeshData): Sealed {
   }
   const flat = (id: number) => Math.abs(volume[id]) <= 1e-5 * area[id] ** 1.5;
   const solid = indices.filter((_, i) => !flat(ids[Math.floor(i / 3)]));
-  const removed = mesh.indices.length / 3 - own.reduce((sum, mine, f) => sum + (flat(ids[f]) ? 0 : mine), 0);
+  const sources = Int32Array.from(own.filter((_, f) => !flat(ids[f])));
+  const removed = mesh.indices.length / 3 - sources.reduce((sum, source) => sum + (source < 0 ? 0 : 1), 0);
   indices = solid;
 
   // Only the corners in use, numbered again.
@@ -262,5 +267,5 @@ export function seal(mesh: MeshData): Sealed {
     holes++;
     seen.forEach((v, i) => rims.push(v, seen[(i + 1) % seen.length]));
   }
-  return { positions: new Float32Array(corners), indices: out, holes, removed, rims: new Uint32Array(rims) };
+  return { positions: new Float32Array(corners), indices: out, holes, removed, sources, vertices: place.slice(0, mesh.positions.length / 3), rims: new Uint32Array(rims) };
 }

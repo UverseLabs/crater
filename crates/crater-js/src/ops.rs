@@ -5,26 +5,28 @@
 //! caller knows.
 use std::collections::{HashMap, HashSet};
 
-use crater::convex::{ConvexHull3dGeometry, ConvexHullOptions, convex_hull_2d, convex_hull_3d};
-use crater::curvature::analyze_curvature;
+use crater::convex::{ConvexHull3dGeometry, convex_hull_2d, convex_hull_3d};
+use crater::curvature::{CurvatureFeatureKind, MeshCurvature, VertexCurvature, analyze_curvature};
 use crater::deformation::{
     DeformationConstraints, DeformationHandle, MeshDeformationOptions, deform_mesh,
 };
 use crater::distance_map::{
-    DistanceMapDomain, DistanceMapLimits, DistanceMapRequest, DistanceMapSign, PreparedDistanceMesh,
+    DistanceMapDomain, DistanceMapLimits, DistanceMapProvenance, DistanceMapRequest,
+    DistanceMapSign, PreparedDistanceMesh,
 };
 use crater::features::extract_crease_edges;
 use crater::generators::{
     CapMode, CapsuleOptions, ConeOptions, CylinderOptions, ExtrudeOptions, GeneratorAttributes,
     PlaneOptions, RevolveOptions, TorusOptions, TubeOptions,
 };
-use crater::geodesic::{GeodesicField, GeodesicMode, GeodesicOptions, SurfaceGeodesic};
+use crater::geodesic::{ExactPathLocation, GeodesicField, SurfaceGeodesic, SurfacePointProvenance};
 use crater::level_set::{LevelSetGrid, LevelSetOptions, PreparedLevelSet};
 use crater::minkowski::{
     ConvexMinkowskiOperation, ConvexMinkowskiOptions, convex_minkowski_points,
 };
 use crater::offset::{
-    MeshOffsetResult, OffsetOperation, OffsetTriangleRole, ShellPlacement, offset_mesh,
+    BoundaryWallSeamPolicy, MeshOffsetResult, OffsetAttributePolicy, OffsetIntersectionKind,
+    OffsetOperation, OffsetTriangleRole, OffsetVertexRole, ShellPlacement, offset_mesh,
 };
 use crater::oriented_bounds::{BoundsMethod, oriented_bounds};
 use crater::pointcloud::{NormalEstimationOptions, NormalOrientation, PointCloud};
@@ -33,15 +35,16 @@ use crater::pointcloud_filters::{
     classify_statistical_outliers, consolidate_exact_duplicates, voxel_downsample,
 };
 use crater::pointcloud_reconstruction::{
-    OrientedPoint, PointCloudReconstructionOptions, reconstruct_oriented_point_cloud,
+    ExactDuplicatePolicy, OrientedPoint, PointCloudReconstructionOptions,
+    reconstruct_oriented_point_cloud,
 };
 use crater::proximity::{
     MeshProximity, PreparedProximityMesh, ProximityOptions, SignedSeparation,
     SurfaceFidelityOptions,
 };
 use crater::registration::{
-    PreparedRegistrationSurface, RigidIcpOptions, register_points_point_to_plane_prepared,
-    register_points_to_prepared_surface,
+    IcpTermination, PreparedRegistrationSurface, RigidIcpOptions,
+    register_points_point_to_plane_prepared, register_points_to_prepared_surface,
 };
 use crater::sampling::{PreparedSurfaceSampler, SurfaceSamplerPreparationOptions};
 use crater::segmentation::{
@@ -51,20 +54,22 @@ use crater::similarity_registration::{
     SimilarityIcpOptions, register_points_similarity_to_prepared_surface,
 };
 use crater::triangulation::{
-    PlanarPolygon, PlanarRefinementOptions, refine_planar_polygon_with_options,
-    triangulate_planar_polygon,
+    PlanarEdgeProvenance, PlanarPolygon, PlanarRefinementOptions, PlanarRingId,
+    PlanarSegmentProvenance, PlanarTriangulationOptions, RefinedPlanarEdgeProvenance,
+    refine_planar_polygon_with_options, triangulate_planar_polygon_with_options,
 };
 use crater::{
-    Bounds, CollisionOptions, ComponentConnectivity, ContactGeometry, IntersectionOptions,
-    IsotropicRemeshConstraints, IsotropicRemeshOptions, KRingSelection, MeshAdjacency,
-    MeshCollider, MeshComponents, MeshConcatenationOptions, MeshIntersection, MeshSmoothingOptions,
-    MeshSubsetOptions, MultiContourLimits, NeighborhoodLimits, NeighborhoodOptions,
-    OuterShellBoundarySelection, OuterShellFillRule, OuterShellOptions, OuterShellSemantics,
-    SelfCollisionFilter, SmoothingMethod, SubdivisionScheme, TriangleContactKind,
-    VertexNeighborhoodIndex, VertexNormalWeighting, concatenate_mesh_instances,
-    decompose_mesh_domains, extract_mesh_triangles, extract_outer_shell,
-    isotropic_remesh_with_constraints, scalar_isobands, scalar_multilevel_isocontours,
-    signed_volume, smooth_mesh, subdivide_mesh, vertex_normals,
+    Bounds, CollisionOptions, CollisionSearch, ComponentConnectivity, ContactGeometry,
+    IntersectionOptions, IntersectionSegmentKind, IsotropicRemeshConstraints,
+    IsotropicRemeshOptions, KRingSelection, MeshAdjacency, MeshCollider, MeshComponents,
+    MeshConcatenationOptions, MeshIntersection, MeshOpsLimits, MeshSmoothingOptions,
+    MeshSubsetOptions, MultiContourLimits, NeighborhoodLimits, OuterShellBoundarySelection,
+    OuterShellFillRule, OuterShellOptions, OuterShellSemantics, SelfCollisionFilter,
+    SmoothingMethod, SubdivisionScheme, TriangleContactKind, VertexNeighborhoodIndex,
+    VertexNormalWeighting, concatenate_mesh_instances, decompose_mesh_domains,
+    extract_mesh_triangles, extract_outer_shell, isotropic_remesh_with_constraints,
+    scalar_isobands, scalar_multilevel_isocontours, signed_volume, smooth_mesh, subdivide_mesh,
+    vertex_normals,
 };
 use js_sys::{Array, Int32Array, Object, Reflect};
 
@@ -231,6 +236,19 @@ pub(crate) fn smoothing_options(iterations: u32, keep_volume: bool) -> MeshSmoot
     }
 }
 
+/// The number of a kind of curved place, as in `kinds.curvature`.
+pub(crate) fn kind_number(kind: CurvatureFeatureKind) -> u8 {
+    match kind {
+        CurvatureFeatureKind::Unclassified => 0,
+        CurvatureFeatureKind::Flat => 1,
+        CurvatureFeatureKind::ConvexElliptic => 2,
+        CurvatureFeatureKind::ConcaveElliptic => 3,
+        CurvatureFeatureKind::Saddle => 4,
+        CurvatureFeatureKind::Ridge => 5,
+        CurvatureFeatureKind::Valley => 6,
+    }
+}
+
 pub(crate) fn hull_mesh(geometry: &ConvexHull3dGeometry) -> Result<&Mesh> {
     match geometry {
         ConvexHull3dGeometry::Solid(mesh) | ConvexHull3dGeometry::Planar(mesh) => Ok(mesh),
@@ -254,11 +272,20 @@ pub(crate) fn proximity_reply(
         .set("triangleB", b.shape()?.source(metric.witness_b.triangle)))
 }
 
-pub(crate) fn pose_reply(transform: Mat4, iterations: usize, scale: f64) -> JsValue {
+/// `rms` is the distance that is left. Without `end` there were no steps.
+pub(crate) fn pose_reply(
+    transform: Mat4,
+    iterations: usize,
+    scale: f64,
+    rms: f64,
+    end: Option<IcpTermination>,
+) -> JsValue {
     Reply::new()
         .set("matrix", f32s(&transform.to_cols_array()))
         .set("iterations", iterations as u32)
         .set("scale", scale)
+        .set("rms", rms)
+        .set("converged", end != Some(IcpTermination::MaximumIterations))
         .done()
 }
 
@@ -283,11 +310,22 @@ pub(crate) fn similarity_options(
     };
     // Only what is set: the defaults differ from those of the rigid fit.
     let rigid = settings.icp(initial, iterations)?;
-    if let Some(scale) = settings.number("minScale")? {
-        options.minimum_scale = scale;
+    options.reflection_handling = rigid.reflection_handling;
+    if settings.get("minMove").is_some() {
+        options.translation_tolerance = rigid.translation_tolerance;
     }
-    if let Some(scale) = settings.number("maxScale")? {
-        options.maximum_scale = scale;
+    if settings.get("minTurn").is_some() {
+        options.rotation_tolerance_radians = rigid.rotation_tolerance_radians;
+    }
+    if settings.get("stopBelow").is_some() {
+        options.root_mean_square_tolerance = rigid.root_mean_square_tolerance;
+    }
+    if settings.get("degenerate").is_some() {
+        options.degeneracy_tolerance = rigid.degeneracy_tolerance;
+    }
+    settings.similarity(&mut options)?;
+    if settings.get("minPoints").is_some() {
+        options.minimum_correspondences = rigid.minimum_correspondences;
     }
     if settings.get("share").is_some() {
         options.trim_fraction = rigid.trim_fraction;
@@ -433,16 +471,6 @@ impl MeshHandle {
     }
 }
 
-/// The way through the graph of a distance field: x, y, z per point.
-pub(crate) fn walked_path(field: &GeodesicField, to: u32) -> Result<Option<Float64Array>> {
-    let path = field.shortest_path_to(to).map_err(err)?;
-    Ok(path.map(|path| {
-        let points = path.points.iter();
-        let points: Vec<_> = points.map(|p| p.position.map(f64::from)).collect();
-        f64s(points.as_flattened())
-    }))
-}
-
 /// `channels` with the positions of `shape`, which has the same triangles in
 /// the same order. The normals are made again; corners that shared a normal
 /// at one position still do.
@@ -501,7 +529,151 @@ pub(crate) fn on_positions(channels: &Mesh, shape: &Mesh) -> Result<Mesh> {
     .map_err(err)
 }
 
-fn lines_of(found: &MeshIntersection) -> Contours {
+/// The pairs of triangles that cut each other in a moved surface.
+pub(crate) fn crossings_of(result: &MeshOffsetResult) -> Vec<(u32, u32)> {
+    let found = &result.report.embedding;
+    let exact = found.intersections.iter();
+    let exact: Vec<_> = exact.map(|p| (p.triangle_a, p.triangle_b)).collect();
+    if exact.is_empty() {
+        // Only the boxes were compared.
+        let pairs = found.potential_pairs.iter();
+        return pairs.map(|p| (p.triangle_a, p.triangle_b)).collect();
+    }
+    exact
+}
+
+/// 255 where only the boxes of two triangles are known to touch.
+pub(crate) fn crossing_kinds(result: &MeshOffsetResult) -> Uint8Array {
+    let found = &result.report.embedding.intersections;
+    let kinds: Vec<u8> = if found.is_empty() {
+        vec![255; crossings_of(result).len()]
+    } else {
+        let kinds = found.iter().map(|pair| match pair.kind {
+            OffsetIntersectionKind::Crossing => 0,
+            OffsetIntersectionKind::DegenerateContact => 1,
+            OffsetIntersectionKind::SharedCornerOverlap => 2,
+            OffsetIntersectionKind::SharedEdgeFold => 3,
+            OffsetIntersectionKind::CoincidentFacets => 4,
+        });
+        kinds.collect()
+    };
+    kinds.as_slice().into()
+}
+
+/// The way over a surface: its points, how far each is from the start, and
+/// on which vertex, edge or triangle it lies.
+fn path_reply(
+    points: &[[f64; 3]],
+    along: &[f64],
+    distance: f64,
+    places: impl Iterator<Item = (u8, [u32; 2])>,
+) -> JsValue {
+    let (kinds, places): (Vec<u8>, Vec<[u32; 2]>) = places.unzip();
+    Reply::new()
+        .set("points", f64s(points.as_flattened()))
+        .set("along", f64s(along))
+        .set("distance", distance)
+        .set("kinds", Uint8Array::from(kinds.as_slice()))
+        .set("places", u32s(places.as_flattened()))
+        .done()
+}
+
+impl MeshHandle {
+    /// The kind of place, the shape index and how curved it is, per vertex.
+    pub(crate) fn curvature_details(
+        &self,
+        found: &MeshCurvature,
+    ) -> Result<(Uint8Array, Float32Array, Float32Array)> {
+        let vertices = found.vertices.iter();
+        let kinds: Vec<_> = vertices.map(|v| kind_number(v.feature)).collect();
+        let numbers = |value: &dyn Fn(&VertexCurvature) -> Option<f64>| {
+            let values = found.vertices.iter().map(value);
+            let values: Vec<_> = values.map(|v| v.map_or(f32::NAN, |v| v as f32)).collect();
+            Ok::<_, JsError>(f32s(&self.per_vertex(&values, f32::NAN)?))
+        };
+        Ok((
+            self.per_vertex(&kinds, 0)?.as_slice().into(),
+            numbers(&|v| v.shape_index)?,
+            numbers(&|v| v.curvedness)?,
+        ))
+    }
+
+    /// Two rings from the GPU, whose lists leave out the vertex itself.
+    #[cfg(feature = "gpu")]
+    pub(crate) fn two_ring_reply(
+        &self,
+        index: &crater::VertexNeighborhoodIndex,
+        starts: &[usize],
+        near: &[u32],
+        options: crater::NeighborhoodOptions,
+    ) -> Result<JsValue> {
+        let (mut rows, mut vertices, mut hops) = (vec![0], Vec::new(), Vec::new());
+        for (center, range) in (0u32..).zip(starts.windows(2)) {
+            let row = &near[range[0]..range[1]];
+            let beside = index.adjacent_vertices(center).unwrap_or(&[]);
+            let at = row.partition_point(|&v| v < center);
+            for (place, &v) in row.iter().enumerate() {
+                if place == at && options.include_center {
+                    vertices.push(center);
+                    hops.push(0);
+                }
+                vertices.push(v);
+                hops.push(if beside.contains(&v) { 1 } else { 2 });
+            }
+            if at == row.len() && options.include_center {
+                vertices.push(center);
+                hops.push(0);
+            }
+            rows.push(vertices.len());
+        }
+        self.neighbor_reply(&rows, &vertices, &hops)
+    }
+
+    /// The first vertex of the mesh at every vertex of the joined shape.
+    pub(crate) fn first_vertices(&self) -> Result<Vec<u32>> {
+        let mut first = vec![NONE; self.shape()?.mesh.vertex_count()];
+        for (own, &joined) in self.joined_vertices()?.iter().enumerate().rev() {
+            if joined != NONE {
+                first[joined as usize] = own as u32;
+            }
+        }
+        Ok(first)
+    }
+
+    /// The way through the graph of a distance field.
+    pub(crate) fn walked_path(&self, field: &GeodesicField, to: u32) -> Result<JsValue> {
+        let Some(path) = field.shortest_path_to(to).map_err(err)? else {
+            return Ok(JsValue::NULL);
+        };
+        let (shape, first) = (self.shape()?, self.first_vertices()?);
+        let points: Vec<_> = path
+            .points
+            .iter()
+            .map(|p| p.position.map(f64::from))
+            .collect();
+        let along: Vec<_> = path.points.iter().map(|p| p.distance_from_source).collect();
+        let edge = |vertices: &[u32; 2]| vertices.map(|v| first[v as usize]);
+        let places = path.points.iter().map(|point| match &point.provenance {
+            SurfacePointProvenance::Vertex { vertex } => (0, [first[*vertex as usize]; 2]),
+            SurfacePointProvenance::EdgeCrossing { vertices } => (1, edge(vertices)),
+            SurfacePointProvenance::EdgeMidpoint { vertices, .. } => (2, edge(vertices)),
+            SurfacePointProvenance::TriangleCentroid { triangle } => {
+                (3, [shape.source(*triangle); 2])
+            }
+        });
+        Ok(path_reply(&points, &along, path.distance, places))
+    }
+}
+
+pub(crate) fn segment_kind(kind: IntersectionSegmentKind) -> u8 {
+    match kind {
+        IntersectionSegmentKind::Transverse => 0,
+        IntersectionSegmentKind::CoplanarBoundary => 1,
+    }
+}
+
+fn lines_of(found: &MeshIntersection, a: &MeshHandle, b: &MeshHandle) -> Result<Contours> {
+    let (a, b) = (a.shape()?, b.shape()?);
     let mut contours = Contours::default();
     for path in &found.paths {
         let keep = match (path.closed, path.points.first() == path.points.last()) {
@@ -514,9 +686,18 @@ fn lines_of(found: &MeshIntersection) -> Contours {
             .extend(points.flat_map(|&p| found.points[p as usize].position));
         contours.sizes.push(keep as u32);
         contours.closed.push(path.closed.into());
+        for &segment in &path.segments {
+            let segment = &found.segments[segment as usize];
+            contours.kinds.push(segment_kind(segment.kind));
+            let pair = segment.source_pairs.first();
+            contours.triangles.extend(match pair {
+                Some(pair) => [a.source(pair.triangle_a), b.source(pair.triangle_b)],
+                None => [NONE; 2],
+            });
+        }
     }
     contours.layers.push(found.paths.len() as u32);
-    contours
+    Ok(contours)
 }
 
 /// New meshes from this one.
@@ -552,11 +733,13 @@ impl MeshHandle {
             }
             Ok(flags)
         };
+        let room = settings.limits::<IsotropicRemeshConstraints>()?;
+        let room = room.max_workspace_bytes;
         let run = |mesh: &Mesh, protected: &[bool], regions: &[u32]| {
             let constraints = IsotropicRemeshConstraints {
                 protected_vertices: protected,
                 face_regions: regions,
-                ..Default::default()
+                max_workspace_bytes: room,
             };
             isotropic_remesh_with_constraints(mesh, options, constraints)
         };
@@ -600,6 +783,19 @@ impl MeshHandle {
     pub fn subdivide(&self, levels: u32, smooth: bool, settings: &JsValue) -> Result<JsValue> {
         let settings = Settings(settings);
         let options = |scheme| settings.subdivision(scheme);
+        let limits = settings.limits::<MeshOpsLimits>()?;
+        if settings.number("limits")?.is_some() {
+            let count = self
+                .mesh
+                .triangle_count()
+                .saturating_mul(4_usize.saturating_pow(levels));
+            let limit = limits.max_output_triangles;
+            if count > limit {
+                return Err(err(format!(
+                    "subdivide makes {count} triangles, above the limit of {limit}"
+                )));
+            }
+        }
         let mut channels = self.channels()?;
         let mut shape = self.shape()?.mesh.clone();
         for _ in 0..levels {
@@ -623,9 +819,9 @@ impl MeshHandle {
     /// Every vertex moves along its normal.
     pub fn offset(&self, distance: f64, settings: &JsValue) -> Result<JsValue> {
         let operation = OffsetOperation::Surface { distance };
-        let options = Settings(settings).offset()?;
-        let result = offset_mesh(&self.shape()?.mesh, operation, options).map_err(err)?;
-        self.offset_reply(&result)
+        let settings = Settings(settings);
+        let result = offset_mesh(&self.shape()?.mesh, operation, settings.offset()?);
+        self.offset_reply(&result.map_err(err)?, &settings)
     }
 }
 
@@ -639,8 +835,12 @@ impl MeshHandle {
     pub(crate) fn plate_reply(
         &self,
         result: &MeshOffsetResult,
-        wall: Option<u32>,
+        settings: &Settings,
     ) -> Result<JsValue> {
+        let wall = settings.wall()?;
+        let layers = settings.layer_normals()?;
+        // Walls that share the vertices of the rim have no edge there.
+        let sharp = settings.sharp_walls()? == BoundaryWallSeamPolicy::DuplicateBoundaryVertices;
         let shape = self.shape()?;
         let from = self.mesh.attributes();
         let old = self.mesh.triangle_materials();
@@ -673,11 +873,29 @@ impl MeshHandle {
                     .iter()
                     .position(|&j| j == origin[v as usize].source_vertex);
                 let own = own[corner.unwrap_or(0)];
+                let positive = matches!(
+                    origin[v as usize].role,
+                    OffsetVertexRole::Surface
+                        | OffsetVertexRole::PositiveLayer
+                        | OffsetVertexRole::PositiveWallRail
+                );
+                let (part, side) = match part {
+                    0 | 1 => (part, side),
+                    _ if sharp => (part, side),
+                    _ if positive => (0, 1.0),
+                    _ => (1, -1.0),
+                };
                 *numbers.entry((v, own, part)).or_insert_with(|| {
                     vertices.push(result.mesh.vertices()[v as usize]);
                     sources.push(own as usize);
                     normals.push(match (&from.normals, part) {
-                        (Some(normals), 0 | 1) => normals[own as usize].map(|n| n * side),
+                        (Some(normals), 0 | 1) => {
+                            let side = match layers {
+                                OffsetAttributePolicy::PreserveSource => 1.0,
+                                _ => side,
+                            };
+                            normals[own as usize].map(|n| n * side)
+                        }
                         _ => flat,
                     });
                     vertices.len() as u32 - 1
@@ -687,7 +905,8 @@ impl MeshHandle {
             materials.push(if part > 1 { wall.unwrap_or(kept) } else { kept });
         }
         let attributes = MeshAttributes {
-            normals: from.normals.as_ref().map(|_| normals),
+            normals: (from.normals.is_some() && layers != OffsetAttributePolicy::DropDirectional)
+                .then_some(normals),
             tex_coords_0: from
                 .tex_coords_0
                 .as_ref()
@@ -700,19 +919,55 @@ impl MeshHandle {
         };
         let materials = (old.is_some() || wall.is_some()).then_some(materials);
         let mesh = Mesh::new_with_attributes(vertices, triangles, attributes, materials);
-        let found = result.report.embedding.intersections.iter();
-        let pairs: Vec<_> = found.flat_map(|p| [p.triangle_a, p.triangle_b]).collect();
+        let pairs = crossings_of(result).into_iter();
+        let pairs: Vec<_> = pairs.flat_map(|(a, b)| [a, b]).collect();
         Ok(mesh_reply(&mesh.map_err(err)?)
             .set("crossings", u32s(&pairs))
+            .set("crossingKinds", crossing_kinds(result))
             .done())
     }
 
-    pub(crate) fn offset_reply(&self, result: &MeshOffsetResult) -> Result<JsValue> {
-        let found = result.report.embedding.intersections.iter();
-        let pairs = self.source_pairs(self, found.map(|p| (p.triangle_a, p.triangle_b)))?;
-        Ok(mesh_reply(&self.moved(&result.mesh)?)
-            .set("crossings", u32s(&pairs))
-            .done())
+    /// The normals that a moved surface gets: new ones, the old ones or none.
+    pub(crate) fn with_layer_normals(
+        &self,
+        mesh: Mesh,
+        normals: OffsetAttributePolicy,
+    ) -> Result<Mesh> {
+        let mut attributes = mesh.attributes().clone();
+        match normals {
+            OffsetAttributePolicy::LayerAware => return Ok(mesh),
+            OffsetAttributePolicy::PreserveSource => {
+                let source = self.mesh.attributes();
+                attributes.normals = source.normals.clone();
+                attributes.tangents = source.tangents.clone();
+            }
+            OffsetAttributePolicy::DropDirectional => {
+                attributes.normals = None;
+                attributes.tangents = None;
+            }
+        }
+        Mesh::new_with_attributes(
+            mesh.vertices().to_vec(),
+            mesh.triangles().to_vec(),
+            attributes,
+            mesh.triangle_materials().map(<[u32]>::to_vec),
+        )
+        .map_err(err)
+    }
+
+    pub(crate) fn offset_reply(
+        &self,
+        result: &MeshOffsetResult,
+        settings: &Settings,
+    ) -> Result<JsValue> {
+        let pairs = self.source_pairs(self, crossings_of(result).into_iter())?;
+        let normals = settings.layer_normals()?;
+        Ok(
+            mesh_reply(&self.with_layer_normals(self.moved(&result.mesh)?, normals)?)
+                .set("crossings", u32s(&pairs))
+                .set("crossingKinds", crossing_kinds(result))
+                .done(),
+        )
     }
 }
 
@@ -723,7 +978,7 @@ impl MeshHandle {
         let settings = Settings(settings);
         let options = settings.offset()?;
         let result = offset_mesh(&self.shape()?.mesh, plate(thickness, side)?, options);
-        self.plate_reply(&result.map_err(err)?, settings.wall()?)
+        self.plate_reply(&result.map_err(err)?, &settings)
     }
 
     /// Joins equal vertices and removes flat, double and unused elements.
@@ -778,8 +1033,9 @@ impl MeshHandle {
 
 #[wasm_bindgen]
 impl MeshHandle {
-    pub fn extract(&self, triangles: &[u32]) -> Result<JsValue> {
-        let subset = extract_mesh_triangles(&self.mesh, triangles, MeshSubsetOptions::default());
+    pub fn extract(&self, triangles: &[u32], settings: &JsValue) -> Result<JsValue> {
+        let options = Settings(settings).subset()?;
+        let subset = extract_mesh_triangles(&self.mesh, triangles, options);
         Ok(mesh_data(&subset.map_err(err)?.mesh))
     }
 
@@ -793,10 +1049,7 @@ impl MeshHandle {
             handles: &handles,
             free_vertices: free.as_deref(),
         };
-        let mut options = deformation_options();
-        if let Some(weights) = settings.deformation_weights()? {
-            options.weighting = weights;
-        }
+        let options = settings.deformation()?;
         let result = deform_mesh(&self.shape()?.mesh, constraints, options).map_err(err)?;
         Ok(mesh_reply(&self.moved(&result.mesh)?)
             .set("converged", result.report.converged)
@@ -805,9 +1058,25 @@ impl MeshHandle {
 
     /// Only what can be seen from outside.
     #[wasm_bindgen(js_name = outerShell)]
-    pub fn outer_shell(&self) -> Result<JsValue> {
+    pub fn outer_shell(&self, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
         if self.shape()?.faults() != 0 {
             return Err(err("the mesh must be closed to have an outer shell"));
+        }
+        let fill = [
+            ("winding", OuterShellFillRule::NonZeroWinding),
+            ("parity", OuterShellFillRule::Parity),
+        ];
+        // Only this one looks at the walls of rooms and at doubled parts as
+        // they are; the usual way takes every part as a solid.
+        if let Some(fill_rule) = settings.choice("fill", &fill)? {
+            let semantics = OuterShellSemantics {
+                fill_rule,
+                boundary: OuterShellBoundarySelection::RegularizedBoundary,
+            };
+            let shell =
+                extract_outer_shell(&self.shape()?.mesh, semantics, settings.outer_shell()?);
+            return Ok(mesh_data(&shell.map_err(err)?.mesh));
         }
         let mut solids = Vec::new();
         for part in self.parts(ComponentConnectivity::Edge)? {
@@ -817,7 +1086,7 @@ impl MeshHandle {
             } else {
                 part
             };
-            solids.push(MeshHandle::from_mesh(part).without_crossings()?);
+            solids.push(MeshHandle::from_mesh(part).without_crossings(settings.outer_shell()?)?);
         }
         // Two by two, so that no part is cut more often than needed.
         let engine = BooleanEngine::new();
@@ -846,7 +1115,10 @@ impl MeshHandle {
         }
         let seen = |part: &&Mesh| signed_volume(part) > 0.0;
         let seen: Vec<_> = meshes.iter().filter(seen).map(MeshInstance::new).collect();
-        let all = concatenate_mesh_instances(&seen, MeshConcatenationOptions::default());
+        let options = MeshConcatenationOptions {
+            limits: settings.limits()?,
+        };
+        let all = concatenate_mesh_instances(&seen, options);
         Ok(mesh_data(&all.map_err(err)?.mesh))
     }
 
@@ -864,10 +1136,14 @@ impl MeshHandle {
             ("ignore", IgnoreFragments),
             ("stop", Reject),
         ];
-        let open = Settings(settings).choice("open", &open)?;
+        let settings = Settings(settings);
+        let open = settings.choice("open", &open)?;
         let options = crater::MeshDomainOptions {
-            exclude_outer_domain: true,
+            exclude_outer_domain: settings.flag("outside")? != Some(true),
             open_policy: open.unwrap_or(ConnectSides),
+            // Faces that lie on each other count as one wall, or as many.
+            resolve_exact_face_stacks: settings.flag("keepStacks")? != Some(true),
+            limits: settings.limits()?,
             ..Default::default()
         };
         let domains = decompose_mesh_domains(&self.shape()?.mesh, options).map_err(err)?;
@@ -891,24 +1167,26 @@ impl MeshHandle {
     }
 
     /// Lines where `values`, one per vertex, reach each level.
-    pub fn isolines(&self, values: &[f64], levels: &[f64]) -> Result<Contours> {
+    pub fn isolines(&self, values: &[f64], levels: &[f64], settings: &JsValue) -> Result<Contours> {
         let (shape, values) = self.scalar_field(values)?;
-        let options = SliceOptions::default();
-        let limits = MultiContourLimits::default();
+        let options = Settings(settings).slicing()?;
+        let limits = Settings(settings).limits::<MultiContourLimits>()?;
         let found = scalar_multilevel_isocontours(shape, &values, levels, options, limits);
         let mut contours = Contours::default();
         for level in &found.map_err(err)?.levels {
-            contours.add(&level.contour);
+            contours.add(&level.contour, self.shape()?);
         }
         Ok(contours)
     }
 
     /// The surface between neighbouring levels, `null` where nothing is.
-    pub fn isobands(&self, values: &[f64], levels: &[f64]) -> Result<JsValue> {
+    pub fn isobands(&self, values: &[f64], levels: &[f64], settings: &JsValue) -> Result<JsValue> {
         let (shape, values) = self.scalar_field(values)?;
-        let options = SliceOptions::default();
-        let limits = MultiContourLimits::default();
-        let found = scalar_isobands(shape, &values, levels, options, limits).map_err(err)?;
+        // The slice options are for the lines in the engine's result, which
+        // `isolines` returns. They do not change the bands.
+        let limits = Settings(settings).limits::<MultiContourLimits>()?;
+        let found = scalar_isobands(shape, &values, levels, Default::default(), limits);
+        let found = found.map_err(err)?;
         let whole = self.shape()?;
         let bands = found.bands.iter().map(|band| {
             let Some(mesh) = &band.mesh else {
@@ -966,15 +1244,20 @@ impl MeshHandle {
     }
 
     /// A part whose own surface cuts itself gets a new one, without UVs.
-    fn without_crossings(self) -> Result<Self> {
-        if self.crossing_pairs()?.is_empty() {
+    fn without_crossings(self, options: OuterShellOptions) -> Result<Self> {
+        if self
+            .crossing_pairs(
+                CollisionOptions::default(),
+                SelfCollisionFilter::ExcludeSharedVertex,
+            )?
+            .is_empty()
+        {
             return Ok(self);
         }
         let semantics = OuterShellSemantics {
             fill_rule: OuterShellFillRule::NonZeroWinding,
             boundary: OuterShellBoundarySelection::RegularizedBoundary,
         };
-        let options = OuterShellOptions::default();
         // The arrangement of one crossing surface often rounds to flat
         // triangles, which it refuses.
         let shell = extract_outer_shell(&self.shape()?.mesh, semantics, options);
@@ -984,10 +1267,14 @@ impl MeshHandle {
         Ok(Self::from_mesh(shell.mesh))
     }
 
-    fn crossing_pairs(&self) -> Result<Vec<(u32, u32)>> {
+    pub(crate) fn crossing_pairs(
+        &self,
+        options: CollisionOptions,
+        self_collision: SelfCollisionFilter,
+    ) -> Result<Vec<(u32, u32)>> {
         let options = CollisionOptions {
-            self_collision: SelfCollisionFilter::ExcludeSharedVertex,
-            ..Default::default()
+            self_collision,
+            ..options
         };
         let found = self
             .collider()?
@@ -1068,9 +1355,16 @@ impl MeshHandle {
     }
 
     pub fn curvature(&self, settings: &JsValue) -> Result<JsValue> {
+        let settings = Settings(settings);
         let shape = &self.shape()?.mesh;
-        let found = analyze_curvature(shape, Settings(settings).curvature()?).map_err(err)?;
-        let channel = |value: &dyn Fn(&crater::curvature::VertexCurvature) -> Option<f64>| {
+        let found = analyze_curvature(shape, settings.curvature()?).map_err(err)?;
+        let details = settings.flag("details")? == Some(true);
+        let details = details.then(|| self.curvature_details(&found));
+        let (kinds, index, curved) = match details.transpose()? {
+            Some((kinds, index, curved)) => (Some(kinds), Some(index), Some(curved)),
+            None => (None, None, None),
+        };
+        let channel = |value: &dyn Fn(&VertexCurvature) -> Option<f64>| {
             let values = found.vertices.iter();
             let joined: Vec<f32> = values
                 .map(|v| value(v).map_or(f32::NAN, |v| v as f32))
@@ -1088,13 +1382,21 @@ impl MeshHandle {
                 "max",
                 channel(&|v| v.principal_curvatures.map(|[a, b]| a.max(b)))?,
             )
+            .some("kinds", kinds)
+            .some("shapeIndex", index)
+            .some("curvedness", curved)
             .done())
     }
 
     /// The way along the surface from the nearest of `sources` to every
     /// vertex. `Infinity` on parts without a source.
-    pub fn geodesics(&self, sources: &[u32], exact: bool) -> Result<Float32Array> {
-        let surface = self.geodesic_surface(exact)?;
+    pub fn geodesics(
+        &self,
+        sources: &[u32],
+        exact: bool,
+        settings: &JsValue,
+    ) -> Result<Float32Array> {
+        let surface = self.geodesic_surface(exact, &Settings(settings))?;
         let field = surface.distances(&self.joined_ids(sources)?).map_err(err)?;
         let joined: Vec<f32> = field.vertex_distances().iter().map(|&d| d as f32).collect();
         Ok(f32s(&self.per_vertex(&joined, f32::INFINITY)?))
@@ -1102,20 +1404,30 @@ impl MeshHandle {
 
     /// The shortest way over the surface: x, y, z per point.
     #[wasm_bindgen(js_name = geodesicPath)]
-    pub fn geodesic_path(&self, from: u32, to: u32, exact: bool) -> Result<Option<Float64Array>> {
+    pub fn geodesic_path(
+        &self,
+        from: u32,
+        to: u32,
+        exact: bool,
+        settings: &JsValue,
+    ) -> Result<JsValue> {
         let ends = self.joined_ids(&[from, to])?;
-        if !exact {
-            let surface = self.geodesic_surface(false)?;
-            let field = surface.distances(&ends[..1]).map_err(err)?;
-            return walked_path(&field, ends[1]);
-        }
-        let surface = self.geodesic_surface(true)?;
+        let surface = self.geodesic_surface(exact, &Settings(settings))?;
         let field = surface.distances(&ends[..1]).map_err(err)?;
-        let path = field.exact_path_to(ends[1]).map_err(err)?;
-        Ok(path.map(|path| {
-            let points: Vec<_> = path.points.iter().map(|p| p.position).collect();
-            f64s(points.as_flattened())
-        }))
+        if !exact {
+            return self.walked_path(&field, ends[1]);
+        }
+        let Some(path) = field.exact_path_to(ends[1]).map_err(err)? else {
+            return Ok(JsValue::NULL);
+        };
+        let first = self.first_vertices()?;
+        let points: Vec<_> = path.points.iter().map(|p| p.position).collect();
+        let along: Vec<_> = path.points.iter().map(|p| p.distance_from_source).collect();
+        let places = path.points.iter().map(|p| match p.location {
+            ExactPathLocation::Vertex(v) => (0, [first[v as usize]; 2]),
+            ExactPathLocation::Edge { vertices, .. } => (1, vertices.map(|v| first[v as usize])),
+        });
+        Ok(path_reply(&points, &along, path.distance, places))
     }
 
     /// Pairs of triangles that touch: one of this mesh, one of the other.
@@ -1146,7 +1458,11 @@ impl MeshHandle {
         matrix_b: &[f32],
         settings: &JsValue,
     ) -> Result<JsValue> {
-        let options = Settings(settings).collision()?;
+        let settings = Settings(settings);
+        let mut options = settings.collision()?;
+        if settings.flag("first")? == Some(true) {
+            options.search = CollisionSearch::Any;
+        }
         let (a, b) = (self.collider()?, other.collider()?);
         let found = a
             .instance(matrix(matrix_a)?)
@@ -1187,8 +1503,10 @@ impl MeshHandle {
     /// Pairs of triangles of this mesh that cut each other. Neighbours that
     /// only share an edge or a corner do not count.
     #[wasm_bindgen(js_name = selfCollisions)]
-    pub fn self_collisions(&self) -> Result<Uint32Array> {
-        let pairs = self.crossing_pairs()?.into_iter();
+    pub fn self_collisions(&self, settings: &JsValue) -> Result<Uint32Array> {
+        let settings = Settings(settings);
+        let pairs = self.crossing_pairs(settings.collision()?, settings.neighbors_skipped()?)?;
+        let pairs = pairs.into_iter();
         Ok(u32s(&self.source_pairs(self, pairs)?))
     }
 
@@ -1199,27 +1517,29 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
+        settings: &JsValue,
     ) -> Result<Contours> {
         let (a, b) = (self.collider()?, other.collider()?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
         let b = b.instance(matrix(matrix_b)?).map_err(err)?;
         let found = a
-            .trace_intersection(b, IntersectionOptions::default())
+            .trace_intersection(b, Settings(settings).line_intersection()?)
             .map_err(err)?;
-        Ok(lines_of(&found))
+        lines_of(&found, self, other)
     }
 
     #[wasm_bindgen(js_name = selfCrossingLines)]
-    pub fn self_crossing_lines(&self) -> Result<Contours> {
+    pub fn self_crossing_lines(&self, settings: &JsValue) -> Result<Contours> {
+        let settings = Settings(settings);
         let options = IntersectionOptions {
-            self_collision: SelfCollisionFilter::ExcludeSharedVertex,
-            ..Default::default()
+            self_collision: settings.neighbors_skipped()?,
+            ..settings.line_intersection()?
         };
         let collider = self.collider()?;
         let found = collider
             .trace_self_intersection(Mat4::IDENTITY, options)
             .map_err(err)?;
-        Ok(lines_of(&found))
+        lines_of(&found, self, self)
     }
 
     /// Edges sharper than `angle` degrees: two points of three numbers each.
@@ -1315,13 +1635,26 @@ impl MeshHandle {
 
     /// Distances on a grid over the mesh and `padding` around it.
     #[wasm_bindgen(js_name = distanceField)]
-    pub fn distance_field(&self, size: &[u32], padding: f64, sign: &str) -> Result<JsValue> {
-        let map = PreparedDistanceMesh::new(&self.shape()?.mesh)
+    pub fn distance_field(
+        &self,
+        size: &[u32],
+        padding: f64,
+        sign: &str,
+        settings: &JsValue,
+    ) -> Result<JsValue> {
+        let request = distance_request(size, padding, sign, &Settings(settings))?;
+        let shape = self.shape()?;
+        let map = PreparedDistanceMesh::new(&shape.mesh)
             .map_err(err)?
-            .distance_map(distance_request(size, padding, sign)?)
+            .distance_map(request)
             .map_err(err)?;
+        let nearest = map.closest_triangles.as_ref().map(|found| {
+            let found = found.iter().map(|&t| shape.source(t));
+            u32s(&found.collect::<Vec<_>>())
+        });
         Ok(field_reply(&map.grid)
             .set("values", f32s(&map.values))
+            .some("triangles", nearest)
             .done())
     }
 
@@ -1331,17 +1664,20 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
+        settings: &JsValue,
     ) -> Result<JsValue> {
+        let mut options = ProximityOptions::default();
+        if let Some(tolerance) = Settings(settings).number("tolerance")? {
+            options.contact_tolerance = tolerance;
+        }
         let (a, b) = (self.proximity()?, other.proximity()?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
         let b = b.instance(matrix(matrix_b)?).map_err(err)?;
-        let found = a
-            .minimum_distance(b, ProximityOptions::default())
-            .map_err(err)?;
+        let found = a.minimum_distance(b, options).map_err(err)?;
         // One solid inside another has a gap between the surfaces, too.
         let solid = self.shape()?.faults() == 0 && other.shape()?.faults() == 0;
         let overlapping = solid
-            && match a.signed_separation(b, ProximityOptions::default()) {
+            && match a.signed_separation(b, options) {
                 Ok(SignedSeparation::Determinate {
                     signed_distance, ..
                 }) => signed_distance < 0.0,
@@ -1360,13 +1696,14 @@ impl MeshHandle {
         other: &MeshHandle,
         matrix_b: &[f32],
         detail: u32,
+        settings: &JsValue,
     ) -> Result<JsValue> {
         let (a, b) = (self.proximity()?, other.proximity()?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
         let b = b.instance(matrix(matrix_b)?).map_err(err)?;
         let options = SurfaceFidelityOptions {
             subdivisions_per_edge: detail.max(1),
-            ..Default::default()
+            ..Settings(settings).limits()?
         };
         let found = a.symmetric_fidelity(b, options).map_err(err)?;
         Ok(Reply::new()
@@ -1407,13 +1744,26 @@ impl MeshHandle {
                 let options = settings.icp(initial, iterations)?;
                 let fit = register_points_to_prepared_surface(&points, &surface, options);
                 let fit = fit.map_err(err)?;
-                Ok(pose_reply(fit.transform, fit.report.iterations.len(), 1.0))
+                let report = &fit.report;
+                Ok(pose_reply(
+                    fit.transform,
+                    report.iterations.len(),
+                    1.0,
+                    report.final_root_mean_square_error,
+                    Some(report.termination),
+                ))
             }
             "planes" => {
                 let options = settings.planes(initial, iterations)?;
                 let fit = register_points_point_to_plane_prepared(&points, &surface, options);
                 let fit = fit.map_err(err)?;
-                Ok(pose_reply(fit.transform, fit.iterations.len(), 1.0))
+                Ok(pose_reply(
+                    fit.transform,
+                    fit.iterations.len(),
+                    1.0,
+                    fit.final_root_mean_square_plane_error,
+                    Some(fit.termination),
+                ))
             }
             "scaled" => {
                 let options = similarity_options(&settings, initial, iterations)?;
@@ -1425,6 +1775,8 @@ impl MeshHandle {
                     fit.transform,
                     report.iterations.len(),
                     report.final_scale,
+                    report.final_root_mean_square_error,
+                    Some(report.termination),
                 ))
             }
             _ => Err(err("the method must be points, planes or scaled")),
@@ -1435,17 +1787,25 @@ impl MeshHandle {
     /// `distance`. Vertices at one position count as one: the numbers are
     /// those of its first vertex, and its doubles have the same list.
     /// `only` leaves out the rings before the last.
-    pub fn neighbors(&self, rings: u32, distance: Option<f64>, only: bool) -> Result<JsValue> {
-        let limits = NeighborhoodLimits::default();
-        let options = NeighborhoodOptions::default();
+    pub fn neighbors(
+        &self,
+        rings: u32,
+        distance: Option<f64>,
+        only: bool,
+        settings: &JsValue,
+    ) -> Result<JsValue> {
+        let settings = Settings(settings);
+        let limits = settings.limits::<NeighborhoodLimits>()?;
+        let options = settings.neighborhood()?;
         let index = VertexNeighborhoodIndex::new(&self.shape()?.mesh, limits).map_err(err)?;
-        let (starts, vertices) = match distance {
+        let (starts, vertices, hops) = match distance {
             Some(distance) => {
                 let found = index.all_euclidean_neighborhoods(distance, options, limits);
                 let found = found.map_err(err)?;
                 (
                     found.packed_offsets().to_vec(),
                     found.packed_neighbor_vertices().to_vec(),
+                    Vec::new(),
                 )
             }
             None => {
@@ -1456,13 +1816,16 @@ impl MeshHandle {
                 };
                 let found = index.all_k_ring_neighborhoods(rings, within, options, limits);
                 let found = found.map_err(err)?;
+                let centers = 0..found.packed_offsets().len() as u32 - 1;
+                let hops = centers.flat_map(|v| found.hop_distances(v).unwrap_or(&[]));
                 (
                     found.packed_offsets().to_vec(),
                     found.packed_neighbor_vertices().to_vec(),
+                    hops.copied().collect(),
                 )
             }
         };
-        self.neighbor_reply(&starts, &vertices)
+        self.neighbor_reply(&starts, &vertices, &hops)
     }
 
     /// Every triangle on each ray, nearest first.
@@ -1524,30 +1887,30 @@ impl MeshHandle {
 }
 
 impl MeshHandle {
-    pub(crate) fn geodesic_surface(&self, exact: bool) -> Result<SurfaceGeodesic> {
-        let options = GeodesicOptions {
-            mode: if exact {
-                GeodesicMode::Exact
-            } else {
-                GeodesicMode::TriangleSteiner
-            },
-            ..Default::default()
-        };
+    pub(crate) fn geodesic_surface(
+        &self,
+        exact: bool,
+        settings: &Settings,
+    ) -> Result<SurfaceGeodesic> {
+        let options = settings.geodesic(exact)?;
         SurfaceGeodesic::new(&self.shape()?.mesh, options).map_err(err)
     }
 
-    pub(crate) fn neighbor_reply(&self, starts: &[usize], vertices: &[u32]) -> Result<JsValue> {
+    /// `hops` says how many edges away each neighbour is, where that is known.
+    pub(crate) fn neighbor_reply(
+        &self,
+        starts: &[usize],
+        vertices: &[u32],
+        hops: &[u32],
+    ) -> Result<JsValue> {
         let to = self.joined_vertices()?;
-        let mut first = vec![NONE; self.shape()?.mesh.vertex_count()];
-        for (own, &joined) in to.iter().enumerate().rev() {
-            if joined != NONE {
-                first[joined as usize] = own as u32;
-            }
-        }
-        let row = |joined: u32| match joined {
-            NONE => &[][..],
-            v => &vertices[starts[v as usize]..starts[v as usize + 1]],
+        let first = self.first_vertices()?;
+        let range = |joined: u32| match joined {
+            NONE => 0..0,
+            v => starts[v as usize]..starts[v as usize + 1],
         };
+        let row = |joined: u32| &vertices[range(joined)];
+        let far = || to.iter().flat_map(|&v| &hops[range(v)]).copied();
         let all: Vec<u32> = to
             .iter()
             .flat_map(|&v| row(v).iter().map(|&v| first[v as usize]))
@@ -1555,6 +1918,10 @@ impl MeshHandle {
         Ok(Reply::new()
             .set("offsets", u32s(&offsets(to.iter().map(|&v| row(v).len()))))
             .set("vertices", u32s(&all))
+            .some(
+                "hops",
+                (!hops.is_empty()).then(|| u32s(&far().collect::<Vec<_>>())),
+            )
             .done())
     }
 }
@@ -1563,6 +1930,7 @@ pub(crate) fn distance_request(
     size: &[u32],
     padding: f64,
     sign: &str,
+    settings: &Settings,
 ) -> Result<DistanceMapRequest> {
     Ok(DistanceMapRequest {
         domain: DistanceMapDomain::MeshBounds { padding },
@@ -1580,9 +1948,14 @@ pub(crate) fn distance_request(
         // almost all of them.
         limits: DistanceMapLimits {
             max_work: u64::MAX,
-            ..Default::default()
+            ..settings.limits()?
         },
-        ..Default::default()
+        preparation_limits: settings.limits()?,
+        provenance: if settings.flag("triangles")? == Some(true) {
+            DistanceMapProvenance::ClosestTriangle
+        } else {
+            DistanceMapProvenance::Omit
+        },
     })
 }
 
@@ -1612,19 +1985,39 @@ impl Merger {
         self.0.push((mesh.mesh.clone(), matrix(place)?));
         Ok(())
     }
-    pub fn finish(mut self) -> Result<JsValue> {
+    pub fn finish(mut self, settings: &JsValue) -> Result<JsValue> {
         self.match_channels()?;
         let placed = self.0.iter();
         let placed: Vec<_> = placed
             .map(|(mesh, matrix)| MeshInstance::with_transform(mesh, *matrix))
             .collect();
-        let options = MeshConcatenationOptions::default();
+        let settings = Settings(settings);
+        let options = MeshConcatenationOptions {
+            limits: settings.limits()?,
+        };
         let merged = concatenate_mesh_instances(&placed, options).map_err(err)?;
-        Ok(mesh_data(&merged.mesh))
+        let [vertices, triangles] = self.starts();
+        Ok(mesh_reply(&merged.mesh)
+            .set("vertexStarts", u32s(&vertices))
+            .set("triangleStarts", u32s(&triangles))
+            .done())
     }
 }
 
 impl Merger {
+    /// The first vertex and the first triangle of each mesh in the result.
+    pub(crate) fn starts(&self) -> [Vec<u32>; 2] {
+        [Mesh::vertex_count, Mesh::triangle_count].map(|count| {
+            let mut next = 0;
+            let start = |(mesh, _): &(Mesh, Mat4)| {
+                let own = next;
+                next += count(mesh) as u32;
+                own
+            };
+            self.0.iter().map(start).collect()
+        })
+    }
+
     /// A channel that only some meshes have gets plain values in the others.
     pub(crate) fn match_channels(&mut self) -> Result<()> {
         let any = |has: &dyn Fn(&Mesh) -> bool| self.0.iter().any(|(mesh, _)| has(mesh));
@@ -1664,16 +2057,18 @@ impl Merger {
 }
 
 #[wasm_bindgen(js_name = convexHull)]
-pub fn hull(points: &[f32]) -> Result<JsValue> {
-    let hull = convex_hull_3d(&cells(points)?, ConvexHullOptions::default()).map_err(err)?;
+pub fn hull(points: &[f32], settings: &JsValue) -> Result<JsValue> {
+    // The hull has its own answer to points that are not numbers.
+    let points = rows::<_, 3>(points, "points")?;
+    let hull = convex_hull_3d(&points, Settings(settings).hull()?).map_err(err)?;
     Ok(mesh_data(hull_mesh(&hull.geometry)?))
 }
 
 /// The corners of the hull of x, y pairs, counterclockwise.
 #[wasm_bindgen(js_name = convexHull2d)]
-pub fn hull_2d(points: &[f32]) -> Result<Uint32Array> {
+pub fn hull_2d(points: &[f32], settings: &JsValue) -> Result<Uint32Array> {
     let points = rows::<_, 2>(points, "points")?;
-    let hull = convex_hull_2d(&points, ConvexHullOptions::default()).map_err(err)?;
+    let hull = convex_hull_2d(&points, Settings(settings).hull()?).map_err(err)?;
     Ok(u32s(
         &hull
             .vertex_sources
@@ -1686,13 +2081,15 @@ pub fn hull_2d(points: &[f32]) -> Result<Uint32Array> {
 /// The convex shape that `b` covers while it moves over `a`, or with
 /// `difference` the shape of all `a - b`.
 #[wasm_bindgen(js_name = minkowski)]
-pub fn minkowski(a: &[f32], b: &[f32], difference: bool) -> Result<JsValue> {
+pub fn minkowski(a: &[f32], b: &[f32], difference: bool, settings: &JsValue) -> Result<JsValue> {
     let operation = if difference {
         ConvexMinkowskiOperation::Difference
     } else {
         ConvexMinkowskiOperation::Sum
     };
-    let options = ConvexMinkowskiOptions::default();
+    let options = ConvexMinkowskiOptions {
+        limits: Settings(settings).limits()?,
+    };
     let result = convex_minkowski_points(&cells(a)?, &cells(b)?, operation, options);
     Ok(mesh_data(hull_mesh(
         &result.map_err(err)?.candidate_hull.geometry,
@@ -1707,18 +2104,20 @@ pub fn level_set(
     min: &[f64],
     max: &[f64],
     level: f64,
+    settings: &JsValue,
 ) -> Result<JsValue> {
-    let options = level_options(level);
+    let options = level_options(level, &Settings(settings))?;
     let grid = level_grid(size, min, max)?;
     let field = PreparedLevelSet::from_dense_samples(grid, values, options.limits).map_err(err)?;
     Ok(mesh_data(&field.extract(options).map_err(err)?.mesh))
 }
 
-pub(crate) fn level_options(level: f64) -> LevelSetOptions {
-    LevelSetOptions {
+pub(crate) fn level_options(level: f64, settings: &Settings) -> Result<LevelSetOptions> {
+    Ok(LevelSetOptions {
         iso_value: level,
+        limits: settings.limits()?,
         ..Default::default()
-    }
+    })
 }
 
 pub(crate) fn level_grid(size: &[u32], min: &[f64], max: &[f64]) -> Result<LevelSetGrid> {
@@ -1765,8 +2164,49 @@ pub fn reconstruct(
     if let Some(padding) = settings.number("padding")? {
         options.padding_cells = padding;
     }
+    if let Some(level) = settings.number("level")? {
+        options.iso_value = level;
+    }
+    if let Some(scale) = settings.number("degenerateScale")? {
+        options.degenerate_scale = scale;
+    }
+    let duplicates = [
+        ("merge", ExactDuplicatePolicy::Consolidate),
+        ("keep", ExactDuplicatePolicy::Retain),
+        ("stop", ExactDuplicatePolicy::Reject),
+    ];
+    options.duplicate_policy = settings
+        .choice("duplicates", &duplicates)?
+        .unwrap_or(ExactDuplicatePolicy::Consolidate);
+    settings.grow(&mut options.limits)?;
     let result = reconstruct_oriented_point_cloud(&samples, options).map_err(err)?;
-    Ok(mesh_data(&result.mesh))
+    let mesh = mesh_reply(&result.mesh);
+    if settings.flag("details")? != Some(true) {
+        return Ok(mesh.done());
+    }
+    let vertices = &result.provenance.vertices;
+    let mut offsets = vec![0_u32];
+    let (mut from, mut weights) = (Vec::new(), Vec::new());
+    for vertex in vertices {
+        from.extend(
+            vertex
+                .source_weights
+                .iter()
+                .map(|source| source.source_index),
+        );
+        weights.extend(vertex.source_weights.iter().map(|source| source.weight));
+        offsets.push(from.len() as u32);
+    }
+    let fidelity = &result.report.fidelity;
+    let sources = Reply::new()
+        .set("offsets", u32s(&offsets))
+        .set("points", u32s(&from))
+        .set("weights", f64s(&weights));
+    Ok(mesh
+        .set("sources", sources.done())
+        .set("rms", fidelity.source_root_mean_square_residual)
+        .set("max", fidelity.source_maximum_absolute_residual)
+        .done())
 }
 
 /// The smallest box around the points that is found along the hull's faces
@@ -1972,10 +2412,18 @@ pub(crate) fn normal_options(
     neighbors: u32,
     place: &[f32],
     towards: bool,
+    settings: &Settings,
 ) -> Result<NormalEstimationOptions> {
+    let raw = settings.flag("unoriented")? == Some(true);
+    if raw && !place.is_empty() {
+        return Err(err(
+            "unoriented does not go together with awayFrom or towards",
+        ));
+    }
     Ok(NormalEstimationOptions {
         neighbor_count: neighbors as usize,
         orientation: match *place {
+            _ if raw => NormalOrientation::Unoriented,
             [x, y, z] if towards => NormalOrientation::TowardPoint(Vec3::new(x, y, z)),
             [x, y, z] => NormalOrientation::AwayFromPoint(Vec3::new(x, y, z)),
             _ => NormalOrientation::Canonical,
@@ -1989,10 +2437,10 @@ pub fn estimate_normals(
     neighbors: u32,
     place: &[f32],
     towards: bool,
+    settings: &JsValue,
 ) -> Result<Float32Array> {
-    let found = cloud(points)?
-        .estimate_normals(normal_options(neighbors, place, towards)?)
-        .map_err(err)?;
+    let options = normal_options(neighbors, place, towards, &Settings(settings))?;
+    let found = cloud(points)?.estimate_normals(options).map_err(err)?;
     let normals: Vec<_> = found.samples.iter().map(|s| s.normal.to_array()).collect();
     Ok(f32s(normals.as_flattened()))
 }
@@ -2029,16 +2477,28 @@ pub fn outliers(
     count: u32,
     radius: Option<f64>,
     deviations: f64,
+    settings: &JsValue,
 ) -> Result<Uint32Array> {
+    let limits = Settings(settings).limits()?;
     let (cloud, count) = (cloud(points)?, count as usize);
     let found = match radius {
         Some(radius) => {
-            classify_radius_outliers(&cloud, RadiusOutlierOptions::new(radius, count))
+            let options = RadiusOutlierOptions {
+                radius,
+                minimum_neighbors: count,
+                limits,
+            };
+            classify_radius_outliers(&cloud, options)
                 .map_err(err)?
                 .outlier_indices
         }
         None => {
-            classify_statistical_outliers(&cloud, StatisticalOutlierOptions::new(count, deviations))
+            let options = StatisticalOutlierOptions {
+                neighbor_count: count,
+                standard_deviation_multiplier: deviations,
+                limits,
+            };
+            classify_statistical_outliers(&cloud, options)
                 .map_err(err)?
                 .outlier_indices
         }
@@ -2055,7 +2515,9 @@ pub fn triangulate(
     min_angle: Option<f64>,
     max_area: Option<f64>,
     lines: &[f64],
+    settings: &JsValue,
 ) -> Result<JsValue> {
+    let settings = Settings(settings);
     let mut next = 0;
     let mut loops: Vec<Vec<u32>> = Vec::new();
     for &size in rings {
@@ -2084,20 +2546,54 @@ pub fn triangulate(
         holes: loops,
         constraints,
     };
-    let (vertices, triangles) = if min_angle.is_some() || max_area.is_some() {
-        let options = PlanarRefinementOptions {
+    // The ring of an edge counts from 1, a line inside from -1 down.
+    let ring = |ring: PlanarRingId| match ring {
+        PlanarRingId::Outer => 1,
+        PlanarRingId::Hole(hole) => hole as i32 + 2,
+    };
+    let (vertices, triangles, edges) = if min_angle.is_some() || max_area.is_some() {
+        let mut options = PlanarRefinementOptions {
+            validation: settings.limits()?,
             min_angle_degrees: min_angle.unwrap_or(20.0),
             max_triangle_area: max_area,
-            ..Default::default()
+            require_quality_target: settings.flag("strict")? == Some(true),
+            ..settings.limits()?
         };
+        if let Some(points) = settings.number("maxPoints")? {
+            options.max_additional_vertices = points as usize;
+        }
         let found = refine_planar_polygon_with_options(&polygon, &options).map_err(err)?;
-        (found.vertices, found.triangles)
+        let faces = found.triangle_provenance.iter();
+        let edges: Vec<i32> = faces
+            .flat_map(|face| face.edges)
+            .map(|edge| match edge {
+                RefinedPlanarEdgeProvenance::Interior => 0,
+                RefinedPlanarEdgeProvenance::SourceSegment(source) => match source {
+                    PlanarSegmentProvenance::RingEdge { ring: from, .. } => ring(from),
+                    PlanarSegmentProvenance::Constraint(line) => -(line as i32) - 1,
+                },
+            })
+            .collect();
+        (found.vertices, found.triangles, edges)
     } else {
-        let found = triangulate_planar_polygon(&polygon).map_err(err)?;
-        (found.vertices, found.triangles)
+        let options = settings.limits::<PlanarTriangulationOptions>()?;
+        let found = triangulate_planar_polygon_with_options(&polygon, &options).map_err(err)?;
+        let faces = found.triangle_provenance.iter();
+        let edges: Vec<i32> = faces
+            .flat_map(|face| face.edges)
+            .map(|edge| match edge {
+                PlanarEdgeProvenance::Interior => 0,
+                PlanarEdgeProvenance::RingEdge { ring: from, .. } => ring(from),
+                PlanarEdgeProvenance::Constraint { input_constraint } => {
+                    -(input_constraint as i32) - 1
+                }
+            })
+            .collect();
+        (found.vertices, found.triangles, edges)
     };
     Ok(Reply::new()
         .set("points", f64s(vertices.as_flattened()))
         .set("indices", u32s(triangles.as_flattened()))
+        .set("edges", Int32Array::from(edges.as_slice()))
         .done())
 }

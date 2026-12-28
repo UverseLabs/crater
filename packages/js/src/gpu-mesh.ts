@@ -1,12 +1,14 @@
 /** The operations on one mesh, on the GPU. */
 import type { GpuArrays, GpuMeshCache, GpuMeshEngine, Hits, MeshHandle, Nearest } from '../wasm-gpu/crater_js_gpu.js';
-import { asCraterError, checkClosed, checkMesh, contourLayers, finishRepair, floats, layerPoints, meshReport, nearestPoints, rayHits, simplifyTarget, splitResult, take } from './decode.ts';
-import { alignment, boxOf, extras, oneOf, pointsOf, signRule, uints } from './arguments.ts';
+import { asCraterError, checkClosed, checkDefects, checkMesh, contourLayers, finishRepair, floats, layerPoints, meshReport, nearestPoints, rayHits, simplifyTarget, splitResult, take } from './decode.ts';
+import { alignment, boxOf, mending, pointsOf, signRule, uints } from './arguments.ts';
+import { extras, none } from './settings.ts';
 import { CraterError } from './types.ts';
 import type {
-  AlignOptions, Alignment, ConnectOptions, Contour, Curvature, DeformOptions, DeformResult, Field, FieldOptions, MeshData, MeshReport, NearestPoints,
-  NeighborLists, NeighborOptions, Numbers, ThickenOptions, OffsetOptions, OffsetResult, Plane, RayHits, RepairOptions, RepairResult, SampleOptions, SegmentOptions, SheetOptions,
-  SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfaceSamples, TriangleLabels,
+  AlignOptions, Alignment, CheckOptions, ConnectOptions, Contour, Curvature, CurvatureOptions, DeformOptions, DeformResult, ExtractOptions, Field, FieldOptions,
+  GeodesicOptions, MeshData, MeshReport, NearestPoints, NeighborLists, NeighborOptions, Numbers, OffsetOptions, OffsetResult, OrientOptions, PathOptions, Plane, RayHits,
+  RepairOptions, RepairResult, SampleOptions, SegmentOptions, SheetOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions,
+  SurfacePath, SurfaceSamples, ThickenOptions, TriangleLabels, WeldOptions,
 } from './types.ts';
 
 /** @internal What a `GpuMesh` needs from the `CraterGpu` that made it. */
@@ -244,49 +246,52 @@ export class GpuMesh {
       throw asCraterError(error);
     }
     this.#cache = new Owned(host.cache(), 'This mesh');
-    this.resident = new GpuMeshResident(host, this, (work) => this.#run(work));
+    this.resident = new GpuMeshResident(host, this, (options, work) => this.#run(options, work));
   }
 
-  #run<T>(work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<T> | T): Promise<T> {
-    return this.#host.queue((engine) => work(engine, this.#handle.value, this.#cache.value));
+  #run<T>(options: CheckOptions | undefined, work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<T> | T): Promise<T> {
+    return this.#host.queue((engine) => {
+      checkDefects(this.#handle.value, options);
+      return work(engine, this.#handle.value, this.#cache.value);
+    });
   }
 
   /** The first triangle on each ray. `rays` holds the start and the direction of each: x, y, z, dx, dy, dz. The hits stay on the GPU until you call `read`. */
-  raycast(rays: Numbers, maxDistance = Infinity): Promise<GpuRayHits> {
-    return this.#run((engine, handle, cache) => new GpuRayHits(this.#host, engine.raycast(handle, cache, floats(rays), maxDistance), rays.length / 6));
+  async raycast(rays: Numbers, maxDistance = Infinity, options?: CheckOptions): Promise<GpuRayHits> {
+    return this.#run(plainly('raycast', options), (engine, handle, cache) => new GpuRayHits(this.#host, engine.raycast(handle, cache, floats(rays), maxDistance), rays.length / 6));
   }
 
   /** The nearest place on the surface for each point (x, y, z). They stay on the GPU until you call `read`. */
-  closestPoints(points: Numbers): Promise<GpuNearestPoints> {
-    return this.#run(async (engine, handle, cache) => new GpuNearestPoints(this.#host, await engine.closest(handle, cache, floats(points)), points.length / 3));
+  async closestPoints(points: Numbers, options?: CheckOptions): Promise<GpuNearestPoints> {
+    return this.#run(plainly('closestPoints', options), async (engine, handle, cache) => new GpuNearestPoints(this.#host, await engine.closest(handle, cache, floats(points)), points.length / 3));
   }
 
   /** Which points (x, y, z) are inside the closed mesh. The answer stays on the GPU until you call `read`. */
   contains(points: Numbers, options?: SheetOptions): Promise<GpuInside> {
-    return this.#run(async (engine, handle, cache) => new GpuInside(this.#host, await engine.contains(handle, cache, floats(points), extras(options)), points.length / 3));
+    return this.#run(options, async (engine, handle, cache) => new GpuInside(this.#host, await engine.contains(handle, cache, floats(points), extras('contains', options)), points.length / 3));
   }
 
   /** Whether the mesh is closed, its faults, size, area and volume. */
   inspect(): Promise<MeshReport> {
-    return this.#run(async (engine, handle, cache) => meshReport(await engine.inspect(handle, cache)));
+    return this.#run(undefined, async (engine, handle, cache) => meshReport(await engine.inspect(handle, cache)));
   }
 
   /** Fewer triangles for nearly the same shape. The GPU measures, the CPU puts the new triangles together. `keepBorders`, `keepSeams`, `maxError`, `maxTurn` and `fast` exist on the CPU only. */
   simplify({ ratio, triangles, ...rest }: SimplifyOptions): Promise<MeshData> {
-    return this.#run(async (engine, handle, cache) => take(await engine.simplify(handle, cache, ...simplifyTarget({ ratio, triangles }), extras(rest))));
+    return this.#run(rest, async (engine, handle, cache) => take(await engine.simplify(handle, cache, ...simplifyTarget({ ratio, triangles }), extras('simplify', rest))));
   }
 
   /** Joins loose triangles, removes duplicates, fills holes and turns every face outwards. The GPU finds the faults, the CPU mends them. */
-  async repair({ holes = 'all', stitch }: RepairOptions = {}): Promise<RepairResult> {
-    oneOf('holes', holes, ['all', 'flat', 'none']);
-    return this.#run(async (engine, handle) => finishRepair(await engine.repair(handle, holes !== 'none', stitch), holes === 'all', (mesh) => this.#host.handle(mesh)));
+  async repair(options?: RepairOptions): Promise<RepairResult> {
+    const { all, fill, stitch, settings } = mending(options);
+    return this.#run(options, async (engine, handle) => finishRepair(await engine.repair(handle, fill, stitch, settings), all, (mesh) => this.#host.handle(mesh)));
   }
 
   /** Cuts the mesh in two along a plane. The GPU sorts the triangles, the CPU cuts those on the plane. */
   split(plane: Plane, { cap = true, capMaterial = 0, ...rest }: SplitOptions = {}): Promise<SplitResult> {
-    return this.#run(async (engine, handle, cache) => {
+    return this.#run(rest, async (engine, handle, cache) => {
       if (cap) checkClosed(handle, 'The mesh', 'cap: false');
-      return splitResult(await engine.split(handle, cache, Float64Array.from(plane.point), Float64Array.from(plane.normal), cap, capMaterial, extras(rest)));
+      return splitResult(await engine.split(handle, cache, Float64Array.from(plane.point), Float64Array.from(plane.normal), cap, capMaterial, extras('split', rest)));
     });
   }
 
@@ -294,9 +299,9 @@ export class GpuMesh {
   slice(plane: Plane, options?: SliceOptions): Promise<Contour[]>;
   slice(planes: { points: Numbers[]; normal: Numbers }, options?: SliceOptions): Promise<Contour[][]>;
   slice(planes: Plane | { points: Numbers[]; normal: Numbers }, options?: SliceOptions): Promise<Contour[] | Contour[][]> {
-    return this.#run(async (engine, handle, cache) => {
+    return this.#run(options, async (engine, handle, cache) => {
       const points = layerPoints('points' in planes ? planes.points : [planes.point]);
-      const layers = contourLayers(await engine.slice(handle, cache, points, Float64Array.from(planes.normal), extras(options)));
+      const layers = contourLayers(await engine.slice(handle, cache, points, Float64Array.from(planes.normal), extras('slice', options)));
       return 'points' in planes ? layers : layers[0];
     });
   }
@@ -305,158 +310,164 @@ export class GpuMesh {
 
   /** Takes noise and steps out of the surface. The new mesh stays on the GPU until you call `read`. */
   smooth({ iterations = 10, keepVolume = true, ...rest }: SmoothOptions = {}): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    return this.#kept((engine, handle, cache) => engine.smooth(handle, cache, iterations, keepVolume, extras(rest)), whole<MeshData>);
+    return this.#kept(rest, (engine, handle, cache) => engine.smooth(handle, cache, iterations, keepVolume, extras('smooth', rest)), whole<MeshData>);
   }
 
   /** Only the triangles with these numbers. The new mesh stays on the GPU until you call `read`. */
-  extract(triangles: Numbers): Promise<GpuResult<MeshData, MeshOnGpu>> {
-    return this.#kept((engine, handle, cache) => engine.extract(handle, cache, uints(triangles)), whole<MeshData>);
+  extract(triangles: Numbers, options?: ExtractOptions): Promise<GpuResult<MeshData, MeshOnGpu>> {
+    return this.#kept(options, (engine, handle, cache) => engine.extract(handle, cache, uints(triangles), extras('extract', options)), whole<MeshData>);
   }
 
   /** More triangles, and a rounder shape. The GPU finds the new places, the CPU connects them. */
   subdivide({ levels = 1, smooth = true, ...rest }: SubdivideOptions = {}): Promise<MeshData> {
-    return this.#run((engine, handle) => engine.subdivide(handle, levels, smooth, extras(rest)));
+    return this.#run(rest, (engine, handle) => engine.subdivide(handle, levels, smooth, extras('subdivide', rest)));
   }
 
   /** Moves the surface outwards, or inwards with a negative distance. The GPU looks for places where it then cuts itself, the CPU moves it. */
   offset(distance: number, options?: OffsetOptions): Promise<OffsetResult> {
-    return this.#run((engine, handle) => engine.offset(handle, distance, extras(options)));
+    return this.#run(options, (engine, handle) => engine.offset(handle, distance, extras('offset', options)));
   }
 
   /** Makes a closed plate out of an open surface. The GPU looks for places where it cuts itself, the CPU builds it. */
   thicken(thickness: number, side: 'both' | 'front' | 'back' = 'both', options?: ThickenOptions): Promise<OffsetResult> {
-    return this.#run((engine, handle) => engine.thicken(handle, thickness, side, extras(options)));
+    return this.#run(options, (engine, handle) => engine.thicken(handle, thickness, side, extras('thicken', options)));
   }
 
   /** Joins equal vertices, and removes flat and double triangles. Joining near ones exists on the CPU only. */
-  weld(options?: { average?: boolean }): Promise<MeshData> {
-    return this.#run((engine, handle) => engine.weld(handle, extras(options)));
+  weld(options?: WeldOptions): Promise<MeshData> {
+    return this.#run(options, (engine, handle) => engine.weld(handle, extras('weld', options)));
   }
 
   /** Turns all faces outwards. The GPU decides which, the CPU turns them. */
-  orient(options?: { outwards?: boolean }): Promise<MeshData & { flipped: number }> {
-    return this.#run((engine, handle, cache) => engine.orient(handle, cache, extras(options)));
+  orient(options?: OrientOptions): Promise<MeshData & { flipped: number }> {
+    return this.#run(options, (engine, handle, cache) => engine.orient(handle, cache, extras('orient', options)));
   }
 
   /** Moves some vertices to `targets` (x, y, z each); the surface follows smoothly. */
   deform(vertices: Numbers, targets: Numbers, options?: DeformOptions): Promise<DeformResult> {
-    return this.#run((engine, handle, cache) => engine.deform(handle, cache, uints(vertices), floats(targets), extras(options)));
+    return this.#run(options, (engine, handle, cache) => engine.deform(handle, cache, uints(vertices), floats(targets), extras('deform', options)));
   }
 
   /** One mesh for each connected part. The GPU finds the parts, the CPU takes them apart. */
   separate(options?: ConnectOptions): Promise<MeshData[]> {
-    return this.#run((engine, handle, cache) => engine.separate(handle, cache, extras(options)));
+    return this.#run(options, (engine, handle, cache) => engine.separate(handle, cache, extras('separate', options)));
   }
 
   // Knowledge about the mesh. It stays on the GPU until you call `read`.
 
   /** The connected part that each triangle belongs to. */
   components(options?: ConnectOptions): Promise<GpuResult<TriangleLabels, { labels: GPUBuffer }>> {
-    return this.#kept((engine, handle, cache) => engine.components(handle, cache, extras(options)), whole<TriangleLabels>);
+    return this.#kept(options, (engine, handle, cache) => engine.components(handle, cache, extras('components', options)), whole<TriangleLabels>);
   }
 
   /** Divides the surface along edges that are sharper than an angle in degrees, and where the options say. */
   segment(options: number | SegmentOptions = {}): Promise<GpuResult<TriangleLabels, { labels: GPUBuffer }>> {
     const { angle = 30, ...rest } = typeof options === 'number' ? { angle: options } : options;
-    return this.#kept((engine, handle, cache) => engine.segment(handle, cache, angle, extras(rest)), whole<TriangleLabels>);
+    return this.#kept(rest, (engine, handle, cache) => engine.segment(handle, cache, angle, extras('segment', rest)), whole<TriangleLabels>);
   }
 
   /** Regions that grow from start triangles. The answer comes back to ordinary memory at once. */
   segmentFrom(triangles: Numbers, { labels, angle = 30, rest = false, ...options }: SegmentOptions & { labels?: Numbers; rest?: boolean } = {}): Promise<TriangleLabels> {
-    return this.#run((engine, handle, cache) => engine.segmentFrom(handle, cache, uints(triangles), uints(labels ?? Array.from(triangles, (_, i) => i)), angle, rest, extras(options)));
+    return this.#run(options, (engine, handle, cache) => engine.segmentFrom(handle, cache, uints(triangles), uints(labels ?? Array.from(triangles, (_, i) => i)), angle, rest, extras('segmentFrom', options)));
   }
 
   /** How strongly the surface bends at each vertex. */
-  curvature(options?: { areas?: 'voronoi' | 'barycentric' }): Promise<GpuResult<Curvature, { [K in keyof Curvature]: GPUBuffer }>> {
-    return this.#kept((engine, handle, cache) => engine.curvature(handle, cache, extras(options)), whole<Curvature>);
+  curvature(options?: CurvatureOptions): Promise<GpuResult<Curvature, { [K in Exclude<keyof Curvature, 'kinds' | 'shapeIndex' | 'curvedness'>]: GPUBuffer }>> {
+    return this.#kept(options, (engine, handle, cache) => engine.curvature(handle, cache, extras('curvature', options)), whole<Curvature>);
   }
 
   /** The way along the surface from the nearest of the `sources` (vertices) to every vertex, up to a few percent too long. */
-  geodesicDistances(sources: Numbers): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine, handle, cache) => engine.geodesics(handle, cache, uints(sources)), onlyValues);
+  geodesicDistances(sources: Numbers, rest?: GeodesicOptions): Promise<GpuResult<Float32Array>> {
+    return this.#kept(rest, (engine, handle, cache) => engine.geodesics(handle, cache, uints(sources), extras('geodesicDistances', rough(rest))), onlyValues);
   }
 
   /** The way along the surface between two vertices: x, y, z per point, up to a few percent longer than the shortest. `null` when they are not connected. The GPU measures, the CPU walks back. */
-  geodesicPath(from: number, to: number): Promise<Float64Array | null> {
-    return this.#run(async (engine, handle, cache) => (await engine.geodesicPath(handle, cache, from, to)) ?? null);
+  geodesicPath(from: number, to: number, options: PathOptions & { details: true }): Promise<SurfacePath | null>;
+  geodesicPath(from: number, to: number, options?: PathOptions & { details?: false }): Promise<Float64Array | null>;
+  geodesicPath(from: number, to: number, options?: PathOptions): Promise<SurfacePath | Float64Array | null>;
+  geodesicPath(from: number, to: number, { details = false, ...rest }: PathOptions = {}): Promise<SurfacePath | Float64Array | null> {
+    return this.#run(rest, async (engine, handle, cache) => {
+      const path: SurfacePath | null = await engine.geodesicPath(handle, cache, from, to, extras('geodesicPath', rough(rest)));
+      return details ? path : (path?.points ?? null);
+    });
   }
 
   /** For every vertex the nearest of the `sources` (vertices) along the surface, as its place in the list. -1 where none can be reached. */
-  nearestSources(sources: Numbers): Promise<Int32Array> {
-    return this.#run((engine, handle, cache) => engine.nearestSources(handle, cache, uints(sources)));
+  nearestSources(sources: Numbers, options?: GeodesicOptions): Promise<Int32Array> {
+    return this.#run(options, (engine, handle, cache) => engine.nearestSources(handle, cache, uints(sources), extras('nearestSources', rough(options))));
   }
 
   /** The rims of holes and of open surfaces, in the direction of the triangles along them. The GPU finds the edges, the CPU joins them. */
-  openEdges(): Promise<Contour[]> {
-    return this.#run(async (engine, handle) => contourLayers(await engine.openEdges(handle))[0]);
+  async openEdges(options?: CheckOptions): Promise<Contour[]> {
+    return this.#run(plainly('openEdges', options), async (engine, handle) => contourLayers(await engine.openEdges(handle))[0]);
   }
 
   /** Every edge once: x, y, z of both ends. */
-  edges(): Promise<Float32Array> {
-    return this.#run((engine, handle) => engine.edges(handle));
+  async edges(options?: CheckOptions): Promise<Float32Array> {
+    return this.#run(plainly('edges', options), (engine, handle) => engine.edges(handle));
   }
 
   /** The three neighbours of every triangle, across its first, second and third edge. -1 where there is none or more than one. */
-  triangleNeighbors(): Promise<Int32Array> {
-    return this.#run((engine, handle) => engine.triangleNeighbors(handle));
+  async triangleNeighbors(options?: CheckOptions): Promise<Int32Array> {
+    return this.#run(plainly('triangleNeighbors', options), (engine, handle) => engine.triangleNeighbors(handle));
   }
 
   /** The edges that are sharper than `angle` degrees: x, y, z of both ends. */
-  sharpEdges(angle = 30): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine, handle, cache) => engine.sharpEdges(handle, cache, angle), onlyValues);
+  async sharpEdges(angle = 30, options?: CheckOptions): Promise<GpuResult<Float32Array>> {
+    return this.#kept(plainly('sharpEdges', options), (engine, handle, cache) => engine.sharpEdges(handle, cache, angle), onlyValues);
   }
 
   /** A smooth normal for every vertex: x, y, z. */
-  vertexNormals(options?: { weights?: 'area' | 'angle' | 'equal' }): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine, handle, cache) => engine.vertexNormals(handle, cache, extras(options)), onlyValues);
+  vertexNormals(options?: CheckOptions & { weights?: 'area' | 'angle' | 'equal' }): Promise<GpuResult<Float32Array>> {
+    return this.#kept(options, (engine, handle, cache) => engine.vertexNormals(handle, cache, extras('vertexNormals', options)), onlyValues);
   }
 
   /** The flat normal of every triangle: x, y, z. */
-  faceNormals(): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine, handle, cache) => engine.faceNormals(handle, cache), onlyValues);
+  async faceNormals(options?: CheckOptions): Promise<GpuResult<Float32Array>> {
+    return this.#kept(plainly('faceNormals', options), (engine, handle, cache) => engine.faceNormals(handle, cache), onlyValues);
   }
 
   /** Points spread evenly over the surface. The same `seed` gives the same points. */
   sampleSurface(count: number, seed = 0, options?: SampleOptions): Promise<GpuResult<SurfaceSamples, { [K in keyof SurfaceSamples]: GPUBuffer }>> {
-    return this.#kept((engine, handle, cache) => engine.sample(handle, cache, count, seed, extras(options)), whole<SurfaceSamples>);
+    return this.#kept(options, (engine, handle, cache) => engine.sample(handle, cache, count, seed, extras('sampleSurface', options)), whole<SurfaceSamples>);
   }
 
   /** The distance from each point (x, y, z) to the closed mesh, negative inside. */
   signedDistances(points: Numbers, options?: SheetOptions): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine, handle, cache) => engine.signedDistances(handle, cache, floats(points), extras(options)), onlyValues);
+    return this.#kept(options, (engine, handle, cache) => engine.signedDistances(handle, cache, floats(points), extras('signedDistances', options)), onlyValues);
   }
 
   /** The distance to the mesh on a grid around it. */
-  distanceField({ size = [64, 64, 64], padding, signed = true }: FieldOptions = {}): Promise<GpuResult<Field>> {
-    return this.#kept((engine, handle, cache) => {
+  distanceField({ size = [64, 64, 64], padding, signed = true, ...rest }: FieldOptions = {}): Promise<GpuResult<Field, ValuesOnGpu & { triangles?: GPUBuffer }>> {
+    return this.#kept(rest, (engine, handle, cache) => {
       if (signed && signed !== 'sheet') checkClosed(handle, 'The mesh', 'signed: false');
-      return engine.distanceField(handle, cache, uints(size), padding ?? boxOf({ positions: handle.positions(), indices: new Uint32Array() }) / 10, signRule(signed));
+      return engine.distanceField(handle, cache, uints(size), padding ?? boxOf({ positions: handle.positions(), indices: new Uint32Array() }) / 10, signRule(signed), extras('distanceField', rest));
     }, whole<Field>);
   }
 
   /** The bytes of a binary PLY file. The GPU writes meshes that have only positions and indices, and the CPU all others. */
-  ply(): Promise<Uint8Array> {
-    return this.#run(async (engine, handle) => (await engine.ply(handle)) ?? handle.write('ply'));
+  async ply(options?: CheckOptions): Promise<Uint8Array> {
+    return this.#run(plainly('ply', options), async (engine, handle) => (await engine.ply(handle)) ?? handle.write('ply'));
   }
 
   /** The vertices near each vertex: within one or two edges (`rings`), or within a `distance`. */
-  vertexNeighbors({ rings = 1, distance, only }: NeighborOptions = {}): Promise<NeighborLists> {
+  vertexNeighbors({ rings = 1, distance, only, ...rest }: NeighborOptions = {}): Promise<NeighborLists> {
     if (only) return Promise.reject(new CraterError('`only` exists on the CPU only'));
-    return this.#run((engine, handle) => engine.neighbors(handle, rings, distance));
+    return this.#run(rest, (engine, handle) => engine.neighbors(handle, rings, distance, extras('vertexNeighbors', rest)));
   }
 
   /** The movement that lays points, or the vertices of a mesh, onto this mesh (ICP registration). */
   align(source: Numbers | MeshData, options?: AlignOptions): Promise<Alignment> {
-    return this.#run((engine, handle, cache) => engine.align(handle, cache, pointsOf(source), ...alignment(options)));
+    return this.#run(options, (engine, handle, cache) => engine.align(handle, cache, pointsOf(source), ...alignment(options)));
   }
 
   /** New positions for all vertices. For animated meshes: rays and nearest points then go on without preparing the mesh again. */
   moveVertices(positions: Numbers): Promise<void> {
-    return this.#run((engine, handle, cache) => engine.moveVertices(handle, cache, floats(positions)));
+    return this.#run(undefined, (engine, handle, cache) => engine.moveVertices(handle, cache, floats(positions)));
   }
 
-  #kept<T, B>(work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<GpuArrays>, finish: (found: never) => T): Promise<GpuResult<T, B>> {
-    return this.#run(async (...own) => new GpuResult<T, B>(this.#host, await work(...own), finish));
+  #kept<T, B>(options: CheckOptions | undefined, work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<GpuArrays>, finish: (found: never) => T): Promise<GpuResult<T, B>> {
+    return this.#run(options, async (...own) => new GpuResult<T, B>(this.#host, await work(...own), finish));
   }
 
   /** Frees the memory. Results that you still hold stay valid. */
@@ -469,7 +480,19 @@ export class GpuMesh {
   }
 }
 
-type Run = <T>(work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<T> | T) => Promise<T>;
+/** The GPU measures along the edges and across triangles, and never exactly. */
+function rough({ exact, ...rest }: GeodesicOptions = {}): GeodesicOptions {
+  if (exact) throw new CraterError('`exact` exists on the CPU only');
+  return rest;
+}
+
+/** For operations without settings of their own. */
+function plainly(operation: string, options: CheckOptions | undefined): CheckOptions | undefined {
+  none(operation, options);
+  return options;
+}
+
+type Run = <T>(options: CheckOptions | undefined, work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<T> | T) => Promise<T>;
 type OneMesh<T = MeshData> = GpuResult<T, MeshOnGpu>;
 
 /**
@@ -493,7 +516,7 @@ export class GpuMeshResident {
   /** Stays on the GPU for meshes that have only positions and indices. With normals or other channels, `uploaded` is true. */
   async simplify(options: SimplifyOptions): Promise<OneMesh> {
     const { ratio, triangles, ...rest } = options;
-    return this.#either((engine, handle, cache) => engine.simplifyOnGpu(handle, cache, ...simplifyTarget({ ratio, triangles }), extras(rest)), whole<MeshData>, () => this.#mesh.simplify(options));
+    return this.#either(options, (engine, handle, cache) => engine.simplifyOnGpu(handle, cache, ...simplifyTarget({ ratio, triangles }), extras('simplify', rest)), whole<MeshData>, () => this.#mesh.simplify(options));
   }
 
   /** The engine mends on the CPU, so `uploaded` is always true. */
@@ -506,7 +529,7 @@ export class GpuMeshResident {
   async split(plane: Plane, options: SplitOptions = {}): Promise<{ front: OneMesh | null; back: OneMesh | null }> {
     const { cap = true, capMaterial, ...rest } = options;
     if (!cap) {
-      const sides = await this.#run((engine, handle, cache) => engine.splitOnGpu(handle, cache, Float64Array.from(plane.point), Float64Array.from(plane.normal), extras(rest)));
+      const sides = await this.#run(options, (engine, handle, cache) => engine.splitOnGpu(handle, cache, Float64Array.from(plane.point), Float64Array.from(plane.normal), extras('split', rest)));
       if (sides) {
         const [front, back] = [sides.front(), sides.back()].map((side) => side ? new GpuResult<MeshData, MeshOnGpu>(this.#host, side, whole) : null);
         sides.free();
@@ -528,40 +551,40 @@ export class GpuMeshResident {
 
   subdivide(options: SubdivideOptions = {}): Promise<OneMesh> {
     const { levels = 1, smooth = true, ...rest } = options;
-    return this.#either((engine, handle) => engine.subdivideOnGpu(handle, levels, smooth, extras(rest)), whole<MeshData>, () => this.#mesh.subdivide(options));
+    return this.#either(options, (engine, handle) => engine.subdivideOnGpu(handle, levels, smooth, extras('subdivide', rest)), whole<MeshData>, () => this.#mesh.subdivide(options));
   }
 
   /** `uploaded` is true where the GPU could not rule out that the result cuts itself. */
   offset(distance: number, options?: OffsetOptions): Promise<OneMesh<OffsetResult>> {
-    return this.#either((engine, handle, cache) => engine.offsetOnGpu(handle, cache, distance, extras(options)), whole<OffsetResult>, () => this.#mesh.offset(distance, options), ({ crossings }) => ({ crossings }));
+    return this.#either(options, (engine, handle, cache) => engine.offsetOnGpu(handle, cache, distance, extras('offset', options)), whole<OffsetResult>, () => this.#mesh.offset(distance, options), ({ crossings, crossingKinds }) => ({ crossings, crossingKinds }));
   }
 
   /** The CPU builds the plate, so `uploaded` is always true. */
   async thicken(thickness: number, side?: 'both' | 'front' | 'back', options?: ThickenOptions): Promise<OneMesh<OffsetResult>> {
     const plate = await this.#mesh.thicken(thickness, side, options);
-    return this.#sent(listsOf(plate), whole<OffsetResult>, { crossings: plate.crossings });
+    return this.#sent(listsOf(plate), whole<OffsetResult>, { crossings: plate.crossings, crossingKinds: plate.crossingKinds });
   }
 
-  weld(options?: { average?: boolean }): Promise<OneMesh> {
-    return this.#kept((engine, handle) => engine.weldOnGpu(handle, extras(options)), whole<MeshData>);
+  weld(options?: WeldOptions): Promise<OneMesh> {
+    return this.#kept(options, (engine, handle) => engine.weldOnGpu(handle, extras('weld', options)), whole<MeshData>);
   }
 
-  orient(options?: { outwards?: boolean }): Promise<OneMesh<MeshData & { flipped: number }>> {
-    return this.#kept((engine, handle, cache) => engine.orientOnGpu(handle, cache, extras(options)), whole<MeshData & { flipped: number }>);
+  orient(options?: OrientOptions): Promise<OneMesh<MeshData & { flipped: number }>> {
+    return this.#kept(options, (engine, handle, cache) => engine.orientOnGpu(handle, cache, extras('orient', options)), whole<MeshData & { flipped: number }>);
   }
 
   /** Small meshes are solved on the CPU. `uploaded` is true then. */
   deform(vertices: Numbers, targets: Numbers, options?: DeformOptions): Promise<OneMesh<DeformResult>> {
-    return this.#kept((engine, handle, cache) => engine.deformOnGpu(handle, cache, uints(vertices), floats(targets), extras(options)), whole<DeformResult>);
+    return this.#kept(options, (engine, handle, cache) => engine.deformOnGpu(handle, cache, uints(vertices), floats(targets), extras('deform', options)), whole<DeformResult>);
   }
 
   separate(options?: ConnectOptions): Promise<OneMesh[]> {
-    return this.#run(async (engine, handle, cache) => (await engine.separateOnGpu(handle, cache, extras(options))).map((part) => new GpuResult(this.#host, part, whole<MeshData>)));
+    return this.#run(options, async (engine, handle, cache) => (await engine.separateOnGpu(handle, cache, extras('separate', options))).map((part) => new GpuResult(this.#host, part, whole<MeshData>)));
   }
 
   /** `values` holds the area and the volume, each as two numbers to add up, for more digits than one has. */
   inspect(): Promise<GpuResult<MeshReport>> {
-    return this.#kept((engine, handle, cache) => engine.inspectOnGpu(handle, cache), ({ numbers }: { numbers: Float64Array }) => meshReport(numbers));
+    return this.#kept(undefined, (engine, handle, cache) => engine.inspectOnGpu(handle, cache), ({ numbers }: { numbers: Float64Array }) => meshReport(numbers));
   }
 
   /** With `rest`, `uploaded` is true. */
@@ -569,7 +592,8 @@ export class GpuMeshResident {
     const { labels, angle = 30, rest = false, ...more } = options;
     const numbers = uints(labels ?? Array.from(triangles, (_, i) => i));
     return this.#either(
-      (engine, handle, cache) => engine.segmentFromOnGpu(handle, cache, uints(triangles), numbers, angle, rest, extras(more)),
+      options,
+      (engine, handle, cache) => engine.segmentFromOnGpu(handle, cache, uints(triangles), numbers, angle, rest, extras('segmentFrom', more)),
       whole<TriangleLabels>,
       () => this.#mesh.segmentFrom(triangles, options),
       ({ count }) => ({ count }),
@@ -577,59 +601,62 @@ export class GpuMeshResident {
     );
   }
 
-  nearestSources(sources: Numbers): Promise<GpuResult<Int32Array>> {
-    return this.#kept((engine, handle, cache) => engine.nearestSourcesOnGpu(handle, cache, uints(sources)), ({ values }: { values: Int32Array }) => values);
+  nearestSources(sources: Numbers, options?: GeodesicOptions): Promise<GpuResult<Int32Array>> {
+    return this.#kept(options, (engine, handle, cache) => engine.nearestSourcesOnGpu(handle, cache, uints(sources), extras('nearestSources', rough(options))), ({ values }: { values: Int32Array }) => values);
   }
 
   /** x, y, z per point. The CPU walks back, so `uploaded` is always true. */
-  async geodesicPath(from: number, to: number): Promise<GpuResult<Float64Array, { points: GPUBuffer }> | null> {
-    const path = await this.#mesh.geodesicPath(from, to);
-    return path && this.#sent({ points: Float32Array.from(path) }, () => path.slice());
+  geodesicPath(from: number, to: number, options: PathOptions & { details: true }): Promise<GpuResult<SurfacePath, { points: GPUBuffer }> | null>;
+  geodesicPath(from: number, to: number, options?: PathOptions & { details?: false }): Promise<GpuResult<Float64Array, { points: GPUBuffer }> | null>;
+  async geodesicPath(from: number, to: number, options?: PathOptions): Promise<GpuResult<SurfacePath | Float64Array, { points: GPUBuffer }> | null> {
+    const path = await this.#mesh.geodesicPath(from, to, options);
+    return path && this.#sent({ points: Float32Array.from('points' in path ? path.points : path) }, () => structuredClone(path));
   }
 
   /** Lines for `LineSegments`: both ends of each piece. The CPU joins the edges, so `uploaded` is always true. */
-  async openEdges(): Promise<GpuResult<Contour[]>> {
-    const contours = await this.#mesh.openEdges();
+  async openEdges(options?: CheckOptions): Promise<GpuResult<Contour[]>> {
+    const contours = await this.#mesh.openEdges(options);
     return this.#sent({ values: pieces(contours) }, () => structuredClone(contours));
   }
 
-  edges(): Promise<GpuResult<Float32Array>> {
-    return this.#kept((engine, handle) => engine.edgesOnGpu(handle), onlyValues);
+  async edges(options?: CheckOptions): Promise<GpuResult<Float32Array>> {
+    return this.#kept(plainly('edges', options), (engine, handle) => engine.edgesOnGpu(handle), onlyValues);
   }
 
-  triangleNeighbors(): Promise<GpuResult<Int32Array>> {
-    return this.#kept((engine, handle) => engine.triangleNeighborsOnGpu(handle), ({ values }: { values: Int32Array }) => values);
+  async triangleNeighbors(options?: CheckOptions): Promise<GpuResult<Int32Array>> {
+    return this.#kept(plainly('triangleNeighbors', options), (engine, handle) => engine.triangleNeighborsOnGpu(handle), ({ values }: { values: Int32Array }) => values);
   }
 
   /** Two `rings` of a mesh without repeated vertices stay on the GPU. Otherwise `uploaded` is true. */
   async vertexNeighbors(options: NeighborOptions = {}): Promise<GpuResult<NeighborLists, { offsets: GPUBuffer; vertices: GPUBuffer }>> {
-    const two = options.rings === 2 && options.distance === undefined && !options.only;
-    return this.#either(async (engine, handle) => (two ? engine.neighborsOnGpu(handle) : undefined), whole<NeighborLists>, () => this.#mesh.vertexNeighbors(options), () => ({}), ({ offsets, vertices }) => ({ offsets, vertices }));
+    const two = options.rings === 2 && Object.entries(options).every(([name, value]) => ['rings', 'reject', 'creaseAngle'].includes(name) || !value);
+    return this.#either(options, async (engine, handle) => (two ? engine.neighborsOnGpu(handle) : undefined), withHops, () => this.#mesh.vertexNeighbors(options), ({ hops }) => ({ hops }), ({ offsets, vertices }) => ({ offsets, vertices }));
   }
 
   /** `matrix` has 16 numbers, column after column, ready for a uniform. */
   align(source: Numbers | MeshData, options?: AlignOptions): Promise<GpuResult<Alignment, { matrix: GPUBuffer }>> {
-    return this.#kept((engine, handle, cache) => engine.alignOnGpu(handle, cache, pointsOf(source), ...alignment(options)), whole<Alignment>);
+    return this.#kept(options, (engine, handle, cache) => engine.alignOnGpu(handle, cache, pointsOf(source), ...alignment(options)), whole<Alignment>);
   }
 
   /** The file. It stays on the GPU for meshes that have only positions and indices. */
-  ply(): Promise<GpuResult<Uint8Array, { bytes: GPUBuffer }>> {
-    return this.#either((engine, handle) => engine.plyOnGpu(handle), ({ bytes }: { bytes: Uint8Array }) => bytes, () => this.#mesh.ply(), () => ({}), (bytes) => ({ bytes }));
+  ply(options?: CheckOptions): Promise<GpuResult<Uint8Array, { bytes: GPUBuffer }>> {
+    return this.#either(options, (engine, handle) => engine.plyOnGpu(handle), ({ bytes }: { bytes: Uint8Array }) => bytes, () => this.#mesh.ply(options), () => ({}), (bytes) => ({ bytes }));
   }
 
-  #kept<T, B, F>(work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<GpuArrays>, finish: (found: F) => T): Promise<GpuResult<T, B>> {
-    return this.#run(async (...own) => new GpuResult<T, B>(this.#host, await work(...own), finish as (found: never) => T));
+  #kept<T, B, F>(options: CheckOptions | undefined, work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<GpuArrays>, finish: (found: F) => T): Promise<GpuResult<T, B>> {
+    return this.#run(options, async (...own) => new GpuResult<T, B>(this.#host, await work(...own), finish as (found: never) => T));
   }
 
   /** What the engine has on the GPU, or else the plain result, uploaded. */
   async #either<T, B, F>(
+    options: CheckOptions | undefined,
     work: (engine: GpuMeshEngine, handle: MeshHandle, cache: GpuMeshCache) => Promise<GpuArrays | undefined>,
     finish: (found: F) => T,
     plain: () => Promise<T>,
     fields: (result: T) => object = () => ({}),
     lists: (result: T) => Parameters<typeof sent>[1] = (result) => listsOf(result as MeshData),
   ): Promise<GpuResult<T, B>> {
-    const found = await this.#run(work);
+    const found = await this.#run(options, work);
     if (found) return new GpuResult<T, B>(this.#host, found, finish as (found: never) => T);
     const result = await plain();
     return this.#sent(lists(result), finish, fields(result));
@@ -638,6 +665,18 @@ export class GpuMeshResident {
   #sent<T, B = ValuesOnGpu, F = never>(lists: Parameters<typeof sent>[1], finish: (found: F) => T, fields?: object): Promise<GpuResult<T, B>> {
     return this.#host.queue(() => new GpuResult<T, B>(this.#host, sent(this.#host.device, lists, fields), finish as (found: never) => T, true));
   }
+}
+
+/** Two rings from the GPU, with the numbers of edges as the CPU returns them. */
+function withHops({ ring, ringSizes, ...found }: NeighborLists & { ring?: Uint32Array; ringSizes?: Uint32Array }): NeighborLists {
+  if (!ring || !ringSizes) return found;
+  const hops = new Uint32Array(found.vertices.length).fill(2);
+  let at = 0;
+  ringSizes.forEach((size, v) => {
+    const next = new Set(ring.subarray(at, (at += size)));
+    for (let i = found.offsets[v]; i < found.offsets[v + 1]; i++) if (next.has(found.vertices[i])) hops[i] = 1;
+  });
+  return { offsets: found.offsets, vertices: found.vertices, hops };
 }
 
 /** Every piece of the lines with both of its ends. */

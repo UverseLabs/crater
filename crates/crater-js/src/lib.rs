@@ -18,20 +18,23 @@ use std::cell::OnceCell;
 
 use attributes::{Origin, Placed, Shape, attach};
 use crater::mesh_io::{
-    MeshExportOptions, MeshFileFormat, MeshImportOptions, MeshIoLimits, ObjTextureCoordinatePolicy,
-    PartialAttributePolicy, export_mesh, import_mesh,
+    MeshExportOptions, MeshFileFormat, MeshImportOptions, MeshIoLimits, ObjPolygonPolicy,
+    ObjTextureCoordinatePolicy, PartialAttributePolicy, PlyPolygonPolicy, StlVertexPolicy,
+    export_mesh, import_mesh,
 };
 use crater::repair::{
     BoundaryStitchPolicy, DuplicateFacetPolicy, HoleFillOutcome, HoleFillPolicy,
-    HoleMaterialPolicy, MeshRepairOptions, MeshRepairResult, UnfillableHolePolicy, repair_mesh,
+    HoleMaterialPolicy, MeshRepairOptions, MeshRepairResult, RepairTriangleOrigin,
+    SelfIntersectionPolicy, UnfillableHolePolicy, diagnose_mesh_repair, repair_mesh,
 };
 use crater::{
     Backend, BooleanOperand, BooleanOperation, BooleanRequest, BooleanResult, DegenerateFacePolicy,
     DuplicateFacePolicy, Engine, FillRule, Mat4, Mesh, MeshAttributes, MeshCleanupOptions,
     MeshInstance, MeshQuery, MeshSimplifyOptions, OrientationOptions, PlaneSplitOptions,
     PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyTarget, SliceError, SliceOptions,
-    SlicePlane, SliceResult, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh, measure_mesh,
-    orient_mesh, simplify_mesh, split_mesh_by_plane, split_mesh_by_plane_keeping_flat,
+    SlicePlane, SliceResult, SliceSegmentKind, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh,
+    measure_mesh, orient_mesh, simplify_mesh, split_mesh_by_plane,
+    split_mesh_by_plane_keeping_flat,
 };
 use js_sys::{Float32Array, Float64Array, Uint8Array, Uint32Array};
 use wasm_bindgen::prelude::*;
@@ -216,18 +219,32 @@ impl MeshHandle {
     }
 
     /// The mesh without flat and double triangles, and how many those were.
-    fn welded(&self) -> Result<(Mesh, usize)> {
+    fn welded(&self, settings: &settings::Settings) -> Result<crater::MeshCleanupResult> {
+        // Double triangles go with their certificate, unless they stay.
+        let keep = settings.get("duplicates").is_some();
         let options = MeshCleanupOptions {
             weld: VertexWeld::Exact,
             degenerate_faces: DegenerateFacePolicy::Remove { minimum_area: 0.0 },
-            duplicate_faces: DuplicateFacePolicy::SameWinding,
+            duplicate_faces: if keep {
+                DuplicateFacePolicy::Keep
+            } else {
+                DuplicateFacePolicy::SameWinding
+            },
             ..Default::default()
         };
-        let welded = cleanup_mesh(&self.shape()?.mesh, options)
-            .map_err(err)?
-            .mesh;
-        let removed = self.mesh.triangle_count() - welded.triangle_count();
-        Ok((welded, removed))
+        let shape = self.shape()?;
+        let Some(ids) = self.mesh.triangle_materials() else {
+            return cleanup_mesh(&shape.mesh, options).map_err(err);
+        };
+        let ids = (0..shape.mesh.triangle_count() as u32).map(|t| ids[shape.source(t) as usize]);
+        let (vertices, triangles) = (shape.mesh.vertices(), shape.mesh.triangles());
+        let mesh = Mesh::new_with_attributes(
+            vertices.to_vec(),
+            triangles.to_vec(),
+            Default::default(),
+            Some(ids.collect()),
+        );
+        cleanup_mesh(&mesh.map_err(err)?, options).map_err(err)
     }
 
     /// The shape, when no UV, colour or material has to stay in its place.
@@ -254,7 +271,7 @@ impl MeshHandle {
 fn split_options(cap: bool, settings: &settings::Settings) -> Result<PlaneSplitOptions> {
     Ok(PlaneSplitOptions {
         cap,
-        slice: settings.slicing()?,
+        slice: settings.on_plane()?,
         ..Default::default()
     })
 }
@@ -268,28 +285,73 @@ fn simplify_target(target: f64, is_count: bool) -> SimplifyTarget {
 }
 
 /// Rims that are closer than `stitch` are joined, or only equal ones.
-fn repair_options(fill: bool, stitch: Option<f32>) -> MeshRepairOptions {
-    MeshRepairOptions {
+fn repair_options(
+    fill: bool,
+    stitch: Option<f32>,
+    settings: &settings::Settings,
+) -> Result<MeshRepairOptions> {
+    let materials = [
+        ("common", HoleMaterialPolicy::MajorityBoundary),
+        ("lowest", HoleMaterialPolicy::LowestBoundary),
+        ("same", HoleMaterialPolicy::RejectMixed),
+    ];
+    let duplicates = [
+        ("remove", DuplicateFacetPolicy::RemoveCertified),
+        ("keep", DuplicateFacetPolicy::Preserve),
+        ("stop", DuplicateFacetPolicy::Reject),
+    ];
+    Ok(MeshRepairOptions {
         boundary_stitch: match stitch {
             Some(max_distance) => BoundaryStitchPolicy::WithinDistance { max_distance },
+            None if settings.flag("join")? == Some(false) => BoundaryStitchPolicy::Disabled,
             None => BoundaryStitchPolicy::ExactCoincidentLoops,
         },
         hole_fill: if fill {
             HoleFillPolicy::PlanarEarClipping {
-                max_edges_per_hole: 256,
-                material: HoleMaterialPolicy::MajorityBoundary,
-                unfillable: UnfillableHolePolicy::Preserve,
+                max_edges_per_hole: settings.number("maxHoleEdges")?.unwrap_or(256.0) as usize,
+                material: settings
+                    .choice("holeMaterial", &materials)?
+                    .unwrap_or(HoleMaterialPolicy::MajorityBoundary),
+                unfillable: if settings.flag("strict")? == Some(true) {
+                    UnfillableHolePolicy::Reject
+                } else {
+                    UnfillableHolePolicy::Preserve
+                },
             }
         } else {
             HoleFillPolicy::Disabled
         },
-        duplicate_facets: DuplicateFacetPolicy::RemoveCertified,
+        duplicate_facets: settings
+            .choice("duplicates", &duplicates)?
+            .unwrap_or(DuplicateFacetPolicy::RemoveCertified),
+        limits: settings.limits()?,
         ..Default::default()
-    }
+    })
 }
 
-/// Turns the faces outwards. `removed` triangles went before.
-fn finish_repair(repaired: MeshRepairResult, removed: usize) -> RepairedMesh {
+/// Turns the faces outwards. `welded` is what happened before.
+fn finish_repair(
+    source: &MeshHandle,
+    repaired: MeshRepairResult,
+    welded: &crater::MeshCleanupReport,
+) -> Result<RepairedMesh> {
+    let shape = source.shape()?;
+    let removed = source.mesh.triangle_count() - welded.output_triangle_sources.len();
+    let triangle_sources = repaired.report.triangle_provenance.iter();
+    let triangle_sources = triangle_sources.map(|face| match face.origin {
+        RepairTriangleOrigin::Source { source_triangle } => {
+            let joined = welded.output_triangle_sources[source_triangle as usize];
+            shape.source(joined) as i32
+        }
+        RepairTriangleOrigin::HoleFill { .. } => -1,
+    });
+    let triangle_sources = triangle_sources.collect();
+    let outputs = &repaired.report.source_vertex_outputs;
+    let vertex_outputs = source.joined_vertices()?.into_iter().map(|joined| {
+        let clean = *welded.source_vertex_to_output.get(joined as usize)?;
+        outputs[clean? as usize].first().map(|&v| v as i32)
+    });
+    let vertex_outputs = vertex_outputs.map(|v| v.unwrap_or(-1)).collect();
     let filled = |fill: &&crater::repair::HoleFillRecord| {
         matches!(fill.outcome, HoleFillOutcome::Filled { .. })
     };
@@ -305,12 +367,14 @@ fn finish_repair(repaired: MeshRepairResult, removed: usize) -> RepairedMesh {
         }
         Err(_) => (repaired.mesh, 0),
     };
-    RepairedMesh {
+    Ok(RepairedMesh {
+        triangle_sources,
+        vertex_outputs,
         mesh: Some(MeshHandle::from_mesh(mesh)),
         holes_filled: holes_filled as u32,
         triangles_removed: (removed + duplicates) as u32,
         triangles_flipped: flipped as u32,
-    }
+    })
 }
 
 #[wasm_bindgen]
@@ -409,10 +473,91 @@ impl MeshHandle {
     }
 
     /// Joins, cleans and turns the faces outwards. `fill` closes flat holes.
-    pub fn repair(&self, fill: bool, stitch: Option<f32>) -> Result<RepairedMesh> {
-        let (welded, removed) = self.welded()?;
-        let repaired = repair_mesh(&welded, repair_options(fill, stitch)).map_err(err)?;
-        Ok(finish_repair(repaired, removed))
+    pub fn repair(
+        &self,
+        fill: bool,
+        stitch: Option<f32>,
+        settings: &JsValue,
+    ) -> Result<RepairedMesh> {
+        let settings = settings::Settings(settings);
+        let welded = self.welded(&settings)?;
+        let options = repair_options(fill, stitch, &settings)?;
+        let repaired = repair_mesh(&welded.mesh, options).map_err(err)?;
+        finish_repair(self, repaired, &welded.report)
+    }
+
+    /// An error when the mesh has one of these defects. Every operation runs
+    /// it first for the names in `reject`.
+    pub fn refuse(&self, defects: Vec<String>, angle: f64) -> Result<()> {
+        let shape = self.shape()?;
+        let topology = shape.mesh.topology_report();
+        let faults = OnceCell::new();
+        let faults = || -> Result<&crater::repair::MeshRepairDiagnostics> {
+            if faults.get().is_none() {
+                let (check, limits) = (SelfIntersectionPolicy::Disabled, Default::default());
+                let found = diagnose_mesh_repair(&shape.mesh, check, limits).map_err(err)?;
+                let _ = faults.set(found);
+            }
+            Ok(faults.get().expect("just made"))
+        };
+        for defect in &defects {
+            let (count, what) = match defect.as_str() {
+                "open" => (topology.boundary_edges, "open edges"),
+                "branching" => (
+                    topology.non_manifold_edges,
+                    "edges with more than two triangles",
+                ),
+                "conflicting" => (
+                    topology.orientation_conflicts,
+                    "edges whose triangles disagree about the outside",
+                ),
+                "flat" => {
+                    // Joining equal vertices already took some of them away.
+                    let gone = self.mesh.triangle_count() - shape.mesh.triangle_count();
+                    let flat = gone + faults()?.exact_degenerate_triangles;
+                    (flat, "triangles without area")
+                }
+                "duplicate" => (faults()?.duplicate_facets.len(), "double triangles"),
+                "pinched" => (
+                    faults()?.disconnected_vertex_fans,
+                    "vertices where the surface only touches itself",
+                ),
+                "unused" => {
+                    let mut unused = vec![true; self.mesh.vertex_count()];
+                    for &v in self.mesh.triangles().as_flattened() {
+                        unused[v as usize] = false;
+                    }
+                    let count = unused.into_iter().filter(|&unused| unused).count();
+                    (count, "vertices without a triangle")
+                }
+                "separate" => {
+                    let edges = crater::ComponentConnectivity::Edge;
+                    let parts = crater::MeshComponents::analyze(&shape.mesh, edges);
+                    (parts.component_count().saturating_sub(1), "loose parts")
+                }
+                "crossing" => {
+                    let near = crater::SelfCollisionFilter::ExcludeSharedVertex;
+                    let pairs = self.crossing_pairs(Default::default(), near)?;
+                    (pairs.len(), "pairs of triangles that cut each other")
+                }
+                "creases" => {
+                    let angle = angle.to_radians();
+                    let edges = crater::features::extract_crease_edges(&shape.mesh, angle);
+                    (edges.map_err(err)?.len(), "sharp edges")
+                }
+                "materials" => (self.material_seams()?, "lines where the material changes"),
+                _ => {
+                    return Err(err(
+                        "reject takes open, branching, conflicting, flat, duplicate, pinched, \
+                         unused, separate, crossing, creases and materials",
+                    ));
+                }
+            };
+            if count > 0 {
+                return Err(err(format!("the mesh was rejected: it has {count} {what}")));
+            }
+        }
+        Ok(())
     }
 
     /// `target` is a share of the triangles up to 1, or a number of them.
@@ -467,7 +612,7 @@ impl MeshHandle {
         let mut contours = Contours::default();
         for point in points.chunks_exact(3) {
             let slice = slicer.slice(plane(point, normal)?, options).map_err(err)?;
-            contours.add(&slice);
+            contours.add(&slice, self.shape()?);
         }
         Ok(contours)
     }
@@ -495,12 +640,42 @@ impl MeshHandle {
     }
 
     /// Reads STL, OBJ or PLY; the format comes from the content.
-    pub fn read(bytes: &[u8]) -> Result<MeshHandle> {
+    pub fn read(bytes: &[u8], settings: &JsValue) -> Result<MeshHandle> {
+        let settings = settings::Settings(settings);
+        let mut limits = limits();
+        settings.grow(&mut limits)?;
+        let polygons = [
+            (
+                "cut",
+                (ObjPolygonPolicy::EarClip, PlyPolygonPolicy::EarClip),
+            ),
+            ("fan", (ObjPolygonPolicy::Fan, PlyPolygonPolicy::Fan)),
+            ("stop", (ObjPolygonPolicy::Reject, PlyPolygonPolicy::Reject)),
+        ];
+        let (obj_polygons, ply_polygons) = settings
+            .choice("polygons", &polygons)?
+            .unwrap_or((ObjPolygonPolicy::EarClip, PlyPolygonPolicy::EarClip));
+        let strict = settings.flag("strict")? == Some(true);
         let options = MeshImportOptions {
-            limits: limits(),
-            partial_attributes: PartialAttributePolicy::DropIncomplete,
-            obj_texture_coordinates: ObjTextureCoordinatePolicy::DropThirdComponent,
-            ..Default::default()
+            limits,
+            obj_polygons,
+            ply_polygons,
+            partial_attributes: if strict {
+                PartialAttributePolicy::Reject
+            } else {
+                PartialAttributePolicy::DropIncomplete
+            },
+            obj_texture_coordinates: if strict {
+                ObjTextureCoordinatePolicy::RejectThirdComponent
+            } else {
+                ObjTextureCoordinatePolicy::DropThirdComponent
+            },
+            stl_vertices: if settings.flag("weld")? == Some(true) {
+                StlVertexPolicy::WeldExact
+            } else {
+                StlVertexPolicy::TriangleSoup
+            },
+            reject_trailing_data: settings.flag("ignoreTrailing")? != Some(true),
         };
         Ok(Self::from_mesh(
             import_mesh(bytes, None, options).map_err(err)?.mesh,
@@ -739,6 +914,8 @@ fn plane(point: &[f64], normal: &[f64]) -> Result<SlicePlane> {
 #[wasm_bindgen]
 pub struct RepairedMesh {
     mesh: Option<MeshHandle>,
+    triangle_sources: Vec<i32>,
+    vertex_outputs: Vec<i32>,
     #[wasm_bindgen(readonly)]
     pub holes_filled: u32,
     #[wasm_bindgen(readonly)]
@@ -751,6 +928,14 @@ pub struct RepairedMesh {
 impl RepairedMesh {
     pub fn take(&mut self) -> Option<MeshHandle> {
         self.mesh.take()
+    }
+    /// The old triangle of every new one, -1 in a filled hole.
+    pub fn triangle_sources(&self) -> js_sys::Int32Array {
+        self.triangle_sources.as_slice().into()
+    }
+    /// The new vertex of every old one, -1 when it is gone.
+    pub fn vertex_outputs(&self) -> js_sys::Int32Array {
+        self.vertex_outputs.as_slice().into()
     }
 }
 
@@ -779,6 +964,10 @@ pub struct Contours {
     sizes: Vec<u32>,
     closed: Vec<u8>,
     layers: Vec<u32>,
+    /// For every piece of a line what it is, and its triangle, or two
+    /// triangles where two surfaces meet. Empty for lines along edges.
+    kinds: Vec<u8>,
+    triangles: Vec<u32>,
 }
 
 impl Contours {
@@ -795,7 +984,7 @@ impl Contours {
         self.layers.push(lines);
     }
 
-    fn add(&mut self, slice: &SliceResult) {
+    fn add(&mut self, slice: &SliceResult, shape: &Shape) {
         for line in &slice.polylines {
             // A closed line repeats its first point; `closed` says it already.
             let keep = line.points.len() - usize::from(line.closed);
@@ -804,6 +993,18 @@ impl Contours {
                 .extend(points.flat_map(|&p| slice.points[p as usize].position));
             self.sizes.push(keep as u32);
             self.closed.push(line.closed.into());
+            for &segment in &line.segments {
+                let segment = &slice.segments[segment as usize];
+                self.kinds.push(match segment.kind {
+                    SliceSegmentKind::Crossing => 0,
+                    SliceSegmentKind::OnContourBoundary => 1,
+                    SliceSegmentKind::CoplanarInterior => 2,
+                    SliceSegmentKind::OnContourNonManifold => 3,
+                });
+                let from = segment.source_triangles.first();
+                self.triangles
+                    .push(from.map_or(u32::MAX, |&t| shape.source(t)));
+            }
         }
         self.layers.push(slice.polylines.len() as u32);
     }
@@ -822,6 +1023,12 @@ impl Contours {
     }
     pub fn layers(&self) -> Uint32Array {
         self.layers.as_slice().into()
+    }
+    pub fn kinds(&self) -> Uint8Array {
+        self.kinds.as_slice().into()
+    }
+    pub fn triangles(&self) -> Uint32Array {
+        self.triangles.as_slice().into()
     }
 }
 

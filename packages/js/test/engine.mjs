@@ -16,7 +16,7 @@ export function offered() {
     const text = code(read(file));
     for (const [, name] of text.matchAll(/^pub (?:async )?fn (\w+)/gm)) found.add(`fn ${name}`);
     for (const [, type, body] of text.matchAll(/^impl(?:<[^>]*>)? (\w+)(?:<[^>]*>)? \{\n([\s\S]*?)^\}/gm))
-      for (const [, name] of body.matchAll(/^ {4}pub (?:async )?fn (\w+)/gm)) if (!type.startsWith('Gpu') || name.startsWith('prepare_')) found.add(`fn ${type}.${name}`);
+      for (const [, name] of body.matchAll(/^ {4}pub (?:async )?fn (\w+)/gm)) found.add(`fn ${type}.${name}`);
     for (const [, type, body] of text.matchAll(/^pub struct (\w*(?:Options|Criteria|Selection|Constraints|Signals|Request))(?:<[^>]*>)? \{\n([\s\S]*?)^\}/gm))
       for (const [, name] of body.matchAll(/^ {4}pub (\w+):/gm)) found.add(`setting ${type}.${name}`);
     for (const [, type, body] of text.matchAll(/^pub enum (\w*(?:Policy|Mode|Method|Kind|Rule|Pattern|Placement|Strategy|Weighting|Weld|Sign|Operation|Kernel|Orientation|Algorithm|Target|Connectivity|Representative|Execution|Format|Constraint|Scheme|Handling|Solve|Phase|Search|Filter|Guarantee|Capture|Fill\w*|Provenance))(?:<[^>]*>)? \{\n([\s\S]*?)^\}/gm))
@@ -25,17 +25,36 @@ export function offered() {
   return [...found].sort();
 }
 
-/** Whether the source of the package uses it. */
+/** The functions in a file, with their signatures. */
+const functions = (text) => text.split(/^(?= *(?:pub(?:\([a-z]+\))? )?(?:async )?fn )/m);
+
+/**
+ * Whether the source of the package uses it. A setting counts only where a
+ * function that deals with its type sets it, or where any function does when
+ * no other type has a setting of that name. `limits!` lists types with the
+ * settings that `limits` changes.
+ */
 export function uses() {
-  const text = files(join(crates, 'crater-js/src')).map(read).map(code).join('\n');
+  const all = files(join(crates, 'crater-js/src')).map(read).map(code);
+  const text = all.join('\n');
   const words = new Set(text.match(/\w+/g));
+  const bodies = all.flatMap(functions).map((body) => ({ body, words: new Set(body.match(/\w+/g)) }));
+  const limits = new Set();
+  for (const [, block] of text.matchAll(/^limits! \{\n([\s\S]*?)^\}/gm))
+    for (const [, type, names] of block.matchAll(/(\w+)(?:<[^>]*>)?:([^;]*);/g)) for (const name of names.match(/\w+/g)) limits.add(`${type}.${name}`);
+  const owners = new Map();
+  for (const item of offered()) if (item.startsWith('setting ')) { const last = item.split('.')[1]; owners.set(last, (owners.get(last) ?? 0) + 1); }
   return (item) => {
     const [kind, name] = item.split(' ');
     if (kind === 'fn') return new RegExp(`\\b${name.split('.').at(-1)}\\b(?:::<[^>]*>)?\\s*\\(`).test(text);
     const last = name.split(/\.|::/).at(-1);
-    if (kind === 'setting' && !words.has(name.split('.')[0])) return false;
-    if (kind === 'setting') return new RegExp(`(?:\\.${last}\\s*=[^=]|\\b${last}\\s*:|\\{[^{}]*\\b${last}\\s*,|\\.${last}\\b)`).test(text);
-    const type = name.split('::')[0];
-    return words.has(type) ? new RegExp(`\\b${type}::(?:\\{[^}]*\\b)?${last}\\b`).test(text) : false;
+    const type = name.split(/\.|::/)[0];
+    if (kind === 'setting' && (limits.has(name) || (owners.get(last) === 1 && new RegExp(`\\.${last}\\s*=[^=]`).test(text)))) return true;
+    if (!words.has(type)) return false;
+    if (kind === 'setting') {
+      const set = new RegExp(`(?:\\.${last}(?:\\.\\w+)*\\s*=[^=]|\\b${last}\\s*:|^\\s*${last},$|&mut \\w+(?:\\.\\w+)*\\.${last}\\b)`, 'm');
+      return bodies.some((part) => part.words.has(type) && part.words.has(last) && set.test(part.body.slice(part.body.indexOf('{'))));
+    }
+    return new RegExp(`\\b${type}::(?:\\{[^}]*\\b)?${last}\\b`).test(text);
   };
 }

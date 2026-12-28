@@ -1,7 +1,7 @@
 /** Turns what the WebAssembly files return into the results of the package. Both builds use it, so that the CPU and the GPU cannot drift apart. */
 import type { Contours, MeshHandle, RepairedMesh, SplitParts } from '../wasm/crater_js.js';
 import { seal } from './seal.ts';
-import { CraterError, type Contour, type MeshData, type MeshReport, type NearestPoints, type Numbers, type RayHits, type RepairResult, type SimplifyOptions, type SplitResult } from './types.ts';
+import { CraterError, type CheckOptions, type Contour, type MeshData, type MeshReport, type NearestPoints, type Numbers, type RayHits, type RepairResult, type SimplifyOptions, type SplitResult } from './types.ts';
 
 export const floats = (values: Numbers) => (values instanceof Float32Array ? values : Float32Array.from(values));
 
@@ -30,6 +30,11 @@ export function checkClosed(handle: MeshHandle, name: string, instead: string): 
   if (faults) throw new CraterError(`${name} is not closed: ${faults} of its edges do not join exactly two triangles. Repair it first, or pass ${instead}.`, 'open-mesh');
 }
 
+/** What `reject` in the options asks for. */
+export function checkDefects(handle: MeshHandle, options: CheckOptions | undefined): void {
+  if (options?.reject?.length) handle.refuse(options.reject, options.creaseAngle ?? 30);
+}
+
 /** The mesh and the triangle count or share to aim for. */
 export function simplifyTarget({ ratio, triangles }: SimplifyOptions): [target: number, isCount: boolean] {
   const target = triangles ?? ratio;
@@ -39,26 +44,57 @@ export function simplifyTarget({ ratio, triangles }: SimplifyOptions): [target: 
   return [target, triangles !== undefined];
 }
 
+/** The material of every triangle. New ones have none and get it from their neighbours, from the rim of the hole inwards. */
+function spread({ indices }: MeshData, sources: Int32Array, materials: Uint32Array): Uint32Array {
+  const out = Uint32Array.from(sources, (t) => (t < 0 ? 0 : materials[t]));
+  const known = Uint8Array.from(sources, (t) => (t < 0 ? 0 : 1));
+  const beside = new Map<string, number[]>();
+  const edges = (t: number) => [0, 1, 2].map((k) => [indices[t * 3 + k], indices[t * 3 + ((k + 1) % 3)]].sort((a, b) => a - b).join());
+  const fresh = [...known.keys()].filter((t) => !known[t]);
+  for (const t of fresh) for (const edge of edges(t)) beside.set(edge, []);
+  for (let t = 0; t < known.length; t++) for (const edge of edges(t)) beside.get(edge)?.push(t);
+  for (let ring = fresh; ring.length; ) {
+    const next: [number, number][] = [];
+    for (const t of ring) {
+      const from = edges(t).flatMap((edge) => beside.get(edge)!).find((other) => known[other]);
+      if (from !== undefined) next.push([t, out[from]]);
+    }
+    if (!next.length) break;
+    for (const [t, material] of next) (out[t] = material), (known[t] = 1);
+    ring = ring.filter((t) => !known[t]);
+  }
+  return out;
+}
+
 /** Closes the holes that are not flat and counts what happened. */
 export function finishRepair(first: RepairedMesh, all: boolean, create: (mesh: MeshData) => MeshHandle): RepairResult {
   const counts = { holesFilled: first.holes_filled, trianglesRemoved: first.triangles_removed, trianglesFlipped: first.triangles_flipped };
+  let [sources, vertices] = [first.triangle_sources(), first.vertex_outputs()];
   let handle = first.take()!;
   first.free();
   if (all && handle.faults()) {
-    const closed = seal(read(handle));
+    const before = read(handle);
+    const closed = seal(before);
     counts.holesFilled += closed.holes;
     counts.trianglesRemoved += closed.removed;
     handle.free();
     if (!closed.indices.length) throw new CraterError('Nothing is left after the repair: the mesh is flat or empty');
     // Faces that could not agree before may do so now.
+    if (before.materials) closed.materials = spread(closed, closed.sources, before.materials);
     const sealed = create(closed);
-    const again = sealed.repair(true);
+    const again = sealed.repair(true, undefined, {});
     sealed.free();
     counts.trianglesFlipped += again.triangles_flipped;
+    // Where each step got its triangles, and where it put the vertices, back to back.
+    const [middle, end] = [again.triangle_sources(), again.vertex_outputs()];
+    const through = (list: Int32Array, i: number) => (i < 0 ? -1 : list[i]);
+    const old = sources;
+    sources = middle.map((t) => through(old, through(closed.sources, t)));
+    vertices = vertices.map((v) => through(end, through(closed.vertices, v)));
     handle = again.take()!;
     again.free();
   }
-  const result = { mesh: read(handle), closed: handle.faults() === 0, ...counts };
+  const result = { mesh: read(handle), closed: handle.faults() === 0, ...counts, sources, vertices };
   handle.free();
   return result;
 }
@@ -78,12 +114,19 @@ export function layerPoints(points: Numbers[]): Float64Array {
 }
 
 export function contourLayers(found: Contours): Contour[][] {
-  const [all, sizes, closed] = [found.points(), found.sizes(), found.closed()];
-  let [line, at] = [0, 0];
+  const [all, sizes, closed, kinds, triangles] = [found.points(), found.sizes(), found.closed(), found.kinds(), found.triangles()];
+  /** One for each piece, or two where two surfaces meet. */
+  const each = triangles.length / kinds.length;
+  let [line, at, piece] = [0, 0, 0];
   const layers = Array.from(found.layers(), (count) =>
     Array.from({ length: count }, (): Contour => {
       const end = at + sizes[line] * 3;
-      const contour = { points: all.slice(at, end), closed: closed[line] === 1 };
+      const contour: Contour = { points: all.slice(at, end), closed: closed[line] === 1 };
+      if (kinds.length) {
+        const last = piece + sizes[line] - (contour.closed ? 0 : 1);
+        Object.assign(contour, { kinds: kinds.slice(piece, last), triangles: triangles.slice(piece * each, last * each) });
+        piece = last;
+      }
       at = end;
       line++;
       return contour;

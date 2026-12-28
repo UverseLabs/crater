@@ -228,7 +228,7 @@ from the CPU.
 | `distanceField` | The same on a grid | ✓ | ✓ | ✓ |
 | `levelSet` | The surface of a field | ✓ | ✓ | ✓ |
 | `collisions` | Triangles of two meshes that touch | ✓ | ◐ | ◐ |
-| `contacts` | The same, with the points where they meet | ✓ | | |
+| `contacts` | The same, with the points where they meet; `first` stops at the first one | ✓ | | |
 | `selfCollisions` | Triangles of one mesh that cut each other | ✓ | | |
 | `intersectionLines`, `selfIntersectionLines` | The lines where surfaces cross | ✓ | | |
 | `intersectionNetwork` | The same lines for many meshes at once | ✓ | | |
@@ -269,11 +269,17 @@ from the CPU.
 ## Limits
 
 **Settings that only the CPU has.** The GPU refuses them with an error and never
-ignores them: `distance` and `average` of `weld`, `minDistance` of
-`sampleSurface`, `normalAngle` of `segment`, `segmentFrom` and `uniquePoints`,
-more than two `rings` and `only` of `vertexNeighbors`, exact ways along the
-surface, and of `simplify` `keepBorders`, `keepSeams`, `maxError`, `maxTurn`,
-`fast` and `onEdges`.
+ignores them:
+
+- `weld`: `distance` and `average`
+- `simplify`: `keepBorders`, `keepSeams`, `maxError`, `maxTurn`, `fast`, `onEdges`
+- `sampleSurface`: `minDistance`, `attempts`, `exactCount`
+- `segment`, `segmentFrom`, `uniquePoints`: `normalAngle`
+- `vertexNeighbors`: more than two `rings`, and `only`
+- `geodesicDistances`, `geodesicPath`, `nearestSources`: `exact`
+- `booleanChain`: `tolerance`, `relativeTolerance`, `flat`, `limits`
+- `estimateNormals`: `unoriented`
+- `compare`, `outliers`: `limits`
 
 **Where `gpu.name(…)` still works on the CPU.** `simplify` uses the GPU for the
 triangles only when the mesh has no UVs, colours or materials. With them, the
@@ -286,16 +292,26 @@ convex shapes often do not when they have large flat faces. Otherwise `uploaded`
 is `true`. `subdivide`, `separate` and `align` read some numbers back on the
 way, but make their result on the GPU.
 
-**Without UVs, colours and materials.** `repair`, `fieldBoolean`, `levelSet`,
-`reconstruct`, `convexHull` and `minkowskiSum` and `minkowskiDifference` return
-new surfaces that have none.
+**Without UVs, colours and materials.** `fieldBoolean`, `levelSet`,
+`reconstruct`, `convexHull`, `minkowskiSum` and `minkowskiDifference` return new
+surfaces that have none. `repair` keeps the materials, but no UVs or colours.
 
-**Not in JavaScript.** The Rust engine has choices that this package makes for
-you, such as solver tolerances, size limits and what happens to broken input,
-and results with more detail, such as which triangle each repaired one comes
-from. [The complete list](https://github.com/UverseLabs/crater/blob/main/packages/js/test/engine.json)
-says why each one is not here. A test fails when the engine gets something that
-is neither in the package nor in that list.
+**No GPU version.** Operations without a mark under GPU run on the CPU in the
+Rust engine as well. It has no GPU code for them.
+
+**Not in JavaScript.** Every setting of the Rust engine is here, as a setting of
+the operation or through `reject`. Missing are:
+
+- choices about how the engine works, such as which of two algorithms finds the
+  same result, and working on many meshes in one GPU call
+- some numbers from its reports, such as the score of each point in `outliers` and
+  how many pairs of triangles an operation compared
+- the 3MF, glTF and other files that the Crater website opens
+
+[The complete list](https://github.com/UverseLabs/crater/blob/main/packages/js/test/engine.json)
+gives a reason for every function, setting and choice that JavaScript does not
+use. A test fails when the engine gets one that is in neither place, also on the
+GPU. The test does not look at the fields of the reports.
 
 **Not exact.** `fieldBoolean` works on a grid. The CPU and the GPU can differ by
 a few tenths of a percent there, less than the grid is off anyway.
@@ -322,12 +338,10 @@ prepared, on an Apple M1 Max in Chromium:
 | `align`, 100,000 points | 156 | 20 |
 | `weld` | 51 | 7 |
 | `deform` | 1,232 | 176 |
-| `alignPoints`, `fitPoints`, `comparePoints`, `measurePoints` | Lays clouds onto each other, and compares and measures them | ✓ | | |
 | `estimateNormals` | 356 | 67 |
 | `outliers` | 342 | 68 |
 | `pointNeighbors`, 8 each | 198 | 63 |
 | `orient` | 29 | 10 |
-| `curvatureDirections` | The directions of the strongest and weakest bend | ✓ | | |
 | `geodesicDistances` | 222 | 76 |
 | `subdivide` | 329 | 120 |
 | `offset` | 281 | 227 |
@@ -348,6 +362,19 @@ on meanwhile.
 **Open models.** A model with holes has no clear inside, so Booleans refuse it
 with a `CraterError` whose `code` is `open-mesh`. Call `repair` first, or pass
 `{ allowOpen: true }` if you can live with holes in the result.
+
+**Broken input.** Every operation on a mesh takes `reject`, a list of faults that
+should be an error instead of being worked around:
+
+```js
+await smooth(part, { reject: ['open', 'crossing'] });
+```
+
+It knows `open`, `branching`, `conflicting`, `flat`, `duplicate`, `pinched`,
+`unused`, `separate`, `crossing`, `creases` and `materials`.
+
+**Very large models.** Many operations stop with an error before they use too much
+memory. `{ limits: 4 }` allows four times as much.
 
 **Changed geometry.** Crater remembers a mesh by its object. In three.js, set
 `needsUpdate` as usual. With plain arrays, call `release(mesh)` after changing
