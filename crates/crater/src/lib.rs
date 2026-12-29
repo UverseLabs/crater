@@ -420,7 +420,7 @@ pub use subdivision::{
 pub use topology::TopologyReport;
 
 /// Compiles the README's code samples as doctests.
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "gpu"))]
 #[doc = include_str!("../README.md")]
 pub struct ReadmeDoctests;
 

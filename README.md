@@ -108,7 +108,38 @@ on the GPU: [how to use it, and what runs where](packages/js/README.md).
 
 ## Quick start
 
-Cut a sphere out of a cube:
+Cut a sphere out of a cube on the GPU, with `async`:
+
+```rust
+use crater::{BooleanOperation, BooleanRequest, GpuEngine, primitives};
+
+async fn cut() -> crater::Result<()> {
+    let body = primitives::cube(2.0)?;
+    let tool = primitives::uv_sphere(1.2, 96, 48)?;
+
+    // Create the engine once and keep it.
+    let gpu = GpuEngine::new().await?;
+    let request = BooleanRequest {
+        operation: BooleanOperation::Difference,
+        ..BooleanRequest::default()
+    };
+
+    // The result is on the GPU, ready to draw: `preview.draw(&mut render_pass)`.
+    let preview = gpu.prepare_surface_preview(&body, &tool, request).await?;
+
+    // Or bring it back to the CPU.
+    let mesh = gpu.readback_surface_preview(preview).await?;
+    println!("{} triangles", mesh.triangle_count());
+    Ok(())
+}
+```
+
+While the GPU works, `await` gives the thread back to your other tasks. It works
+with every async runtime, such as Tokio. Without one, call
+`pollster::block_on(cut())`.
+
+The CPU engine needs no GPU and no `async`, and is often faster for small
+meshes:
 
 ```rust
 use crater::{BooleanOperation, BooleanRequest, Engine, primitives};

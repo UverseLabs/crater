@@ -306,9 +306,13 @@ surfaces that have none. `repair` keeps the materials, but no UVs or colours.
 **No GPU version.** Operations without a mark under GPU run on the CPU in the
 Rust engine as well. It has no GPU code for them.
 
-**Not in JavaScript.** Every setting of the Rust engine is here, as a setting of
+**Not in JavaScript.** Most settings of the Rust engine are here, as a setting of
 the operation or through `reject`. Missing are:
 
+- some settings of `simplify` (branching edges, the smallest area, how UVs and
+  colours are carried over), `compare` in one direction only, the exact
+  `distance`, and `contains` for points on the surface
+- moving a mesh straight from a buffer on the GPU: `moveVertices` takes arrays
 - choices about how the engine works, such as which of two algorithms finds the
   same result, and working on many meshes in one GPU call
 - some numbers from its reports, such as the score of each point in `outliers` and
