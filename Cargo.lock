@@ -172,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "crater-bench"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "crater-mesh",
  "gltf",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "crater-bind"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "bytemuck",
  "crater-bind-macros",
@@ -206,11 +206,11 @@ dependencies = [
 
 [[package]]
 name = "crater-bind-macros"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "crater-doc-samples"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "crater-mesh",
  "wgpu",
@@ -218,14 +218,14 @@ dependencies = [
 
 [[package]]
 name = "crater-js"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "crater-bind",
 ]
 
 [[package]]
 name = "crater-mesh"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "approx",
  "bytemuck",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "crater-py"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "bytemuck",
  "crater-bind",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "crater-wasm"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "bytemuck",
  "console_error_panic_hook",
