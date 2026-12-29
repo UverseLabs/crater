@@ -17,6 +17,10 @@
 
 - `simplify_packed_async`, which simplifies on the GPU and leaves the result there, never ended outside of a browser.
 
+### Python package, not released yet
+
+`crater-mesh` for Python 3.10 and newer: 96 operations with NumPy arrays on the CPU, 56 of them also on the GPU. Results can stay on the GPU, and nine operations take them from there without a copy. [Quick start, table and limits](packages/python/README.md).
+
 ### JavaScript package, next version 1.3.0
 
 No breaking changes: code written for 1.2.0 keeps working.

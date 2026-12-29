@@ -33,5 +33,5 @@ def own_gpu(_shared_gpu: crater.Gpu) -> Iterator[crater.Gpu]:
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
-        if {"gpu", "own_gpu"} & set(getattr(item, "fixturenames", ())):
+        if {"gpu", "own_gpu"} & set(getattr(item, "fixturenames", ())) or "[gpu" in item.name:
             item.add_marker(pytest.mark.gpu)
