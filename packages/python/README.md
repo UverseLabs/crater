@@ -286,13 +286,14 @@ lock.
 | System | Python | GPU |
 | --- | --- | --- |
 | macOS, Apple M1 Max | 3.10, 3.13, 3.14 | Metal |
+| macOS on an Intel processor, emulated | 3.12 | Metal, Apple M1 Max |
 | Windows 11, 64-bit Intel and AMD | 3.14 | Vulkan, RTX 4090 |
 | Linux (Debian 12), ARM | 3.10, 3.13 | Vulkan, in software only |
-| Linux (Debian 12), 64-bit Intel and AMD, emulated | 3.12 | none |
+| Linux (Debian 12), 64-bit Intel and AMD, emulated | 3.12, 3.13 | none |
 | Blender 5.0 on macOS | 3.11 | Metal, a short test only |
 
-Not tested: a real graphics card on Linux, AMD and Intel graphics, DirectX 12, Macs
-with an Intel processor, and Alpine Linux. The long loops that look for memory leaks
+Not tested: a real graphics card on Linux, AMD and Intel graphics, DirectX 12, a
+real Mac with an Intel processor, and Alpine Linux. The long loops that look for memory leaks
 ran on macOS, and on Linux for the CPU functions.
 
 ## Errors
