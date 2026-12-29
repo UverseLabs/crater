@@ -6,6 +6,10 @@
 #![recursion_limit = "512"]
 // Python passes settings one by one.
 #![allow(clippy::too_many_arguments)]
+// An error of wgpu, such as a lost GPU, has to reach Python and not end it.
+#[cfg(panic = "abort")]
+compile_error!("build with `--profile python`, or with maturin and without `--release`");
+
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -17,7 +21,11 @@ use pyo3::prelude::*;
 mod arrays;
 mod cpu;
 mod gpu;
+mod gpu_ops;
+mod kept;
 mod mesh;
+mod ops;
+mod values;
 
 create_exception!(
     crater,
@@ -119,7 +127,9 @@ fn _crater(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<mesh::BooleanResult>()?;
     m.add_class::<gpu::Gpu>()?;
     m.add_class::<gpu::GpuMesh>()?;
-    m.add_class::<gpu::GpuArray>()?;
+    m.add_class::<kept::GpuArray>()?;
+    m.add_class::<kept::Kept>()?;
     m.add_class::<gpu::Preview>()?;
+    ops::register(m)?;
     cpu::register(m)
 }

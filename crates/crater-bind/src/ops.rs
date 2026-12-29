@@ -1664,7 +1664,7 @@ impl MeshHandle {
     ) -> Result<Value> {
         let settings = Settings(settings);
         let mut options = ProximityOptions::default();
-        if let Some(tolerance) = settings.number("tolerance")? {
+        if let Some(tolerance) = settings.from_zero("tolerance")? {
             options.contact_tolerance = tolerance;
         }
         let (a, b) = (self.proximity(&settings)?, other.proximity(&settings)?);
@@ -1885,6 +1885,21 @@ impl MeshHandle {
 }
 
 impl MeshHandle {
+    /// A copy with other positions. Rays and nearest points go on without
+    /// preparing it again.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_moved_vertices(&self, positions: &[f32]) -> Result<MeshHandle> {
+        let mesh = self.with_positions(cells(positions)?)?;
+        let mut moving = match &self.moving {
+            Some(moving) => moving.clone(),
+            None => RefittableMeshQuery::new(&self.mesh).map_err(err)?,
+        };
+        moving.update_positions(0, mesh.vertices()).map_err(err)?;
+        let mut moved = MeshHandle::from_mesh(mesh);
+        moved.moving = Some(moving);
+        Ok(moved)
+    }
+
     pub(crate) fn with_positions(&self, positions: Vec<[f32; 3]>) -> Result<Mesh> {
         if positions.len() != self.mesh.vertex_count() {
             return Err(err("there must be one position per vertex"));

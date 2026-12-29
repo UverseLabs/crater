@@ -90,6 +90,13 @@ impl Settings<'_> {
         }
     }
     /// One of the names in `choices`.
+    /// A distance, for example.
+    pub fn from_zero(&self, name: &str) -> Result<Option<f64>> {
+        match self.number(name)? {
+            Some(value) if value < 0.0 => Err(bad(format!("{name} must be a number from 0 up"))),
+            value => Ok(value),
+        }
+    }
     pub fn choice<T: Copy>(&self, name: &str, choices: &[(&str, T)]) -> Result<Option<T>> {
         let Some(value) = self.get(name) else {
             return Ok(None);
@@ -525,10 +532,10 @@ impl Settings<'_> {
         if let Some(steps) = self.number("iterations")? {
             options.maximum_iterations = steps as u32;
         }
-        if let Some(tolerance) = self.number("tolerance")? {
+        if let Some(tolerance) = self.from_zero("tolerance")? {
             options.relative_tolerance = tolerance;
         }
-        if let Some(tolerance) = self.number("absoluteTolerance")? {
+        if let Some(tolerance) = self.from_zero("absoluteTolerance")? {
             options.absolute_tolerance = tolerance;
         }
         self.grow(&mut options)?;
@@ -585,7 +592,7 @@ impl Settings<'_> {
 
     pub fn on_plane(&self) -> Result<SliceOptions> {
         let mut options = SliceOptions::default();
-        if let Some(tolerance) = self.number("tolerance")? {
+        if let Some(tolerance) = self.from_zero("tolerance")? {
             options.tolerance = tolerance;
         }
         Ok(options)
@@ -601,7 +608,7 @@ impl Settings<'_> {
 
     pub fn collision(&self) -> Result<CollisionOptions> {
         let mut options = CollisionOptions::default();
-        if let Some(tolerance) = self.number("tolerance")? {
+        if let Some(tolerance) = self.from_zero("tolerance")? {
             options.absolute_tolerance = tolerance;
         }
         let flat = [
@@ -612,7 +619,7 @@ impl Settings<'_> {
         if let Some(flat) = self.choice("flat", &flat)? {
             options.coplanar = flat;
         }
-        if let Some(tolerance) = self.number("relativeTolerance")? {
+        if let Some(tolerance) = self.from_zero("relativeTolerance")? {
             options.relative_tolerance = tolerance;
         }
         Ok(options)
@@ -649,10 +656,10 @@ impl Settings<'_> {
                 .unwrap_or(IntersectionCoplanarPolicy::PairPolygons),
             ..Default::default()
         };
-        if let Some(tolerance) = self.number("tolerance")? {
+        if let Some(tolerance) = self.from_zero("tolerance")? {
             options.absolute_tolerance = tolerance;
         }
-        if let Some(tolerance) = self.number("relativeTolerance")? {
+        if let Some(tolerance) = self.from_zero("relativeTolerance")? {
             options.relative_tolerance = tolerance;
         }
         self.grow(&mut options.limits)?;

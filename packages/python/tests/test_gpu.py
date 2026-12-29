@@ -185,7 +185,7 @@ def test_closed(gpu):
         kept.numpy()
     numbers = gpu.inspect(box(), keep=True)
     numbers.close()
-    with pytest.raises(crater.CraterError, match="GpuArray was closed"):
+    with pytest.raises(crater.CraterError, match="this result was closed"):
         numbers.numpy()
 
 

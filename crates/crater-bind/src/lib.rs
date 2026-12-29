@@ -1086,13 +1086,19 @@ impl Contours {
 /// An error when a mesh that has to be closed is not.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn check_closed(mesh: &MeshHandle, name: &str) -> Result<()> {
+    check_closed_or(mesh, name, "allowOpen")
+}
+
+/// `instead` is the setting that works for open meshes, too.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn check_closed_or(mesh: &MeshHandle, name: &str, instead: &str) -> Result<()> {
     match mesh.faults()? {
         0 => Ok(()),
         faults => Err(Error::of(
             ErrorKind::OpenMesh,
             &format!(
                 "{name} is not closed: {faults} of its edges do not join exactly two \
-                 triangles. Repair it first, or pass allowOpen."
+                 triangles. Repair it first, or pass {instead}."
             ),
         )),
     }

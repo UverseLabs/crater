@@ -1,4 +1,4 @@
-"""The operations in ordinary memory."""
+"""Files, Booleans and repair in ordinary memory."""
 
 from __future__ import annotations
 
@@ -7,18 +7,14 @@ from collections.abc import Sequence
 from typing import IO, Literal
 
 from . import _crater
-from ._arguments import mending, rounds, simplified, target
+from ._arguments import mending
 from ._crater import BooleanResult, Mesh
 from ._types import (
-    Constraint,
     Defect,
     Format,
-    MeshReport,
     Operand,
     Operands,
-    Policy,
     RepairResult,
-    report,
 )
 
 # Files
@@ -187,120 +183,6 @@ def repair(
         mesh, holes, stitch, options, list(reject), crease_angle
     )
     return RepairResult(found, closed, filled, removed, flipped, sources, vertices)
-
-
-def simplify(
-    mesh: Mesh,
-    *,
-    ratio: float | None = None,
-    triangles: int | None = None,
-    keep_borders: bool | None = None,
-    keep_seams: bool | None = None,
-    max_error: float | None = None,
-    max_turn: float | None = None,
-    fast: bool | None = None,
-    on_edges: bool | None = None,
-    branching: Policy | None = None,
-    conflicting: Policy | None = None,
-    min_area: float | None = None,
-    blend: bool | None = None,
-    keep_unused: bool | None = None,
-    reject: Sequence[Defect] = (),
-    crease_angle: float = 30.0,
-) -> Mesh:
-    """Fewer triangles for nearly the same shape.
-
-    Without ``max_error`` and similar settings, a closed surface that would cut through itself is
-    refused. When that leaves the mesh as it was, a warning says so. It happens with surfaces that
-    already cut through themselves, such as a cut whose thin triangles were smoothed.
-
-    Keeps UVs, colours and materials, and looks up the normals again. Tangents are left out.
-
-    :param ratio: The share of triangles to keep, above 0 and up to 1.
-    :param triangles: The number of triangles to aim for, instead of ``ratio``.
-    :param keep_borders: Keep the rims of open surfaces. Default: true.
-    :param keep_seams: Keep the lines where UVs, colours or materials change. Default: true.
-    :param max_error: Stop before one step costs more than this: squared distance times area.
-    :param max_turn: No triangle may turn by more than this many degrees, 0 to 180, in one step.
-    :param fast: Take many steps at once. The triangles become less even.
-    :param on_edges: Put new vertices only on the edges they replace.
-    :param branching: Where more than two triangles share an edge, or parts touch in one point
-        only, vertices stay (``fixed``, default), take part like the others (``free``), or are
-        an error (``stop``).
-    :param conflicting: The same for edges whose two triangles disagree about the outside.
-    :param min_area: Leave out steps after which a triangle would have no more than this area.
-    :param blend: Two vertices that become one mix their UVs and colours. Default: true.
-    :param keep_unused: Keep vertices that no triangle uses.
-    """
-    aim, is_count = target(ratio, triangles)
-    options = {
-        "keep_borders": keep_borders,
-        "keep_seams": keep_seams,
-        "max_error": max_error,
-        "max_turn": max_turn,
-        "fast": fast,
-        "on_edges": on_edges,
-        "branching": branching,
-        "conflicting": conflicting,
-        "min_area": min_area,
-        "blend": blend,
-        "keep_unused": keep_unused,
-    }
-    result = _crater.simplify(mesh, aim, is_count, options, list(reject), crease_angle)
-    return simplified(mesh, result, aim, is_count)
-
-
-def smooth(
-    mesh: Mesh,
-    *,
-    iterations: int = 10,
-    keep_volume: bool = True,
-    strength: float | None = None,
-    borders: Constraint | None = None,
-    weights: Literal["equal", "distance"] | None = None,
-    branching: Constraint | None = None,
-    conflicting: Constraint | None = None,
-    flat: Constraint | None = None,
-    max_bend: float | None = None,
-    stop_below: float | None = None,
-    reject: Sequence[Defect] = (),
-    crease_angle: float = 30.0,
-) -> Mesh:
-    """Takes noise and steps out of the surface.
-
-    Keeps UVs, colours and materials, and makes the normals again. Tangents are left out.
-
-    :param keep_volume: Do not let the mesh shrink.
-    :param strength: How far each round moves a vertex, above 0 and up to 1. Default: 0.5.
-    :param borders: What open rims do: stay ``fixed`` (default), move like the rest (``free``),
-        or ``slide`` along the rim.
-    :param weights: Whether near neighbours count more (``distance``). Default: ``equal``.
-    :param branching: What vertices do at edges with more than two triangles.
-    :param conflicting: What vertices do where neighbours disagree about the outside.
-    :param flat: What vertices of triangles without area do.
-    :param max_bend: For ``slide``: vertices stay where the line bends by more than this many
-        degrees, 0 to 90. Default: 60.
-    :param stop_below: Stop when no vertex moves by more than this in a round.
-    """
-    options = {
-        "strength": strength,
-        "borders": borders,
-        "weights": weights,
-        "branching": branching,
-        "conflicting": conflicting,
-        "flat": flat,
-        "max_bend": max_bend,
-        "stop_below": stop_below,
-    }
-    return _crater.smooth(mesh, rounds(iterations), keep_volume, options, list(reject), crease_angle)
-
-
-def inspect(mesh: Mesh) -> MeshReport:
-    """Whether the mesh is closed, its faults, size, area and volume.
-
-    Vertices at one position count as one.
-    """
-    return report(_crater.inspect(mesh))
 
 
 def clear_cache() -> None:

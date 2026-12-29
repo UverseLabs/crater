@@ -4,7 +4,8 @@ use std::sync::{Arc, OnceLock};
 
 use crater::Mat4;
 use crater_bind::finish::{Repaired, finish};
-use crater_bind::host::Value;
+use crater_bind::host::{Error, Value};
+use crater_bind::more::Group;
 use crater_bind::placing::{scales_evenly, transformed};
 use crater_bind::{BooleanEngine, BooleanOutput, MeshHandle, Result, check_closed};
 use numpy::{IntoPyArray, PyArray1};
@@ -13,7 +14,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 
 use crate::arrays::settings;
-use crate::mesh::{BooleanResult, Checks, Mesh, Placed, one, placed, several};
+use crate::mesh::{Angle, BooleanResult, Checks, Mesh, Placed, one, placed, several};
 use crate::unlocked;
 
 /// One for the whole process. It keeps what it prepared for recent meshes.
@@ -22,14 +23,20 @@ fn engine() -> &'static BooleanEngine {
     ENGINE.get_or_init(BooleanEngine::new)
 }
 
-/// A Boolean of a mesh with one or more others, one after the other.
-pub struct Job {
+/// What to do with one of the other meshes.
+pub struct Step {
     pub operation: String,
+    pub other: Placed,
+    /// The mesh is an open surface with its inside behind it.
+    pub sheet: bool,
+}
+
+/// Booleans of a mesh with one or more others, one after the other.
+pub struct Job {
     pub first: Placed,
-    pub others: Vec<Placed>,
+    pub first_sheet: bool,
+    pub steps: Vec<Step>,
     pub allow_open: bool,
-    /// Whether the first mesh is a sheet, and whether the others are.
-    pub sheets: [bool; 2],
     pub checks: Checks,
 }
 
@@ -60,20 +67,53 @@ impl Job {
         allow_open: bool,
         sheets: Option<&str>,
         reject: Vec<String>,
-        crease_angle: f64,
+        crease_angle: Angle,
     ) -> PyResult<Self> {
-        let sheets = match sheets {
-            None => [false; 2],
-            Some("first") => [true, false],
-            Some("others") => [false, true],
-            Some(_) => return Err(PyValueError::new_err("sheets must be 'first' or 'others'")),
+        if !matches!(sheets, None | Some("first" | "others")) {
+            return Err(PyValueError::new_err("sheets must be 'first' or 'others'"));
+        }
+        let step = |other| Step {
+            operation: operation.into(),
+            other,
+            sheet: sheets == Some("others"),
         };
         Ok(Self {
-            operation: operation.into(),
             first: placed(mesh)?,
-            others: several(others)?,
+            first_sheet: sheets == Some("first"),
+            steps: several(others)?.into_iter().map(step).collect(),
             allow_open,
-            sheets,
+            checks: Checks {
+                defects: reject,
+                angle: crease_angle,
+            },
+        })
+    }
+
+    /// `steps` are the operation, the mesh, and whether that is a sheet.
+    pub fn chain(
+        mesh: &Bound<'_, PyAny>,
+        steps: Vec<(String, Bound<'_, PyAny>, bool)>,
+        allow_open: bool,
+        reject: Vec<String>,
+        crease_angle: Angle,
+    ) -> PyResult<Self> {
+        let step = |(operation, other, sheet): (String, Bound<'_, PyAny>, bool)| {
+            if !matches!(operation.as_str(), "union" | "subtract" | "intersect") {
+                return Err(PyValueError::new_err(format!(
+                    "the operation must be 'union', 'subtract' or 'intersect', not '{operation}'"
+                )));
+            }
+            Ok(Step {
+                operation,
+                other: placed(&other)?,
+                sheet,
+            })
+        };
+        Ok(Self {
+            first: placed(mesh)?,
+            first_sheet: false,
+            steps: steps.into_iter().map(step).collect::<PyResult<_>>()?,
+            allow_open,
             checks: Checks {
                 defects: reject,
                 angle: crease_angle,
@@ -82,14 +122,16 @@ impl Job {
     }
 
     pub fn sheets_at(&self, step: usize) -> [u8; 2] {
-        [(step == 0 && self.sheets[0]).into(), self.sheets[1].into()]
+        let first = step == 0 && self.first_sheet;
+        [first.into(), self.steps[step].sheet.into()]
     }
 
     /// The mesh as the engine takes it: without stretching in the matrix.
     pub fn ready(&self, number: usize) -> Result<(Arc<MeshHandle>, Mat4)> {
-        let from = number
-            .checked_sub(1)
-            .map_or(&self.first, |i| &self.others[i]);
+        let (from, sheet) = match number.checked_sub(1) {
+            None => (&self.first, self.first_sheet),
+            Some(i) => (&self.steps[i].other, self.steps[i].sheet),
+        };
         let mesh = &from.mesh.handle;
         let (mesh, matrix) = if scales_evenly(&from.matrix) {
             (mesh.clone(), from.matrix)
@@ -99,10 +141,10 @@ impl Job {
         };
         if mesh.mesh().triangle_count() > 0 {
             self.checks.run(&mesh)?;
-            if !self.allow_open && !self.sheets[usize::from(number > 0)] {
+            if !self.allow_open && !sheet {
                 let name = match number {
                     0 => "The first mesh".into(),
-                    1 if self.others.len() == 1 => "The second mesh".into(),
+                    1 if self.steps.len() == 1 => "The second mesh".into(),
                     _ => format!("Mesh {}", number + 1),
                 };
                 check_closed(&mesh, &name)?;
@@ -115,7 +157,7 @@ impl Job {
     pub fn run(
         &self,
         steps: usize,
-        compute: impl Fn(&MeshHandle, &[f32], &MeshHandle, &[f32], &[u8]) -> Result<BooleanOutput>,
+        compute: impl Fn(&str, &MeshHandle, &[f32], &MeshHandle, &[f32], &[u8]) -> Result<BooleanOutput>,
     ) -> Result<Left> {
         let (mesh, matrix) = self.ready(0)?;
         let operands = vec![0; mesh.mesh().triangle_count()];
@@ -130,7 +172,7 @@ impl Job {
             let count = mesh.mesh().triangle_count();
             // An earlier result can be empty, and so can what is left here.
             if left.operands.is_empty() || count == 0 {
-                let other = match self.operation.as_str() {
+                let other = match self.steps[step].operation.as_str() {
                     "union" => left.operands.is_empty(),
                     "intersect" => count == 0,
                     _ => false,
@@ -146,7 +188,10 @@ impl Job {
             }
             let places = [left.matrix, matrix].map(|m| m.to_cols_array());
             let sheets = self.sheets_at(step);
-            let mut output = compute(&left.mesh, &places[0], &mesh, &places[1], &sheets)?;
+            let operation = &self.steps[step].operation;
+            let mut output = compute(
+                operation, &left.mesh, &places[0], &mesh, &places[1], &sheets,
+            )?;
             let origins = output.origins().0;
             let own = |from: u32| match from {
                 u32::MAX => number,
@@ -163,16 +208,72 @@ impl Job {
     }
 }
 
-/// A mesh from the fields of a result.
-pub fn mesh_in(value: Value) -> Result<MeshHandle> {
-    if let Value::Object(fields) = value {
+/// One cut after the other, with the engine that remembers recent meshes.
+fn cut(job: &Job) -> Result<(Arc<MeshHandle>, Vec<u32>)> {
+    let compute =
+        |operation: &str,
+         a: &MeshHandle,
+         place_a: &[f32],
+         b: &MeshHandle,
+         place_b: &[f32],
+         sheets: &[u8]| { engine().compute(operation, a, place_a, b, place_b, sheets) };
+    let left = job.run(job.steps.len(), compute)?;
+    Ok((left.whole()?, left.operands))
+}
+
+/// All surfaces cut at once. There is no result when that does not work here.
+fn cut_at_once(job: &Job, options: &Value) -> Result<(Arc<MeshHandle>, Vec<u32>)> {
+    let mut group = Group::new();
+    for number in 0..=job.steps.len() {
+        let (mesh, matrix) = job.ready(number)?;
+        let step = number.checked_sub(1).map(|i| &job.steps[i]);
+        let operation = step.map(|step| step.operation.clone());
+        let sheet = step.is_some_and(|step| step.sheet);
+        group.add(&mesh, &matrix.to_cols_array(), operation, sheet)?;
+    }
+    let (mut mesh, mut operands) = (None, Vec::new());
+    if let Value::Object(fields) = group.chain(options)? {
         for (_, value) in fields {
-            if let Value::Mesh(mesh) = value {
-                return Ok(MeshHandle::from_mesh(mesh));
+            match value {
+                Value::Mesh(found) => mesh = Some(found),
+                Value::Uint32(found) => operands = found,
+                _ => {}
             }
         }
     }
-    Err(crater_bind::host::Error::new("the result has no mesh"))
+    let none = || Error::new("the result has no mesh");
+    let mesh = MeshHandle::from_mesh(mesh.ok_or_else(none)?);
+    Ok((Arc::new(mesh), operands))
+}
+
+/// With settings, only all at once: the other way knows none of them.
+#[pyfunction]
+fn chain(
+    py: Python<'_>,
+    mesh: &Bound<'_, PyAny>,
+    steps: Vec<(String, Bound<'_, PyAny>, bool)>,
+    allow_open: bool,
+    options: &Bound<'_, PyDict>,
+    reject: Vec<String>,
+    crease_angle: Angle,
+) -> PyResult<Py<BooleanResult>> {
+    let job = Job::chain(mesh, steps, allow_open, reject, crease_angle)?;
+    let options = settings(options)?;
+    let plain = matches!(&options, Value::Object(fields) if fields.is_empty());
+    let (mesh, operands) = unlocked(py, || {
+        if job.steps.is_empty() {
+            return cut(&job);
+        }
+        // What is wrong with a mesh is wrong either way.
+        for number in 0..=job.steps.len() {
+            job.ready(number)?;
+        }
+        match cut_at_once(&job, &options) {
+            Err(_) if plain => cut(&job),
+            result => result,
+        }
+    })?;
+    BooleanResult::make(py, mesh, operands)
 }
 
 #[pyfunction]
@@ -184,7 +285,7 @@ fn boolean(
     allow_open: bool,
     sheets: Option<&str>,
     reject: Vec<String>,
-    crease_angle: f64,
+    crease_angle: Angle,
 ) -> PyResult<Py<BooleanResult>> {
     let job = Job::new(
         operation,
@@ -195,13 +296,7 @@ fn boolean(
         reject,
         crease_angle,
     )?;
-    let (mesh, operands) = unlocked(py, || {
-        let cut = |a: &MeshHandle, place_a: &[f32], b: &MeshHandle, place_b: &[f32], s: &[u8]| {
-            engine().compute(&job.operation, a, place_a, b, place_b, s)
-        };
-        let left = job.run(job.others.len(), cut)?;
-        Ok((left.whole()?, left.operands))
-    })?;
+    let (mesh, operands) = unlocked(py, || cut(&job))?;
     BooleanResult::make(py, mesh, operands)
 }
 
@@ -242,7 +337,7 @@ fn repair<'py>(
     stitch: Option<f32>,
     options: &Bound<'py, PyDict>,
     reject: Vec<String>,
-    crease_angle: f64,
+    crease_angle: Angle,
 ) -> PyResult<RepairParts<'py>> {
     let (mesh, options) = (one(mesh)?, settings(options)?);
     let checks = Checks {
@@ -257,56 +352,6 @@ fn repair<'py>(
     repair_parts(py, done, |mesh| {
         Ok(Bound::new(py, Mesh::new(mesh))?.into_any())
     })
-}
-
-#[pyfunction]
-fn simplify(
-    py: Python<'_>,
-    mesh: &Bound<'_, PyAny>,
-    target: f64,
-    is_count: bool,
-    options: &Bound<'_, PyDict>,
-    reject: Vec<String>,
-    crease_angle: f64,
-) -> PyResult<Mesh> {
-    let (mesh, options) = (one(mesh)?, settings(options)?);
-    let checks = Checks {
-        defects: reject,
-        angle: crease_angle,
-    };
-    unlocked(py, || {
-        checks.run(&mesh.handle)?;
-        Ok(Mesh::new(mesh.handle.simplify(target, is_count, &options)?))
-    })
-}
-
-#[pyfunction]
-fn smooth(
-    py: Python<'_>,
-    mesh: &Bound<'_, PyAny>,
-    iterations: u32,
-    keep_volume: bool,
-    options: &Bound<'_, PyDict>,
-    reject: Vec<String>,
-    crease_angle: f64,
-) -> PyResult<Mesh> {
-    let (mesh, options) = (one(mesh)?, settings(options)?);
-    let checks = Checks {
-        defects: reject,
-        angle: crease_angle,
-    };
-    unlocked(py, || {
-        checks.run(&mesh.handle)?;
-        let found = mesh.handle.smooth(iterations, keep_volume, &options)?;
-        Ok(Mesh::new(mesh_in(found)?))
-    })
-}
-
-/// Triangles, three kinds of bad edges, area, volume and two corners.
-#[pyfunction]
-fn inspect(py: Python<'_>, mesh: &Bound<'_, PyAny>) -> PyResult<Vec<f64>> {
-    let mesh = one(mesh)?;
-    unlocked(py, || Ok(mesh.handle.inspect()?.0))
 }
 
 /// From a file, or from its bytes.
@@ -353,10 +398,8 @@ fn clear_cache() {
 
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(boolean, m)?)?;
+    m.add_function(wrap_pyfunction!(chain, m)?)?;
     m.add_function(wrap_pyfunction!(repair, m)?)?;
-    m.add_function(wrap_pyfunction!(simplify, m)?)?;
-    m.add_function(wrap_pyfunction!(smooth, m)?)?;
-    m.add_function(wrap_pyfunction!(inspect, m)?)?;
     m.add_function(wrap_pyfunction!(read, m)?)?;
     m.add_function(wrap_pyfunction!(write, m)?)?;
     m.add_function(wrap_pyfunction!(clear_cache, m)?)

@@ -11,23 +11,26 @@ use crater_bind::gpu::GpuBooleanEngine;
 use crater_bind::gpu_mesh::{GpuMeshCache, GpuMeshEngine};
 use crater_bind::gpu_ops::GpuArrays;
 use crater_bind::gpu_ops::live::LiveBoolean;
-use crater_bind::host::Error;
-use numpy::{IntoPyArray, PyArray1};
+use crater_bind::host::{Error, Fields, Value};
 use parking_lot::{Mutex, MutexGuard};
 use pollster::block_on;
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyDict, PyList};
 
 use crate::arrays::{Target, matrix, settings};
 use crate::cpu::{Job, RepairParts, repair_parts};
-use crate::mesh::{BooleanResult, Checks, Mesh, Shared, one, placed};
+use crate::gpu_ops::{self, Got};
+use crate::kept::{Contents, Held, Kept, Stored, finished};
+use crate::mesh::{Angle, BooleanResult, Checks, Mesh, Shared, one, placed};
+use crate::ops::{Args, Meshes, Out};
+use crate::values::{to_python, wrap_lines};
 use crate::{
     CraterError, GpuLostError, GpuMemoryError, GpuUnavailableError, panicked, raise, unlocked,
 };
 
 pub struct Engines {
-    boolean: GpuBooleanEngine,
-    mesh: GpuMeshEngine,
+    pub boolean: GpuBooleanEngine,
+    pub mesh: GpuMeshEngine,
 }
 
 /// What a `Gpu` shares with everything that it made.
@@ -44,7 +47,7 @@ impl Inner {
         drop(gone);
     }
 
-    fn prepared(self: &Arc<Self>, mesh: &Shared) -> Arc<GpuMeshCache> {
+    pub fn prepared(self: &Arc<Self>, mesh: &Shared) -> Arc<GpuMeshCache> {
         let mut all = self.prepared.lock();
         let own = all.entry(mesh.number).or_insert_with(|| {
             mesh.gpus.lock().push(Arc::downgrade(self));
@@ -55,7 +58,7 @@ impl Inner {
 
     /// Runs work on the GPU while other Python threads go on. Whatever the
     /// driver reports meanwhile belongs to this work.
-    fn run<T: Send>(
+    pub fn run<T: Send>(
         &self,
         py: Python<'_>,
         work: impl FnOnce(&Engines) -> crater_bind::Result<T> + Send,
@@ -142,7 +145,7 @@ fn no_room(text: &str) -> PyErr {
 
 impl Engines {
     /// Copies parts of buffers, in bytes, and hands them to `read`.
-    fn download(
+    pub fn download(
         &self,
         parts: &[(&wgpu::Buffer, usize)],
         mut read: impl FnMut(usize, &[u8]),
@@ -195,7 +198,7 @@ impl Engines {
     }
 
     /// The mesh in these buffers, without the vertices that nothing uses.
-    fn mesh(&self, arrays: &GpuArrays, trim: bool) -> crater_bind::Result<EngineMesh> {
+    pub fn mesh(&self, arrays: &GpuArrays, trim: bool) -> crater_bind::Result<EngineMesh> {
         let parts: Vec<_> = arrays
             .parts()
             .iter()
@@ -216,6 +219,164 @@ impl Engines {
             }
         })?;
         found.mesh(trim)
+    }
+}
+
+/// What is left to do with a mesh that comes back.
+#[derive(Clone, Copy)]
+pub enum Tidy {
+    None,
+    /// Leave out the vertices that nothing uses.
+    Trim,
+    /// Join equal vertices.
+    Weld,
+}
+
+/// A result on its way to Python.
+enum Done {
+    Plain(Out),
+    /// A mesh, and what else there is about it.
+    Mesh(GpuArrays, Tidy, Fields, bool),
+    Many(Vec<GpuArrays>, bool),
+    Sides([Option<GpuArrays>; 2], bool),
+    Kept(Contents, bool),
+}
+
+fn is_mesh(arrays: &GpuArrays) -> bool {
+    arrays.parts().iter().any(|part| part.0 == "positions")
+}
+
+fn fields_of(arrays: &GpuArrays) -> Fields {
+    match arrays.fields() {
+        Value::Object(fields) => fields,
+        _ => Vec::new(),
+    }
+}
+
+/// Takes the mesh out of a value.
+fn mesh_of(value: &mut Value) -> Option<EngineMesh> {
+    match value {
+        Value::Mesh(mesh) => Some(mesh.clone()),
+        Value::Object(fields) => {
+            let at = fields
+                .iter()
+                .position(|(_, v)| matches!(v, Value::Mesh(_)))?;
+            match fields.remove(at).1 {
+                Value::Mesh(mesh) => Some(mesh),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+impl Engines {
+    fn tidied(&self, arrays: &GpuArrays, tidy: Tidy) -> crater_bind::Result<EngineMesh> {
+        let mesh = self.mesh(arrays, matches!(tidy, Tidy::Trim))?;
+        if !matches!(tidy, Tidy::Weld) || mesh.triangle_count() == 0 {
+            return Ok(mesh);
+        }
+        let mut joined = MeshHandle::from_mesh(mesh).weld(0.0, &Value::Object(Vec::new()))?;
+        mesh_of(&mut joined).ok_or_else(|| Error::new("the result has no mesh"))
+    }
+
+    /// A buffer with this content.
+    pub fn send(&self, bytes: &[u8]) -> wgpu::Buffer {
+        use wgpu::BufferUsages as Usage;
+        let buffer = self
+            .boolean
+            .device()
+            .create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Crater upload"),
+                size: bytes.len().next_multiple_of(4).max(4) as u64,
+                usage: Usage::STORAGE
+                    | Usage::VERTEX
+                    | Usage::INDEX
+                    | Usage::COPY_SRC
+                    | Usage::COPY_DST,
+                mapped_at_creation: false,
+            });
+        let (whole, rest) = bytes.split_at(bytes.len() / 4 * 4);
+        let queue = self.boolean.queue();
+        queue.write_buffer(&buffer, 0, whole);
+        if !rest.is_empty() {
+            let mut last = [0; 4];
+            last[..rest.len()].copy_from_slice(rest);
+            queue.write_buffer(&buffer, whole.len() as u64, &last);
+        }
+        buffer
+    }
+
+    /// Brings a result to where it should be.
+    fn settle(&self, got: Got, keep: bool) -> crater_bind::Result<Done> {
+        if keep {
+            return self.stay(got);
+        }
+        Ok(Done::Plain(match got {
+            Got::Plain(out) => out,
+            Got::Arrays(arrays, _) if is_mesh(&arrays) => {
+                let mesh = self.mesh(&arrays, false)?;
+                let mut fields = fields_of(&arrays);
+                fields.retain(|(name, _)| name != "uploaded");
+                fields.insert(0, ("mesh".into(), Value::Mesh(mesh)));
+                Out::Value(Value::Object(fields))
+            }
+            Got::Arrays(arrays, _) => Out::Value(finished(self, &Contents::of_arrays(arrays)?)?),
+            Got::Hits(hits) => Out::Value(finished(self, &Contents::of(Held::Hits(hits))?)?),
+            Got::Nearest(near) => Out::Value(finished(self, &Contents::of(Held::Nearest(near))?)?),
+            Got::Inside(near) => Out::Value(finished(self, &Contents::of(Held::Inside(near))?)?),
+            Got::Many(_) | Got::Sides(_) => unreachable!("made only for results that stay"),
+        }))
+    }
+
+    fn stay(&self, got: Got) -> crater_bind::Result<Done> {
+        Ok(match got {
+            Got::Arrays(arrays, loose) if is_mesh(&arrays) => {
+                let mut fields = fields_of(&arrays);
+                let on_cpu = |(name, value): &(String, Value)| {
+                    name == "uploaded" && matches!(value, Value::Bool(true))
+                };
+                let uploaded = fields.iter().any(on_cpu);
+                fields.retain(|(name, _)| name != "uploaded");
+                let tidy = if loose { Tidy::Weld } else { Tidy::None };
+                Done::Mesh(arrays, tidy, fields, uploaded)
+            }
+            Got::Arrays(arrays, _) => Done::Kept(Contents::of_arrays(arrays)?, false),
+            Got::Hits(hits) => Done::Kept(Contents::of(Held::Hits(hits))?, false),
+            Got::Nearest(near) => Done::Kept(Contents::of(Held::Nearest(near))?, false),
+            Got::Inside(near) => Done::Kept(Contents::of(Held::Inside(near))?, false),
+            Got::Many(all) => Done::Many(all, false),
+            Got::Sides(sides) => Done::Sides(sides, false),
+            Got::Plain(Out::Mesh(mesh)) => {
+                Done::Mesh(self.mesh.upload(mesh.mesh()), Tidy::None, Vec::new(), true)
+            }
+            Got::Plain(Out::Lines(lines)) => {
+                Done::Kept(Contents::upload(self, Held::Lines(Arc::new(lines))), true)
+            }
+            // Nothing was found.
+            Got::Plain(Out::Value(Value::Null)) => Done::Plain(Out::Value(Value::Null)),
+            Got::Plain(Out::Value(mut value)) => {
+                if let Value::Object(fields) = &mut value
+                    && fields.iter().any(|(name, _)| name == "front")
+                {
+                    let mut side = |name: &str| {
+                        let own = fields.iter_mut().find(|(own, _)| own == name)?;
+                        mesh_of(&mut own.1).map(|mesh| self.mesh.upload(&mesh))
+                    };
+                    return Ok(Done::Sides([side("front"), side("back")], true));
+                }
+                match mesh_of(&mut value) {
+                    Some(mesh) => {
+                        let fields = match value {
+                            Value::Object(fields) => fields,
+                            _ => Vec::new(),
+                        };
+                        Done::Mesh(self.mesh.upload(&mesh), Tidy::None, fields, true)
+                    }
+                    None => Done::Kept(Contents::upload(self, Held::Value(value)), true),
+                }
+            }
+        })
     }
 }
 
@@ -287,6 +448,7 @@ impl Gpu {
         &self,
         py: Python<'_>,
         arrays: GpuArrays,
+        tidy: Tidy,
         operands: Option<Vec<u32>>,
         uploaded: bool,
     ) -> PyResult<Py<GpuMesh>> {
@@ -301,10 +463,67 @@ impl Gpu {
                 gpu: self.0.clone(),
                 arrays: Mutex::new(Some(Arc::new(arrays))),
                 size,
+                tidy,
                 operands,
                 uploaded,
             },
         )
+    }
+}
+
+impl Gpu {
+    fn cuts(&self, py: Python<'_>, job: &Job, keep: bool) -> PyResult<Py<PyAny>> {
+        let steps = job.steps.len();
+        let cut = |engines: &Engines, steps: usize| {
+            job.run(steps, |operation, a, place_a, b, place_b, sheets| {
+                let engine = &engines.boolean;
+                block_on(engine.compute(operation, a, place_a, b, place_b, sheets))
+            })
+        };
+        if !keep {
+            let (mesh, operands) = self.0.run(py, |engines| {
+                let left = cut(engines, steps)?;
+                Ok((left.whole()?, left.operands))
+            })?;
+            return Ok(BooleanResult::make(py, mesh, operands)?.into_any());
+        }
+        let (arrays, operands, uploaded) = self.0.run(py, |engines| {
+            let left = cut(engines, steps.saturating_sub(1))?;
+            let first = left.whole()?;
+            let last = job.steps.last().map(|last| &last.other.mesh.handle);
+            let Some(last) = last.filter(|last| {
+                last.mesh().triangle_count() > 0 && first.mesh().triangle_count() > 0
+            }) else {
+                // Nothing to cut in the last step, so the CPU has the result.
+                let left = cut(engines, steps)?;
+                let arrays = engines.mesh.upload(left.whole()?.mesh());
+                return Ok((arrays, left.operands, true));
+            };
+            let sheets = job.sheets_at(steps - 1);
+            let open = [
+                job.allow_open || steps > 1 || sheets[0] == 1,
+                job.allow_open || sheets[1] == 1,
+            ];
+            // The last mesh gets its checks here.
+            job.ready(steps)?;
+            let mut live = LiveBoolean::new(
+                &job.steps[steps - 1].operation,
+                first,
+                last.clone(),
+                sheets,
+                open,
+            )?;
+            block_on(live.place(&engines.boolean, job.steps[steps - 1].other.matrix))?;
+            let origins = live.origins()?.into_iter();
+            let operands = origins.map(|(operand, t)| match operand {
+                0 => left.operands[t as usize],
+                _ => steps as u32,
+            });
+            Ok((live.keep(&engines.mesh)?, operands.collect(), false))
+        })?;
+        Ok(self
+            .kept(py, arrays, Tidy::Trim, Some(operands), uploaded)?
+            .into_any())
     }
 }
 
@@ -350,7 +569,7 @@ impl Gpu {
         allow_open: bool,
         sheets: Option<&str>,
         reject: Vec<String>,
-        crease_angle: f64,
+        crease_angle: Angle,
         keep: bool,
     ) -> PyResult<Py<PyAny>> {
         let job = Job::new(
@@ -362,49 +581,22 @@ impl Gpu {
             reject,
             crease_angle,
         )?;
-        let steps = job.others.len();
-        let cut = |engines: &Engines, steps: usize| {
-            job.run(steps, |a, place_a, b, place_b, sheets| {
-                let engine = &engines.boolean;
-                block_on(engine.compute(&job.operation, a, place_a, b, place_b, sheets))
-            })
-        };
-        if !keep {
-            let (mesh, operands) = self.0.run(py, |engines| {
-                let left = cut(engines, steps)?;
-                Ok((left.whole()?, left.operands))
-            })?;
-            return Ok(BooleanResult::make(py, mesh, operands)?.into_any());
-        }
-        let (arrays, operands, uploaded) = self.0.run(py, |engines| {
-            let left = cut(engines, steps.saturating_sub(1))?;
-            let first = left.whole()?;
-            let last = job.others.last().map(|last| &last.mesh.handle);
-            let Some(last) = last.filter(|last| {
-                last.mesh().triangle_count() > 0 && first.mesh().triangle_count() > 0
-            }) else {
-                // Nothing to cut in the last step, so the CPU has the result.
-                let left = cut(engines, steps)?;
-                let arrays = engines.mesh.upload(left.whole()?.mesh());
-                return Ok((arrays, left.operands, true));
-            };
-            let sheets = job.sheets_at(steps - 1);
-            let open = [
-                allow_open || steps > 1 || sheets[0] == 1,
-                allow_open || sheets[1] == 1,
-            ];
-            // The last mesh gets its checks here.
-            job.ready(steps)?;
-            let mut live = LiveBoolean::new(&job.operation, first, last.clone(), sheets, open)?;
-            block_on(live.place(&engines.boolean, job.others[steps - 1].matrix))?;
-            let origins = live.origins()?.into_iter();
-            let operands = origins.map(|(operand, t)| match operand {
-                0 => left.operands[t as usize],
-                _ => steps as u32,
-            });
-            Ok((live.keep(&engines.mesh)?, operands.collect(), false))
-        })?;
-        Ok(self.kept(py, arrays, Some(operands), uploaded)?.into_any())
+        self.cuts(py, &job, keep)
+    }
+
+    /// Several Booleans, one after the other.
+    fn _chain(
+        &self,
+        py: Python<'_>,
+        mesh: &Bound<'_, PyAny>,
+        steps: Vec<(String, Bound<'_, PyAny>, bool)>,
+        allow_open: bool,
+        reject: Vec<String>,
+        crease_angle: Angle,
+        keep: bool,
+    ) -> PyResult<Py<PyAny>> {
+        let job = Job::chain(mesh, steps, allow_open, reject, crease_angle)?;
+        self.cuts(py, &job, keep)
     }
 
     fn _repair<'py>(
@@ -415,7 +607,7 @@ impl Gpu {
         stitch: Option<f32>,
         options: &Bound<'py, PyDict>,
         reject: Vec<String>,
-        crease_angle: f64,
+        crease_angle: Angle,
         keep: bool,
     ) -> PyResult<RepairParts<'py>> {
         let (mesh, options) = (one(mesh)?, settings(options)?);
@@ -432,102 +624,105 @@ impl Gpu {
             Ok((done, arrays))
         })?;
         repair_parts(py, done, |mesh| match arrays {
-            Some(arrays) => Ok(self.kept(py, arrays, None, true)?.into_bound(py).into_any()),
+            Some(arrays) => Ok(self
+                .kept(py, arrays, Tidy::None, None, true)?
+                .into_bound(py)
+                .into_any()),
             None => Ok(Bound::new(py, Mesh::new(mesh))?.into_any()),
         })
     }
 
-    fn _simplify(
+    /// Does one operation. `meshes` holds the meshes, each alone or with a
+    /// matrix.
+    fn _operate(
         &self,
         py: Python<'_>,
-        mesh: &Bound<'_, PyAny>,
-        target: f64,
-        is_count: bool,
+        name: &str,
+        meshes: Vec<Bound<'_, PyAny>>,
+        args: &Bound<'_, PyDict>,
         options: &Bound<'_, PyDict>,
         reject: Vec<String>,
-        crease_angle: f64,
+        crease_angle: Angle,
         keep: bool,
     ) -> PyResult<Py<PyAny>> {
-        let (mesh, options) = (one(mesh)?, settings(options)?);
         let checks = Checks {
             defects: reject,
             angle: crease_angle,
         };
-        let cache = self.0.prepared(&mesh);
-        let own = &mesh.handle;
-        let (found, arrays, uploaded) = self.0.run(py, |engines| {
-            checks.run(own)?;
-            let engine = &engines.mesh;
-            if keep {
-                let kept = engine.simplify_on_gpu(own, &cache, target, is_count, options.clone());
-                if let Some(arrays) = block_on(kept)? {
-                    return Ok((None, Some(arrays), false));
+        let options = settings(options)?;
+        let work = gpu_ops::prepare(&self.0, name, Meshes(&meshes), Args(args), options)?;
+        let done = self.0.run(py, |engines| {
+            let got = work(engines, &checks, keep)?;
+            engines.settle(got, keep)
+        })?;
+        let own = |arrays, uploaded| {
+            Ok(self
+                .kept(py, arrays, Tidy::None, None, uploaded)?
+                .into_any())
+        };
+        match done {
+            Done::Plain(Out::Value(value)) => to_python(py, name, value),
+            Done::Plain(Out::Lines(lines)) => wrap_lines(py, &lines),
+            Done::Plain(Out::Mesh(mesh)) => Ok(Py::new(py, Mesh::new(mesh))?.into_any()),
+            Done::Mesh(arrays, tidy, fields, uploaded) => {
+                let mesh = self.kept(py, arrays, tidy, None, uploaded)?.into_any();
+                if fields.is_empty() {
+                    return Ok(mesh);
                 }
+                let all = to_python(py, name, Value::Object(fields))?;
+                all.bind(py).cast::<PyDict>()?.set_item("mesh", mesh)?;
+                Ok(all)
             }
-            let found = block_on(engine.simplify(own, &cache, target, is_count, options))?;
-            let arrays = keep.then(|| engine.upload(found.mesh()));
-            Ok((Some(found), arrays, true))
-        })?;
-        match (arrays, found) {
-            (Some(arrays), _) => Ok(self.kept(py, arrays, None, uploaded)?.into_any()),
-            (None, Some(found)) => Ok(Py::new(py, Mesh::new(found))?.into_any()),
-            (None, None) => unreachable!("one of them is there"),
+            Done::Many(all, uploaded) => {
+                let all = all.into_iter().map(|one| own(one, uploaded));
+                let all = all.collect::<PyResult<Vec<Py<PyAny>>>>()?;
+                Ok(PyList::new(py, all)?.into_any().unbind())
+            }
+            Done::Sides(sides, uploaded) => {
+                let both = PyDict::new(py);
+                for (name, side) in ["front", "back"].into_iter().zip(sides) {
+                    let side = side.map(|side| own(side, uploaded)).transpose()?;
+                    both.set_item(name, side)?;
+                }
+                Ok(both.into_any().unbind())
+            }
+            Done::Kept(contents, uploaded) => {
+                let stored = Stored {
+                    gpu: self.0.clone(),
+                    operation: name.into(),
+                    contents: Mutex::new(Some(Arc::new(contents))),
+                    uploaded,
+                };
+                Ok(Py::new(py, Kept(Arc::new(stored)))?.into_any())
+            }
         }
     }
 
-    fn _smooth(
+    /// A copy of a mesh with other positions. What the GPU holds for rays and
+    /// nearest points moves over to it.
+    fn _move_vertices(
         &self,
         py: Python<'_>,
         mesh: &Bound<'_, PyAny>,
-        iterations: u32,
-        keep_volume: bool,
-        options: &Bound<'_, PyDict>,
-        reject: Vec<String>,
-        crease_angle: f64,
-        keep: bool,
-    ) -> PyResult<Py<PyAny>> {
-        let (mesh, options) = (one(mesh)?, settings(options)?);
-        let checks = Checks {
-            defects: reject,
-            angle: crease_angle,
-        };
-        let cache = self.0.prepared(&mesh);
-        let (arrays, found) = self.0.run(py, |engines| {
-            checks.run(&mesh.handle)?;
-            let engine = &engines.mesh;
-            let smooth = engine.smooth(&mesh.handle, &cache, iterations, keep_volume, options);
-            let arrays = block_on(smooth)?;
-            let found = if keep {
-                None
-            } else {
-                Some(engines.mesh(&arrays, false)?)
-            };
-            Ok((arrays, found))
-        })?;
-        match found {
-            Some(found) => Ok(Py::new(py, Mesh::new(MeshHandle::from_mesh(found)))?.into_any()),
-            None => Ok(self.kept(py, arrays, None, false)?.into_any()),
-        }
-    }
-
-    fn _inspect(&self, py: Python<'_>, mesh: &Bound<'_, PyAny>) -> PyResult<Vec<f64>> {
+        positions: &Bound<'_, PyDict>,
+    ) -> PyResult<Mesh> {
         let mesh = one(mesh)?;
-        let cache = self.0.prepared(&mesh);
-        self.0.run(py, |engines| {
-            Ok(block_on(engines.mesh.inspect(&mesh.handle, &cache))?.0)
-        })
-    }
-
-    fn _inspect_kept(&self, py: Python<'_>, mesh: &Bound<'_, PyAny>) -> PyResult<GpuArray> {
-        let mesh = one(mesh)?;
-        let cache = self.0.prepared(&mesh);
-        let arrays = self.0.run(py, |engines| {
-            block_on(engines.mesh.inspect_on_gpu(&mesh.handle, &cache))
+        let positions = Args(positions).rows::<3>("positions")?;
+        let cache = self.0.prepared.lock().remove(&mesh.number);
+        // Something that still uses it keeps it.
+        let cache = cache.and_then(Arc::into_inner).unwrap_or_default();
+        let (moved, cache) = self.0.run(py, |engines| {
+            engines
+                .mesh
+                .with_moved_vertices(&mesh.handle, cache, &positions)
         })?;
-        Ok(GpuArray {
-            gpu: self.0.clone(),
-            arrays: Mutex::new(Some(Arc::new(arrays))),
-        })
+        let moved = Mesh::new(moved);
+        moved.0.gpus.lock().push(Arc::downgrade(&self.0));
+        self.0
+            .prepared
+            .lock()
+            .insert(moved.0.number, Arc::new(cache));
+        Ok(moved)
     }
 
     fn _preview(
@@ -539,7 +734,7 @@ impl Gpu {
         allow_open: bool,
         sheets: Option<&str>,
         reject: Vec<String>,
-        crease_angle: f64,
+        crease_angle: Angle,
     ) -> PyResult<Preview> {
         // The second mesh gets its place later.
         placed(second)?;
@@ -563,7 +758,7 @@ impl Gpu {
             let (second, _) = job.ready(1)?;
             let sheets = job.sheets_at(0);
             let open = sheets.map(|sheet| allow_open || sheet == 1);
-            LiveBoolean::new(&job.operation, first.whole()?, second, sheets, open)
+            LiveBoolean::new(operation, first.whole()?, second, sheets, open)
         })?;
         Ok(Preview {
             gpu: self.0.clone(),
@@ -637,6 +832,7 @@ pub struct GpuMesh {
     gpu: Arc<Inner>,
     arrays: Mutex<Option<Arc<GpuArrays>>>,
     size: (usize, usize),
+    tidy: Tidy,
     operands: Option<Vec<u32>>,
     uploaded: bool,
 }
@@ -685,8 +881,9 @@ impl GpuMesh {
     /// Copies the mesh into ordinary memory.
     fn numpy(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let arrays = open(&self.arrays, "GpuMesh")?;
-        let trim = self.operands.is_some();
-        let mesh = self.gpu.run(py, |engines| engines.mesh(&arrays, trim))?;
+        let mesh = self
+            .gpu
+            .run(py, |engines| engines.tidied(&arrays, self.tidy))?;
         let mesh = MeshHandle::from_mesh(mesh);
         match &self.operands {
             Some(operands) => {
@@ -782,51 +979,6 @@ impl GpuMesh {
     fn __repr__(&self) -> String {
         let (vertices, triangles) = self.size;
         format!("<crater.GpuMesh with {vertices} vertices and {triangles} triangles>")
-    }
-}
-
-/// Numbers in the memory of the GPU.
-#[pyclass(frozen, module = "crater")]
-pub struct GpuArray {
-    gpu: Arc<Inner>,
-    arrays: Mutex<Option<Arc<GpuArrays>>>,
-}
-
-#[pymethods]
-impl GpuArray {
-    fn numpy<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray1<f32>>> {
-        let arrays = open(&self.arrays, "GpuArray")?;
-        let part = &arrays.parts()[0];
-        let mut found: Vec<f32> = Vec::new();
-        self.gpu.run(py, |engines| {
-            engines.download(&[(&part.2, part.3 * 4)], |_, bytes| {
-                found = bytemuck::pod_collect_to_vec(bytes);
-            })
-        })?;
-        Ok(found.into_pyarray(py))
-    }
-
-    fn close(&self) {
-        let gone = self.arrays.lock().take();
-        drop(gone);
-    }
-
-    #[getter]
-    fn closed(&self) -> bool {
-        self.arrays.lock().is_none()
-    }
-
-    fn __enter__(own: Py<Self>) -> Py<Self> {
-        own
-    }
-
-    fn __exit__(
-        &self,
-        _kind: &Bound<'_, PyAny>,
-        _error: &Bound<'_, PyAny>,
-        _trace: &Bound<'_, PyAny>,
-    ) {
-        self.close();
     }
 }
 
@@ -979,7 +1131,7 @@ impl Preview {
             let operands = operands.collect();
             Ok((live.keep(&engines.mesh)?, operands))
         })?;
-        Gpu(self.gpu.clone()).kept(py, arrays, Some(operands), false)
+        Gpu(self.gpu.clone()).kept(py, arrays, Tidy::Trim, Some(operands), false)
     }
 
     /// Frees the memory. Deleting the object does the same.

@@ -110,7 +110,9 @@ class _Readable(_Kept):
 
 @final
 class GpuMesh(_Readable):
-    """A mesh in the memory of the GPU."""
+    """A mesh in the memory of the GPU.
+
+    In that of a Boolean, both sides of the cut have their own vertices, at the same places."""
 
     @property
     def vertex_count(self) -> int: ...
@@ -126,8 +128,25 @@ class GpuMesh(_Readable):
 class GpuArray(_Kept):
     """Numbers in the memory of the GPU."""
 
-    def numpy(self) -> _Floats:
+    @property
+    def shape(self) -> tuple[int, ...]: ...
+    @property
+    def uploaded(self) -> bool:
+        """The CPU finished these numbers, and they were copied to the GPU."""
+    def numpy(self) -> npt.NDArray[Any]:
         """Copies them into ordinary memory."""
+
+@final
+class Kept:
+    @property
+    def single(self) -> bool: ...
+    @property
+    def uploaded(self) -> bool: ...
+    @property
+    def closed(self) -> bool: ...
+    def arrays(self) -> list[tuple[str, GpuArray]]: ...
+    def numpy(self) -> Any: ...
+    def close(self) -> None: ...
 
 @final
 class Preview(_Readable):
@@ -170,28 +189,26 @@ class Gpu:
         crease_angle: float,
         keep: bool,
     ) -> _Repaired: ...
-    def _simplify(
+    def _operate(
         self,
-        mesh: Mesh,
-        target: float,
-        is_count: bool,
+        name: str,
+        meshes: list[Any],
+        args: dict[str, Any],
         options: dict[str, Any],
         reject: list[str],
         crease_angle: float,
         keep: bool,
     ) -> Any: ...
-    def _smooth(
+    def _chain(
         self,
-        mesh: Mesh,
-        iterations: int,
-        keep_volume: bool,
-        options: dict[str, Any],
+        mesh: Operand,
+        steps: list[tuple[str, Any, bool]],
+        allow_open: bool,
         reject: list[str],
         crease_angle: float,
         keep: bool,
     ) -> Any: ...
-    def _inspect(self, mesh: Mesh) -> list[float]: ...
-    def _inspect_kept(self, mesh: Mesh) -> GpuArray: ...
+    def _move_vertices(self, mesh: Mesh, positions: dict[str, Any]) -> Mesh: ...
     def _preview(
         self,
         operation: str,
@@ -223,18 +240,22 @@ def repair(
     reject: list[str],
     crease_angle: float,
 ) -> _Repaired: ...
-def simplify(
-    mesh: Mesh, target: float, is_count: bool, options: dict[str, Any], reject: list[str], crease_angle: float
-) -> Mesh: ...
-def smooth(
-    mesh: Mesh,
-    iterations: int,
-    keep_volume: bool,
+def chain(
+    mesh: Operand,
+    steps: list[tuple[str, Any, bool]],
+    allow_open: bool,
     options: dict[str, Any],
     reject: list[str],
     crease_angle: float,
-) -> Mesh: ...
-def inspect(mesh: Mesh) -> list[float]: ...
+) -> BooleanResult: ...
+def run(
+    name: str,
+    meshes: list[Any],
+    args: dict[str, Any],
+    options: dict[str, Any],
+    reject: list[str],
+    crease_angle: float,
+) -> Any: ...
 def read(path: str | os.PathLike[str] | None, bytes: bytes | None, options: dict[str, Any]) -> Mesh: ...
 def write(mesh: Mesh, path: str | os.PathLike[str] | None, format: str) -> bytes | None: ...
 def clear_cache() -> None: ...

@@ -523,7 +523,7 @@ struct RefitHierarchy {
     contiguous_preorder: bool,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct RefitTopology {
     parents: Vec<u32>,
     triangle_to_leaf: Vec<u32>,
@@ -545,7 +545,7 @@ struct RefitTopology {
 /// leaf bounds, and then update every unique ancestor, so repeated updates
 /// cannot retain stale geometry or bounds. Query tie-breaking matches
 /// [`MeshQuery`] and is independent of traversal order.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct RefittableMeshQuery {
     source_mesh: Mesh,
     positions: Vec<[f32; 3]>,

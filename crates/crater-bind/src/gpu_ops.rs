@@ -1477,7 +1477,8 @@ impl GpuMeshEngine {
             }
             "planes" => {
                 let options = settings.planes(&initial, iterations)?;
-                let fit = query.prepare_point_to_plane_icp(None, &points, options);
+                let normals = mesh.mesh.attributes().normals.as_deref();
+                let fit = query.prepare_point_to_plane_icp(normals, &points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
                 Ok(pose_reply(
                     fit.transform,

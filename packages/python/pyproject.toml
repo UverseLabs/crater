@@ -7,7 +7,7 @@ name = "crater-mesh"
 description = "Fast mesh library: exact Booleans, repair, simplify and more, on the CPU and the GPU"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.23"]
 keywords = ["mesh", "csg", "boolean", "geometry", "gpu"]

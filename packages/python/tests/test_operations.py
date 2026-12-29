@@ -480,7 +480,8 @@ def test_inspect(gpu):
             assert getattr(a, name) == getattr(b, name), name
         assert (b.area, b.volume) == pytest.approx((a.area, a.volume), rel=1e-6)
         with gpu.inspect(mesh, keep=True) as kept:
-            area, more_area, volume, more_volume = kept.numpy().astype(float)
+            assert kept.numpy().area == b.area
+            area, more_area, volume, more_volume = kept.arrays["values"].numpy().astype(float)
         assert (area + more_area, volume + more_volume) == pytest.approx((a.area, a.volume), rel=1e-6)
     found = crater.inspect(box(2))
     assert (found.triangles, found.closed, found.min, found.max) == (12, True, (-1, -1, -1), (1, 1, 1))

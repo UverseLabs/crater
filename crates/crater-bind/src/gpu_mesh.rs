@@ -121,19 +121,8 @@ impl GpuMeshEngine {
         cache: &mut GpuMeshCache,
         positions: &[f32],
     ) -> Result<()> {
-        let moved = mesh.with_positions(cells(positions)?)?;
-        let mut surface = match cache.surface.take() {
-            Some(Surface::Moving(surface)) => surface,
-            _ => {
-                let first = self.device.prepare_refittable_mesh_query(&mesh.mesh);
-                first.map_err(err)?
-            }
-        };
-        surface.update_positions(moved.vertices()).map_err(err)?;
-        // The rest was made for the old positions.
-        *cache = GpuMeshCache::default();
-        let _ = cache.surface.set(Surface::Moving(surface));
-        *mesh = MeshHandle::from_mesh(moved);
+        let old = std::mem::take(cache);
+        (*mesh, *cache) = self.with_moved(mesh, old, positions)?;
         Ok(())
     }
 
@@ -321,6 +310,40 @@ impl GpuMeshEngine {
             .collect();
         let full = with_nearest_normals(&simple, &mesh.mesh, normals, &weights)?;
         Ok(MeshHandle::from_mesh(mesh.with_unused(full, &settings)?))
+    }
+}
+
+impl GpuMeshEngine {
+    /// A copy with other positions, and what the GPU holds for it.
+    fn with_moved(
+        &self,
+        mesh: &MeshHandle,
+        mut cache: GpuMeshCache,
+        positions: &[f32],
+    ) -> Result<(MeshHandle, GpuMeshCache)> {
+        let moved = mesh.with_positions(cells(positions)?)?;
+        let mut surface = match cache.surface.take() {
+            Some(Surface::Moving(surface)) => surface,
+            _ => {
+                let first = self.device.prepare_refittable_mesh_query(&mesh.mesh);
+                first.map_err(err)?
+            }
+        };
+        surface.update_positions(moved.vertices()).map_err(err)?;
+        // The rest was made for the old positions.
+        let cache = GpuMeshCache::default();
+        let _ = cache.surface.set(Surface::Moving(surface));
+        Ok((MeshHandle::from_mesh(moved), cache))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_moved_vertices(
+        &self,
+        mesh: &MeshHandle,
+        cache: GpuMeshCache,
+        positions: &[f32],
+    ) -> Result<(MeshHandle, GpuMeshCache)> {
+        self.with_moved(mesh, cache, positions)
     }
 }
 

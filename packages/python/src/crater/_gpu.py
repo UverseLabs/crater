@@ -3,25 +3,25 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal, overload
+from typing import TYPE_CHECKING, Literal, overload
 
-from . import _crater
-from ._arguments import mending, rounds, simplified, target
+import numpy.typing as npt
+
+from ._arguments import chained, mending
 from ._crater import BooleanResult, GpuArray, GpuMesh, Mesh, Preview
+from ._gpu_methods import Methods
 from ._types import (
-    Constraint,
+    BooleanStep,
     Defect,
-    MeshReport,
     Operand,
     Operands,
     Operation,
-    Policy,
     RepairResult,
-    report,
+    same,
 )
 
 
-class Gpu(_crater.Gpu):
+class Gpu(Methods):
     """A connection to the GPU, with the functions of the module.
 
     Raises ``GpuUnavailableError`` when there is no GPU that Crater can use. The functions of
@@ -50,6 +50,15 @@ class Gpu(_crater.Gpu):
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+    if not TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> object:
+            import crater
+
+            if name in crater.__all__ and callable(getattr(crater, name)) and name.islower():
+                raise AttributeError(f"{name} exists on the CPU only: use crater.{name}")
+            raise AttributeError(f"'Gpu' object has no attribute {name!r}")
 
     @overload
     def subtract(
@@ -246,178 +255,63 @@ class Gpu(_crater.Gpu):
         return RepairResult(found, closed, filled, removed, flipped, sources, vertices)
 
     @overload
-    def simplify(
+    def boolean_chain(
         self,
-        mesh: Mesh,
+        mesh: Operand,
+        steps: Sequence[BooleanStep | tuple[Operation, Operand]],
         *,
-        ratio: float | None = None,
-        triangles: int | None = None,
-        keep_borders: bool | None = None,
-        keep_seams: bool | None = None,
-        max_error: float | None = None,
-        max_turn: float | None = None,
-        fast: bool | None = None,
-        on_edges: bool | None = None,
-        branching: Policy | None = None,
-        conflicting: Policy | None = None,
-        min_area: float | None = None,
-        blend: bool | None = None,
-        keep_unused: bool | None = None,
+        allow_open: bool = False,
         reject: Sequence[Defect] = (),
         crease_angle: float = 30.0,
         keep: Literal[False] = False,
-    ) -> Mesh: ...
+    ) -> BooleanResult: ...
     @overload
-    def simplify(
+    def boolean_chain(
         self,
-        mesh: Mesh,
+        mesh: Operand,
+        steps: Sequence[BooleanStep | tuple[Operation, Operand]],
         *,
-        ratio: float | None = None,
-        triangles: int | None = None,
-        keep_borders: bool | None = None,
-        keep_seams: bool | None = None,
-        max_error: float | None = None,
-        max_turn: float | None = None,
-        fast: bool | None = None,
-        on_edges: bool | None = None,
-        branching: Policy | None = None,
-        conflicting: Policy | None = None,
-        min_area: float | None = None,
-        blend: bool | None = None,
-        keep_unused: bool | None = None,
+        allow_open: bool = False,
         reject: Sequence[Defect] = (),
         crease_angle: float = 30.0,
         keep: Literal[True],
     ) -> GpuMesh: ...
-    def simplify(
+    def boolean_chain(
         self,
-        mesh: Mesh,
+        mesh: Operand,
+        steps: Sequence[BooleanStep | tuple[Operation, Operand]],
         *,
-        ratio: float | None = None,
-        triangles: int | None = None,
-        keep_borders: bool | None = None,
-        keep_seams: bool | None = None,
-        max_error: float | None = None,
-        max_turn: float | None = None,
-        fast: bool | None = None,
-        on_edges: bool | None = None,
-        branching: Policy | None = None,
-        conflicting: Policy | None = None,
-        min_area: float | None = None,
-        blend: bool | None = None,
-        keep_unused: bool | None = None,
+        allow_open: bool = False,
         reject: Sequence[Defect] = (),
         crease_angle: float = 30.0,
         keep: bool = False,
-    ) -> Mesh | GpuMesh:
-        """Fewer triangles for nearly the same shape.
+    ) -> BooleanResult | GpuMesh:
+        """Several Booleans in a row: the first mesh, and what to do with each of the next ones.
 
-        ``keep_borders``, ``keep_seams``, ``max_error``, ``max_turn``, ``fast`` and other settings
-        that change the steps exist on the CPU only, and are an error here. With ``keep``, a mesh
-        with normals, UVs, colours or materials is finished by the CPU, and ``uploaded`` is true.
-
-        For the settings see ``crater.simplify``.
+        One cut comes after the other, so ``tolerance`` and the settings like it exist on the CPU
+        only. For the rest see ``crater.boolean_chain``.
         """
-        aim, is_count = target(ratio, triangles)
-        options = {
-            "keep_borders": keep_borders,
-            "keep_seams": keep_seams,
-            "max_error": max_error,
-            "max_turn": max_turn,
-            "fast": fast,
-            "on_edges": on_edges,
-            "branching": branching,
-            "conflicting": conflicting,
-            "min_area": min_area,
-            "blend": blend,
-            "keep_unused": keep_unused,
-        }
-        result = self._simplify(mesh, aim, is_count, options, list(reject), crease_angle, keep)
-        return simplified(mesh, result, aim, is_count)  # type: ignore[no-any-return]
+        return self._chain(mesh, chained(steps), allow_open, list(reject), crease_angle, keep)  # type: ignore[no-any-return]
 
-    @overload
-    def smooth(
-        self,
-        mesh: Mesh,
-        *,
-        iterations: int = 10,
-        keep_volume: bool = True,
-        strength: float | None = None,
-        borders: Constraint | None = None,
-        weights: Literal["equal", "distance"] | None = None,
-        branching: Constraint | None = None,
-        conflicting: Constraint | None = None,
-        flat: Constraint | None = None,
-        max_bend: float | None = None,
-        stop_below: float | None = None,
-        reject: Sequence[Defect] = (),
-        crease_angle: float = 30.0,
-        keep: Literal[False] = False,
-    ) -> Mesh: ...
-    @overload
-    def smooth(
-        self,
-        mesh: Mesh,
-        *,
-        iterations: int = 10,
-        keep_volume: bool = True,
-        strength: float | None = None,
-        borders: Constraint | None = None,
-        weights: Literal["equal", "distance"] | None = None,
-        branching: Constraint | None = None,
-        conflicting: Constraint | None = None,
-        flat: Constraint | None = None,
-        max_bend: float | None = None,
-        stop_below: float | None = None,
-        reject: Sequence[Defect] = (),
-        crease_angle: float = 30.0,
-        keep: Literal[True],
-    ) -> GpuMesh: ...
-    def smooth(
-        self,
-        mesh: Mesh,
-        *,
-        iterations: int = 10,
-        keep_volume: bool = True,
-        strength: float | None = None,
-        borders: Constraint | None = None,
-        weights: Literal["equal", "distance"] | None = None,
-        branching: Constraint | None = None,
-        conflicting: Constraint | None = None,
-        flat: Constraint | None = None,
-        max_bend: float | None = None,
-        stop_below: float | None = None,
-        reject: Sequence[Defect] = (),
-        crease_angle: float = 30.0,
-        keep: bool = False,
-    ) -> Mesh | GpuMesh:
-        """Takes noise and steps out of the surface.
+    def move_vertices(self, mesh: Mesh, positions: npt.ArrayLike) -> Mesh:
+        """A copy with other positions, for animated meshes.
 
-        For the settings see ``crater.smooth``.
+        What the GPU holds for rays and nearest points moves over to the copy, so they go on
+        without preparing it again. The old mesh is prepared anew when you use it again.
         """
-        options = {
-            "strength": strength,
-            "borders": borders,
-            "weights": weights,
-            "branching": branching,
-            "conflicting": conflicting,
-            "flat": flat,
-            "max_bend": max_bend,
-            "stop_below": stop_below,
-        }
-        return self._smooth(mesh, rounds(iterations), keep_volume, options, list(reject), crease_angle, keep)  # type: ignore[no-any-return]
+        return self._move_vertices(mesh, {"positions": positions})
 
     @overload
-    def inspect(self, mesh: Mesh, *, keep: Literal[False] = False) -> MeshReport: ...
+    def to_ply(self, mesh: Mesh, *, keep: Literal[False] = False) -> bytes: ...
     @overload
-    def inspect(self, mesh: Mesh, *, keep: Literal[True]) -> GpuArray: ...
-    def inspect(self, mesh: Mesh, *, keep: bool = False) -> MeshReport | GpuArray:
-        """Whether the mesh is closed, its faults, size, area and volume.
+    def to_ply(self, mesh: Mesh, *, keep: Literal[True]) -> GpuArray: ...
+    def to_ply(self, mesh: Mesh, *, keep: bool = False) -> bytes | GpuArray:
+        """The bytes of a binary PLY file. ``crater.write_mesh`` has the other formats.
 
-        With ``keep``, only area and volume stay on the GPU, each as two numbers to add up:
-        together they have more digits than one number of the GPU.
+        The CPU writes a mesh with more than positions, and with ``keep`` its ``uploaded`` is true.
         """
-        return self._inspect_kept(mesh) if keep else report(self._inspect(mesh))
+        found = self._run("ply", [mesh], {}, {}, same, keep=keep)
+        return found if keep else found.tobytes()  # type: ignore[no-any-return]
 
     def preview(
         self,

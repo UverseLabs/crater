@@ -281,10 +281,27 @@ pub fn one(from: &Bound<'_, PyAny>) -> PyResult<Arc<Shared>> {
     }
 }
 
+/// `crease_angle`, which arrives even where nothing asks for creases.
+#[derive(Clone, Copy)]
+pub struct Angle(pub f64);
+
+impl<'py> FromPyObject<'_, 'py> for Angle {
+    type Error = PyErr;
+    fn extract(value: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        let wrong = |_| PyTypeError::new_err("crease_angle must be a number");
+        let angle: f64 = value.extract().map_err(wrong)?;
+        if (0.0..=180.0).contains(&angle) {
+            Ok(Self(angle))
+        } else {
+            Err(PyValueError::new_err("crease_angle must be from 0 to 180"))
+        }
+    }
+}
+
 /// What `reject` asks for.
 pub struct Checks {
     pub defects: Vec<String>,
-    pub angle: f64,
+    pub angle: Angle,
 }
 
 impl Checks {
@@ -292,6 +309,6 @@ impl Checks {
         if self.defects.is_empty() {
             return Ok(());
         }
-        mesh.refuse(self.defects.clone(), self.angle)
+        mesh.refuse(self.defects.clone(), self.angle.0)
     }
 }

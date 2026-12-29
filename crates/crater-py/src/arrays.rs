@@ -65,7 +65,7 @@ fn numbers<'py, T: Element>(
     Ok(packed.cast_into::<PyArrayDyn<T>>()?)
 }
 
-fn rows_of<T: Element + Copy, const N: usize>(
+pub fn rows_of<T: Element + Copy, const N: usize>(
     from: &Bound<'_, PyAny>,
     name: &str,
     dtype: &str,
@@ -245,12 +245,21 @@ pub fn settings(from: &Bound<'_, PyDict>) -> PyResult<Value> {
         if value.is_none() {
             continue;
         }
-        let value = if value.is_instance_of::<PyBool>() {
-            Value::Bool(value.extract()?)
+        // NumPy has its own type for true and false.
+        let is_flag = value.is_instance_of::<PyBool>()
+            || value.get_type().name()?.to_cow()?.starts_with("bool");
+        let value = if is_flag {
+            Value::Bool(value.is_truthy()?)
         } else if let Ok(text) = value.extract::<String>() {
             Value::Text(text)
         } else if let Ok(number) = value.extract::<f64>() {
             Value::Number(number)
+        } else if ["protect", "regions", "free", "groups"].contains(&name.as_str()) {
+            Value::Uint32(list(&value, &name, "uint32")?)
+        } else if ["curvature", "origin"].contains(&name.as_str()) {
+            Value::Float64(list(&value, &name, "float64")?)
+        } else if name == "normals" {
+            Value::Float64(rows_of::<f64, 3>(&value, &name, "float64")?.into_flattened())
         } else {
             return Err(PyTypeError::new_err(format!(
                 "{name} cannot be a {}",

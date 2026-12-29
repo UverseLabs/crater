@@ -6,6 +6,7 @@ use super::*;
 use crater::gpu_collision::CollisionPairOutput;
 use crater::gpu_convex::{GpuHullOutput, GpuResidentHullBuilder};
 use crater::minkowski::{MinkowskiOperand, PreparedMinkowskiOperand};
+use crater::registration::IcpTermination;
 
 use crate::gpu::FieldSurface;
 use crate::{simplify_target, split_options};
@@ -729,7 +730,7 @@ impl GpuMeshEngine {
             let shader = self.shader(Shader::Pose);
             self.run(shader, 1, &[1, scaled.into()], &[state, &pose]);
         };
-        let (rounds, scale) = match method.as_str() {
+        let (rounds, scale, rms, end) = match method.as_str() {
             "points" => {
                 let options = settings.icp(&initial, iterations)?;
                 let mut fit = query.prepare_rigid_icp(&points, options).map_err(err)?;
@@ -737,17 +738,21 @@ impl GpuMeshEngine {
                 run.wait().await.map_err(err)?;
                 keep(run.state_buffer(), false);
                 let found = run.download().await.map_err(err)?;
-                (found.report.iterations.len(), 1.0)
+                let report = &found.report;
+                let rms = report.final_root_mean_square_error;
+                (report.iterations.len(), 1.0, rms, report.termination)
             }
             "planes" => {
                 let options = settings.planes(&initial, iterations)?;
-                let fit = query.prepare_point_to_plane_icp(None, &points, options);
+                let normals = mesh.mesh.attributes().normals.as_deref();
+                let fit = query.prepare_point_to_plane_icp(normals, &points, options);
                 let mut fit = fit.map_err(err)?;
                 let mut run = fit.submit_resident().map_err(err)?;
                 run.wait().await.map_err(err)?;
                 keep(run.state_buffer(), false);
                 let found = run.download().await.map_err(err)?;
-                (found.iterations.len(), 1.0)
+                let rms = found.final_root_mean_square_plane_error;
+                (found.iterations.len(), 1.0, rms, found.termination)
             }
             "scaled" => {
                 let options = similarity_options(&settings, &initial, iterations)?;
@@ -757,13 +762,18 @@ impl GpuMeshEngine {
                 run.wait().await.map_err(err)?;
                 keep(run.state_buffer(), true);
                 let found = run.download().await.map_err(err)?;
-                (found.report.iterations.len(), found.report.final_scale)
+                let report = &found.report;
+                let rms = report.final_root_mean_square_error;
+                let rounds = report.iterations.len();
+                (rounds, report.final_scale, rms, report.termination)
             }
             _ => return Err(err("the method must be points, planes or scaled")),
         };
         Ok(GpuArrays::new()
             .field("iterations", rounds as u32)
             .field("scale", scale)
+            .field("rms", rms)
+            .field("converged", end != IcpTermination::MaximumIterations)
             .with("matrix", "f32", pose, 16))
     }
 

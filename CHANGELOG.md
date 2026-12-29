@@ -7,6 +7,7 @@
 #### Added
 
 - `close_mesh` closes every hole of a mesh, curved ones too, and says where its triangles and vertices went. The npm package already did this in `repair`.
+- `RefittableMeshQuery` and `RefitTopology` implement `Clone` and `Debug`.
 
 #### Fixed
 
@@ -22,6 +23,7 @@ No breaking changes: code written for 1.2.0 keeps working.
 - `compare`: `oneWay` measures only from the first mesh to the second, on the CPU and the GPU.
 - `distance`: `exact` rounds only the result, and `limits` allows larger meshes.
 - `contains`: `onSurface` marks points that lie on the surface.
+- `align` on the GPU: a result that stays there also has `rms` and `converged`.
 - `orientedBox`: `limits` allows shapes with more faces when `tight` is set, on the CPU and the GPU.
 
 `keepUnused` also works with the GPU. The GPU refuses the other new settings of `simplify`, and `onSurface`, with an error.
@@ -31,6 +33,8 @@ No breaking changes: code written for 1.2.0 keeps working.
 - The README of 1.2.0 said that the package has every setting of the Rust engine, but the ones above were missing. The test that compares the two now reads the whole engine, and it also runs on Windows.
 - `orientedBox` gives an error for a setting that does not exist, as the other operations do.
 - `maxTurn` and `maxBend` outside of their range give an error that names them. `maxBend` below 0 was accepted before.
+- `align` on the GPU uses the normals of the target when it has some, as the CPU does. It ignored them before, so results can change a little. `normals: 'smooth'` gave an error there.
+- A `tolerance` or `relativeTolerance` below 0 gives an error everywhere. `collisions`, `distance`, `booleanChain`, `outerShell` and others accepted it before.
 
 #### Not in JavaScript yet
 

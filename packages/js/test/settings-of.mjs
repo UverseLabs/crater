@@ -23,7 +23,7 @@ function bodies(file) {
 
 export function settingsOf(files = ['lib.rs', 'ops.rs', 'more.rs', 'settings.rs', 'attributes.rs', 'gpu_mesh.rs', 'gpu_ops.rs', 'gpu_resident.rs']) {
   const all = files.flatMap(bodies);
-  const reads = ({ text }) => [...text.matchAll(/\.(?:get|number|numbers|flag|choice|doubles|floats|uints|ids|radians|degrees)\(\s*"(\w+)"/g)].map((m) => m[1]);
+  const reads = ({ text }) => [...text.matchAll(/\.(?:get|number|from_zero|numbers|flag|choice|doubles|floats|uints|ids|radians|degrees)\(\s*"(\w+)"/g)].map((m) => m[1]);
   const inSettings = new Map(all.filter((f) => f.file === 'settings.rs').map((f) => [f.name, f]));
   // Other functions that are handed the settings.
   const helpers = new Map(all.filter((f) => f.file !== 'settings.rs' && /settings: &(settings::)?Settings/.test(f.text)).map((f) => [f.name, f]));
