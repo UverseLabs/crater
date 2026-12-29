@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-js", "crates/crater-doc-samples"]
+members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-bind", "crates/crater-bind-macros", "crates/crater-js", "crates/crater-py", "crates/crater-doc-samples"]
 resolver = "3"
 
 [workspace.package]
@@ -39,6 +39,12 @@ xxhash-rust = { version = "0.8.18", features = ["xxh3"] }
 codegen-units = 1
 lto = "thin"
 panic = "abort"
+
+# For the Python package: a bug in Crater becomes an exception there, and
+# does not end the whole process.
+[profile.python]
+inherits = "release"
+panic = "unwind"
 
 [profile.bench]
 inherits = "release"

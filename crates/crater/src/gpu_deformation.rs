@@ -533,7 +533,6 @@ impl<'a> GpuResidentDeformation<'a> {
     }
 
     /// Vertex IDs and iteration count for the browser renderer's displacement buffer.
-    #[cfg(target_arch = "wasm32")]
     #[doc(hidden)]
     pub fn preview_rows(&self) -> Option<(&[u32], u32)> {
         match &self.outcome {

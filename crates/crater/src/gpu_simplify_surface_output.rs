@@ -117,16 +117,13 @@ impl GpuPreparedSurfaceSimplifier {
             pass.set_bind_group(0, &group, &[]);
             pass.dispatch_workgroups(x, y, 1);
         }
-        queue.submit([encoder.finish()]);
-        let (sender, receiver) = oneshot::channel();
-        queue.on_submitted_work_done(move || { let _ = sender.send(()); });
+        let submission = queue.submit([encoder.finish()]);
         let allocation = memory.pop();
         let invalid = validation.pop();
         if let Some(error) = allocation.await.or(invalid.await) {
             return Err(GpuMeshAssetError::Execution(error.to_string()).into());
         }
-        receiver.await.map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
-        self.device.check_device()?;
+        self.device.finish_submitted(submission).await?;
         Ok((device.clone(), positions, indices))
     }
 }

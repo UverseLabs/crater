@@ -92,6 +92,7 @@ pub mod arrangement;
 mod boolean_program;
 mod bvh;
 mod cleanup;
+mod closing;
 mod collision;
 mod components;
 pub mod convex;
@@ -250,6 +251,7 @@ pub use cleanup::{
     MeshCleanupResult, TriangleRemoval, TriangleRemovalReason, VertexMerge, VertexRemoval,
     VertexRemovalReason, VertexWeld, WeldAttributePolicy, cleanup_mesh, cleanup_mesh_geometry,
 };
+pub use closing::{ClosedMesh, close_mesh};
 pub use collision::{
     CollisionBroadPhase, CollisionOptions, CollisionResult, CollisionSearch, ContactGeometry,
     ContactPoint, CoplanarContactPolicy, MeshCollider, MeshColliderInstance, SelfCollisionFilter,

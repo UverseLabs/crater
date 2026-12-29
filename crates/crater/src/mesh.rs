@@ -149,7 +149,8 @@ pub struct MeshAttributes {
 }
 
 impl Mesh {
-    pub(crate) fn empty_internal() -> Self {
+    #[doc(hidden)]
+    pub fn empty_internal() -> Self {
         let vertices = Vec::new();
         let triangles = Vec::new();
         let attributes = MeshAttributes::default();

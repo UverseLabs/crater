@@ -71,7 +71,6 @@ use crater::{
     scalar_isobands, scalar_multilevel_isocontours, signed_volume, smooth_mesh, subdivide_mesh,
     vertex_normals,
 };
-use js_sys::{Array, Int32Array, Object, Reflect};
 
 use super::*;
 use crate::settings::Settings;
@@ -79,32 +78,19 @@ use crate::settings::Settings;
 /// "Nothing" in lists of indices.
 pub(crate) const NONE: u32 = u32::MAX;
 
-/// Builds a JavaScript object.
-pub(crate) struct Reply(Object);
-
 impl Reply {
-    pub(crate) fn new() -> Self {
-        Self(Object::new())
-    }
-    pub(crate) fn set(self, name: &str, value: impl Into<JsValue>) -> Self {
+    pub(crate) fn set(self, name: &str, value: impl Into<Value>) -> Self {
         self.put(name, value);
         self
     }
-    pub(crate) fn put(&self, name: &str, value: impl Into<JsValue>) {
-        // Setting a field of a fresh object cannot fail.
-        let _ = Reflect::set(&self.0, &name.into(), &value.into());
-    }
-    pub(crate) fn some(self, name: &str, value: Option<impl Into<JsValue>>) -> Self {
+    pub(crate) fn some(self, name: &str, value: Option<impl Into<Value>>) -> Self {
         match value {
             Some(value) => self.set(name, value),
             None => self,
         }
     }
-    pub(crate) fn done(self) -> JsValue {
+    pub(crate) fn done(self) -> Value {
         self.value()
-    }
-    pub(crate) fn value(&self) -> JsValue {
-        self.0.clone().into()
     }
 }
 
@@ -119,6 +105,12 @@ pub(crate) fn u32s(values: &[u32]) -> Uint32Array {
 }
 
 pub(crate) fn mesh_reply(mesh: &Mesh) -> Reply {
+    Reply::of_mesh(mesh)
+}
+
+/// Every channel as an array of its own.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn copied_mesh(mesh: &Mesh) -> Reply {
     let channels = mesh.attributes();
     Reply::new()
         .set("positions", f32s(mesh.vertices().as_flattened()))
@@ -145,12 +137,11 @@ pub(crate) fn mesh_reply(mesh: &Mesh) -> Reply {
         .some("materials", mesh.triangle_materials().map(u32s))
 }
 
-/// The `MeshData` of the package.
-pub(crate) fn mesh_data(mesh: &Mesh) -> JsValue {
+pub(crate) fn mesh_data(mesh: &Mesh) -> Value {
     mesh_reply(mesh).done()
 }
 
-pub(crate) fn list(values: impl IntoIterator<Item = JsValue>) -> JsValue {
+pub(crate) fn list(values: impl IntoIterator<Item = Value>) -> Value {
     values.into_iter().collect::<Array>().into()
 }
 
@@ -279,7 +270,7 @@ pub(crate) fn pose_reply(
     scale: f64,
     rms: f64,
     end: Option<IcpTermination>,
-) -> JsValue {
+) -> Value {
     Reply::new()
         .set("matrix", f32s(&transform.to_cols_array()))
         .set("iterations", iterations as u32)
@@ -406,7 +397,7 @@ impl MeshHandle {
 
     /// One label per triangle of the mesh, -1 for triangles without area that
     /// joining the vertices took away.
-    pub(crate) fn labels(&self, joined: &[u32], count: usize) -> Result<JsValue> {
+    pub(crate) fn labels(&self, joined: &[u32], count: usize) -> Result<Value> {
         let shape = self.shape()?;
         let mut labels = vec![-1i32; self.mesh.triangle_count()];
         for (t, &label) in joined.iter().enumerate() {
@@ -421,6 +412,9 @@ impl MeshHandle {
     /// The mesh with exactly the triangles of the shape, in the same order.
     pub(crate) fn channels(&self) -> Result<Mesh> {
         let shape = self.shape()?;
+        if shape.sources.is_none() {
+            return Ok(self.mesh.clone());
+        }
         let ids = 0..shape.mesh.triangle_count() as u32;
         let kept: Vec<_> = ids.map(|t| shape.source(t) as usize).collect();
         let source = &self.mesh;
@@ -438,6 +432,13 @@ impl MeshHandle {
     /// The mesh with the positions of `moved`, which has the shape's
     /// triangles. UVs, colours and materials stay.
     pub(crate) fn moved(&self, moved: &Mesh) -> Result<Mesh> {
+        let own = &self.mesh;
+        let bare = own.attributes() == &MeshAttributes::default()
+            && own.triangle_materials().is_none()
+            && own.vertex_count() == moved.vertex_count();
+        if bare && own.triangles() == moved.triangles() {
+            return Ok(moved.clone());
+        }
         on_positions(&self.channels()?, moved)
     }
 
@@ -567,7 +568,7 @@ fn path_reply(
     along: &[f64],
     distance: f64,
     places: impl Iterator<Item = (u8, [u32; 2])>,
-) -> JsValue {
+) -> Value {
     let (kinds, places): (Vec<u8>, Vec<[u32; 2]>) = places.unzip();
     Reply::new()
         .set("points", f64s(points.as_flattened()))
@@ -589,7 +590,7 @@ impl MeshHandle {
         let numbers = |value: &dyn Fn(&VertexCurvature) -> Option<f64>| {
             let values = found.vertices.iter().map(value);
             let values: Vec<_> = values.map(|v| v.map_or(f32::NAN, |v| v as f32)).collect();
-            Ok::<_, JsError>(f32s(&self.per_vertex(&values, f32::NAN)?))
+            Ok::<_, Error>(f32s(&self.per_vertex(&values, f32::NAN)?))
         };
         Ok((
             self.per_vertex(&kinds, 0)?.as_slice().into(),
@@ -606,7 +607,7 @@ impl MeshHandle {
         starts: &[usize],
         near: &[u32],
         options: crater::NeighborhoodOptions,
-    ) -> Result<JsValue> {
+    ) -> Result<Value> {
         let (mut rows, mut vertices, mut hops) = (vec![0], Vec::new(), Vec::new());
         for (center, range) in (0u32..).zip(starts.windows(2)) {
             let row = &near[range[0]..range[1]];
@@ -641,9 +642,9 @@ impl MeshHandle {
     }
 
     /// The way through the graph of a distance field.
-    pub(crate) fn walked_path(&self, field: &GeodesicField, to: u32) -> Result<JsValue> {
+    pub(crate) fn walked_path(&self, field: &GeodesicField, to: u32) -> Result<Value> {
         let Some(path) = field.shortest_path_to(to).map_err(err)? else {
-            return Ok(JsValue::NULL);
+            return Ok(Value::NULL);
         };
         let (shape, first) = (self.shape()?, self.first_vertices()?);
         let points: Vec<_> = path
@@ -710,8 +711,8 @@ impl MeshHandle {
         edge: f32,
         iterations: u32,
         angle: f32,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let settings = Settings(settings);
         let options = settings.remesh(edge, iterations, angle)?;
         let (protect, regions) = (settings.uints("protect")?, settings.uints("regions")?);
@@ -769,18 +770,13 @@ impl MeshHandle {
         ))
     }
 
-    pub fn smooth(
-        &self,
-        iterations: u32,
-        keep_volume: bool,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+    pub fn smooth(&self, iterations: u32, keep_volume: bool, settings: &Value) -> Result<Value> {
         let options = Settings(settings).smoothing(iterations, keep_volume)?;
         let smooth = smooth_mesh(&self.shape()?.mesh, options).map_err(err)?;
         Ok(mesh_data(&self.moved(&smooth.mesh)?))
     }
 
-    pub fn subdivide(&self, levels: u32, smooth: bool, settings: &JsValue) -> Result<JsValue> {
+    pub fn subdivide(&self, levels: u32, smooth: bool, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let options = |scheme| settings.subdivision(scheme);
         let limits = settings.limits::<MeshOpsLimits>()?;
@@ -817,7 +813,7 @@ impl MeshHandle {
     }
 
     /// Every vertex moves along its normal.
-    pub fn offset(&self, distance: f64, settings: &JsValue) -> Result<JsValue> {
+    pub fn offset(&self, distance: f64, settings: &Value) -> Result<Value> {
         let operation = OffsetOperation::Surface { distance };
         let settings = Settings(settings);
         let result = offset_mesh(&self.shape()?.mesh, operation, settings.offset()?);
@@ -836,7 +832,7 @@ impl MeshHandle {
         &self,
         result: &MeshOffsetResult,
         settings: &Settings,
-    ) -> Result<JsValue> {
+    ) -> Result<Value> {
         let wall = settings.wall()?;
         let layers = settings.layer_normals()?;
         // Walls that share the vertices of the rim have no edge there.
@@ -959,7 +955,7 @@ impl MeshHandle {
         &self,
         result: &MeshOffsetResult,
         settings: &Settings,
-    ) -> Result<JsValue> {
+    ) -> Result<Value> {
         let pairs = self.source_pairs(self, crossings_of(result).into_iter())?;
         let normals = settings.layer_normals()?;
         Ok(
@@ -974,7 +970,7 @@ impl MeshHandle {
 #[wasm_bindgen]
 impl MeshHandle {
     /// An open surface becomes a closed plate.
-    pub fn thicken(&self, thickness: f64, side: &str, settings: &JsValue) -> Result<JsValue> {
+    pub fn thicken(&self, thickness: f64, side: &str, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let options = settings.offset()?;
         let result = offset_mesh(&self.shape()?.mesh, plate(thickness, side)?, options);
@@ -982,12 +978,12 @@ impl MeshHandle {
     }
 
     /// Joins equal vertices and removes flat, double and unused elements.
-    pub fn weld(&self, distance: f32, settings: &JsValue) -> Result<JsValue> {
+    pub fn weld(&self, distance: f32, settings: &Value) -> Result<Value> {
         let clean = cleanup_mesh(&self.mesh, Settings(settings).weld(distance)?);
         Ok(mesh_data(&clean.map_err(err)?.mesh))
     }
 
-    pub fn orient(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn orient(&self, settings: &Value) -> Result<Value> {
         let shape = self.shape()?;
         let options = Settings(settings).orientation()?;
         let result = orient_mesh(&shape.mesh, options).map_err(err)?;
@@ -997,7 +993,7 @@ impl MeshHandle {
 
 impl MeshHandle {
     /// The mesh with these triangles of the joined shape turned around.
-    pub(crate) fn turned(&self, flipped: &[u32]) -> Result<JsValue> {
+    pub(crate) fn turned(&self, flipped: &[u32]) -> Result<Value> {
         let shape = self.shape()?;
         let mut triangles = self.mesh.triangles().to_vec();
         let mut attributes = self.mesh.attributes().clone();
@@ -1033,7 +1029,7 @@ impl MeshHandle {
 
 #[wasm_bindgen]
 impl MeshHandle {
-    pub fn extract(&self, triangles: &[u32], settings: &JsValue) -> Result<JsValue> {
+    pub fn extract(&self, triangles: &[u32], settings: &Value) -> Result<Value> {
         let options = Settings(settings).subset()?;
         let subset = extract_mesh_triangles(&self.mesh, triangles, options);
         Ok(mesh_data(&subset.map_err(err)?.mesh))
@@ -1041,7 +1037,7 @@ impl MeshHandle {
 
     /// Handles are vertices of this mesh and where they go; the rest follows.
     /// `free` in the settings names the only vertices that may follow.
-    pub fn deform(&self, vertices: &[u32], targets: &[f32], settings: &JsValue) -> Result<JsValue> {
+    pub fn deform(&self, vertices: &[u32], targets: &[f32], settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let handles = self.deformation_handles(vertices, targets)?;
         let free = self.free_vertices(&settings, &handles)?;
@@ -1058,7 +1054,7 @@ impl MeshHandle {
 
     /// Only what can be seen from outside.
     #[wasm_bindgen(js_name = outerShell)]
-    pub fn outer_shell(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn outer_shell(&self, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         if self.shape()?.faults() != 0 {
             return Err(err("the mesh must be closed to have an outer shell"));
@@ -1123,13 +1119,13 @@ impl MeshHandle {
     }
 
     /// One mesh per connected part.
-    pub fn separate(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn separate(&self, settings: &Value) -> Result<Value> {
         let connected = Settings(settings).connectivity()?;
         Ok(list(self.parts(connected)?.iter().map(mesh_data)))
     }
 
     /// One closed mesh per enclosed volume.
-    pub fn volumes(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn volumes(&self, settings: &Value) -> Result<Value> {
         use crater::OpenDomainPolicy::{ConnectSides, IgnoreFragments, Reject};
         let open = [
             ("connect", ConnectSides),
@@ -1167,7 +1163,7 @@ impl MeshHandle {
     }
 
     /// Lines where `values`, one per vertex, reach each level.
-    pub fn isolines(&self, values: &[f64], levels: &[f64], settings: &JsValue) -> Result<Contours> {
+    pub fn isolines(&self, values: &[f64], levels: &[f64], settings: &Value) -> Result<Contours> {
         let (shape, values) = self.scalar_field(values)?;
         let options = Settings(settings).slicing()?;
         let limits = Settings(settings).limits::<MultiContourLimits>()?;
@@ -1180,7 +1176,7 @@ impl MeshHandle {
     }
 
     /// The surface between neighbouring levels, `null` where nothing is.
-    pub fn isobands(&self, values: &[f64], levels: &[f64], settings: &JsValue) -> Result<JsValue> {
+    pub fn isobands(&self, values: &[f64], levels: &[f64], settings: &Value) -> Result<Value> {
         let (shape, values) = self.scalar_field(values)?;
         // The slice options are for the lines in the engine's result, which
         // `isolines` returns. They do not change the bands.
@@ -1190,7 +1186,7 @@ impl MeshHandle {
         let whole = self.shape()?;
         let bands = found.bands.iter().map(|band| {
             let Some(mesh) = &band.mesh else {
-                return Ok(JsValue::NULL);
+                return Ok(Value::NULL);
             };
             let placed = Placed {
                 source: &self.mesh,
@@ -1328,14 +1324,14 @@ impl MeshHandle {
 /// What this mesh is like.
 #[wasm_bindgen]
 impl MeshHandle {
-    pub fn components(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn components(&self, settings: &Value) -> Result<Value> {
         let connected = Settings(settings).connectivity()?;
         let parts = MeshComponents::analyze(&self.shape()?.mesh, connected);
         self.labels(parts.triangle_components(), parts.component_count())
     }
 
     /// Areas between edges that are sharper than `angle` degrees.
-    pub fn segment(&self, angle: f64, settings: &JsValue) -> Result<JsValue> {
+    pub fn segment(&self, angle: f64, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let options = settings.segmentation(angle)?;
         let curvature = self.face_values(&settings)?;
@@ -1354,7 +1350,7 @@ impl MeshHandle {
         self.labels(&labels, found.regions.len())
     }
 
-    pub fn curvature(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn curvature(&self, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let shape = &self.shape()?.mesh;
         let found = analyze_curvature(shape, settings.curvature()?).map_err(err)?;
@@ -1369,7 +1365,7 @@ impl MeshHandle {
             let joined: Vec<f32> = values
                 .map(|v| value(v).map_or(f32::NAN, |v| v as f32))
                 .collect();
-            Ok::<_, JsError>(f32s(&self.per_vertex(&joined, f32::NAN)?))
+            Ok::<_, Error>(f32s(&self.per_vertex(&joined, f32::NAN)?))
         };
         Ok(Reply::new()
             .set("mean", channel(&|v| v.signed_mean_curvature)?)
@@ -1394,7 +1390,7 @@ impl MeshHandle {
         &self,
         sources: &[u32],
         exact: bool,
-        settings: &JsValue,
+        settings: &Value,
     ) -> Result<Float32Array> {
         let surface = self.geodesic_surface(exact, &Settings(settings))?;
         let field = surface.distances(&self.joined_ids(sources)?).map_err(err)?;
@@ -1409,8 +1405,8 @@ impl MeshHandle {
         from: u32,
         to: u32,
         exact: bool,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let ends = self.joined_ids(&[from, to])?;
         let surface = self.geodesic_surface(exact, &Settings(settings))?;
         let field = surface.distances(&ends[..1]).map_err(err)?;
@@ -1418,7 +1414,7 @@ impl MeshHandle {
             return self.walked_path(&field, ends[1]);
         }
         let Some(path) = field.exact_path_to(ends[1]).map_err(err)? else {
-            return Ok(JsValue::NULL);
+            return Ok(Value::NULL);
         };
         let first = self.first_vertices()?;
         let points: Vec<_> = path.points.iter().map(|p| p.position).collect();
@@ -1436,7 +1432,7 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
-        settings: &JsValue,
+        settings: &Value,
     ) -> Result<Uint32Array> {
         let options = Settings(settings).collision()?;
         let (a, b) = (self.collider()?, other.collider()?);
@@ -1456,8 +1452,8 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let settings = Settings(settings);
         let mut options = settings.collision()?;
         if settings.flag("first")? == Some(true) {
@@ -1503,7 +1499,7 @@ impl MeshHandle {
     /// Pairs of triangles of this mesh that cut each other. Neighbours that
     /// only share an edge or a corner do not count.
     #[wasm_bindgen(js_name = selfCollisions)]
-    pub fn self_collisions(&self, settings: &JsValue) -> Result<Uint32Array> {
+    pub fn self_collisions(&self, settings: &Value) -> Result<Uint32Array> {
         let settings = Settings(settings);
         let pairs = self.crossing_pairs(settings.collision()?, settings.neighbors_skipped()?)?;
         let pairs = pairs.into_iter();
@@ -1517,7 +1513,7 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
-        settings: &JsValue,
+        settings: &Value,
     ) -> Result<Contours> {
         let (a, b) = (self.collider()?, other.collider()?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
@@ -1529,7 +1525,7 @@ impl MeshHandle {
     }
 
     #[wasm_bindgen(js_name = selfCrossingLines)]
-    pub fn self_crossing_lines(&self, settings: &JsValue) -> Result<Contours> {
+    pub fn self_crossing_lines(&self, settings: &Value) -> Result<Contours> {
         let settings = Settings(settings);
         let options = IntersectionOptions {
             self_collision: settings.neighbors_skipped()?,
@@ -1598,7 +1594,7 @@ impl MeshHandle {
 
     /// Smooth normals, also across UV seams. Larger triangles count more.
     #[wasm_bindgen(js_name = vertexNormals)]
-    pub fn vertex_normals(&self, settings: &JsValue) -> Result<Float32Array> {
+    pub fn vertex_normals(&self, settings: &Value) -> Result<Float32Array> {
         let weights = Settings(settings).normal_weights()?;
         let joined = vertex_normals(&self.shape()?.mesh, weights);
         Ok(f32s(self.per_vertex(&joined, [0.0; 3])?.as_flattened()))
@@ -1609,7 +1605,7 @@ impl MeshHandle {
         f32s(crater::face_normals(&self.mesh).as_flattened())
     }
 
-    pub fn sample(&self, count: u32, seed: u32, settings: &JsValue) -> Result<JsValue> {
+    pub fn sample(&self, count: u32, seed: u32, settings: &Value) -> Result<Value> {
         let preparation = SurfaceSamplerPreparationOptions::default();
         let sampler = PreparedSurfaceSampler::new(&self.mesh, preparation).map_err(err)?;
         let options = Settings(settings).sampling(count, seed)?;
@@ -1626,7 +1622,7 @@ impl MeshHandle {
 
     /// The distance of each point, negative inside the closed mesh.
     #[wasm_bindgen(js_name = signedDistances)]
-    pub fn signed_distances(&self, points: &[f32], settings: &JsValue) -> Result<Float32Array> {
+    pub fn signed_distances(&self, points: &[f32], settings: &Value) -> Result<Float32Array> {
         let fill = Settings(settings).fill()?;
         let query = MeshQuery::new(&self.shape()?.mesh);
         let found = query.signed_distances(&points_of(points)?, fill);
@@ -1640,8 +1636,8 @@ impl MeshHandle {
         size: &[u32],
         padding: f64,
         sign: &str,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let request = distance_request(size, padding, sign, &Settings(settings))?;
         let shape = self.shape()?;
         let map = PreparedDistanceMesh::new(&shape.mesh)
@@ -1664,8 +1660,8 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let settings = Settings(settings);
         let mut options = ProximityOptions::default();
         if let Some(tolerance) = settings.number("tolerance")? {
@@ -1702,8 +1698,8 @@ impl MeshHandle {
         other: &MeshHandle,
         matrix_b: &[f32],
         detail: u32,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let settings = Settings(settings);
         let (a, b) = (self.proximity(&settings)?, other.proximity(&settings)?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
@@ -1751,8 +1747,8 @@ impl MeshHandle {
         method: &str,
         initial: &[f32],
         iterations: u32,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let settings = Settings(settings);
         let surface = PreparedRegistrationSurface::new(&self.mesh).map_err(err)?;
         let points = points_of(points)?;
@@ -1809,8 +1805,8 @@ impl MeshHandle {
         rings: u32,
         distance: Option<f64>,
         only: bool,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let settings = Settings(settings);
         let limits = settings.limits::<NeighborhoodLimits>()?;
         let options = settings.neighborhood()?;
@@ -1847,7 +1843,7 @@ impl MeshHandle {
 
     /// Every triangle on each ray, nearest first.
     #[wasm_bindgen(js_name = raycastAll)]
-    pub fn raycast_all(&self, rays: &[f32], max_distance: f32) -> Result<JsValue> {
+    pub fn raycast_all(&self, rays: &[f32], max_distance: f32) -> Result<Value> {
         let query = self.query();
         let rays: Vec<_> = rays_of(rays)?
             .into_iter()
@@ -1919,7 +1915,7 @@ impl MeshHandle {
         starts: &[usize],
         vertices: &[u32],
         hops: &[u32],
-    ) -> Result<JsValue> {
+    ) -> Result<Value> {
         let to = self.joined_vertices()?;
         let first = self.first_vertices()?;
         let range = |joined: u32| match joined {
@@ -2002,7 +1998,7 @@ impl Merger {
         self.0.push((mesh.mesh.clone(), matrix(place)?));
         Ok(())
     }
-    pub fn finish(mut self, settings: &JsValue) -> Result<JsValue> {
+    pub fn finish(mut self, settings: &Value) -> Result<Value> {
         self.match_channels()?;
         let placed = self.0.iter();
         let placed: Vec<_> = placed
@@ -2074,7 +2070,7 @@ impl Merger {
 }
 
 #[wasm_bindgen(js_name = convexHull)]
-pub fn hull(points: &[f32], settings: &JsValue) -> Result<JsValue> {
+pub fn hull(points: &[f32], settings: &Value) -> Result<Value> {
     // The hull has its own answer to points that are not numbers.
     let points = rows::<_, 3>(points, "points")?;
     let hull = convex_hull_3d(&points, Settings(settings).hull()?).map_err(err)?;
@@ -2083,7 +2079,7 @@ pub fn hull(points: &[f32], settings: &JsValue) -> Result<JsValue> {
 
 /// The corners of the hull of x, y pairs, counterclockwise.
 #[wasm_bindgen(js_name = convexHull2d)]
-pub fn hull_2d(points: &[f32], settings: &JsValue) -> Result<Uint32Array> {
+pub fn hull_2d(points: &[f32], settings: &Value) -> Result<Uint32Array> {
     let points = rows::<_, 2>(points, "points")?;
     let hull = convex_hull_2d(&points, Settings(settings).hull()?).map_err(err)?;
     Ok(u32s(
@@ -2098,7 +2094,7 @@ pub fn hull_2d(points: &[f32], settings: &JsValue) -> Result<Uint32Array> {
 /// The convex shape that `b` covers while it moves over `a`, or with
 /// `difference` the shape of all `a - b`.
 #[wasm_bindgen(js_name = minkowski)]
-pub fn minkowski(a: &[f32], b: &[f32], difference: bool, settings: &JsValue) -> Result<JsValue> {
+pub fn minkowski(a: &[f32], b: &[f32], difference: bool, settings: &Value) -> Result<Value> {
     let operation = if difference {
         ConvexMinkowskiOperation::Difference
     } else {
@@ -2121,8 +2117,8 @@ pub fn level_set(
     min: &[f64],
     max: &[f64],
     level: f64,
-    settings: &JsValue,
-) -> Result<JsValue> {
+    settings: &Value,
+) -> Result<Value> {
     let options = level_options(level, &Settings(settings))?;
     let grid = level_grid(size, min, max)?;
     let field = PreparedLevelSet::from_dense_samples(grid, values, options.limits).map_err(err)?;
@@ -2138,7 +2134,7 @@ pub(crate) fn level_options(level: f64, settings: &Settings) -> Result<LevelSetO
 }
 
 pub(crate) fn level_grid(size: &[u32], min: &[f64], max: &[f64]) -> Result<LevelSetGrid> {
-    let corner = |values| Ok::<_, JsError>(Vec3::from(vector(values)?.map(|v| v as f32)));
+    let corner = |values| Ok::<_, Error>(Vec3::from(vector(values)?.map(|v| v as f32)));
     let bounds = Bounds {
         min: corner(min)?,
         max: corner(max)?,
@@ -2155,8 +2151,8 @@ pub fn reconstruct(
     points: &[f32],
     normals: &[f32],
     resolution: u32,
-    settings: &JsValue,
-) -> Result<JsValue> {
+    settings: &Value,
+) -> Result<Value> {
     let (points, normals) = (points_of(points)?, points_of(normals)?);
     if points.len() != normals.len() {
         return Err(err("every point needs a normal"));
@@ -2229,14 +2225,14 @@ pub fn reconstruct(
 /// The smallest box around the points that is found along the hull's faces
 /// (`tight`), or the one along their main directions.
 #[wasm_bindgen(js_name = orientedBox)]
-pub fn oriented_box(points: &[f32], tight: bool, settings: &JsValue) -> Result<JsValue> {
+pub fn oriented_box(points: &[f32], tight: bool, settings: &Value) -> Result<Value> {
     let method = Settings(settings).box_method(tight)?;
     let found = oriented_bounds(&cells(points)?, method).map_err(err)?;
     Ok(box_reply(found.center, found.axes, found.half_extents))
 }
 
 /// What `compare` returns when nothing was measured in the other direction.
-pub(crate) fn one_way_reply(mean: f64, rms: f64, max: f64, at_most: f64) -> JsValue {
+pub(crate) fn one_way_reply(mean: f64, rms: f64, max: f64, at_most: f64) -> Value {
     Reply::new()
         .set("mean", mean)
         .set("rms", rms)
@@ -2249,8 +2245,8 @@ pub(crate) fn one_way_reply(mean: f64, rms: f64, max: f64, at_most: f64) -> JsVa
         .done()
 }
 
-pub(crate) fn box_reply(center: [f64; 3], axes: [[f64; 3]; 3], half: [f64; 3]) -> JsValue {
-    let axis = |i: usize| JsValue::from(f64s(&axes[i]));
+pub(crate) fn box_reply(center: [f64; 3], axes: [[f64; 3]; 3], half: [f64; 3]) -> Value {
+    let axis = |i: usize| Value::from(f64s(&axes[i]));
     Reply::new()
         .set("center", f64s(&center))
         .set("axes", list((0..3).map(axis)))
@@ -2314,7 +2310,7 @@ pub fn make_shape(
     segments: &[u32],
     path: &[f32],
     caps: &str,
-) -> Result<JsValue> {
+) -> Result<Value> {
     let (s, n, attributes, caps) = (sizes, segments, CHANNELS, caps_named(caps)?);
     let mesh = match kind {
         "box" => cuboid(Vec3::new(s[0], s[1], s[2]))?,
@@ -2413,7 +2409,7 @@ pub fn point_neighbors(
     queries: &[f32],
     count: u32,
     distance: Option<f64>,
-) -> Result<JsValue> {
+) -> Result<Value> {
     let (cloud, queries) = (cloud(points)?, points_of(queries)?);
     let found = match distance {
         Some(distance) => cloud.within_radius_batch(&queries, distance),
@@ -2464,7 +2460,7 @@ pub fn estimate_normals(
     neighbors: u32,
     place: &[f32],
     towards: bool,
-    settings: &JsValue,
+    settings: &Value,
 ) -> Result<Float32Array> {
     let options = normal_options(neighbors, place, towards, &Settings(settings))?;
     let found = cloud(points)?.estimate_normals(options).map_err(err)?;
@@ -2474,21 +2470,21 @@ pub fn estimate_normals(
 
 /// One point, the average, for every cube of a grid that has points.
 #[wasm_bindgen(js_name = downsample)]
-pub fn downsample(points: &[f32], size: f64, settings: &JsValue) -> Result<JsValue> {
+pub fn downsample(points: &[f32], size: f64, settings: &Value) -> Result<Value> {
     let options = Settings(settings).voxels(size)?;
     let found = voxel_downsample(&points_of(points)?, options).map_err(err)?;
     Ok(points_reply(&found.points, &found.source_to_output))
 }
 
 #[wasm_bindgen(js_name = uniquePoints)]
-pub fn unique_points(points: &[f32], settings: &JsValue) -> Result<JsValue> {
+pub fn unique_points(points: &[f32], settings: &Value) -> Result<Value> {
     let points = points_of(points)?;
     let (normals, options) = Settings(settings).duplicates(points.len())?;
     let found = consolidate_exact_duplicates(&points, normals.as_deref(), options).map_err(err)?;
     Ok(points_reply(&found.points, &found.source_to_output))
 }
 
-pub(crate) fn points_reply(points: &[Vec3], from: &[u32]) -> JsValue {
+pub(crate) fn points_reply(points: &[Vec3], from: &[u32]) -> Value {
     let points: Vec<_> = points.iter().map(|p| p.to_array()).collect();
     Reply::new()
         .set("points", f32s(points.as_flattened()))
@@ -2504,7 +2500,7 @@ pub fn outliers(
     count: u32,
     radius: Option<f64>,
     deviations: f64,
-    settings: &JsValue,
+    settings: &Value,
 ) -> Result<Uint32Array> {
     let limits = Settings(settings).limits()?;
     let (cloud, count) = (cloud(points)?, count as usize);
@@ -2542,8 +2538,8 @@ pub fn triangulate(
     min_angle: Option<f64>,
     max_area: Option<f64>,
     lines: &[f64],
-    settings: &JsValue,
-) -> Result<JsValue> {
+    settings: &Value,
+) -> Result<Value> {
     let settings = Settings(settings);
     let mut next = 0;
     let mut loops: Vec<Vec<u32>> = Vec::new();

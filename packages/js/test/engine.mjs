@@ -36,7 +36,10 @@ const functions = (text) => text.split(/^(?= *(?:pub(?:\([a-z]+\))? )?(?:async )
  * settings that `limits` changes.
  */
 export function uses() {
-  const all = files(join(crates, 'crater-js/src')).map(read).map(code);
+  // Not what only Python uses.
+  const native = /^( *)#\[cfg\(not\(target_arch = "wasm32"\)\)\]\n(?=\1(?:pub |impl |async |fn ))(?:.*\n)*?\1\}\n/gm;
+  const others = /\/(native|finish|placing|gpu_live|kept)\.rs$/;
+  const all = files(join(crates, 'crater-bind/src')).filter((file) => !others.test(file)).map((file) => code(read(file).replace(native, '')));
   const text = all.join('\n');
   const words = new Set(text.match(/\w+/g));
   const bodies = all.flatMap(functions).map((body) => ({ body, words: new Set(body.match(/\w+/g)) }));

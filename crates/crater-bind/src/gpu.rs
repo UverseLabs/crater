@@ -2,9 +2,8 @@
 //! inputs with all their attributes in GPU buffers. This half decides, exactly,
 //! which of their triangles the result keeps, and makes the few new ones along
 //! the cut.
+use crate::host::*;
 use crater::{Backend, BooleanOperand, BooleanRequest, GpuEngine, Mat4, SurfaceSelection};
-use js_sys::Uint32Array;
-use wasm_bindgen::prelude::*;
 
 use crate::{MeshHandle, Origin, Pair, Result, attach, err, operation_named};
 
@@ -37,19 +36,12 @@ pub struct GpuBooleanEngine {
 impl GpuBooleanEngine {
     pub async fn create() -> Result<GpuBooleanEngine> {
         let engine = GpuEngine::builder()
-            .cpu_threads(1)
+            .cpu_threads(crate::host::threads())
             .cache_capacity_bytes(256 << 20)
             .build()
             .await
             .map_err(err)?;
         Ok(Self { engine })
-    }
-
-    /// The `GPUDevice` that a renderer must share.
-    pub fn device(&self) -> Result<JsValue> {
-        let device = self.engine.device().as_webgpu();
-        let device = device.ok_or_else(|| err("WebGPU is not available"))?;
-        Ok(device.clone().into())
     }
 
     /// The other operations, on the same device.
@@ -69,7 +61,7 @@ impl GpuBooleanEngine {
         matrix_b: Vec<f32>,
         resolution: u32,
         sheets: Vec<u8>,
-    ) -> Result<JsValue> {
+    ) -> Result<Value> {
         let request = crate::field_request(&operation, resolution, &sheets, Backend::Gpu)?;
         let pair = Pair::new(a, &matrix_a, b, &matrix_b)?;
         let (left, right) = pair.instances();
@@ -146,9 +138,20 @@ impl GpuBooleanEngine {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+impl GpuBooleanEngine {
+    /// The `GPUDevice` that a renderer must share.
+    pub fn device(&self) -> Result<Value> {
+        let device = self.engine.device().as_webgpu();
+        let device = device.ok_or_else(|| err("WebGPU is not available"))?;
+        Ok(device.clone().into())
+    }
+}
+
 #[wasm_bindgen]
 pub struct Cut {
-    selection: SurfaceSelection,
+    pub(crate) selection: SurfaceSelection,
     patch: Option<MeshHandle>,
 }
 
@@ -205,5 +208,44 @@ impl FieldSurface {
     }
     pub(crate) fn order(&self) -> Option<&wgpu::Buffer> {
         self.mesh.index_buffer()
+    }
+}
+
+/// What only bindings on real devices need.
+#[cfg(not(target_arch = "wasm32"))]
+impl GpuBooleanEngine {
+    pub fn device(&self) -> &wgpu::Device {
+        self.engine.device()
+    }
+
+    pub fn queue(&self) -> &wgpu::Queue {
+        self.engine.queue()
+    }
+
+    pub fn clear(&self) {
+        self.engine.clear_cache();
+    }
+
+    /// [`crate::BooleanEngine::compute`] on the GPU.
+    pub async fn compute(
+        &self,
+        operation: &str,
+        a: &MeshHandle,
+        matrix_a: &[f32],
+        b: &MeshHandle,
+        matrix_b: &[f32],
+        sheets: &[u8],
+    ) -> Result<crate::BooleanOutput> {
+        let request = BooleanRequest {
+            operation: operation_named(operation)?,
+            backend: Backend::Gpu,
+            fill_rule_a: crate::sheet_at(sheets, 0),
+            fill_rule_b: crate::sheet_at(sheets, 1),
+            ..Default::default()
+        };
+        let pair = Pair::new(a, matrix_a, b, matrix_b)?;
+        let (left, right) = pair.instances();
+        let result = self.engine.boolean_instances(left, right, request).await;
+        pair.finish(result.map_err(err)?, request.operation)
     }
 }

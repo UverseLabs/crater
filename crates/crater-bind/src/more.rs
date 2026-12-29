@@ -32,10 +32,9 @@ use crater::{
     ArrangedBooleanChainOptions, BooleanStage, EulerValidity, MeshAdjacency,
     MeshConcatenationOptions,
 };
-use js_sys::Int32Array;
 
 use super::*;
-use crate::ops::{NONE, Reply, f32s, f64s, list, mesh_data, mesh_reply, pose_reply, u32s};
+use crate::ops::{NONE, f32s, f64s, list, mesh_data, mesh_reply, pose_reply, u32s};
 use crate::settings::Settings;
 
 impl MeshHandle {
@@ -81,7 +80,7 @@ impl MeshHandle {
         &self,
         faces: impl Iterator<Item = (Option<u32>, Option<u32>)>,
         largest: u32,
-    ) -> Result<JsValue> {
+    ) -> Result<Value> {
         let mut others = std::collections::BTreeMap::new();
         let mut count = largest + 1;
         let labels: Vec<u32> = faces
@@ -185,7 +184,7 @@ impl MeshHandle {
     }
 
     /// An arranged surface with the channels of its source.
-    fn imprinted(&self, arranged: &ArrangedMesh, matrix: Mat4) -> Result<JsValue> {
+    fn imprinted(&self, arranged: &ArrangedMesh, matrix: Mat4) -> Result<Value> {
         let placed = Placed {
             source: &self.mesh,
             shape: self.shape()?,
@@ -225,7 +224,7 @@ fn line(points: &[f64], closed: bool) -> Reply {
 impl MeshHandle {
     /// Numbers that `inspect` leaves out.
     /// `crossings` also looks for places where the surface cuts itself.
-    pub fn measure(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn measure(&self, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let check = if settings.flag("crossings")? == Some(true) {
             SelfIntersectionPolicy::Diagnose
@@ -281,7 +280,7 @@ impl MeshHandle {
                 measured
                     .volume
                     .centroid
-                    .map_or(JsValue::NULL, |c| f64s(&c).into()),
+                    .map_or(Value::NULL, |c| f64s(&c).into()),
             )
             .set("vertexCenter", f64s(&points.centroid))
             .set("vertexCovariance", f64s(points.covariance.as_flattened()))
@@ -297,7 +296,7 @@ impl MeshHandle {
             .set("rims", adjacency.boundary_path_count() as u32)
             .set(
                 "tunnels",
-                tunnels.map_or(JsValue::NULL, |tunnels| tunnels.into()),
+                tunnels.map_or(Value::NULL, |tunnels| tunnels.into()),
             )
             .set("pinchedVertices", faults.disconnected_vertex_fans as u32)
             .set("doubleTriangles", u32s(&doubles))
@@ -306,7 +305,7 @@ impl MeshHandle {
 
     /// The directions in which the surface bends least and most.
     #[wasm_bindgen(js_name = curvatureDirections)]
-    pub fn curvature_directions(&self, rings: u32, settings: &JsValue) -> Result<JsValue> {
+    pub fn curvature_directions(&self, rings: u32, settings: &Value) -> Result<Value> {
         let options = Settings(settings).directions(rings)?;
         let found =
             analyze_principal_curvature_directions(&self.shape()?.mesh, options).map_err(err)?;
@@ -340,8 +339,8 @@ impl MeshHandle {
         labels: &[u32],
         angle: f64,
         rest: bool,
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let seeds = self.seeds(triangles, labels)?;
         let settings = Settings(settings);
         let mut options = settings.segmentation(angle)?;
@@ -363,7 +362,7 @@ impl MeshHandle {
     /// Connected lines along sharp edges, open edges or seams, the corners
     /// where they meet, and the patches between them.
     #[wasm_bindgen(js_name = featureLines)]
-    pub fn feature_lines(&self, kind: &str, angle: f64) -> Result<JsValue> {
+    pub fn feature_lines(&self, kind: &str, angle: f64) -> Result<Value> {
         let (mesh, found) = self.features(kind, angle)?;
         let place = |v: u32| mesh.vertices()[v as usize].map(f64::from);
         let lines = found.polylines.iter().map(|path| {
@@ -394,8 +393,8 @@ impl MeshHandle {
         matrix_a: &[f32],
         other: &MeshHandle,
         matrix_b: &[f32],
-        settings: &JsValue,
-    ) -> Result<JsValue> {
+        settings: &Value,
+    ) -> Result<Value> {
         let (place_a, place_b) = (matrix(matrix_a)?, matrix(matrix_b)?);
         let (a, b) = (self.collider()?, other.collider()?);
         let found = a
@@ -414,7 +413,7 @@ impl MeshHandle {
 
     /// The same for a surface that cuts itself.
     #[wasm_bindgen(js_name = selfImprint)]
-    pub fn self_imprint(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn self_imprint(&self, settings: &Value) -> Result<Value> {
         let settings = Settings(settings);
         let mut options = settings.arrangement()?;
         options.intersection.self_collision = settings.neighbors_skipped()?;
@@ -426,7 +425,7 @@ impl MeshHandle {
     }
 
     /// Turns every triangle around, and the normals with them.
-    pub fn flip(&self) -> Result<JsValue> {
+    pub fn flip(&self) -> Result<Value> {
         let turned = self.mesh.reversed_winding().map_err(err)?;
         let mut attributes = turned.attributes().clone();
         for normal in attributes.normals.iter_mut().flatten() {
@@ -463,7 +462,7 @@ impl MeshHandle {
     /// For every vertex the place in `sources` of the source with the
     /// shortest way over the surface, -1 without one.
     #[wasm_bindgen(js_name = nearestSources)]
-    pub fn nearest_sources(&self, sources: &[u32], settings: &JsValue) -> Result<Int32Array> {
+    pub fn nearest_sources(&self, sources: &[u32], settings: &Value) -> Result<Int32Array> {
         let settings = Settings(settings);
         let joined = self.joined_ids(sources)?;
         let surface = self.geodesic_surface(settings.flag("exact")? == Some(true), &settings)?;
@@ -663,7 +662,7 @@ impl Group {
     }
 
     /// The lines where any two of the meshes cross, in one network.
-    pub fn lines(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn lines(&self, settings: &Value) -> Result<Value> {
         let inputs = self.instances();
         let settings = Settings(settings);
         let options = NaryIntersectionOptions {
@@ -694,7 +693,7 @@ impl Group {
             let kinds = path.segments.iter().map(|&s| &found.segments[s as usize]);
             let kinds: Vec<_> = kinds.map(|s| crate::ops::segment_kind(s.kind)).collect();
             line(points.as_flattened(), path.closed)
-                .set("kinds", js_sys::Uint8Array::from(&kinds[..]))
+                .set("kinds", Uint8Array::from(&kinds[..]))
                 .set("meshes", u32s(&meshes))
                 .done()
         });
@@ -726,7 +725,7 @@ impl Group {
     }
 
     /// All Booleans in one step: the surfaces are cut only once.
-    pub fn chain(&self, settings: &JsValue) -> Result<JsValue> {
+    pub fn chain(&self, settings: &Value) -> Result<Value> {
         let placed = self.instances();
         let stages: Vec<_> = placed[1..]
             .iter()
@@ -806,8 +805,8 @@ pub fn align_points(
     method: &str,
     initial: &[f32],
     iterations: u32,
-    settings: &JsValue,
-) -> Result<JsValue> {
+    settings: &Value,
+) -> Result<Value> {
     let (source, target) = (points_of(source)?, points_of(target)?);
     let settings = Settings(settings);
     match method {
@@ -852,8 +851,8 @@ pub fn fit_points(
     target: &[f32],
     weights: Option<Vec<f32>>,
     scale: bool,
-    settings: &JsValue,
-) -> Result<JsValue> {
+    settings: &Value,
+) -> Result<Value> {
     let (source, target) = (points_of(source)?, points_of(target)?);
     let settings = Settings(settings);
     let weights = weights.as_deref();
@@ -894,7 +893,7 @@ pub fn fit_points(
 
 /// What a cloud is like.
 #[wasm_bindgen(js_name = measurePoints)]
-pub fn measure_points(points: &[f32]) -> Result<JsValue> {
+pub fn measure_points(points: &[f32]) -> Result<Value> {
     let cloud = crate::ops::cloud(points)?;
     let places: Vec<_> = cloud.points().iter().map(|p| p.to_array()).collect();
     let found = point_statistics(&Mesh::new(places, vec![[0; 3]]).map_err(err)?);
@@ -912,7 +911,7 @@ pub fn measure_points(points: &[f32]) -> Result<JsValue> {
 
 /// Triangles between loose flat points (Delaunay).
 #[wasm_bindgen(js_name = triangulatePoints)]
-pub fn triangulate_points(points: &[f64], settings: &JsValue) -> Result<Uint32Array> {
+pub fn triangulate_points(points: &[f64], settings: &Value) -> Result<Uint32Array> {
     let settings = Settings(settings);
     let duplicates = [
         ("merge", DelaunayDuplicatePolicy::Merge),
@@ -941,8 +940,8 @@ pub fn from_polygons(
     positions: &[f64],
     sizes: &[u32],
     corners: &[u32],
-    settings: &JsValue,
-) -> Result<JsValue> {
+    settings: &Value,
+) -> Result<Value> {
     let settings = Settings(settings);
     let mut limits = Geometry64Limits {
         max_vertices: usize::MAX,
@@ -1014,7 +1013,7 @@ pub fn from_polygons(
 
 /// How far two clouds are from each other.
 #[wasm_bindgen(js_name = comparePoints)]
-pub fn compare_points(a: &[f32], b: &[f32], settings: &JsValue) -> Result<JsValue> {
+pub fn compare_points(a: &[f32], b: &[f32], settings: &Value) -> Result<Value> {
     let settings = Settings(settings);
     let mut options = TrimmedChamferOptions::default();
     if let Some(share) = settings.number("share")? {

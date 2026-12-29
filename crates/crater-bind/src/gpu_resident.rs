@@ -34,7 +34,7 @@ impl Sides {
 #[wasm_bindgen]
 impl GpuMeshEngine {
     #[wasm_bindgen(js_name = weldOnGpu)]
-    pub async fn weld_on_gpu(&self, mesh: &MeshHandle, settings: JsValue) -> Result<GpuArrays> {
+    pub async fn weld_on_gpu(&self, mesh: &MeshHandle, settings: Value) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         settings.refuse(&["average"])?;
         let options = settings.weld(0.0)?;
@@ -75,7 +75,7 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let options = Settings(&settings).orientation()?;
         let shape = mesh.shape()?;
@@ -133,7 +133,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         levels: u32,
         smooth: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         if levels == 0 {
             return Ok(None);
@@ -195,7 +195,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         target: f64,
         is_count: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         let settings = Settings(&settings);
         self.refuse_simplify(&settings)?;
@@ -233,7 +233,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         point: Vec<f64>,
         normal: Vec<f64>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<Sides>> {
         let options = split_options(false, &Settings(&settings))?;
         let bare = mesh.mesh.attributes().normals.is_none();
@@ -271,7 +271,7 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Vec<GpuArrays>> {
         let connected = Settings(&settings).connectivity()?;
         let found = {
@@ -300,7 +300,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         vertices: Vec<u32>,
         targets: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         let handles = mesh.deformation_handles(&vertices, &targets)?;
@@ -360,7 +360,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         distance: f64,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         let settings = Settings(&settings);
         let options = settings.offset()?;
@@ -393,7 +393,7 @@ impl GpuMeshEngine {
     pub async fn hull_on_gpu(
         &self,
         points: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         let options = Settings(&settings).hull()?;
         // The engine takes no repeated points here. They change nothing.
@@ -437,7 +437,7 @@ impl GpuMeshEngine {
         a: Vec<f32>,
         b: Vec<f32>,
         difference: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         let settings = Settings(&settings);
         let limits = settings.limits::<ConvexMinkowskiLimits>()?;
@@ -500,7 +500,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: Vec<u32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let joined = mesh.joined_ids(&sources)?;
         let mut places = vec![NONE; mesh.shape()?.mesh.vertex_count()];
@@ -531,7 +531,7 @@ impl GpuMeshEngine {
         labels: Vec<u32>,
         angle: f64,
         rest: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         if rest {
             return Ok(None);
@@ -681,7 +681,7 @@ impl GpuMeshEngine {
         matrix_a: Vec<f32>,
         b: &MeshHandle,
         matrix_b: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         let options = Settings(&settings).collision()?;
         for mesh in [a, b] {
@@ -719,7 +719,7 @@ impl GpuMeshEngine {
         method: String,
         initial: Vec<f32>,
         iterations: u32,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         let query = cache.surface(&self.device, &mesh.mesh)?;
@@ -771,7 +771,9 @@ impl GpuMeshEngine {
     #[wasm_bindgen(js_name = plyOnGpu)]
     pub async fn ply_on_gpu(&self, mesh: &MeshHandle) -> Result<Option<GpuArrays>> {
         let exporter = self.exporter().await?;
-        let options = MeshExportOptions { limits: limits() };
+        let options = MeshExportOptions {
+            limits: crate::host::file_limits(),
+        };
         let file = exporter.try_export_position_only(&mesh.mesh, options);
         let Some(file) = file.await.map_err(err)? else {
             return Ok(None);
@@ -792,7 +794,7 @@ impl GpuMeshEngine {
         &self,
         points: Vec<f32>,
         size: f64,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let options = Settings(&settings).voxels(size)?;
         let points = points_of(&points)?;
@@ -808,7 +810,7 @@ impl GpuMeshEngine {
     pub async fn unique_points_on_gpu(
         &self,
         points: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let points = points_of(&points)?;
         let settings = Settings(&settings);
@@ -831,7 +833,7 @@ impl GpuMeshEngine {
         points: Vec<f32>,
         count: u32,
         deviations: f64,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         Settings(&settings).refuse(&["limits"])?;
         let cloud = cloud(&points)?;
@@ -853,7 +855,7 @@ impl GpuMeshEngine {
         &self,
         points: Vec<f32>,
         tight: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Option<GpuArrays>> {
         let method = Settings(&settings).box_method(tight)?;
         let bounds = PreparedOrientedBounds::from_points(&cells(&points)?).map_err(err)?;
@@ -903,16 +905,7 @@ impl GpuMeshEngine {
         let mut encoder = device.create_command_encoder(&Default::default());
         encoder.copy_buffer_to_buffer(source, first * 4, &copy, 0, count * 4);
         self.device.preview_queue().submit([encoder.finish()]);
-        let mapped = js_sys::Promise::new(&mut |resolve, reject| {
-            copy.map_async(wgpu::MapMode::Read, .., move |result| {
-                let _ = match result {
-                    Ok(()) => resolve.call0(&JsValue::NULL),
-                    Err(error) => reject.call1(&JsValue::NULL, &error.to_string().into()),
-                };
-            });
-        });
-        let mapped = wasm_bindgen_futures::JsFuture::from(mapped).await;
-        mapped.map_err(|_| err("GPU execution failed: a buffer could not be read"))?;
+        crate::host::mapped(device, &copy).await?;
         let bytes = copy.get_mapped_range(..).map_err(err)?;
         let words = bytes.chunks_exact(4);
         Ok(words

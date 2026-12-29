@@ -232,3 +232,20 @@ fn resident_medium_returns_the_complete_public_result() {
         );
     }
 }
+
+/// It once waited for a signal that only browsers send by themselves.
+#[test]
+fn packed_simplification_ends_without_a_browser() {
+    let device = match pollster::block_on(GpuMeshDevice::request()) {
+        Ok(device) => device,
+        Err(GpuMeshAssetError::AdapterUnavailable) => return,
+        Err(error) => panic!("{error}"),
+    };
+    let mesh = primitives::deformed_sphere(1.0, 64, 32).unwrap();
+    let asset = device.prepare_mesh(&mesh).unwrap();
+    let mut simplifier = device.prepare_surface_simplifier(&asset, &mesh).unwrap();
+    let target = crater::SimplifyTarget::TriangleRatio(0.5);
+    let packed = simplifier.simplify_packed_async(&asset, target);
+    let (_, positions, indices) = pollster::block_on(packed).unwrap();
+    assert!(positions.size() > 0 && indices.size() > 0);
+}

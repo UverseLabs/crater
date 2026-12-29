@@ -1101,5 +1101,14 @@
   "choice FrameProvenance::PrincipalAxes",
   "choice FrameProvenance::WorldAxes",
   "fn GpuRefittableMeshQuery.update_positions_from_buffer"
+ ],
+ "JavaScript has the same code in `src/seal.ts`, and `repair` uses it": [
+  "fn close_mesh"
+ ],
+ "For the bindings only: a mesh without triangles, which JavaScript has as empty arrays": [
+  "fn Mesh.empty_internal"
+ ],
+ "For the Python package only: whether the GPU still works. The npm package asks WebGPU itself": [
+  "fn GpuMeshDevice.check_device"
  ]
 }

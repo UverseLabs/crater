@@ -4,12 +4,13 @@
 //! packed and in the caller's order, so that the next call cannot overwrite
 //! them. Reading such a result back gives what the CPU's form returns.
 #![allow(clippy::await_holding_refcell_ref)]
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "gpu_live.rs"]
+pub mod live;
 #[path = "gpu_resident.rs"]
 mod resident;
 
-use std::cell::{OnceCell, RefCell};
-use std::rc::Rc;
-
+use crate::host::*;
 use crater::convex::{DuplicatePointPolicy, NonFinitePointPolicy};
 use crater::curvature::CurvatureOptions;
 use crater::deformation::{DeformationConstraints, PreparedMeshDeformation};
@@ -47,15 +48,13 @@ use crater::{
     NeighborhoodLimits, NeighborhoodOptions, PreparedMeshSmoothing, SubdivisionScheme, Vec3,
     VertexIndexingPolicy, VertexNeighborhoodIndex, VertexNormalWeighting,
 };
-use js_sys::{Array, Float32Array, Int32Array, Uint8Array, Uint32Array};
-use wasm_bindgen::prelude::*;
 use wgpu::BufferUsages as Usage;
 use wgpu::util::DeviceExt;
 
 use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine, js, made};
 use crate::ops::*;
 use crate::settings::Settings;
-use crate::{Contours, MeshHandle, Result, err, limits, matrix, points_of, rows};
+use crate::{Contours, MeshHandle, Result, err, matrix, points_of, rows};
 
 const NAN: u32 = 0x7fc0_0000;
 const INFINITY: u32 = 0x7f80_0000;
@@ -64,7 +63,7 @@ const ROW: u32 = 65_535;
 
 #[derive(Default)]
 pub(crate) struct Tools {
-    pipelines: [OnceCell<wgpu::ComputePipeline>; 7],
+    pipelines: [OnceCell<wgpu::ComputePipeline>; 9],
     copies: OnceCell<GpuMeshCopyEngine>,
     hull: OnceCell<GpuConvexHull>,
     whole_hull: OnceCell<crater::gpu_convex::GpuResidentHullBuilder>,
@@ -127,18 +126,18 @@ impl GpuArrays {
             .iter()
             .map(|(name, kind, buffer, length)| {
                 let row: Array = [
-                    JsValue::from(*name),
-                    JsValue::from(*kind),
+                    Value::from(*name),
+                    Value::from(*kind),
                     js(buffer)?,
-                    JsValue::from(*length as u32),
+                    Value::from(*length as u32),
                 ]
                 .into_iter()
                 .collect();
-                Ok(JsValue::from(row))
+                Ok(Value::from(row))
             })
             .collect()
     }
-    pub fn fields(&self) -> JsValue {
+    pub fn fields(&self) -> Value {
         self.fields.value()
     }
 }
@@ -148,6 +147,14 @@ impl Drop for GpuArrays {
         for (_, _, buffer, _) in &self.arrays {
             buffer.destroy();
         }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl GpuArrays {
+    /// Name, `f32`, `u32`, `i32` or `u8`, buffer and length of each array.
+    pub fn parts(&self) -> &[(&'static str, &'static str, wgpu::Buffer, usize)] {
+        &self.arrays
     }
 }
 
@@ -168,7 +175,7 @@ impl GpuArrays {
         self.arrays.push((name, kind, buffer, length));
         self
     }
-    fn field(self, name: &str, value: impl Into<JsValue>) -> Self {
+    fn field(self, name: &str, value: impl Into<Value>) -> Self {
         self.fields.put(name, value);
         self
     }
@@ -183,6 +190,10 @@ enum Shader {
     Displace,
     Across,
     Pose,
+    #[cfg(not(target_arch = "wasm32"))]
+    Compact,
+    #[cfg(not(target_arch = "wasm32"))]
+    Place,
 }
 
 /// What to read from a buffer of the engine; see `gather.wgsl`.
@@ -238,6 +249,10 @@ impl GpuMeshEngine {
                 Shader::Displace => include_str!("displace.wgsl"),
                 Shader::Across => include_str!("across.wgsl"),
                 Shader::Pose => include_str!("pose.wgsl"),
+                #[cfg(not(target_arch = "wasm32"))]
+                Shader::Compact => include_str!("compact.wgsl"),
+                #[cfg(not(target_arch = "wasm32"))]
+                Shader::Place => include_str!("place.wgsl"),
             };
             let device = self.wgpu_device();
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -257,14 +272,11 @@ impl GpuMeshEngine {
 
     /// A buffer that holds these words, for results and for shaders.
     fn words(&self, words: &[u32]) -> wgpu::Buffer {
-        let bytes: Vec<u8> = match words {
-            // Buffers cannot be empty.
-            [] => vec![0; 4],
-            _ => words.iter().flat_map(|word| word.to_le_bytes()).collect(),
-        };
+        // Buffers cannot be empty.
+        let words = if words.is_empty() { &[0] } else { words };
         let descriptor = wgpu::util::BufferInitDescriptor {
             label: Some("Crater result"),
-            contents: &bytes,
+            contents: bytemuck::cast_slice(words),
             usage: Usage::STORAGE
                 | Usage::VERTEX
                 | Usage::INDEX
@@ -275,7 +287,7 @@ impl GpuMeshEngine {
     }
 
     fn floats(&self, values: &[f32]) -> wgpu::Buffer {
-        self.words(&values.iter().map(|v| v.to_bits()).collect::<Vec<_>>())
+        self.words(bytemuck::cast_slice(values))
     }
 
     /// `length` words, zero until something writes them.
@@ -507,7 +519,11 @@ impl GpuMeshEngine {
             arrays = arrays.with("colors", "f32", buffer, count * 4);
         }
         if let Some(materials) = channels.triangle_materials() {
-            arrays = arrays.field("materials", Uint32Array::from(materials));
+            #[cfg(target_arch = "wasm32")]
+            let with = arrays.field("materials", Uint32Array::from(materials));
+            #[cfg(not(target_arch = "wasm32"))]
+            let with = arrays.with("materials", "u32", self.words(materials), materials.len());
+            arrays = with;
         }
         let indices = channels.triangles().as_flattened();
         Ok(arrays.with("indices", "u32", self.words(indices), indices.len()))
@@ -629,7 +645,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         iterations: u32,
         keep_volume: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let options = Settings(&settings).smoothing(iterations, keep_volume)?;
         let shape = &mesh.shape()?.mesh;
@@ -652,7 +668,7 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let weights = Settings(&settings).normal_weights()?;
         let asset = self.normal_asset(mesh, cache)?;
@@ -684,7 +700,7 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let options = Settings(&settings).curvature()?;
         let shape = &mesh.shape()?.mesh;
@@ -731,7 +747,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: Vec<u32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let sources = mesh.joined_ids(&sources)?;
         let surface = self.geodesic_graph(mesh, cache, &Settings(&settings))?;
@@ -752,8 +768,8 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         from: u32,
         to: u32,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         let ends = mesh.joined_ids(&[from, to])?;
         let field = self.geodesic_field(mesh, cache, &ends[..1], &settings);
@@ -766,7 +782,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         sources: Vec<u32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Int32Array> {
         let settings = Settings(&settings);
         let joined = mesh.joined_ids(&sources)?;
@@ -787,8 +803,8 @@ impl GpuMeshEngine {
         labels: Vec<u32>,
         angle: f64,
         rest: bool,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         settings.refuse(&["normalAngle"])?;
         let curvature = mesh.face_values(&settings)?;
@@ -892,7 +908,7 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let connected = Settings(&settings).connectivity()?;
         let mut components = self.parts(mesh, cache, connected)?.borrow_mut();
@@ -911,7 +927,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         angle: f64,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         settings.refuse(&["normalAngle"])?;
@@ -964,7 +980,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         count: u32,
         seed: u32,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         settings.refuse(&["minDistance", "attempts", "exactCount"])?;
@@ -1009,7 +1025,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         points: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let fill = Settings(&settings).fill()?;
         let query = self.solid(mesh, cache)?;
@@ -1027,7 +1043,7 @@ impl GpuMeshEngine {
         size: Vec<u32>,
         padding: f64,
         sign: String,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         // The CPU's request holds the checks.
@@ -1088,7 +1104,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         triangles: Vec<u32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let options = Settings(&settings).subset()?;
         let asset = made(&cache.kept.whole, || self.device.prepare_mesh(&mesh.mesh))?;
@@ -1096,7 +1112,7 @@ impl GpuMeshEngine {
         self.copied(&[part], options).await
     }
 
-    pub async fn merge(&self, mut meshes: Merger, settings: JsValue) -> Result<GpuArrays> {
+    pub async fn merge(&self, mut meshes: Merger, settings: Value) -> Result<GpuArrays> {
         meshes.match_channels()?;
         let assets = meshes
             .0
@@ -1206,8 +1222,8 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let connected = Settings(&settings).connectivity()?;
         let mut components = self.parts(mesh, cache, connected)?.borrow_mut();
         let found = components.analyze_resident().map_err(err)?;
@@ -1222,8 +1238,8 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         thickness: f64,
         side: String,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         let options = settings.offset()?;
         let shape = &mesh.shape()?.mesh;
@@ -1245,8 +1261,8 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         levels: u32,
         smooth: bool,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         let copies = self.copies().await?;
         let next = async |mesh: Mesh, scheme| -> Result<Mesh> {
@@ -1274,12 +1290,7 @@ impl GpuMeshEngine {
         }))
     }
 
-    pub async fn offset(
-        &self,
-        mesh: &MeshHandle,
-        distance: f64,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+    pub async fn offset(&self, mesh: &MeshHandle, distance: f64, settings: Value) -> Result<Value> {
         let settings = Settings(&settings);
         let options = settings.offset()?;
         let shape = &mesh.shape()?.mesh;
@@ -1292,7 +1303,7 @@ impl GpuMeshEngine {
     }
 
     /// Equal vertices only: the engine joins near ones on the CPU.
-    pub async fn weld(&self, mesh: &MeshHandle, settings: JsValue) -> Result<JsValue> {
+    pub async fn weld(&self, mesh: &MeshHandle, settings: Value) -> Result<Value> {
         let settings = Settings(&settings);
         settings.refuse(&["average"])?;
         let options = settings.weld(0.0)?;
@@ -1305,8 +1316,8 @@ impl GpuMeshEngine {
         &self,
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let options = Settings(&settings).orientation()?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
         let mut orientation = self
@@ -1324,8 +1335,8 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         vertices: Vec<u32>,
         targets: Vec<f32>,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         let handles = mesh.deformation_handles(&vertices, &targets)?;
         let free = mesh.free_vertices(&settings, &handles)?;
@@ -1358,7 +1369,7 @@ impl GpuMeshEngine {
         matrix_a: Vec<f32>,
         b: &MeshHandle,
         matrix_b: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Uint32Array> {
         let options = Settings(&settings).collision()?;
         let (first, second) = (a.collider()?, b.collider()?);
@@ -1379,7 +1390,7 @@ impl GpuMeshEngine {
         b: &MeshHandle,
         matrix_b: Vec<f32>,
         detail: u32,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let settings = Settings(&settings);
         settings.refuse(&["limits"])?;
@@ -1401,7 +1412,7 @@ impl GpuMeshEngine {
             running.wait_retain().await.map_err(err)?;
             let sums = self.empty(8);
             self.gather(running.buffer(), &sums, 8, layout(1, 1, 0), None);
-            Ok::<_, JsError>((running.download().await.map_err(err)?, sums))
+            Ok::<_, Error>((running.download().await.map_err(err)?, sums))
         };
         let (there, sums_there) = one_way(&meshes[0], &meshes[1]).await?;
         if settings.flag("oneWay")? == Some(true) {
@@ -1445,8 +1456,8 @@ impl GpuMeshEngine {
         method: String,
         initial: Vec<f32>,
         iterations: u32,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         let query = cache.surface(&self.device, &mesh.mesh)?;
         let points = points_of(&points)?;
@@ -1498,8 +1509,8 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         rings: u32,
         distance: Option<f64>,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let settings = Settings(&settings);
         let shape = &mesh.shape()?.mesh;
         let limits = settings.limits::<NeighborhoodLimits>()?;
@@ -1550,7 +1561,7 @@ impl GpuMeshEngine {
         min: Vec<f64>,
         max: Vec<f64>,
         level: f64,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let grid = level_grid(&size, &min, &max)?;
         let options = level_options(level, &Settings(&settings))?;
@@ -1596,7 +1607,9 @@ impl GpuMeshEngine {
     /// `undefined` for a mesh with more than places and triangles.
     pub async fn ply(&self, mesh: &MeshHandle) -> Result<Option<Uint8Array>> {
         let exporter = self.exporter().await?;
-        let options = MeshExportOptions { limits: limits() };
+        let options = MeshExportOptions {
+            limits: crate::host::file_limits(),
+        };
         let file = exporter.try_export_position_only(&mesh.mesh, options);
         let Some(file) = file.await.map_err(err)? else {
             return Ok(None);
@@ -1608,7 +1621,7 @@ impl GpuMeshEngine {
     /// The neighbours of the cloud's own points. The GPU finds the pairs, and
     /// the distances are computed here.
     #[wasm_bindgen(js_name = pointsWithin)]
-    pub async fn points_within(&self, points: Vec<f32>, distance: f64) -> Result<JsValue> {
+    pub async fn points_within(&self, points: Vec<f32>, distance: f64) -> Result<Value> {
         let cloud = cloud(&points)?;
         let places = points_of(&points)?;
         let query = self.device.prepare_point_cloud_query(&cloud).map_err(err)?;
@@ -1640,7 +1653,7 @@ impl GpuMeshEngine {
     }
 
     #[wasm_bindgen(js_name = convexHull)]
-    pub async fn convex_hull(&self, points: Vec<f32>, settings: JsValue) -> Result<JsValue> {
+    pub async fn convex_hull(&self, points: Vec<f32>, settings: Value) -> Result<Value> {
         let engine = made(&self.tools.hull, || GpuConvexHull::new(&self.device))?;
         let points = rows::<_, 3>(&points, "points")?;
         let hull = engine.hull_geometry_3d(&points, Settings(&settings).hull()?);
@@ -1652,8 +1665,8 @@ impl GpuMeshEngine {
         a: Vec<f32>,
         b: Vec<f32>,
         difference: bool,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let engine = made(&self.tools.minkowski, || {
             GpuConvexMinkowski::new(&self.device)
         })?;
@@ -1676,8 +1689,8 @@ impl GpuMeshEngine {
         &self,
         points: Vec<f32>,
         tight: bool,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+        settings: Value,
+    ) -> Result<Value> {
         let method = Settings(&settings).box_method(tight)?;
         let bounds = PreparedOrientedBounds::from_points(&cells(&points)?).map_err(err)?;
         let found = bounds.bounds_gpu(method, &self.device);
@@ -1718,7 +1731,7 @@ impl GpuMeshEngine {
         neighbors: u32,
         place: Vec<f32>,
         towards: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<GpuArrays> {
         let cloud = cloud(&points)?;
         let settings = Settings(&settings);
@@ -1736,12 +1749,7 @@ impl GpuMeshEngine {
         Ok(GpuArrays::new().with("values", "f32", values, count * 3))
     }
 
-    pub async fn downsample(
-        &self,
-        points: Vec<f32>,
-        size: f64,
-        settings: JsValue,
-    ) -> Result<JsValue> {
+    pub async fn downsample(&self, points: Vec<f32>, size: f64, settings: Value) -> Result<Value> {
         let options = Settings(&settings).voxels(size)?;
         let prepared = self.device.prepare_voxel_downsample(&points_of(&points)?);
         let mut prepared = prepared.map_err(err)?;
@@ -1751,7 +1759,7 @@ impl GpuMeshEngine {
     }
 
     #[wasm_bindgen(js_name = uniquePoints)]
-    pub async fn unique_points(&self, points: Vec<f32>, settings: JsValue) -> Result<JsValue> {
+    pub async fn unique_points(&self, points: Vec<f32>, settings: Value) -> Result<Value> {
         let points = points_of(&points)?;
         let settings = Settings(&settings);
         settings.refuse(&["normalAngle"])?;
@@ -1773,7 +1781,7 @@ impl GpuMeshEngine {
         count: u32,
         radius: Option<f64>,
         deviations: f64,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Uint32Array> {
         Settings(&settings).refuse(&["limits"])?;
         let cloud = cloud(&points)?;

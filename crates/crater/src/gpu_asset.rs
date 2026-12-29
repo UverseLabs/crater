@@ -1466,14 +1466,12 @@ impl GpuMeshDevice {
     }
 
     /// Device owning the browser preview's resident buffers.
-    #[cfg(target_arch = "wasm32")]
     #[doc(hidden)]
     pub fn preview_device(&self) -> &wgpu::Device {
         self.raw_device()
     }
 
     /// The queue of [`Self::preview_device`].
-    #[cfg(target_arch = "wasm32")]
     #[doc(hidden)]
     pub fn preview_queue(&self) -> &wgpu::Queue {
         self.raw_queue()
@@ -1953,8 +1951,10 @@ impl GpuMeshDevice {
         })
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn check_device(&self) -> GpuMeshAssetResult<()> {
+    /// An error after the device was lost or reported a fault that nobody
+    /// waited for.
+    #[doc(hidden)]
+    pub fn check_device(&self) -> GpuMeshAssetResult<()> {
         self.runtime.check_device()
     }
 

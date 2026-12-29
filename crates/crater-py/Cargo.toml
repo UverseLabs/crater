@@ -1,0 +1,29 @@
+[package]
+name = "crater-py"
+description = "The Rust half of Crater's Python package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lib]
+name = "_crater"
+crate-type = ["cdylib"]
+# Python loads this library; there is nothing for Cargo to run.
+test = false
+doctest = false
+
+[dependencies]
+bytemuck.workspace = true
+crater = { package = "crater-mesh", path = "../crater" }
+crater-bind = { path = "../crater-bind", features = ["gpu"] }
+numpy = "0.30"
+parking_lot.workspace = true
+pollster.workspace = true
+# One file works in every Python from 3.10 on.
+pyo3 = { version = "0.30", features = ["abi3-py310", "extension-module"] }
+# Counts buffers, for the tests that look for leaks.
+wgpu = { workspace = true, features = ["counters"] }

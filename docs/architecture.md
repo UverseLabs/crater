@@ -1,10 +1,15 @@
 # Architecture
 
 Crater is one Rust library, `crates/crater` (published as `crater-mesh`), with
-four consumers in this repository: the JavaScript package in `packages/js` with
-its WebAssembly half in `crates/crater-js`, the bindings for the website in
+five consumers in this repository: the JavaScript package in `packages/js`, the
+Python package in `packages/python`, the bindings for the website in
 `crates/crater-wasm`, the benchmark runner in `crates/crater-bench` and the
 website in `site`.
+
+Both packages share `crates/crater-bind`. It turns their settings into the
+engine's options, keeps UVs, colours and materials, and leaves results on the
+GPU. `crates/crater-js` compiles it to WebAssembly, and `crates/crater-py` wraps
+it for Python and NumPy.
 
 ## The mesh
 

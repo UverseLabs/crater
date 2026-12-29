@@ -1,4 +1,4 @@
-//! Optional settings: a plain JavaScript object whose missing fields keep the
+//! Optional settings: an object whose missing fields keep the
 //! defaults of the engine. The CPU and the GPU read them with the same code.
 use crater::convex::{ConvexHullOptions, DuplicatePointPolicy, NonFinitePointPolicy};
 use crater::curvature::{
@@ -57,30 +57,26 @@ use crater::{
     SimplifyTarget, SmoothingConstraint, SmoothingMethod, SmoothingWeighting,
     VertexNormalWeighting,
 };
-use js_sys::{Object, Reflect};
 
 use super::*;
+use crate::host::{field, has_fields, numbers, whole_numbers};
 use crate::ops::{
     deformation_options, remesh_options, rigid_options, segmentation_options, smoothing_options,
     weld_options,
 };
 
-pub(crate) struct Settings<'a>(pub(crate) &'a JsValue);
+pub(crate) struct Settings<'a>(pub(crate) &'a Value);
 
 impl Settings<'_> {
-    pub fn get(&self, name: &str) -> Option<JsValue> {
-        if !self.0.is_object() {
-            return None;
-        }
-        let value = Reflect::get(self.0, &name.into()).ok()?;
-        (!value.is_undefined() && !value.is_null()).then_some(value)
+    pub fn get(&self, name: &str) -> Option<Value> {
+        field(self.0, name)
     }
     pub fn number(&self, name: &str) -> Result<Option<f64>> {
         match self.get(name) {
             None => Ok(None),
             Some(value) => match value.as_f64() {
                 Some(number) if !number.is_nan() => Ok(Some(number)),
-                _ => Err(err(format!("{name} must be a number"))),
+                _ => Err(bad(format!("{name} must be a number"))),
             },
         }
     }
@@ -89,7 +85,7 @@ impl Settings<'_> {
             None => Ok(None),
             Some(value) => match value.as_bool() {
                 Some(flag) => Ok(Some(flag)),
-                None => Err(err(format!("{name} must be true or false"))),
+                None => Err(bad(format!("{name} must be true or false"))),
             },
         }
     }
@@ -103,37 +99,28 @@ impl Settings<'_> {
             Some((_, choice)) => Ok(Some(*choice)),
             None => {
                 let known: Vec<_> = choices.iter().map(|(known, _)| *known).collect();
-                Err(err(format!("{name} must be one of {}", known.join(", "))))
+                Err(bad(format!("{name} must be one of {}", known.join(", "))))
             }
         }
     }
     pub fn uints(&self, name: &str) -> Result<Option<Vec<u32>>> {
         self.get(name)
             .map(|value| {
-                value
-                    .dyn_into::<Uint32Array>()
-                    .map(|array| array.to_vec())
-                    .map_err(|_| err(format!("{name} must be a list of whole numbers")))
+                whole_numbers(value)
+                    .ok_or_else(|| bad(format!("{name} must be a list of whole numbers")))
             })
             .transpose()
     }
     pub fn doubles(&self, name: &str) -> Result<Option<Vec<f64>>> {
         self.get(name)
             .map(|value| {
-                value
-                    .dyn_into::<Float64Array>()
-                    .map(|array| array.to_vec())
-                    .map_err(|_| err(format!("{name} must be a list of numbers")))
+                numbers(value).ok_or_else(|| bad(format!("{name} must be a list of numbers")))
             })
             .transpose()
     }
     /// Whether nothing is set.
     pub fn is_empty(&self) -> bool {
-        self.0.dyn_ref::<Object>().is_none_or(|object| {
-            Object::keys(object)
-                .iter()
-                .all(|key| Reflect::get(object, &key).is_ok_and(|value| value.is_undefined()))
-        })
+        !has_fields(self.0)
     }
 
     /// An error when one of these is set, for the GPU, which must not
@@ -141,7 +128,7 @@ impl Settings<'_> {
     #[cfg(feature = "gpu")]
     pub fn refuse(&self, names: &[&str]) -> Result<()> {
         match names.iter().find(|name| self.get(name).is_some()) {
-            Some(name) => Err(err(format!("{name} exists on the CPU only"))),
+            Some(name) => Err(bad(format!("{name} exists on the CPU only"))),
             None => Ok(()),
         }
     }
@@ -163,6 +150,9 @@ impl Settings<'_> {
             options.maximum_quadric_error = Some(error);
         }
         if let Some(angle) = self.number("maxTurn")? {
+            if !(0.0..=180.0).contains(&angle) {
+                return Err(bad("maxTurn must be 0 to 180 degrees"));
+            }
             options.maximum_normal_deviation_radians = angle.to_radians();
         }
         if self.flag("fast")? == Some(true) {
@@ -234,7 +224,7 @@ impl Settings<'_> {
         let mut options = smoothing_options(iterations, keep_volume);
         if let Some(strength) = self.number("strength")? {
             if !(strength > 0.0 && strength <= 1.0) {
-                return Err(err("strength must be above 0 and at most 1"));
+                return Err(bad("strength must be above 0 and at most 1"));
             }
             let strength = strength as f32;
             options.method = if keep_volume {
@@ -266,6 +256,9 @@ impl Settings<'_> {
             options.degenerate = kind;
         }
         if let Some(angle) = self.number("maxBend")? {
+            if !(0.0..=90.0).contains(&angle) {
+                return Err(bad("maxBend must be 0 to 90 degrees"));
+            }
             options.feature_tangent_minimum_opposition = angle.to_radians().cos() as f32;
         }
         if let Some(movement) = self.number("stopBelow")? {
@@ -505,7 +498,7 @@ impl Settings<'_> {
     pub fn geodesic(&self, exact: bool) -> Result<GeodesicOptions> {
         let edges = self.flag("edgesOnly")? == Some(true);
         if edges && exact {
-            return Err(err("edgesOnly and exact do not go together"));
+            return Err(bad("edgesOnly and exact do not go together"));
         }
         let flat = [
             ("keep", DegenerateTrianglePolicy::KeepEdges),
@@ -584,7 +577,7 @@ impl Settings<'_> {
     pub fn on_surface(&self) -> Result<Option<f32>> {
         match self.number("onSurface")? {
             Some(distance) if !(distance >= 0.0 && distance.is_finite()) => {
-                Err(err("onSurface must be a number from 0 up"))
+                Err(bad("onSurface must be a number from 0 up"))
             }
             distance => Ok(distance.map(|distance| distance as f32)),
         }
@@ -692,7 +685,7 @@ impl Settings<'_> {
             (1, false) => OffsetIntersectionPolicy::DiagnosePotential,
             (1, true) => OffsetIntersectionPolicy::RejectPotential,
             (_, false) => OffsetIntersectionPolicy::Unchecked,
-            _ => return Err(err("stopOnCrossing needs crossings to be exact or boxes")),
+            _ => return Err(bad("stopOnCrossing needs crossings to be exact or boxes")),
         };
         self.grow(&mut options.limits)?;
         Ok(options)
@@ -756,12 +749,12 @@ impl Settings<'_> {
         let angle = self.number("normalAngle")?;
         let Some(normals) = self.doubles("normals")? else {
             return match angle {
-                Some(_) => Err(err("normalAngle needs normals")),
+                Some(_) => Err(bad("normalAngle needs normals")),
                 None => Ok((None, options)),
             };
         };
         if normals.len() != count * 3 {
-            return Err(err("every point needs a normal"));
+            return Err(bad("every point needs a normal"));
         }
         options.normal_policy = match angle {
             Some(angle) => DuplicateNormalPolicy::WithinAngle {
@@ -778,7 +771,7 @@ impl Settings<'_> {
     pub fn wall(&self) -> Result<Option<u32>> {
         match self.number("wallMaterial")? {
             Some(id) if id < 0.0 || id.fract() != 0.0 || id > f64::from(u32::MAX) => {
-                Err(err("wallMaterial must be a whole number, 0 or more"))
+                Err(bad("wallMaterial must be a whole number, 0 or more"))
             }
             id => Ok(id.map(|id| id as u32)),
         }
@@ -832,7 +825,7 @@ impl Settings<'_> {
         }
         if let Some(origin) = self.doubles("origin")? {
             let [x, y, z] = origin[..] else {
-                return Err(err("origin must be a point of three numbers"));
+                return Err(bad("origin must be a point of three numbers"));
             };
             options.grid_origin.x = x;
             options.grid_origin.y = y;
@@ -925,7 +918,7 @@ impl Settings<'_> {
                 limits.grow(by);
                 Ok(())
             }
-            Some(_) => Err(err("limits must be above 0")),
+            Some(_) => Err(bad("limits must be above 0")),
         }
     }
     /// The usual limits, or larger ones.

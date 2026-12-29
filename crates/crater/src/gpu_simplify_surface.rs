@@ -6,7 +6,6 @@ use crate::{Mesh, MeshSimplifyResult, SimplifyTarget};
 use futures_channel::oneshot;
 use wgpu::{Buffer, BufferUsages as Usage};
 
-#[cfg(target_arch = "wasm32")]
 #[path = "gpu_simplify_surface_output.rs"]
 mod output;
 
@@ -20,7 +19,6 @@ pub struct GpuPreparedSurfaceSimplifier {
     triangles: Buffer,
     generations: GpuMeshGenerations,
     partition: Option<(Partition, surface::FixedSource)>,
-    #[cfg(target_arch = "wasm32")]
     assembler: Option<wgpu::ComputePipeline>,
 }
 
@@ -66,7 +64,6 @@ impl GpuMeshDevice {
             triangles: asset.triangle_buffer().clone(),
             generations: asset.generations(),
             partition,
-            #[cfg(target_arch = "wasm32")]
             assembler: None,
         })
     }

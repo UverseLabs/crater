@@ -21,3 +21,12 @@
 
 # Made by the command in its README.
 /benchmarks/fixtures/custom-lion-static/input.obj
+
+# The Python package
+__pycache__/
+*.so
+*.pyd
+/packages/python/dist/
+.venv/
+.pytest_cache/
+.mypy_cache/

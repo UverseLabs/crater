@@ -1,0 +1,56 @@
+[build-system]
+requires = ["maturin>=1.17,<2"]
+build-backend = "maturin"
+
+[project]
+name = "crater-mesh"
+description = "Fast mesh library: exact Booleans, repair, simplify and more, on the CPU and the GPU"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.23"]
+keywords = ["mesh", "csg", "boolean", "geometry", "gpu"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+# From Cargo.toml: the version of the Rust crate.
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://crater.uverse.dev"
+Repository = "https://github.com/UverseLabs/crater"
+Changelog = "https://github.com/UverseLabs/crater/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = ["pytest>=8", "mypy>=1.13"]
+
+[tool.maturin]
+manifest-path = "../../crates/crater-py/Cargo.toml"
+module-name = "crater._crater"
+python-source = "src"
+profile = "python"
+strip = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs a GPU"]
+
+filterwarnings = ["ignore:overflow encountered in cast"]
+
+[tool.ruff]
+line-length = 110
+lint.select = ["B", "E", "F", "I", "UP"]
+lint.ignore = ["B018", "E501"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests/typing_check.py"]

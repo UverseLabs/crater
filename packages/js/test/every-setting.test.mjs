@@ -572,7 +572,7 @@ test('the list of settings is what the Rust side reads', () => {
 test('the GPU reads every setting too, or says that only the CPU has it', () => {
   const read = settingsOf();
   const refused = (file, fn) => {
-    const text = readFileSync(new URL(`../../../crates/crater-js/src/${file}.rs`, import.meta.url), 'utf8');
+    const text = readFileSync(new URL(`../../../crates/crater-bind/src/${file}.rs`, import.meta.url), 'utf8');
     const body = text.split(new RegExp(`fn ${fn}\\b`))[1].split(/\n    }\n/)[0];
     const names = [...body.matchAll(/refuse\(&\[([^\]]*)\]/g)].flatMap(([, list]) => [...list.matchAll(/"(\w+)"/g)].map((m) => m[1]));
     return /refuse_simplify\(/.test(body) ? [...names, ...SETTINGS.simplify.split(' ')] : names;

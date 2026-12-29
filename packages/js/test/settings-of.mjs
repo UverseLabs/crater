@@ -1,7 +1,7 @@
 /** Which settings each operation of the Rust wrapper reads, found in its source. */
 import { readFileSync } from 'node:fs';
 
-const folder = new URL('../../../crates/crater-js/src/', import.meta.url);
+const folder = new URL('../../../crates/crater-bind/src/', import.meta.url);
 
 /** The body of every function, by name. Functions with one name count together. */
 function bodies(file) {
@@ -38,7 +38,7 @@ export function settingsOf(files = ['lib.rs', 'ops.rs', 'more.rs', 'settings.rs'
     for (const next of [...calls, ...handed]) if (next && next !== f) for (const name of collect(next, seen)) names.add(name);
     return names;
   };
-  for (const f of all) if (f.file !== 'settings.rs' && /settings: (&?JsValue)/.test(f.text)) known.set(`${f.file.replace('.rs', '')}:${f.name}`, [...collect(f)].sort());
+  for (const f of all) if (f.file !== 'settings.rs' && /settings: (&?Value)/.test(f.text)) known.set(`${f.file.replace('.rs', '')}:${f.name}`, [...collect(f)].sort());
   return known;
 }
 

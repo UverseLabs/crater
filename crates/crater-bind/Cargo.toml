@@ -1,0 +1,43 @@
+[package]
+name = "crater-bind"
+description = "What the bindings of Crater for other languages have in common"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+gpu = ["crater/gpu", "dep:wasm-bindgen-futures", "dep:wgpu", "dep:futures-channel", "dep:bytemuck"]
+
+[dependencies]
+# Without the default `gpu` feature: no wgpu in the first download of the npm package.
+crater = { package = "crater-mesh", path = "../crater", default-features = false }
+wgpu = { workspace = true, optional = true }
+bytemuck = { workspace = true, optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures = { workspace = true, optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+crater-bind-macros = { path = "../crater-bind-macros" }
+futures-channel = { workspace = true, optional = true }
+glam.workspace = true
+parking_lot.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true
+
+# What packages/python/scripts/measure.py compares Python with.
+[[example]]
+name = "plain_rust"
+required-features = ["gpu"]
+
+[[example]]
+name = "copies"
+required-features = ["gpu"]

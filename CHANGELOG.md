@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Rust library
+
+#### Added
+
+- `close_mesh` closes every hole of a mesh, curved ones too, and says where its triangles and vertices went. The npm package already did this in `repair`.
+
+#### Fixed
+
+- `simplify_packed_async`, which simplifies on the GPU and leaves the result there, never ended outside of a browser.
+
 ### JavaScript package, next version 1.3.0
 
 No breaking changes: code written for 1.2.0 keeps working.
@@ -20,6 +30,7 @@ No breaking changes: code written for 1.2.0 keeps working.
 
 - The README of 1.2.0 said that the package has every setting of the Rust engine, but the ones above were missing. The test that compares the two now reads the whole engine, and it also runs on Windows.
 - `orientedBox` gives an error for a setting that does not exist, as the other operations do.
+- `maxTurn` and `maxBend` outside of their range give an error that names them. `maxBend` below 0 was accepted before.
 
 #### Not in JavaScript yet
 

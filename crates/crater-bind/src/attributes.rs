@@ -6,7 +6,7 @@
 //! edges. [`Shape`] is the same surface with one vertex per position. Results
 //! name the source triangle of every triangle, which is enough to give each
 //! corner the values of the side of the seam it is on.
-use std::cell::OnceCell;
+
 use std::collections::HashMap;
 
 use crater::{
@@ -14,6 +14,7 @@ use crater::{
     VertexWeld, cleanup_mesh_geometry,
 };
 
+use crate::host::OnceCell;
 use crate::{Result, err};
 
 /// Vertices this close count as one when joining equal positions leaves gaps,
@@ -25,7 +26,7 @@ const SEAM_TOLERANCE: f32 = 1e-6;
 pub struct Shape {
     pub mesh: Mesh,
     /// The source triangle of every triangle. `None` when nothing was dropped.
-    sources: Option<Vec<u32>>,
+    pub sources: Option<Vec<u32>>,
     faults: OnceCell<usize>,
 }
 

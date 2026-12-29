@@ -2,8 +2,8 @@
 //! CPU form in `lib.rs`. The TypeScript half runs one call at a time, so the
 //! cells below are never borrowed twice.
 #![allow(clippy::await_holding_refcell_ref)]
-use std::cell::{OnceCell, RefCell};
 
+use crate::host::*;
 use crater::gpu_asset::{GpuMeshAsset, GpuMeshDevice};
 use crater::gpu_measure::GpuPreparedMeasurement;
 use crater::gpu_mesh_query::{
@@ -15,8 +15,6 @@ use crater::gpu_slice::GpuPreparedPlaneSlicer;
 use crater::gpu_split::{GpuPreparedPlaneSplitter, GpuSplitError};
 use crater::repair::{RepairResourceLimits, SelfIntersectionPolicy};
 use crater::{Mesh, SliceError, Vec3};
-use js_sys::{Float32Array, Float64Array, Uint8Array};
-use wasm_bindgen::prelude::*;
 
 use crate::settings::Settings;
 
@@ -28,11 +26,7 @@ use crate::{
     with_nearest_normals,
 };
 
-pub(crate) fn js(buffer: &wgpu::Buffer) -> Result<JsValue> {
-    let buffer = buffer.as_webgpu();
-    let buffer = buffer.ok_or_else(|| err("WebGPU is not available"))?;
-    Ok(buffer.clone().into())
-}
+pub(crate) use crate::host::buffer as js;
 
 #[wasm_bindgen]
 pub struct GpuMeshEngine {
@@ -50,14 +44,12 @@ impl GpuMeshEngine {
         }
     }
 
-    fn with_repair(&self) -> Result<std::cell::RefMut<'_, GpuMeshRepair>> {
+    fn with_repair(&self) -> Result<RefMut<'_, GpuMeshRepair>> {
         let mut slot = self.repair.borrow_mut();
         if slot.is_none() {
             *slot = Some(self.device.mesh_repair().map_err(err)?);
         }
-        Ok(std::cell::RefMut::map(slot, |slot| {
-            slot.as_mut().expect("just made")
-        }))
+        Ok(RefMut::map(slot, |slot| slot.as_mut().expect("just made")))
     }
 }
 
@@ -180,7 +172,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         cache: &GpuMeshCache,
         points: Vec<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Nearest> {
         let settings = Settings(&settings);
         settings.refuse(&["onSurface"])?;
@@ -232,7 +224,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         points: Vec<f64>,
         normal: Vec<f64>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<Contours> {
         let options = Settings(&settings).slicing()?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
@@ -258,7 +250,7 @@ impl GpuMeshEngine {
         normal: Vec<f64>,
         cap: bool,
         cap_material: u32,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<SplitParts> {
         let options = split_options(cap, &Settings(&settings))?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
@@ -281,7 +273,7 @@ impl GpuMeshEngine {
         mesh: &MeshHandle,
         fill: bool,
         stitch: Option<f32>,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<RepairedMesh> {
         let settings = Settings(&settings);
         let welded = mesh.welded(&settings)?;
@@ -297,7 +289,7 @@ impl GpuMeshEngine {
         cache: &GpuMeshCache,
         target: f64,
         is_count: bool,
-        settings: JsValue,
+        settings: Value,
     ) -> Result<MeshHandle> {
         let settings = Settings(&settings);
         self.refuse_simplify(&settings)?;
@@ -394,10 +386,10 @@ pub struct Hits {
 
 #[wasm_bindgen]
 impl Hits {
-    pub fn rows(&self) -> Result<JsValue> {
+    pub fn rows(&self) -> Result<Value> {
         js(self.hits.row_buffer())
     }
-    pub fn triangles(&self) -> Result<JsValue> {
+    pub fn triangles(&self) -> Result<Value> {
         js(self.hits.triangle_buffer())
     }
     /// The numbers of [`MeshHandle::raycast`].
@@ -435,7 +427,7 @@ impl Nearest {
 
 #[wasm_bindgen]
 impl Nearest {
-    pub fn buffer(&self) -> Result<JsValue> {
+    pub fn buffer(&self) -> Result<Value> {
         js(self.0.borrow().output_buffer())
     }
     /// The numbers of [`MeshHandle::closest`].
