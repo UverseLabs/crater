@@ -49,6 +49,52 @@ test('simplify: keepBorders, keepSeams, maxError, maxTurn, fast', () => {
   refuses(() => crater.simplify(ball, { ratio: 0.5, fast: 1 }), /fast/);
 });
 
+test('simplify: branching, conflicting, minArea, blend, keepUnused', () => {
+  // Three sheets that meet in one line.
+  const { front } = crater.split(bare(plane()), { point: [0, 0, 0], normal: [1, 0, 0] }, { cap: false });
+  const leaves = [0, 2.1, 4.2].map((angle) => ({ mesh: bare(front), matrix: new Matrix4().makeRotationZ(angle).toArray() }));
+  const book = bare(crater.weld(bare(crater.merge(leaves)), 1e-5));
+  assert.equal(crater.inspect(book).nonManifoldEdges, 8);
+  const few = (mesh, options) => count(crater.simplify(mesh, { triangles: 2, keepBorders: false, ...options }));
+  assert.equal(few(book, { branching: 'fixed' }), few(book));
+  assert.ok(few(book, { branching: 'free' }) < few(book));
+  refuses(() => few(book, { branching: 'stop' }), /non-manifold/);
+  assert.ok(few(bare(plane()), { branching: 'stop' }) > 0);
+  // Half of the triangles of a sheet face the other way.
+  const mixed = bare(plane());
+  mixed.indices = mixed.indices.map((v, i, all) => (i < all.length / 2 ? all[i - (i % 3) + 2 - (i % 3)] : v));
+  assert.equal(crater.inspect(mixed).flippedEdges, 8);
+  assert.equal(few(mixed, { conflicting: 'fixed' }), few(mixed));
+  assert.ok(few(mixed, { conflicting: 'free' }) < few(mixed));
+  refuses(() => few(mixed, { conflicting: 'stop' }), /orientation conflict/);
+  refuses(() => few(mixed, { fast: true, conflicting: 'free' }), /only the Preserve/);
+
+  const round = bare(crater.weld(bare(ball), 1e-6));
+  const smallest = (minArea) => crater.measure(crater.simplify(round, { triangles: 300, minArea })).smallestTriangle;
+  const area = smallest(0) * 1.2;
+  assert.notEqual(smallest(area), smallest(0));
+  refuses(() => smallest(-1), /minimum triangle area/);
+
+  const painted = { ...round, colors: Float32Array.from({ length: (round.positions.length / 3) * 4 }, (_, i) => (i % 4 === 3 ? 1 : (i % 7) / 7)) };
+  const rows = ({ colors }) => Array.from({ length: colors.length / 4 }, (_, v) => String(colors.subarray(v * 4, v * 4 + 4)));
+  const old = new Set(rows(painted));
+  const own = (options) => rows(crater.simplify(painted, { triangles: 200, keepSeams: false, ...options })).filter((row) => old.has(row)).length;
+  assert.equal(own({ blend: false }), 102);
+  assert.ok(own() < 20);
+
+  for (const mesh of [round, painted, { ...painted, normals: round.positions }]) {
+    const all = Object.fromEntries(Object.entries(mesh).map(([name, values]) => [name, name === 'indices' ? values : Float32Array.of(...values, ...(name === 'colors' ? [0.1, 0.2, 0.3, 0.4] : [9, 8, 7]))]));
+    for (const fast of [false, true]) {
+      const [without, kept] = [false, true].map((keepUnused) => crater.simplify(all, { ratio: 0.5, fast, keepUnused }));
+      assert.equal(kept.positions.length, without.positions.length + 3);
+      assert.deepEqual([...kept.positions.slice(-3)], [9, 8, 7]);
+      assert.deepEqual(kept.indices, without.indices);
+      if (mesh.colors) assert.deepEqual(kept.colors.slice(-4), Float32Array.of(0.1, 0.2, 0.3, 0.4));
+      if (mesh.normals) assert.deepEqual([...kept.normals.slice(-3)], [9, 8, 7]);
+    }
+  }
+});
+
 test('split and slice: tolerance, flatEdges', () => {
   // A ring of vertices lies just above the middle, so a plane there finds crumbs.
   const middle = { point: [0, 0, 0], normal: [0, 1, 0] };

@@ -187,6 +187,7 @@ impl GpuMeshEngine {
     }
 
     /// For meshes without channels: with them, the engine works on the CPU.
+    /// Points that no triangle uses are added there, too.
     #[wasm_bindgen(js_name = simplifyOnGpu)]
     pub async fn simplify_on_gpu(
         &self,
@@ -196,8 +197,10 @@ impl GpuMeshEngine {
         is_count: bool,
         settings: JsValue,
     ) -> Result<Option<GpuArrays>> {
-        self.refuse_simplify(&Settings(&settings))?;
-        let bare = mesh.mesh.attributes().normals.is_none();
+        let settings = Settings(&settings);
+        self.refuse_simplify(&settings)?;
+        let bare =
+            mesh.mesh.attributes().normals.is_none() && settings.flag("keepUnused")? != Some(true);
         let Some(shape) = mesh.plain_shape()?.filter(|_| bare) else {
             return Ok(None);
         };
@@ -850,9 +853,11 @@ impl GpuMeshEngine {
         &self,
         points: Vec<f32>,
         tight: bool,
+        settings: JsValue,
     ) -> Result<Option<GpuArrays>> {
+        let method = Settings(&settings).box_method(tight)?;
         let bounds = PreparedOrientedBounds::from_points(&cells(&points)?).map_err(err)?;
-        let prepared = bounds.prepare_solid_bounds_gpu(box_method(tight), &self.device);
+        let prepared = bounds.prepare_solid_bounds_gpu(method, &self.device);
         let Some(prepared) = prepared.await.map_err(err)? else {
             return Ok(None);
         };

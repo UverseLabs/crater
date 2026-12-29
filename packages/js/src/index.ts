@@ -7,8 +7,8 @@ import { forWorker, mapMeshes, type MeshRef, type Reply, type Request } from './
 import type { Shapes } from './arguments.ts';
 import { CraterError, load, type Crater } from './sync.ts';
 import type {
-  BooleanOptions, BooleanResult, CheckOptions, Contour, FileFormat, LoadOptions, MeshData, MeshReport, NearestPoints,
-  Numbers, Operand, PathOptions, Plane, RayHits, ReadOptions, RepairOptions, RepairResult, SheetOptions, SimplifyOptions, SliceOptions, SplitOptions, SplitResult, SurfacePath,
+  BooleanOptions, BooleanResult, CheckOptions, ContainsOptions, Contour, FileFormat, LoadOptions, MeshData, MeshReport, NearestPoints,
+  Numbers, Operand, PathOptions, Plane, RayHits, ReadOptions, RepairOptions, RepairResult, SimplifyOptions, SliceOptions, SplitOptions, SplitResult, SurfacePath,
 } from './types.ts';
 
 export * from './types.ts';
@@ -191,8 +191,8 @@ export const raycast = (mesh: MeshData, rays: Numbers, maxDistance?: number, opt
 /** The nearest place on the surface for each point (x, y, z). */
 export const closestPoints = (mesh: MeshData, points: Numbers, options?: CheckOptions) => call<NearestPoints>('closestPoints', mesh, points, options);
 
-/** 1 for each point (x, y, z) inside the closed mesh, 0 for the others. */
-export const contains = (mesh: MeshData, points: Numbers, options?: SheetOptions) => call<Uint8Array>('contains', mesh, points, options);
+/** 1 for each point (x, y, z) inside the closed mesh, 0 for the others, and with `onSurface` 2 for those on its surface. */
+export const contains = (mesh: MeshData, points: Numbers, options?: ContainsOptions) => call<Uint8Array>('contains', mesh, points, options);
 
 /** Whether the mesh is closed, its faults, size, area and volume. */
 export const inspect = (mesh: MeshData) => call<MeshReport>('inspect', mesh);

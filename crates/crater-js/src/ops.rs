@@ -28,7 +28,7 @@ use crater::offset::{
     BoundaryWallSeamPolicy, MeshOffsetResult, OffsetAttributePolicy, OffsetIntersectionKind,
     OffsetOperation, OffsetTriangleRole, OffsetVertexRole, ShellPlacement, offset_mesh,
 };
-use crater::oriented_bounds::{BoundsMethod, oriented_bounds};
+use crater::oriented_bounds::oriented_bounds;
 use crater::pointcloud::{NormalEstimationOptions, NormalOrientation, PointCloud};
 use crater::pointcloud_filters::{
     RadiusOutlierOptions, StatisticalOutlierOptions, classify_radius_outliers,
@@ -466,8 +466,8 @@ impl MeshHandle {
     }
 
     /// Open meshes are fine.
-    pub(crate) fn proximity(&self) -> Result<PreparedProximityMesh> {
-        PreparedProximityMesh::new(&self.shape()?.mesh).map_err(err)
+    pub(crate) fn proximity(&self, settings: &Settings<'_>) -> Result<PreparedProximityMesh> {
+        PreparedProximityMesh::with_options(&self.shape()?.mesh, settings.limits()?).map_err(err)
     }
 }
 
@@ -1666,14 +1666,20 @@ impl MeshHandle {
         matrix_b: &[f32],
         settings: &JsValue,
     ) -> Result<JsValue> {
+        let settings = Settings(settings);
         let mut options = ProximityOptions::default();
-        if let Some(tolerance) = Settings(settings).number("tolerance")? {
+        if let Some(tolerance) = settings.number("tolerance")? {
             options.contact_tolerance = tolerance;
         }
-        let (a, b) = (self.proximity()?, other.proximity()?);
+        let (a, b) = (self.proximity(&settings)?, other.proximity(&settings)?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
         let b = b.instance(matrix(matrix_b)?).map_err(err)?;
-        let found = a.minimum_distance(b, options).map_err(err)?;
+        let found = if settings.flag("exact")? == Some(true) {
+            a.minimum_distance_exact(b, options)
+        } else {
+            a.minimum_distance(b, options)
+        };
+        let found = found.map_err(err)?;
         // One solid inside another has a gap between the surfaces, too.
         let solid = self.shape()?.faults() == 0 && other.shape()?.faults() == 0;
         let overlapping = solid
@@ -1689,7 +1695,7 @@ impl MeshHandle {
     }
 
     /// How far this surface is from another one, measured at many points in
-    /// both directions.
+    /// both directions, or only from this one with `oneWay`.
     pub fn compare(
         &self,
         matrix_a: &[f32],
@@ -1698,13 +1704,24 @@ impl MeshHandle {
         detail: u32,
         settings: &JsValue,
     ) -> Result<JsValue> {
-        let (a, b) = (self.proximity()?, other.proximity()?);
+        let settings = Settings(settings);
+        let (a, b) = (self.proximity(&settings)?, other.proximity(&settings)?);
         let a = a.instance(matrix(matrix_a)?).map_err(err)?;
         let b = b.instance(matrix(matrix_b)?).map_err(err)?;
         let options = SurfaceFidelityOptions {
             subdivisions_per_edge: detail.max(1),
-            ..Settings(settings).limits()?
+            ..settings.limits()?
         };
+        if settings.flag("oneWay")? == Some(true) {
+            let found = a.directed_fidelity_to(b, options).map_err(err)?;
+            let max = &found.hausdorff;
+            return Ok(one_way_reply(
+                found.sampled_chamfer_mean_distance,
+                found.sampled_chamfer_root_mean_square_distance,
+                max.sampled_lower_bound,
+                max.covering_upper_bound,
+            ));
+        }
         let found = a.symmetric_fidelity(b, options).map_err(err)?;
         Ok(Reply::new()
             .set("mean", found.sampled_symmetric_chamfer_mean_distance)
@@ -2212,14 +2229,24 @@ pub fn reconstruct(
 /// The smallest box around the points that is found along the hull's faces
 /// (`tight`), or the one along their main directions.
 #[wasm_bindgen(js_name = orientedBox)]
-pub fn oriented_box(points: &[f32], tight: bool) -> Result<JsValue> {
-    let method = if tight {
-        BoundsMethod::HullFacetFrames(Default::default())
-    } else {
-        BoundsMethod::PrincipalAxes
-    };
+pub fn oriented_box(points: &[f32], tight: bool, settings: &JsValue) -> Result<JsValue> {
+    let method = Settings(settings).box_method(tight)?;
     let found = oriented_bounds(&cells(points)?, method).map_err(err)?;
     Ok(box_reply(found.center, found.axes, found.half_extents))
+}
+
+/// What `compare` returns when nothing was measured in the other direction.
+pub(crate) fn one_way_reply(mean: f64, rms: f64, max: f64, at_most: f64) -> JsValue {
+    Reply::new()
+        .set("mean", mean)
+        .set("rms", rms)
+        .set("max", max)
+        .set("maxAtMost", at_most)
+        .set("rmsAToB", rms)
+        .set("rmsBToA", f64::NAN)
+        .set("maxAToB", max)
+        .set("maxBToA", f64::NAN)
+        .done()
 }
 
 pub(crate) fn box_reply(center: [f64; 3], axes: [[f64; 3]; 3], half: [f64; 3]) -> JsValue {

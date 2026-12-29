@@ -195,6 +195,16 @@ export interface SimplifyOptions extends CheckOptions {
   fast?: boolean;
   /** Put new vertices only on the edges they replace, and not at the best place nearby. Default: false. */
   onEdges?: boolean;
+  /** Where more than two triangles share an edge, or parts touch in one point only, vertices stay (`fixed`), take part like the others (`free`), or are an error (`stop`). Default: fixed. */
+  branching?: 'fixed' | 'free' | 'stop';
+  /** The same for edges whose two triangles disagree about which side is outside. Default: fixed. */
+  conflicting?: 'fixed' | 'free' | 'stop';
+  /** Leave out steps after which a triangle would have no more than this area. Default: 0. */
+  minArea?: number;
+  /** Two vertices that become one mix their UVs and colours. With `false`, those of one of them stay as they are. Default: true. */
+  blend?: boolean;
+  /** Keep vertices that no triangle uses. Default: false. */
+  keepUnused?: boolean;
 }
 
 export interface Plane {
@@ -224,6 +234,11 @@ export interface LevelOptions extends SliceOptions, LimitOptions {}
 export interface SheetOptions extends CheckOptions {
   /** The mesh is an open surface, and the space behind it counts as its inside. Default: false. */
   sheet?: boolean;
+}
+
+export interface ContainsOptions extends SheetOptions {
+  /** Points this close to the surface count as on it, and get a 2. Default: none do. */
+  onSurface?: number;
 }
 
 export interface SplitResult {
@@ -596,9 +611,21 @@ export interface FieldOptions extends CheckOptions, LimitOptions {
   triangles?: boolean;
 }
 
-export interface DistanceOptions extends CheckOptions {
+export interface DistanceOptions extends CheckOptions, LimitOptions {
   /** Meshes this close count as touching. Default: 0. */
   tolerance?: number;
+  /** Look for the nearest place without rounding on the way, and round only the result. Slower. Default: false. */
+  exact?: boolean;
+}
+
+export interface CompareOptions extends CheckOptions, LimitOptions {
+  /** Measure only from the first mesh to the second. The numbers for the way back are `NaN`. Default: false. */
+  oneWay?: boolean;
+}
+
+export interface OrientedBoxOptions extends LimitOptions {
+  /** Look along every face of the convex hull. It takes longer and finds a smaller box. Default: false. */
+  tight?: boolean;
 }
 
 export interface MeasureOptions extends CheckOptions, LimitOptions {

@@ -10,12 +10,12 @@ import { alignment, boxOf, cloudAlignment, doubles, fieldSize, mending, pointsOf
 import { extras, none, without } from './settings.ts';
 import { CraterError } from './types.ts';
 import type {
-  AlignOptions, AlignPointsOptions, Alignment, AllRayHits, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, ChainOptions, CheckOptions, CollisionOptions,
+  AlignOptions, AlignPointsOptions, Alignment, AllRayHits, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, ChainOptions, CheckOptions, CollisionOptions, CompareOptions, ContainsOptions,
   ComparePointsOptions, ConnectOptions, ContactOptions, Contacts, Contour, Curvature, CurvatureDirectionOptions, CurvatureDirections, CurvatureOptions, DeformOptions, DeformResult,
   DistanceOptions, DownsampleOptions, ExtractOptions, FeatureLines, FeatureOptions, Field, FieldBooleanOptions, FieldOptions, FileFormat, FitOptions, FlatMesh,
   GeodesicOptions, HullOptions, ImprintResult, LevelOptions, LimitOptions, LoadOptions, MeasureOptions, MeetLineOptions, MeetOptions, MergeOptions, MergeResult, MeshComparison, MeshData,
   MeshDistance, MeshMeasures, MeshNetwork, MeshReport, NearestPoints, NeighborLists, NeighborOptions, NormalOptions, Numbers, OffsetOptions, OffsetResult, Operand,
-  OrientOptions, OrientedBox, OutlierOptions, PathOptions, Plane, PointComparison, PointFit, PointNeighbors, PointReport, PolygonMesh, PolygonOptions, Polygons, RayHits,
+  OrientOptions, OrientedBox, OrientedBoxOptions, OutlierOptions, PathOptions, Plane, PointComparison, PointFit, PointNeighbors, PointReport, PolygonMesh, PolygonOptions, Polygons, RayHits,
   ReadOptions, ReconstructOptions, ReconstructResult, ReducedPoints, RemeshOptions, RepairOptions, RepairResult, SampleOptions, SegmentOptions, SelfCollisionOptions, SelfMeetLineOptions, SelfMeetOptions,
   SheetOptions, ShellOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfacePath, SurfaceSamples, ThickenOptions,
   TriangleLabels, TriangulateOptions, TriangulatePointsOptions, UniquePointOptions, VolumeOptions, WeldOptions,
@@ -207,8 +207,8 @@ export class Crater {
     return run(() => (none('closestPoints', options), nearestPoints(this.#handle(mesh, options).closest(floats(points)))));
   }
 
-  /** 1 for each point (x, y, z) inside the closed mesh, 0 for the others. */
-  contains(mesh: MeshData, points: Numbers, options?: SheetOptions): Uint8Array {
+  /** 1 for each point (x, y, z) inside the closed mesh, 0 for the others, and with `onSurface` 2 for those on its surface. */
+  contains(mesh: MeshData, points: Numbers, options?: ContainsOptions): Uint8Array {
     return run(() => this.#handle(mesh, options).contains(floats(points), extras('contains', options)));
   }
 
@@ -422,7 +422,7 @@ export class Crater {
   }
 
   /** How different two surfaces are, for example before and after `simplify`. `detail` squared points are measured on every triangle. */
-  compare(a: Operand, b: Operand, detail = 2, options?: CheckOptions & LimitOptions): MeshComparison {
+  compare(a: Operand, b: Operand, detail = 2, options?: CompareOptions): MeshComparison {
     return this.#pair(a, b, options, (a, placeA, b, placeB) => a.compare(placeA, b, placeB, detail, extras('compare', options)));
   }
 
@@ -573,8 +573,8 @@ export class Crater {
   }
 
   /** The box that fits points or a mesh best. `tight` takes longer and finds a smaller one. */
-  orientedBox(points: Numbers | MeshData, { tight = false }: { tight?: boolean } = {}): OrientedBox {
-    return run(() => wasm.orientedBox(pointsOf(points), tight));
+  orientedBox(points: Numbers | MeshData, { tight = false, ...rest }: OrientedBoxOptions = {}): OrientedBox {
+    return run(() => wasm.orientedBox(pointsOf(points), tight, extras('orientedBox', rest, { tight })));
   }
 
   /** Triangles for a flat outline. `outline` and each of the `holes` hold x, y per corner. */

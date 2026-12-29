@@ -15,13 +15,14 @@ use crater::offset::{
     AmbiguousOffsetNormalPolicy, BoundaryWallSeamPolicy, MeshOffsetOptions, OffsetAttributePolicy,
     OffsetIntersectionPolicy, OffsetResourceLimits,
 };
+use crater::oriented_bounds::{BoundsMethod, FacetFrameOptions};
 use crater::pointcloud_filters::PointCloudFilterLimits;
 use crater::pointcloud_filters::{
     DuplicateConsolidationOptions, DuplicateNormalPolicy, VoxelDownsampleOptions,
     VoxelRepresentativePolicy,
 };
 use crater::pointcloud_reconstruction::PointCloudReconstructionLimits;
-use crater::proximity::SurfaceFidelityOptions;
+use crater::proximity::{ProximityBuildOptions, SurfaceFidelityOptions};
 use crater::registration::{
     ObbCoarseAlignmentOptions, PointToPlaneIcpOptions, PointToPlaneNormalPolicy,
     ReflectionHandling, RegistrationModeResourceLimits, RigidIcpOptions, RobustKernel,
@@ -51,7 +52,8 @@ use crater::{
 };
 use crater::{
     IsotropicRemeshOptions, MeshSimplifyOptions, MeshSmoothingOptions, RemeshBoundaryPolicy,
-    SimplifyBoundaryPolicy, SimplifyPlacement, SimplifySeamPolicy, SimplifyStrategy,
+    SimplifyAttributePolicy, SimplifyBoundaryPolicy, SimplifyNonManifoldPolicy,
+    SimplifyOrientationConflictPolicy, SimplifyPlacement, SimplifySeamPolicy, SimplifyStrategy,
     SimplifyTarget, SmoothingConstraint, SmoothingMethod, SmoothingWeighting,
     VertexNormalWeighting,
 };
@@ -168,6 +170,28 @@ impl Settings<'_> {
         }
         if self.flag("onEdges")? == Some(true) {
             options.placement = SimplifyPlacement::EdgeConstrained;
+        }
+        let branching = [
+            ("fixed", SimplifyNonManifoldPolicy::Preserve),
+            ("free", SimplifyNonManifoldPolicy::Allow),
+            ("stop", SimplifyNonManifoldPolicy::Reject),
+        ];
+        if let Some(kind) = self.choice("branching", &branching)? {
+            options.non_manifold = kind;
+        }
+        let conflicting = [
+            ("fixed", SimplifyOrientationConflictPolicy::Preserve),
+            ("free", SimplifyOrientationConflictPolicy::Allow),
+            ("stop", SimplifyOrientationConflictPolicy::Reject),
+        ];
+        if let Some(kind) = self.choice("conflicting", &conflicting)? {
+            options.orientation_conflicts = kind;
+        }
+        if let Some(area) = self.number("minArea")? {
+            options.minimum_triangle_area = area;
+        }
+        if self.flag("blend")? == Some(false) {
+            options.attributes = SimplifyAttributePolicy::KeepRepresentative;
         }
         Ok(options)
     }
@@ -547,6 +571,25 @@ impl Settings<'_> {
         })
     }
 
+    /// `tight` looks along every face of the hull.
+    pub fn box_method(&self, tight: bool) -> Result<BoundsMethod> {
+        Ok(if tight {
+            BoundsMethod::HullFacetFrames(self.limits()?)
+        } else {
+            BoundsMethod::PrincipalAxes
+        })
+    }
+
+    /// How close to the surface a point counts as on it.
+    pub fn on_surface(&self) -> Result<Option<f32>> {
+        match self.number("onSurface")? {
+            Some(distance) if !(distance >= 0.0 && distance.is_finite()) => {
+                Err(err("onSurface must be a number from 0 up"))
+            }
+            distance => Ok(distance.map(|distance| distance as f32)),
+        }
+    }
+
     pub fn on_plane(&self) -> Result<SliceOptions> {
         let mut options = SliceOptions::default();
         if let Some(tolerance) = self.number("tolerance")? {
@@ -917,6 +960,7 @@ limits! {
     DistanceMapPreparationLimits: max_source_vertices max_source_triangles max_workspace_bytes;
     DomainResourceLimits: max_edge_events max_domains max_workspace_bytes max_nesting_pairs
         max_nesting_raycast_work max_nesting_hits max_output_triangles max_output_vertices;
+    FacetFrameOptions: candidate_limit;
     Geometry64Limits: max_vertices max_faces max_face_corners max_vertices_per_face
         max_output_triangles max_polygon_pair_tests max_curve_points max_curve_segments
         max_curve_polylines max_polyline_references max_workspace_bytes;
@@ -947,6 +991,7 @@ limits! {
         max_output_vertices max_output_triangles max_provenance_entries max_neighbor_visits
         max_workspace_bytes;
     PrincipalCurvatureDirectionOptions: max_neighborhood_vertices max_workspace_bytes;
+    ProximityBuildOptions: maximum_acceleration_bytes maximum_build_bytes;
     RegistrationModeResourceLimits: maximum_source_points maximum_target_points maximum_samples
         maximum_neighbors maximum_report_correspondences maximum_workspace_bytes;
     RepairResourceLimits: max_vertices max_triangles max_boundary_edges max_candidate_pairs

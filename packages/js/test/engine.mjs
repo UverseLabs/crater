@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const crates = new URL('../../../crates/', import.meta.url).pathname;
-const files = (folder) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.rs')).map((f) => join(f.parentPath, f.name));
+const crates = fileURLToPath(new URL('../../../crates/', import.meta.url));
+const files = (folder) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.rs')).map((f) => join(f.parentPath, f.name).replaceAll('\\', '/'));
 const read = (file) => readFileSync(file, 'utf8');
 
 /** Without comments, tests and hidden items. */
-const code = (text) => text.replace(/\/\/[^\n]*/g, '').split(/^#\[cfg\((?:all\()?test\b/m)[0];
+const code = (text) => text.replace(/\/\/[^\n]*/g, '').replace(/^#\[cfg\((?:all\()?test\b.*\n(?:#\[.*\n)*(?:.*;\n|[\s\S]*?^[})\]]+;?\n)/gm, '');
 
 /** What the Rust engine offers in public, by kind: functions, methods, settings and choices. */
 export function offered() {

@@ -81,6 +81,19 @@ export async function compareEverySetting(gpu, problems) {
   for (const options of [{ minPoints: 1e6 }, { degenerate: 0.9999 }, { minMove: 10, minTurn: 180 }, { allowMirrored: true }, { stopBelow: 10 }]) add('align', [scan, ball, { method: 'points', ...options }], 5e-3, moves);
   for (const options of [{ maxTurnStep: 0.001 }, { maxMoveStep: 1e-9 }, { rank: 0.9999 }]) add('align', [scan, ball, options], 5e-3, moves);
   for (const options of [{ minScale: 2, scaleLimit: 'clamp', iterations: 3 }, { minScale: 2 }, { minCorrelation: 0.99999999 }, { minScaleStep: 10, minMove: 10, minTurn: 180 }]) add('align', [scan, ball, { method: 'scaled', ...options }], 5e-3, moves);
+  const back = ['rmsBToA', 'maxBToA'];
+  const oneWay = (got, want, tolerance) => {
+    if (![got, want].every((found) => back.every((name) => Number.isNaN(found[name])))) return 'there is a way back';
+    const there = (found) => Object.fromEntries(Object.entries(found).filter(([name]) => !back.includes(name)));
+    return difference(there(got), there(want), tolerance);
+  };
+  add('compare', [ball, at(box, 0.1), 2, { oneWay: true }], 1e-4, oneWay);
+  add('compare', [ball, at(box, 0.1), 2, { oneWay: false }], 1e-4);
+  for (const limits of [1e-6, 2]) add('orientedBox', [cloud, { tight: true, limits }], 1e-3, (got, want, tolerance) => difference(got.size[0] * got.size[1] * got.size[2], want.size[0] * want.size[1] * want.size[2], tolerance));
+  const loose3 = { positions: Float32Array.of(...ball.positions, 9, 9, 9), indices: ball.indices };
+  for (const keepUnused of [true, false]) add('simplify', [loose3, { ratio: 0.5, keepUnused }], 1e-4, (got, want) => (got.positions.length === want.positions.length && [got, want].every(({ positions }) => positions.includes(9) === keepUnused) ? '' : 'the unused point'));
+  add('contains', [box, [0, 0, 0], { onSurface: 0.1 }]);
+  for (const options of [{ branching: 'free' }, { conflicting: 'free' }, { minArea: 0.1 }, { blend: false }]) add('simplify', [ball, { ratio: 0.5, ...options }]);
   const limited = {
     align: [scan, ball], deform: [ball, [0, 9], [0, 1, 0, 0, -1, 0]], distanceField: [box, { size: [4, 4, 4] }], downsample: [cloud, 0.3], extract: [box, [1]], levelSet: [field, 0], merge: [[box, ball]], minkowskiSum: [box, ball],
     offset: [box, 0.1], repair: [box], segment: [box], segmentFrom: [box, [0]], thicken: [plane, 0.1, 'both'], uniquePoints: [cloud], vertexNeighbors: [ball], compare: [box, ball, 2], outliers: [cloud], subdivide: [box],
@@ -89,7 +102,7 @@ export async function compareEverySetting(gpu, problems) {
   for (const limits of [0, 1e-12, 2]) for (const [name, args] of Object.entries(limited)) add(name, name === 'distanceField' ? [args[0], { ...args[1], limits }] : [...args, { limits }], 5e-3, same[name]);
 
   const outcome = (work) => Promise.resolve().then(work).then((value) => ({ value }), (error) => ({ code: error.code, message: error.message ?? String(error) }));
-  const loose = new Set(['downsample', 'uniquePoints', 'outliers', 'convexHull', 'minkowskiSum', 'levelSet', 'merge', 'align', 'collisions', 'estimateNormals', 'compare']);
+  const loose = new Set(['downsample', 'uniquePoints', 'outliers', 'convexHull', 'minkowskiSum', 'levelSet', 'merge', 'align', 'collisions', 'estimateNormals', 'compare', 'orientedBox']);
   const onlyCpu = new Set();
   let checked = 0;
   for (const { name, args, tolerance, same } of all) {
@@ -118,7 +131,7 @@ export async function compareEverySetting(gpu, problems) {
       else { const wrong = await same(got.value, want.value, tolerance); if (wrong) problems.push(`${where}, ${what}: ${wrong}`); }
     }
   }
-  if (String([...onlyCpu].sort()) !== 'compare limits,estimateNormals neighbors,unoriented,outliers limits') problems.push(`only on the CPU: ${[...onlyCpu].sort()}`);
+  if (String([...onlyCpu].sort()) !== 'compare limits,contains onSurface,estimateNormals neighbors,unoriented,outliers limits,simplify ratio,blend,simplify ratio,branching,simplify ratio,conflicting,simplify ratio,minArea') problems.push(`only on the CPU: ${[...onlyCpu].sort()}`);
 
   // `reject` looks at the mesh before the GPU starts, whatever it is asked to do.
   const values = [-1, 0, 0];

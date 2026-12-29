@@ -315,3 +315,12 @@ test('points and polygons', async () => {
   assert.deepEqual([...faces], [0, 0, 1]);
   near((await ops.inspect(new THREE.Mesh(geometry))).area, 5);
 });
+
+test('contains: onSurface is a distance in the world', async () => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+  mesh.scale.setScalar(10);
+  mesh.updateMatrixWorld();
+  const points = [new THREE.Vector3(5.05, 0, 0), new THREE.Vector3(5.2, 0, 0)];
+  assert.deepEqual(await ops.contains(mesh, points), [false, false]);
+  assert.deepEqual(await ops.contains(mesh, points, { onSurface: 0.1 }), [true, false]);
+});

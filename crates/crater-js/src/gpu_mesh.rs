@@ -182,10 +182,12 @@ impl GpuMeshEngine {
         points: Vec<f32>,
         settings: JsValue,
     ) -> Result<Nearest> {
+        let settings = Settings(&settings);
+        settings.refuse(&["onSurface"])?;
         let shape = &mesh.shape()?.mesh;
         let query = made(&cache.solid, || self.device.prepare_mesh_query(shape))?;
         let mut batch = query
-            .prepare_signed_distances(&points_of(&points)?, Settings(&settings).fill()?)
+            .prepare_signed_distances(&points_of(&points)?, settings.fill()?)
             .map_err(err)?;
         let mut running = batch.project_resident().map_err(err)?;
         running.wait_retain().await.map_err(err)?;
@@ -315,7 +317,7 @@ impl GpuMeshEngine {
             None => mesh.simplify_channels(settings.simplify(target)?)?,
         };
         let Some(normals) = &mesh.mesh.attributes().normals else {
-            return Ok(MeshHandle::from_mesh(simple));
+            return Ok(MeshHandle::from_mesh(mesh.with_unused(simple, &settings)?));
         };
         let query = cache.surface(&self.device, &mesh.mesh)?;
         let found = nearest(query, &normal_lookups(&simple)).await?;
@@ -326,7 +328,7 @@ impl GpuMeshEngine {
             .map(|(point, _, triangle)| (triangle, weights(&mesh.mesh, triangle, point)))
             .collect();
         let full = with_nearest_normals(&simple, &mesh.mesh, normals, &weights)?;
-        Ok(MeshHandle::from_mesh(full))
+        Ok(MeshHandle::from_mesh(mesh.with_unused(full, &settings)?))
     }
 }
 
@@ -339,6 +341,10 @@ impl GpuMeshEngine {
             "keepSeams",
             "fast",
             "onEdges",
+            "branching",
+            "conflicting",
+            "minArea",
+            "blend",
         ])
     }
 }

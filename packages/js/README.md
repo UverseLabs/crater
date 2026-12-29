@@ -279,7 +279,9 @@ from the CPU.
 ignores them:
 
 - `weld`: `distance` and `average`
-- `simplify`: `keepBorders`, `keepSeams`, `maxError`, `maxTurn`, `fast`, `onEdges`
+- `simplify`: `keepBorders`, `keepSeams`, `maxError`, `maxTurn`, `minArea`, `fast`,
+  `onEdges`, `branching`, `conflicting`, `blend`
+- `contains`: `onSurface`
 - `sampleSurface`: `minDistance`, `attempts`, `exactCount`
 - `segment`, `segmentFrom`, `uniquePoints`: `normalAngle`
 - `vertexNeighbors`: more than two `rings`, and `only`
@@ -293,10 +295,10 @@ triangles only when the mesh has no UVs, colours or materials. With them, the
 CPU does that part, and the GPU looks up the normals.
 
 **When a result comes from the CPU.** With `scan.resident`, `simplify` and
-`split` need a mesh of positions and indices only, and `split` also needs
-`cap: false`. `collisions` stays on the GPU only when every hit is clear, and
-convex shapes often do not when they have large flat faces. Otherwise `uploaded`
-is `true`. `subdivide`, `separate` and `align` read some numbers back on the
+`split` need a mesh of positions and indices only, `simplify` also needs to run
+without `keepUnused`, and `split` needs `cap: false`. `collisions` stays on the
+GPU only when every hit is clear, and convex shapes often do not when they have
+large flat faces. Otherwise `uploaded` is `true`. `subdivide`, `separate` and `align` read some numbers back on the
 way, but make their result on the GPU.
 
 **Without UVs, colours and materials.** `fieldBoolean`, `levelSet`,
@@ -306,12 +308,9 @@ surfaces that have none. `repair` keeps the materials, but no UVs or colours.
 **No GPU version.** Operations without a mark under GPU run on the CPU in the
 Rust engine as well. It has no GPU code for them.
 
-**Not in JavaScript.** Most settings of the Rust engine are here, as a setting of
+**Not in JavaScript.** Every setting of the Rust engine is here, as a setting of
 the operation or through `reject`. Missing are:
 
-- some settings of `simplify` (branching edges, the smallest area, how UVs and
-  colours are carried over), `compare` in one direction only, the exact
-  `distance`, and `contains` for points on the surface
 - moving a mesh straight from a buffer on the GPU: `moveVertices` takes arrays
 - choices about how the engine works, such as which of two algorithms finds the
   same result, and working on many meshes in one GPU call

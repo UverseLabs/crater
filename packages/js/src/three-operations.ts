@@ -14,7 +14,7 @@ import { scalesEvenly, transformed } from './matrix.ts';
 import { dataOf, materialsOf, moved, shared, show, toGeometry, toMeshData } from './three.ts';
 import type {
   AlignOptions, AlignPointsOptions, BooleanOperation, CheckOptions, CollisionOptions, ComparePointsOptions, ConnectOptions, ContactOptions, Contour, Curvature, CurvatureDirectionOptions,
-  CurvatureDirections, CurvatureOptions, DeformOptions, DistanceOptions, DownsampleOptions, ExtractOptions, FeatureOptions, Field, FieldBooleanOptions, FieldOptions,
+  CurvatureDirections, CurvatureOptions, DeformOptions, DistanceOptions, CompareOptions, ContainsOptions, OrientedBoxOptions, DownsampleOptions, ExtractOptions, FeatureOptions, Field, FieldBooleanOptions, FieldOptions,
   FitOptions, GeodesicOptions, HullOptions, LevelOptions, LimitOptions, MeasureOptions, MeetLineOptions, MeetOptions, MergeOptions, MeshComparison, MeshData, MeshMeasures, MeshReport,
   NeighborLists, NeighborOptions, NormalOptions, OffsetOptions, OrientOptions, OutlierOptions, PointComparison, PointReport, PolygonOptions, Polygons, ReadOptions,
   ReconstructOptions, RemeshOptions, SampleOptions, SegmentOptions, SelfCollisionOptions, SelfMeetLineOptions, SelfMeetOptions, Shapes, SheetOptions, ShellOptions, SliceOptions,
@@ -318,10 +318,10 @@ export async function closestPoints(mesh: Mesh, points: PointSource, { gpu, ...o
   return Array.from(found.triangles, (faceIndex, i) => ({ distance: found.distances[i] * scale, point: new Vector3().fromArray(found.points, i * 3).applyMatrix4(toWorld), faceIndex, object: mesh }));
 }
 
-/** Whether each point is inside the closed mesh. */
-export async function contains(mesh: Mesh, points: PointSource, { gpu, ...options }: SheetOptions & Where = {}): Promise<boolean[]> {
-  const { data, toLocal } = around(mesh);
-  return Array.from(await (gpu ?? crater).contains(data, localPoints(points, toLocal), options), Boolean);
+/** Whether each point is inside the closed mesh. With `onSurface`, points on the surface count as inside. */
+export async function contains(mesh: Mesh, points: PointSource, { gpu, onSurface, ...options }: ContainsOptions & Where = {}): Promise<boolean[]> {
+  const { data, toLocal, scale } = around(mesh);
+  return Array.from(await (gpu ?? crater).contains(data, localPoints(points, toLocal), { ...options, onSurface: onSurface === undefined ? undefined : onSurface / scale }), Boolean);
 }
 
 /** The distance from each point to the closed mesh, negative inside. */
@@ -420,7 +420,7 @@ export async function distance(a: Mesh, b: Mesh, options?: DistanceOptions): Pro
 }
 
 /** How different two surfaces are. `detail` squared points are measured on every triangle. */
-export const compare = (a: Mesh, b: Mesh, { detail = 2, gpu, ...options }: { detail?: number } & CheckOptions & LimitOptions & Where = {}): Promise<MeshComparison> => (gpu ?? crater).compare(placed(a), placed(b), detail, options);
+export const compare = (a: Mesh, b: Mesh, { detail = 2, gpu, ...options }: { detail?: number } & CompareOptions & Where = {}): Promise<MeshComparison> => (gpu ?? crater).compare(placed(a), placed(b), detail, options);
 
 /** The movement in world space that lays points, or a mesh, onto the surface of `target`. `moveBy` applies it to an object. */
 export async function align(source: PointSource, target: Mesh, { gpu, start, ...options }: Omit<AlignOptions, 'start'> & { start?: Matrix4 } & Where = {}): Promise<{ matrix: Matrix4; iterations: number; scale: number; rms: number; converged: boolean }> {
@@ -524,8 +524,8 @@ export async function convexHull2d(points: Vector2[], options?: HullOptions): Pr
 export const levelSet = async (field: Field, level = 0, { gpu, ...options }: LimitOptions & Where = {}): Promise<BufferGeometry> => toGeometry(await (gpu ?? crater).levelSet(field, level, options));
 
 /** The box that fits a mesh or points best. `matrix` turns a `BoxGeometry(1, 1, 1)` into it. */
-export async function orientedBox(points: PointSource, { tight = false, gpu }: { tight?: boolean } & Where = {}): Promise<{ center: Vector3; size: Vector3; quaternion: Quaternion; matrix: Matrix4 }> {
-  const found = await (gpu ?? crater).orientedBox(worldPoints(points), { tight });
+export async function orientedBox(points: PointSource, { gpu, ...options }: OrientedBoxOptions & Where = {}): Promise<{ center: Vector3; size: Vector3; quaternion: Quaternion; matrix: Matrix4 }> {
+  const found = await (gpu ?? crater).orientedBox(worldPoints(points), options);
   const [x, y] = found.axes.map((axis) => new Vector3().fromArray(axis));
   const [center, size] = [new Vector3().fromArray(found.center), new Vector3().fromArray(found.size)];
   // The engine's third axis can point the other way, which a rotation cannot do.

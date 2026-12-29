@@ -39,7 +39,7 @@ use crater::offset::{
     MeshOffsetOptions, OffsetAttributePolicy, OffsetIntersectionPolicy, OffsetOperation,
     PreparedMeshOffset, offset_mesh,
 };
-use crater::oriented_bounds::{BoundsMethod, PreparedOrientedBounds};
+use crater::oriented_bounds::PreparedOrientedBounds;
 use crater::sampling::{PreparedSurfaceSampler, SurfaceSamplerPreparationOptions};
 use crater::segmentation::{FaceSegmentationSignals, UnseededFacePolicy};
 use crater::{
@@ -1381,7 +1381,8 @@ impl GpuMeshEngine {
         detail: u32,
         settings: JsValue,
     ) -> Result<GpuArrays> {
-        Settings(&settings).refuse(&["limits"])?;
+        let settings = Settings(&settings);
+        settings.refuse(&["limits"])?;
         let placed = |mesh: &MeshHandle, place: &[f32]| -> Result<Mesh> {
             let (shape, place) = (&mesh.shape()?.mesh, matrix(place)?);
             if place == Mat4::IDENTITY {
@@ -1403,6 +1404,18 @@ impl GpuMeshEngine {
             Ok::<_, JsError>((running.download().await.map_err(err)?, sums))
         };
         let (there, sums_there) = one_way(&meshes[0], &meshes[1]).await?;
+        if settings.flag("oneWay")? == Some(true) {
+            let result = one_way_reply(
+                there.sampled_chamfer_mean_distance,
+                there.sampled_chamfer_root_mean_square_distance,
+                there.sampled_hausdorff_lower_bound,
+                there.covering_hausdorff_upper_bound,
+            );
+            return Ok(GpuArrays::new()
+                .field("result", result)
+                .with("aToB", "f32", sums_there, 8)
+                .with("bToA", "f32", self.empty(8), 8));
+        }
         let (back, sums_back) = one_way(&meshes[1], &meshes[0]).await?;
         let mean = there.sampled_chamfer_mean_distance + back.sampled_chamfer_mean_distance;
         let square = there.sampled_chamfer_root_mean_square_distance.powi(2)
@@ -1659,9 +1672,15 @@ impl GpuMeshEngine {
     }
 
     #[wasm_bindgen(js_name = orientedBox)]
-    pub async fn oriented_box(&self, points: Vec<f32>, tight: bool) -> Result<JsValue> {
+    pub async fn oriented_box(
+        &self,
+        points: Vec<f32>,
+        tight: bool,
+        settings: JsValue,
+    ) -> Result<JsValue> {
+        let method = Settings(&settings).box_method(tight)?;
         let bounds = PreparedOrientedBounds::from_points(&cells(&points)?).map_err(err)?;
-        let found = bounds.bounds_gpu(box_method(tight), &self.device);
+        let found = bounds.bounds_gpu(method, &self.device);
         let found = found.await.map_err(err)?;
         Ok(box_reply(found.center, found.axes, found.half_extents))
     }
@@ -1771,14 +1790,6 @@ impl GpuMeshEngine {
         let running = scores.score_resident().map_err(err)?;
         let found = running.download(deviations).await.map_err(err)?;
         Ok(u32s(&found.outlier_indices))
-    }
-}
-
-fn box_method(tight: bool) -> BoundsMethod {
-    if tight {
-        BoundsMethod::HullFacetFrames(Default::default())
-    } else {
-        BoundsMethod::PrincipalAxes
     }
 }
 

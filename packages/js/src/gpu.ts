@@ -14,10 +14,10 @@ import { multiplied, scalesEvenly, splitScale, transformed } from './matrix.ts';
 import { compactShader, placeShader } from './shaders.ts';
 import { CraterError } from './types.ts';
 import type {
-  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, ChainOptions, CheckOptions, CollisionOptions, ConnectOptions, Contour, Curvature,
+  AlignOptions, Alignment, BooleanOperation, BooleanOptions, BooleanResult, BooleanStep, ChainOptions, CheckOptions, CollisionOptions, CompareOptions, ConnectOptions, Contour, Curvature,
   CurvatureOptions, DeformOptions, DeformResult, DownsampleOptions, ExtractOptions, Field, FieldBooleanOptions, FieldOptions, GeodesicOptions, HullOptions, LimitOptions,
   LoadOptions, MergeOptions, MergeResult, MeshComparison, MeshData, MeshReport, NearestPoints, NeighborLists, NeighborOptions, NormalOptions, Numbers,
-  OffsetOptions, OffsetResult, Operand, OrientOptions, OrientedBox, OutlierOptions, PathOptions, Plane, PointNeighbors, RayHits, ReducedPoints, RepairOptions,
+  OffsetOptions, OffsetResult, Operand, OrientOptions, OrientedBox, OrientedBoxOptions, OutlierOptions, PathOptions, Plane, PointNeighbors, RayHits, ReducedPoints, RepairOptions,
   RepairResult, SampleOptions, SegmentOptions, SheetOptions, SimplifyOptions, SliceOptions, SmoothOptions, SplitOptions, SplitResult, SubdivideOptions, SurfacePath,
   SurfaceSamples, ThickenOptions, TriangleLabels, UniquePointOptions, WeldOptions,
 } from './types.ts';
@@ -358,7 +358,7 @@ export class CraterGpu {
   }
 
   /** How different two surfaces are, for example before and after `simplify`. `detail` squared points are measured on every triangle. */
-  compare(a: Operand, b: Operand, detail = 2, options?: CheckOptions): Promise<MeshComparison> {
+  compare(a: Operand, b: Operand, detail = 2, options?: CompareOptions): Promise<MeshComparison> {
     return this.pair(a, b, options, async (engine, ...pair) => {
       const found = await engine.compare(...pair, detail, extras('compare', options));
       const { result } = found.fields() as { result: MeshComparison };
@@ -439,8 +439,8 @@ export class CraterGpu {
   }
 
   /** The box that fits points or a mesh best. `tight` takes longer and finds a smaller one. */
-  orientedBox(points: Numbers | MeshData, { tight = false }: { tight?: boolean } = {}): Promise<OrientedBox> {
-    return this.queue((engine) => engine.orientedBox(pointsOf(points), tight));
+  orientedBox(points: Numbers | MeshData, { tight = false, ...rest }: OrientedBoxOptions = {}): Promise<OrientedBox> {
+    return this.queue((engine) => engine.orientedBox(pointsOf(points), tight, extras('orientedBox', rest, { tight })));
   }
 
   // Point clouds: x, y, z per point
@@ -777,9 +777,9 @@ export class GpuResident {
   /**
    * How different two surfaces are. Each buffer holds eight numbers for one
    * direction: the sum of distance × area and of distance² × area, then the
-   * area, each as two numbers to add up, then the largest distance.
+   * area, each as two numbers to add up, then the largest distance. With `oneWay`, `bToA` holds zeros.
    */
-  async compare(a: Operand, b: Operand, detail = 2, options?: CheckOptions): Promise<GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>> {
+  async compare(a: Operand, b: Operand, detail = 2, options?: CompareOptions): Promise<GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>> {
     const found = await this.#gpu.pair(a, b, options, (engine, ...pair) => engine.compare(...pair, detail, extras('compare', options)));
     return this.#gpu.queue(() => new GpuResult<MeshComparison, { aToB: GPUBuffer; bToA: GPUBuffer }>(this.#gpu, found, ({ result }: { result: MeshComparison }) => result));
   }
@@ -806,8 +806,9 @@ export class GpuResident {
   }
 
   /** The box that fits best. `values` holds the centre, the three axes and half of the size along each: 15 numbers. `uploaded` is true for flat things. */
-  async orientedBox(points: Numbers | MeshData, options: { tight?: boolean } = {}): Promise<GpuResult<OrientedBox>> {
-    const found = await this.#gpu.queue((engine) => engine.orientedBoxOnGpu(pointsOf(points), !!options.tight));
+  async orientedBox(points: Numbers | MeshData, options: OrientedBoxOptions = {}): Promise<GpuResult<OrientedBox>> {
+    const { tight = false, ...rest } = options;
+    const found = await this.#gpu.queue((engine) => engine.orientedBoxOnGpu(pointsOf(points), tight, extras('orientedBox', rest, { tight })));
     return this.#either(
       found,
       ({ box }: { box: OrientedBox }) => box,

@@ -13,17 +13,17 @@ export const SETTINGS = {
   alignPoints: `${icp} maxScale minScale neighbors scale softness`,
   booleanChain: meet,
   collisions: 'flat relativeTolerance tolerance',
-  compare: 'limits',
+  compare: 'limits oneWay',
   comparePoints: 'limits maxDistance pairs samples share',
   components: 'connectedBy',
   contacts: 'first flat relativeTolerance tolerance',
-  contains: 'sheet',
+  contains: 'onSurface sheet',
   convexHull: 'duplicates invalid',
   convexHull2d: 'duplicates invalid',
   curvature: 'areas details flatBelow',
   curvatureDirections: 'areas limits roundBelow',
   deform: 'absoluteTolerance free iterations limits tolerance weights',
-  distance: 'tolerance',
+  distance: 'exact limits tolerance',
   distanceField: 'limits triangles',
   downsample: 'keep limits origin',
   estimateNormals: 'unoriented',
@@ -44,6 +44,7 @@ export const SETTINGS = {
   nearestSources: 'edgesOnly exact flat',
   offset,
   orient: 'outwards',
+  orientedBox: 'limits',
   outerShell: `fill ${meet}`,
   outliers: 'limits',
   readMesh: 'ignoreTrailing limits polygons strict weld',
@@ -58,7 +59,7 @@ export const SETTINGS = {
   selfIntersectionLines: `${meet} skip`,
   separate: 'connectedBy',
   signedDistances: 'sheet',
-  simplify: 'fast keepBorders keepSeams maxError maxTurn onEdges',
+  simplify: 'blend branching conflicting fast keepBorders keepSeams keepUnused maxError maxTurn minArea onEdges',
   slice: 'flatEdges tolerance',
   smooth: 'borders branching conflicting flat maxBend stopBelow strength weights',
   split: 'tolerance',
@@ -80,12 +81,13 @@ const real = new Set(['curvature', 'origin']);
 /** `reject` works for every mesh, before the operation starts. */
 const common = new Set(['reject', 'creaseAngle']);
 /** These work with points or make a mesh, so there is none to look at. */
-const meshless = new Set(['alignPoints', 'comparePoints', 'convexHull', 'convexHull2d', 'downsample', 'estimateNormals', 'fitPoints', 'fromPolygons', 'levelSet', 'minkowski', 'outliers', 'readMesh', 'reconstruct', 'triangulate', 'triangulatePoints', 'uniquePoints']);
+const meshless = new Set(['alignPoints', 'comparePoints', 'convexHull', 'convexHull2d', 'downsample', 'estimateNormals', 'fitPoints', 'fromPolygons', 'levelSet', 'minkowski', 'orientedBox', 'outliers', 'readMesh', 'reconstruct', 'triangulate', 'triangulatePoints', 'uniquePoints']);
 /** Settings that do nothing without another one, or one of several. */
 const needs: Partial<Record<keyof typeof SETTINGS, [names: string, ...others: string[]]>> = {
   sampleSurface: ['attempts exactCount', 'minDistance'],
   curvature: ['flatBelow', 'details'],
   fitPoints: ['limits maxScale minCorrelation minScale scaleLimit', 'scale'],
+  orientedBox: ['limits', 'tight'],
   outerShell: [meet, 'fill'],
   remesh: ['limits', 'protect', 'regions'],
   segment: ['curvature', 'curvatureStep'],

@@ -31,9 +31,9 @@ use crater::{
     Backend, BooleanOperand, BooleanOperation, BooleanRequest, BooleanResult, DegenerateFacePolicy,
     DuplicateFacePolicy, Engine, FillRule, Mat4, Mesh, MeshAttributes, MeshCleanupOptions,
     MeshInstance, MeshQuery, MeshSimplifyOptions, OrientationOptions, PlaneSplitOptions,
-    PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyTarget, SliceError, SliceOptions,
-    SlicePlane, SliceResult, SliceSegmentKind, SplitTriangleSource, Vec3, VertexWeld, cleanup_mesh,
-    measure_mesh, orient_mesh, simplify_mesh, split_mesh_by_plane,
+    PointLocation, PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyTarget, SliceError,
+    SliceOptions, SlicePlane, SliceResult, SliceSegmentKind, SplitTriangleSource, Vec3, VertexWeld,
+    cleanup_mesh, measure_mesh, orient_mesh, simplify_mesh, split_mesh_by_plane,
     split_mesh_by_plane_keeping_flat,
 };
 use js_sys::{Float32Array, Float64Array, Uint8Array, Uint32Array};
@@ -259,6 +259,40 @@ impl MeshHandle {
         } else {
             None
         })
+    }
+
+    /// `mesh`, made from this one, with the vertices that no triangle uses
+    /// here at the end when `keepUnused` asks for them.
+    fn with_unused(&self, mesh: Mesh, settings: &settings::Settings) -> Result<Mesh> {
+        if settings.flag("keepUnused")? != Some(true) {
+            return Ok(mesh);
+        }
+        let mut used = vec![false; self.mesh.vertex_count()];
+        for &v in self.mesh.triangles().as_flattened() {
+            used[v as usize] = true;
+        }
+        let unused: Vec<usize> = (0..used.len()).filter(|&v| !used[v]).collect();
+        fn both<T: Clone>(
+            own: &Option<Vec<T>>,
+            from: &Option<Vec<T>>,
+            unused: &[usize],
+        ) -> Option<Vec<T>> {
+            let (mut all, from) = (own.clone()?, from.as_ref()?);
+            all.extend(unused.iter().map(|&v| from[v].clone()));
+            Some(all)
+        }
+        let (own, from) = (mesh.attributes(), self.mesh.attributes());
+        let mut positions = mesh.vertices().to_vec();
+        positions.extend(unused.iter().map(|&v| self.mesh.vertices()[v]));
+        let attributes = MeshAttributes {
+            normals: both(&own.normals, &from.normals, &unused),
+            tangents: both(&own.tangents, &from.tangents, &unused),
+            tex_coords_0: both(&own.tex_coords_0, &from.tex_coords_0, &unused),
+            colors_0: both(&own.colors_0, &from.colors_0, &unused),
+        };
+        let materials = mesh.triangle_materials().map(<[u32]>::to_vec);
+        Mesh::new_with_attributes(positions, mesh.triangles().to_vec(), attributes, materials)
+            .map_err(err)
     }
 
     /// Edges where the UV, colour or material changes stay where they are.
@@ -583,7 +617,7 @@ impl MeshHandle {
             }
             None => mesh,
         };
-        Ok(Self::from_mesh(mesh))
+        Ok(Self::from_mesh(self.with_unused(mesh, &settings)?))
     }
 
     /// The part in front of the plane and the part behind it.
@@ -719,13 +753,22 @@ impl MeshHandle {
         Ok(out.as_slice().into())
     }
 
-    /// 1 for every point inside the closed mesh.
+    /// 1 for every point inside the closed mesh, and 2 for those that count as
+    /// on its surface.
     pub fn contains(&self, points: &[f32], settings: &JsValue) -> Result<Uint8Array> {
-        let fill = settings::Settings(settings).fill()?;
+        let settings = settings::Settings(settings);
+        let (fill, on_surface) = (settings.fill()?, settings.on_surface()?);
         let query = MeshQuery::new(&self.shape()?.mesh);
         let inside: Vec<u8> = rows::<_, 3>(points, "points")?
             .into_iter()
-            .map(|p| u8::from(query.contains(Vec3::from(p), fill)))
+            .map(|p| match on_surface {
+                None => u8::from(query.contains(Vec3::from(p), fill)),
+                Some(within) => match query.classify(Vec3::from(p), fill, within) {
+                    PointLocation::Outside => 0,
+                    PointLocation::Inside => 1,
+                    PointLocation::OnSurface => 2,
+                },
+            })
             .collect();
         Ok(inside.as_slice().into())
     }

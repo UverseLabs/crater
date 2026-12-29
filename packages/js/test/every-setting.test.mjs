@@ -99,7 +99,14 @@ const shown = {
   },
   collisions: { relativeTolerance: () => differ((options) => crater.collisions(box, beside, options), {}, { relativeTolerance: 0.01 }) },
   contacts: { first: () => assert.equal(crater.contacts(box, other, { first: true }).flat.length, 1), relativeTolerance: () => differ((options) => crater.contacts(box, beside, options), {}, { relativeTolerance: 0.01 }) },
-  compare: { limits: limited((options) => crater.compare(box, ball, 2, options)) },
+  compare: {
+    limits: limited((options) => crater.compare(box, ball, 2, options)),
+    oneWay: () => {
+      const [both, there] = [false, true].map((oneWay) => crater.compare(box, ball, 2, { oneWay }));
+      assert.deepEqual([there.rms, there.max, there.rmsAToB, there.maxAToB], [both.rmsAToB, both.maxAToB, both.rmsAToB, both.maxAToB]);
+      assert.ok(Number.isNaN(there.rmsBToA) && Number.isNaN(there.maxBToA) && there.maxAtMost >= there.max && there.mean !== both.mean);
+    },
+  },
   comparePoints: {
     samples: () => assert.ok(crater.comparePoints(cloud, scan, { samples: 20 }).usedA <= 20),
     pairs: () => {
@@ -113,6 +120,16 @@ const shown = {
       assert.equal(crater.comparePoints(cloud, scan).pairsAToB, undefined);
     },
     limits: limited((options) => crater.comparePoints(cloud, scan, options)),
+  },
+  contains: {
+    sheet: () => assert.deepEqual([...crater.contains(sheet, [0, -1, 0, 0, 1, 0], { sheet: true })], [1, 0]),
+    onSurface: () => {
+      const points = [0, 0, 0, 0.5, 0, 0, 0.4995, 0, 0, 0.5005, 0, 0, 2, 0, 0];
+      const at = (onSurface) => [...crater.contains(box, points, { onSurface })];
+      assert.deepEqual([at(0), at(0.001)], [[1, 2, 1, 0, 0], [1, 2, 2, 2, 0]]);
+      assert.ok(!at(undefined).includes(2));
+      fails(() => at(-1), /onSurface/);
+    },
   },
   convexHull: {
     invalid: () => {
@@ -155,6 +172,15 @@ const shown = {
     iterations: { iterations: 1 }, tolerance: { tolerance: 0.5 }, absoluteTolerance: { absoluteTolerance: 100 },
   }).map(([name, options]) => [name, () => differ((options) => crater.deform(ball, [0, 1, 40], [0, 2, 0, 0, 1.2, 0.3, ...ball.positions.subarray(120, 123)], options).positions, {}, options)])),
   distance: {
+    limits: limited((options) => crater.distance(box, at(ball, 3), options)),
+    exact: () => {
+      const places = Array.from({ length: 20 }, (_, i) => ({ mesh: ball, matrix: turned(20 * i + 7, 2.3 + i / 100) }));
+      const [usual, exact] = [false, true].map((exact) => places.map((place) => crater.distance(ball, place, { exact }).distance));
+      assert.ok(exact.every((distance, i) => Math.abs(distance - usual[i]) < 1e-12), 'the same place');
+      assert.notDeepEqual(exact, usual, 'the last digits differ');
+      // This distance is a sum of powers of two, so it has to come out exactly.
+      assert.equal(crater.distance(box, at(box, 1.375), { exact: true }).distance, 0.375);
+    },
     tolerance: () => {
       assert.equal(crater.distance(box, beside).touching, false);
       assert.equal(crater.distance(box, beside, { tolerance: 0.01 }).touching, true);
@@ -300,6 +326,13 @@ const shown = {
     normals: () => assert.equal(crater.thicken({ ...flat, normals: crater.vertexNormals(flat) }, 0.1, 'both', { normals: 'none' }).normals, undefined),
     walls: () => assert.ok(vertices(crater.thicken({ ...flat, normals: crater.vertexNormals(flat) }, 0.1, 'both', { walls: 'shared' })) < vertices(crater.thicken({ ...flat, normals: crater.vertexNormals(flat) }, 0.1))),
     limits: limited((options) => crater.thicken(flat, 0.1, 'both', options)),
+  },
+  orientedBox: {
+    limits: () => {
+      fails(() => crater.orientedBox(ball, { tight: true, limits: 1e-6 }), /limit/);
+      assert.deepEqual(crater.orientedBox(ball, { tight: true, limits: 2 }), crater.orientedBox(ball, { tight: true }));
+      fails(() => crater.orientedBox(ball, { limits: 2 }), /needs `tight`/);
+    },
   },
   outerShell: {
     fill: () => {
@@ -605,6 +638,7 @@ test('reject: every defect', () => {
 });
 
 test('a setting of another operation is an error', () => {
+  fails(() => crater.orientedBox(ball, { reject: ['open'] }), /orientedBox has no setting/);
   fails(() => crater.smooth(box, { edgeLength: 1 }), /smooth has no setting "edgeLength"/);
   fails(() => crater.faceNormals(box, { weights: 'area' }), /faceNormals has no setting/);
   fails(() => crater.split(box, plane, { flatEdges: true }), /split has no setting/);
