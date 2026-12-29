@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair a file with Crater and three.js</title>
+<style>
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; justify-content: safe center; background: #0b0b0c; color: #e8e8ea; font: 15px system-ui, sans-serif; text-align: center; }
+  main { padding: 24px; overflow-wrap: anywhere; }
+  h1 { margin: 0; font-size: 24px; }
+  p { margin: 8px 0 20px; color: #c9c9ce; }
+  button, a { font: inherit; font-weight: 600; }
+  button { padding: 9px 16px; border: 0; border-radius: 6px; background: #ff7a1a; color: #0b0b0c; cursor: pointer; }
+  a { margin: 0 12px; color: #ff9245; }
+  output { display: block; margin-top: 16px; }
+  canvas { width: 100%; min-height: 180px; flex: 1 1 0; }
+</style>
+<main>
+  <h1>Repair a mesh</h1>
+  <p>Drop an STL, OBJ or PLY file anywhere on this page. Your file stays in this browser.</p>
+  <input type="file" accept=".stl,.obj,.ply" hidden>
+  <button type="button">Choose file</button>
+  <a download hidden>Download STL</a>
+  <output></output>
+</main>
+<canvas hidden aria-label="Repaired mesh. Drag to rotate and scroll to zoom."></canvas>
+<script type="module" src="./main.js"></script>
+</html>

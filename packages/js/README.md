@@ -175,6 +175,13 @@ const drilled = await subtract(mesh, { mesh: drill, matrix });
 const stl = await writeMesh(drilled, 'stl');
 ```
 
+The [repair a file example](https://github.com/UverseLabs/crater/tree/main/packages/js/examples/repair-file)
+shows `readMesh`, `repair` and `writeMesh` together. In a fresh checkout, run
+`npm ci` and `npm run build:wasm` in this folder with Rust and wasm-pack installed.
+Run `npm run example:repair`, then drop an STL, OBJ or PLY file to see the model,
+check whether it closed and download a repaired STL. To test the round trip
+after building, run `node test/repair-file.mjs chrome` with Chrome installed.
+
 A mesh is an object with `positions` (`Float32Array`), `indices`
 (`Uint32Array`) and, when you have them, `normals`, `tangents`, `uvs`, `colors`
 and `materials`.
