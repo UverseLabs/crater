@@ -6,6 +6,25 @@
 //!
 //! The names of settings and results are those of JavaScript. A binding turns
 //! them into its own style.
+/// Only for callers that listen, and never in the web.
+macro_rules! note {
+    ($report:expr $(, $input:expr)*) => {
+        #[cfg(not(target_arch = "wasm32"))]
+        if $crate::reports::on() {
+            $crate::reports::note($report, vec![$($input),*]);
+        }
+    };
+}
+/// The same for a block of code.
+macro_rules! listening {
+    ($($work:tt)*) => {
+        #[cfg(not(target_arch = "wasm32"))]
+        if $crate::reports::on() {
+            $($work)*
+        }
+    };
+}
+
 pub mod attributes;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod finish;
@@ -20,6 +39,8 @@ pub mod more;
 pub mod ops;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod placing;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod reports;
 pub mod settings;
 
 use crate::host::*;
@@ -119,10 +140,12 @@ impl MeshHandle {
         plane: SlicePlane,
         cap_material: u32,
     ) -> Result<SplitParts> {
+        note!(&split, self.as_input()?);
         let shape = self.shape()?;
         let normal = Vec3::from(plane.normal().map(|v| v as f32));
         let part = |side: crater::SplitMeshSide, normal: Vec3| -> Result<Option<MeshHandle>> {
             let Some(mesh) = side.mesh else {
+                listening!(reports::source(None));
                 return Ok(None);
             };
             let placed = Placed {
@@ -141,6 +164,13 @@ impl MeshHandle {
                     normal,
                 },
             })?;
+            listening! {
+                let from = |t: usize| match side.triangle_provenance[t] {
+                    SplitTriangleSource::Source { triangle } => Some(triangle),
+                    _ => None,
+                };
+                reports::on_shape(self, Mat4::IDENTITY, &full, from)?;
+            }
             Ok(Some(MeshHandle::from_result(full, mesh)))
         };
         Ok(SplitParts {
@@ -210,7 +240,9 @@ impl MeshHandle {
             let result = engine
                 .boolean_instances(left, right, request)
                 .map_err(err)?;
+            note!(&result, self.as_input()?, Default::default());
             if result.mesh.triangle_count() == 0 {
+                listening!(reports::source(None));
                 return Ok(None);
             }
             let sources = result.triangle_provenance.as_deref().unwrap_or(&[]);
@@ -225,6 +257,12 @@ impl MeshHandle {
                     triangle: sources[t].source_triangle,
                 },
             })?;
+            listening! {
+                reports::note_result(&result.mesh, &full);
+                let own = |t: usize| sources[t].operand != BooleanOperand::B;
+                let from = |t| own(t).then(|| sources[t].source_triangle);
+                reports::on_shape(self, Mat4::IDENTITY, &full, from)?;
+            }
             Ok(Some(MeshHandle::from_result(full, result.mesh)))
         };
         Ok(SplitParts {
@@ -312,8 +350,21 @@ impl MeshHandle {
 
     /// Edges where the UV, colour or material changes stay where they are.
     fn simplify_channels(&self, options: MeshSimplifyOptions) -> Result<Mesh> {
-        let simplified = simplify_mesh(&join_identical(&self.mesh)?, options);
-        Ok(simplified.map_err(err)?.mesh)
+        let (joined, _to) = join_identical_mapped(&self.mesh)?;
+        let simplified = simplify_mesh(&joined, options).map_err(err)?;
+        listening! {
+            let input = reports::Input::joined(&_to, joined.vertex_count());
+            self.tell_simplified(&simplified, input);
+        }
+        Ok(simplified.mesh)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn tell_simplified(&self, made: &crater::MeshSimplifyResult, input: reports::Input) {
+        let triangles = made.report.output_triangle_sources.iter();
+        let triangles = triangles.map(|&t| input.own_triangle(t) as i32);
+        reports::source(Some(reports::Source::of_triangles(triangles.collect())));
+        reports::note(&made.report, vec![input]);
     }
 }
 
@@ -394,24 +445,38 @@ fn finish_repair(
         }
         RepairTriangleOrigin::HoleFill { .. } => -1,
     });
-    let triangle_sources = triangle_sources.collect();
+    let triangle_sources: Vec<_> = triangle_sources.collect();
     let outputs = &repaired.report.source_vertex_outputs;
     let vertex_outputs = source.joined_vertices()?.into_iter().map(|joined| {
         let clean = *welded.source_vertex_to_output.get(joined as usize)?;
         outputs[clean? as usize].first().map(|&v| v as i32)
     });
-    let vertex_outputs = vertex_outputs.map(|v| v.unwrap_or(-1)).collect();
+    let vertex_outputs: Vec<_> = vertex_outputs.map(|v| v.unwrap_or(-1)).collect();
     let filled = |fill: &&crater::repair::HoleFillRecord| {
         matches!(fill.outcome, HoleFillOutcome::Filled { .. })
     };
     let holes_filled = repaired.report.hole_fills.iter().filter(filled).count();
     let duplicates = repaired.report.removed_duplicate_facets.len();
+    listening! {
+        let input = source.as_input()?;
+        let kept = welded.output_vertex_sources.iter();
+        let kept = kept.map(|all| all.first().copied());
+        let clean = input.after(&welded.output_triangle_sources, kept);
+        reports::note(welded, vec![input]);
+        reports::note(&repaired.report, vec![clean]);
+    }
     // A surface without a consistent side (a Möbius strip, an edge with
     // three faces) keeps the faces as they are.
     let (mesh, flipped) = match orient_mesh(&repaired.mesh, OrientationOptions::default()) {
         Ok(oriented) => {
             let faces = oriented.report.provenance.iter();
             let flipped = faces.filter(|face| face.flipped).count();
+            listening! {
+                let vertices = reports::inverse(&vertex_outputs, oriented.mesh.vertex_count());
+                let numbers = |list: &[i32]| list.iter().map(|&i| i as u32).collect();
+                let input = reports::Input::of(numbers(&triangle_sources), numbers(&vertices));
+                reports::note(&oriented.report, vec![input]);
+            }
             (oriented.mesh, flipped)
         }
         Err(_) => (repaired.mesh, 0),
@@ -503,6 +568,7 @@ impl MeshHandle {
     pub fn inspect(&self) -> Result<Float64Array> {
         let mesh = &self.shape()?.mesh;
         let measured = measure_mesh(mesh);
+        note!(&measured, self.as_input()?);
         let (topology, bounds) = (&measured.topology, mesh.bounds());
         let values = [
             mesh.triangle_count() as f64,
@@ -615,11 +681,19 @@ impl MeshHandle {
         let settings = settings::Settings(settings);
         let plain = settings.is_empty();
         let options = settings.simplify(target)?;
-        let mesh = match self.plain_shape()? {
-            Some(shape) if plain => shape.simplified_surface(target).map_err(err)?.mesh,
-            Some(shape) => simplify_mesh(shape, options).map_err(err)?.mesh,
+        let made = match self.plain_shape()? {
+            Some(shape) if plain => Some(shape.simplified_surface(target).map_err(err)?),
+            Some(shape) => Some(simplify_mesh(shape, options).map_err(err)?),
+            None => None,
+        };
+        let made = match made {
+            Some(made) => {
+                listening!(self.tell_simplified(&made, self.as_input()?));
+                made.mesh
+            }
             None => self.simplify_channels(options)?,
         };
+        let mesh = made.clone();
         let mesh = match &self.mesh.attributes().normals {
             Some(normals) => {
                 let nearest: Vec<_> = self
@@ -632,7 +706,9 @@ impl MeshHandle {
             }
             None => mesh,
         };
-        Ok(Self::from_mesh(self.with_unused(mesh, &settings)?))
+        let mesh = self.with_unused(mesh, &settings)?;
+        listening!(reports::note_result(&made, &mesh));
+        Ok(Self::from_mesh(mesh))
     }
 
     /// The part in front of the plane and the part behind it.
@@ -661,6 +737,7 @@ impl MeshHandle {
         let mut contours = Contours::default();
         for point in points.chunks_exact(3) {
             let slice = slicer.slice(plane(point, normal)?, options).map_err(err)?;
+            note!(&slice, self.as_input()?);
             contours.add(&slice, self.shape()?);
         }
         Ok(contours)
@@ -691,6 +768,7 @@ impl MeshHandle {
             },
         )
         .map_err(err)?;
+        note!(&file.report, Default::default());
         Ok(file.bytes.as_slice().into())
     }
 
@@ -732,20 +810,23 @@ impl MeshHandle {
             },
             reject_trailing_data: settings.flag("ignoreTrailing")? != Some(true),
         };
-        Ok(Self::from_mesh(
-            import_mesh(bytes, None, options).map_err(err)?.mesh,
-        ))
+        let file = import_mesh(bytes, None, options).map_err(err)?;
+        note!(&file.report);
+        Ok(Self::from_mesh(file.mesh))
     }
 
     /// Six numbers per ray (start, direction) in; eight per ray out: distance
     /// (-1 without a hit), triangle, point, normal.
     pub fn raycast(&self, rays: &[f32], max_distance: f32) -> Result<Float32Array> {
         let mut out = Vec::with_capacity(rays.len() / 6 * 8);
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut hits = Vec::new();
         for ray in rays_of(rays)? {
             let hit = match &self.moving {
                 Some(moving) => moving.snapshot().raycast_max(ray, max_distance),
                 None => self.query().raycast_max(ray, max_distance),
             };
+            listening!(hits.push(hit));
             match hit {
                 Some(hit) => {
                     out.extend([hit.distance, f32::from_bits(hit.triangle)]);
@@ -755,6 +836,7 @@ impl MeshHandle {
                 None => out.extend([-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             }
         }
+        note!(&hits, Default::default());
         Ok(out.as_slice().into())
     }
 
@@ -767,6 +849,7 @@ impl MeshHandle {
             Some(moving) => moving.snapshot().closest_points(&points),
             None => self.query().closest_points(&points),
         };
+        note!(&nearest, Default::default());
         for hit in nearest {
             out.extend([hit.distance(), f32::from_bits(hit.triangle)]);
             out.extend(hit.position.to_array());
@@ -817,11 +900,7 @@ fn points_of(points: &[f32]) -> Result<Vec<Vec3>> {
 
 /// Joins vertices whose position, UV and colour are the same, and drops the
 /// normals and tangents.
-fn join_identical(mesh: &Mesh) -> Result<Mesh> {
-    Ok(join_identical_mapped(mesh)?.0)
-}
-
-/// The same, with the new number of every vertex.
+/// Also returns the new number of every vertex.
 fn join_identical_mapped(mesh: &Mesh) -> Result<(Mesh, Vec<u32>)> {
     let source = mesh.attributes();
     let key = |v: usize| {
@@ -1167,7 +1246,9 @@ impl BooleanEngine {
         let pair = Pair::new(a, matrix_a, b, matrix_b)?;
         let (left, right) = pair.instances();
         let result = self.engine.boolean_instances(left, right, request);
-        Ok(ops::mesh_data(&result.map_err(err)?.mesh))
+        let result = result.map_err(err)?;
+        note!(&result, a.as_input()?, b.as_input()?);
+        Ok(ops::mesh_data(&result.mesh))
     }
 
     pub fn clear(&self) {
@@ -1264,6 +1345,19 @@ impl<'a> Pair<'a> {
             operand: usize::from(sources[t].operand == BooleanOperand::B),
             triangle: sources[t].source_triangle,
         })?;
+        listening! {
+            let [a, b] = self.meshes;
+            reports::note(&result, vec![a.as_input()?, b.as_input()?]);
+            reports::note_result(&result.mesh, &mesh);
+            let operand = |t: usize| usize::from(sources[t].operand == BooleanOperand::B);
+            let own = |t| self.shapes[operand(t)].source(sources[t].source_triangle) as i32;
+            // Where the vertices come from is known after the last step.
+            reports::source(Some(reports::Source {
+                triangles: (0..sources.len()).map(own).collect(),
+                triangle_inputs: (0..sources.len()).map(|t| operand(t) as u32).collect(),
+                vertices: None,
+            }));
+        }
         Ok(BooleanOutput {
             mesh: Some(MeshHandle::from_result(mesh, result.mesh)),
             origins,

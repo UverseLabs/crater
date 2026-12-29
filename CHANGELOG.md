@@ -27,10 +27,12 @@ No breaking changes: code written for 1.2.0 keeps working.
 - `orientedBox` gives an error for a setting that does not exist, as the other operations do.
 - `maxTurn` and `maxBend` outside of their range give an error that names them. `maxBend` below 0 was accepted before.
 - `align` on the GPU uses the normals of the target when it has some, as the CPU does. It ignored them before, so results can change a little. `normals: 'smooth'` gave an error there.
+- A result of `closestPoints` that stays on the GPU no longer changes when the mesh moves on with `moveVertices` before you read it.
 - A `tolerance` or `relativeTolerance` below 0 gives an error everywhere. `collisions`, `distance`, `booleanChain`, `outerShell` and others accepted it before.
 
 #### Not in JavaScript yet
 
+- Python's `details` and `many`: where every triangle and vertex of a result comes from, the reports of the Rust library, and one call for many meshes.
 - `moveVertices` takes arrays only. The Rust engine can also move a mesh straight from a buffer on the GPU.
 
 ## [1.1.1] - not published yet
@@ -54,7 +56,7 @@ No breaking changes: code written for 1.1.0 compiles unchanged.
 
 ### Python package, the first version
 
-`crater-mesh` for Python 3.10 and newer: 96 operations with NumPy arrays on the CPU, 56 of them also on the GPU. Results can stay on the GPU, and nine operations take them from there without a copy. [Quick start, table and limits](packages/python/README.md).
+`crater-mesh` for Python 3.10 and newer: 96 operations with NumPy arrays on the CPU, 56 of them also on the GPU. Results can stay on the GPU, and twelve operations take them from there without a copy. `many` runs an operation on a list of meshes, and `details` tells where every triangle and vertex of a result comes from, with the reports of the Rust library. [Quick start, table and limits](packages/python/README.md).
 
 ## [1.1.0] - 2026-12-29
 

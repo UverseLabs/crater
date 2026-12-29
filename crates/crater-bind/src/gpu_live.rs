@@ -493,20 +493,6 @@ impl GpuMeshEngine {
         }
         arrays
     }
-
-    /// Why the GPU cannot be used any more.
-    pub fn lost(&self) -> Option<String> {
-        self.device
-            .check_device()
-            .err()
-            .map(|error| error.to_string())
-    }
-
-    /// The name of the GPU and of the interface to it.
-    pub fn adapter(&self) -> (String, String) {
-        let backend = format!("{:?}", self.device.adapter_backend());
-        (self.device.adapter_name().into(), backend.to_lowercase())
-    }
 }
 
 /// How directions turn, with the length taken out.

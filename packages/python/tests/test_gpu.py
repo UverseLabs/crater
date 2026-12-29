@@ -26,6 +26,8 @@ def buffers(mesh):
 def test_name(gpu):
     assert gpu.name and gpu.backend in ("metal", "vulkan", "dx12")
     assert gpu.name in repr(gpu)
+    assert gpu.kind in ("discrete", "integrated", "virtual", "software", "other")
+    assert isinstance(gpu.driver, str)
 
 
 def test_read_into(gpu):

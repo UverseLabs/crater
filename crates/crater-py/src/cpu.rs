@@ -7,6 +7,7 @@ use crater_bind::finish::{Repaired, finish};
 use crater_bind::host::{Error, Value};
 use crater_bind::more::Group;
 use crater_bind::placing::{scales_evenly, transformed};
+use crater_bind::reports::{self, Input, Source};
 use crater_bind::{BooleanEngine, BooleanOutput, MeshHandle, Result, check_closed};
 use numpy::{IntoPyArray, PyArray1};
 use pyo3::exceptions::PyValueError;
@@ -166,6 +167,13 @@ impl Job {
             matrix,
             operands,
         };
+        // The caller's triangle for each one of what is left, for details.
+        let whole = |mesh: &MeshHandle| (0..mesh.mesh().triangle_count() as u32).collect();
+        let mut from: Vec<u32> = if reports::on() {
+            whole(&left.mesh)
+        } else {
+            Vec::new()
+        };
         for step in 0..steps {
             let number = step as u32 + 1;
             let (mesh, matrix) = self.ready(step + 1)?;
@@ -178,6 +186,9 @@ impl Job {
                     _ => false,
                 };
                 if other {
+                    if reports::on() {
+                        from = whole(&mesh);
+                    }
                     left = Left {
                         mesh,
                         matrix,
@@ -189,9 +200,23 @@ impl Job {
             let places = [left.matrix, matrix].map(|m| m.to_cols_array());
             let sheets = self.sheets_at(step);
             let operation = &self.steps[step].operation;
+            let before = reports::count();
             let mut output = compute(
                 operation, &left.mesh, &places[0], &mesh, &places[1], &sheets,
             )?;
+            if let Some(made) = reports::take_sources().pop().flatten() {
+                if step > 0 {
+                    let first = Input::made(&self.source(&left, &from));
+                    let second = Input::number(mesh.mesh(), number);
+                    reports::meant(before, &[first, second]);
+                }
+                let own = made.triangles.iter().zip(&made.triangle_inputs);
+                let own = own.map(|(&t, &input)| match input {
+                    0 => from[t as usize],
+                    _ => t as u32,
+                });
+                from = own.collect();
+            }
             let origins = output.origins().0;
             let own = |from: u32| match from {
                 u32::MAX => number,
@@ -204,7 +229,25 @@ impl Job {
                 operands,
             };
         }
+        if reports::on() {
+            reports::source(Some(self.source(&left, &from)));
+        }
         Ok(left)
+    }
+
+    /// Where the triangles in `left` come from: `from` in the mesh that
+    /// `operands` names.
+    fn source(&self, left: &Left, from: &[u32]) -> Source {
+        let others = self.steps.iter().map(|step| &step.other);
+        let all = std::iter::once(&self.first).chain(others);
+        let all: Vec<_> = all
+            .map(|own| (own.mesh.handle.mesh(), own.matrix))
+            .collect();
+        let own = |t: usize| Some((left.operands[t], from[t]));
+        match left.whole() {
+            Ok(mesh) => Source::on_surface(mesh.mesh(), &all, own),
+            Err(_) => Source::default(),
+        }
     }
 }
 
@@ -269,7 +312,12 @@ fn chain(
             job.ready(number)?;
         }
         match cut_at_once(&job, &options) {
-            Err(_) if plain => cut(&job),
+            Err(_) if plain => {
+                // Without what the first way told until it stopped.
+                reports::forget(0);
+                reports::take_sources();
+                cut(&job)
+            }
             result => result,
         }
     })?;
@@ -347,7 +395,7 @@ fn repair<'py>(
     let done = unlocked(py, || {
         checks.run(&mesh.handle)?;
         let first = mesh.handle.repair(holes != "none", stitch, &options)?;
-        finish(first, holes == "all")
+        finish(&mesh.handle, first, holes == "all")
     })?;
     repair_parts(py, done, |mesh| {
         Ok(Bound::new(py, Mesh::new(mesh))?.into_any())

@@ -73,6 +73,8 @@ use crater::{
 };
 
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::reports::{self, Source};
 use crate::settings::Settings;
 
 /// "Nothing" in lists of indices.
@@ -296,7 +298,10 @@ pub(crate) fn similarity_options(
     let mut options = SimilarityIcpOptions {
         initial_transform: matrix(initial)?,
         maximum_iterations: iterations.max(1) as usize,
+        #[cfg(target_arch = "wasm32")]
         capture_correspondence_provenance: false,
+        #[cfg(not(target_arch = "wasm32"))]
+        capture_correspondence_provenance: reports::on(),
         ..Default::default()
     };
     // Only what is set: the defaults differ from those of the rigid fit.
@@ -646,6 +651,7 @@ impl MeshHandle {
         let Some(path) = field.shortest_path_to(to).map_err(err)? else {
             return Ok(Value::NULL);
         };
+        note!(&path, self.as_input()?);
         let (shape, first) = (self.shape()?, self.first_vertices()?);
         let points: Vec<_> = path
             .points
@@ -674,6 +680,7 @@ pub(crate) fn segment_kind(kind: IntersectionSegmentKind) -> u8 {
 }
 
 fn lines_of(found: &MeshIntersection, a: &MeshHandle, b: &MeshHandle) -> Result<Contours> {
+    note!(found, a.as_input()?, b.as_input()?);
     let (a, b) = (a.shape()?, b.shape()?);
     let mut contours = Contours::default();
     for path in &found.paths {
@@ -700,6 +707,153 @@ fn lines_of(found: &MeshIntersection, a: &MeshHandle, b: &MeshHandle) -> Result<
     contours.layers.push(found.paths.len() as u32);
     Ok(contours)
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod told {
+    //! What the operations above tell a caller that listens.
+    use super::*;
+    use crate::reports::Input;
+    use crater::{
+        MeshReindexMaps, MeshSubdivisionReport, SubdivisionTriangleProvenance,
+        SubdivisionVertexOrigin,
+    };
+
+    fn signed(list: &[u32]) -> Vec<i32> {
+        list.iter().map(|&i| i as i32).collect()
+    }
+
+    impl MeshHandle {
+        pub(crate) fn subset(&self, maps: &MeshReindexMaps) {
+            let vertices = signed(&maps.vertices.output_to_source);
+            let faces = signed(&maps.triangles.output_to_source);
+            reports::source(Some(Source::of_vertices(&self.mesh, faces, vertices)));
+            reports::note(maps, vec![Default::default()]);
+        }
+
+        pub(crate) fn deformed(
+            &self,
+            result: &crater::deformation::MeshDeformationResult,
+            mesh: &Mesh,
+        ) -> Result<()> {
+            reports::note(&result.report, vec![self.as_input()?]);
+            reports::note_result(&result.mesh, mesh);
+            reports::same(self, mesh)
+        }
+    }
+
+    /// One level after the other: `faces` has the caller's triangles, and
+    /// `input` what the numbers of the next report mean.
+    pub(crate) struct Subdivided {
+        faces: Vec<u32>,
+        input: Input,
+    }
+
+    impl Subdivided {
+        pub(crate) fn new(mesh: &MeshHandle, smooth: bool) -> Result<Self> {
+            let shape = mesh.shape()?;
+            let count = shape.mesh.triangle_count() as u32;
+            Ok(Self {
+                faces: (0..count).map(|t| shape.source(t)).collect(),
+                input: if smooth {
+                    mesh.as_input()?
+                } else {
+                    mesh.channel_input()?
+                },
+            })
+        }
+        pub(crate) fn faces(&mut self, from: &[SubdivisionTriangleProvenance]) {
+            let old = |face: &SubdivisionTriangleProvenance| face.source_triangle as usize;
+            self.faces = from.iter().map(|face| self.faces[old(face)]).collect();
+        }
+        pub(crate) fn level(&mut self, report: &MeshSubdivisionReport) {
+            let faces = report.triangle_provenance.iter();
+            let faces: Vec<_> = faces.map(|face| face.source_triangle).collect();
+            let vertices = report.vertex_provenance.iter().map(|v| match v.origin {
+                SubdivisionVertexOrigin::SourceVertex(v) => Some(v),
+                _ => None,
+            });
+            let next = self.input.after(&faces, vertices);
+            let input = std::mem::replace(&mut self.input, next);
+            reports::note(report, vec![input]);
+        }
+        /// The GPU tells no more than this.
+        #[cfg(feature = "gpu")]
+        pub(crate) fn gpu_level(
+            &mut self,
+            vertices: &Vec<SubdivisionVertexOrigin>,
+            triangles: &Vec<SubdivisionTriangleProvenance>,
+        ) {
+            let faces: Vec<_> = triangles.iter().map(|face| face.source_triangle).collect();
+            let old = vertices.iter().map(|v| match v {
+                SubdivisionVertexOrigin::SourceVertex(v) => Some(*v),
+                _ => None,
+            });
+            let next = self.input.after(&faces, old);
+            let input = std::mem::replace(&mut self.input, next);
+            reports::note(vertices, vec![input.clone()]);
+            reports::note(triangles, vec![input]);
+        }
+        /// The middle of an edge lies on the old surface.
+        pub(crate) fn done(&self, from: &MeshHandle, fine: &Mesh) {
+            let face = |t: usize| Some((0, self.faces[t]));
+            let from = [(&from.mesh, Mat4::IDENTITY)];
+            reports::source(Some(Source::on_surface(fine, &from, face)));
+        }
+    }
+
+    pub(crate) use crate::reports::{count, forget};
+
+    /// Where the triangles of the last meshes come from. Empty when nobody
+    /// listens, as everything below.
+    pub(crate) fn taken() -> Vec<Vec<i32>> {
+        let all = reports::take_sources().into_iter();
+        all.map(|from| from.map_or(Vec::new(), |from| from.triangles))
+            .collect()
+    }
+
+    pub(crate) fn through(from: &[i32], ids: &[i32]) -> Vec<i32> {
+        let from = ids.iter().map(|&t| from.get(t as usize).copied());
+        from.map(|t| t.unwrap_or(-1)).collect()
+    }
+
+    /// After a Boolean of two meshes.
+    pub(crate) fn taken_from(a: &[i32], b: &[i32]) -> Vec<i32> {
+        let Some(Some(new)) = reports::take_sources().pop() else {
+            return Vec::new();
+        };
+        let pairs = new.triangles.iter().zip(&new.triangle_inputs);
+        pairs
+            .map(|(&t, &input)| [a, b][input as usize][t as usize])
+            .collect()
+    }
+
+    pub(crate) fn on_surface(source: &Mesh, result: &Mesh, from: &[i32]) {
+        if reports::on() {
+            let from = |t: usize| u32::try_from(from[t]).ok().map(|t| (0, t));
+            let source = [(source, Mat4::IDENTITY)];
+            reports::source(Some(Source::on_surface(result, &source, from)));
+        }
+    }
+}
+#[cfg(target_arch = "wasm32")]
+mod told {
+    //! Nobody listens in the web.
+    use crater::Mesh;
+    pub(crate) fn count() {}
+    pub(crate) fn forget(_: ()) {}
+    pub(crate) fn taken() -> Vec<Vec<i32>> {
+        Vec::new()
+    }
+    pub(crate) fn through(_: &[i32], _: &[i32]) -> Vec<i32> {
+        Vec::new()
+    }
+    pub(crate) fn taken_from(_: &[i32], _: &[i32]) -> Vec<i32> {
+        Vec::new()
+    }
+    pub(crate) fn on_surface(_: &Mesh, _: &Mesh, _: &[i32]) {}
+}
+#[cfg(not(target_arch = "wasm32"))]
+use told::Subdivided;
 
 /// New meshes from this one.
 #[wasm_bindgen]
@@ -744,6 +898,8 @@ impl MeshHandle {
             };
             isotropic_remesh_with_constraints(mesh, options, constraints)
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut input = self.as_input()?;
         let mesh = match self.plain_shape()? {
             Some(shape) => {
                 let own = self.shape()?;
@@ -762,18 +918,35 @@ impl MeshHandle {
             None => {
                 let (mesh, to) = join_identical_mapped(&self.mesh)?;
                 let protected = flags(mesh.vertex_count(), &to)?;
+                listening!(input = reports::Input::joined(&to, mesh.vertex_count()));
                 run(&mesh, &protected, regions.as_deref().unwrap_or(&[]))
             }
         };
-        Ok(mesh_data(
-            &self.finish_new_surface(mesh.map_err(err)?.mesh)?,
-        ))
+        let made = mesh.map_err(err)?;
+        let mesh = self.finish_new_surface(made.mesh.clone())?;
+        listening! {
+            let faces = made.report.triangle_provenance.iter();
+            let faces = faces.map(|face| match face.source_triangles.first() {
+                Some(&t) => input.own_triangle(t) as i32,
+                None => -1,
+            });
+            reports::source(Some(Source::of_triangles(faces.collect())));
+            reports::note(&made.report, vec![input]);
+            reports::note_result(&made.mesh, &mesh);
+        }
+        Ok(mesh_data(&mesh))
     }
 
     pub fn smooth(&self, iterations: u32, keep_volume: bool, settings: &Value) -> Result<Value> {
         let options = Settings(settings).smoothing(iterations, keep_volume)?;
         let smooth = smooth_mesh(&self.shape()?.mesh, options).map_err(err)?;
-        Ok(mesh_data(&self.moved(&smooth.mesh)?))
+        let mesh = self.moved(&smooth.mesh)?;
+        listening! {
+            reports::note(&smooth.report, vec![self.as_input()?]);
+            reports::note_result(&smooth.mesh, &mesh);
+            reports::same(self, &mesh)?;
+        }
+        Ok(mesh_data(&mesh))
     }
 
     pub fn subdivide(&self, levels: u32, smooth: bool, settings: &Value) -> Result<Value> {
@@ -794,16 +967,26 @@ impl MeshHandle {
         }
         let mut channels = self.channels()?;
         let mut shape = self.shape()?.mesh.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut steps = Subdivided::new(self, smooth)?;
         for _ in 0..levels {
-            channels = subdivide_mesh(&channels, options(SubdivisionScheme::Midpoint)?)
-                .map_err(err)?
-                .mesh;
+            let fine = subdivide_mesh(&channels, options(SubdivisionScheme::Midpoint)?);
+            let fine = fine.map_err(err)?;
+            listening! {
+                steps.faces(&fine.report.triangle_provenance);
+                if !smooth {
+                    steps.level(&fine.report);
+                }
+            }
+            channels = fine.mesh;
             if smooth {
-                shape = subdivide_mesh(&shape, options(SubdivisionScheme::Loop)?)
-                    .map_err(err)?
-                    .mesh;
+                let fine = subdivide_mesh(&shape, options(SubdivisionScheme::Loop)?);
+                let fine = fine.map_err(err)?;
+                listening!(steps.level(&fine.report));
+                shape = fine.mesh;
             }
         }
+        listening!(steps.done(self, &channels));
         // Midpoints lie on the old surface, so its normals still fit.
         Ok(mesh_data(&if smooth {
             on_positions(&channels, &shape)?
@@ -915,9 +1098,23 @@ impl MeshHandle {
         };
         let materials = (old.is_some() || wall.is_some()).then_some(materials);
         let mesh = Mesh::new_with_attributes(vertices, triangles, attributes, materials);
+        let mesh = mesh.map_err(err)?;
+        listening! {
+            let faces = result.report.triangle_provenance.iter();
+            let faces = faces.map(|face| match face.role {
+                OffsetTriangleRole::BoundaryWallFirst { .. }
+                | OffsetTriangleRole::BoundaryWallSecond { .. } => -1,
+                _ => shape.source(face.source_triangle) as i32,
+            });
+            let vertices = sources.iter().map(|&v| v as i32).collect();
+            let from = Source::of_vertices(&self.mesh, faces.collect(), vertices);
+            reports::source(Some(from));
+            reports::note(&result.report, vec![self.as_input()?]);
+            reports::note_result(&result.mesh, &mesh);
+        }
         let pairs = crossings_of(result).into_iter();
         let pairs: Vec<_> = pairs.flat_map(|(a, b)| [a, b]).collect();
-        Ok(mesh_reply(&mesh.map_err(err)?)
+        Ok(mesh_reply(&mesh)
             .set("crossings", u32s(&pairs))
             .set("crossingKinds", crossing_kinds(result))
             .done())
@@ -958,12 +1155,16 @@ impl MeshHandle {
     ) -> Result<Value> {
         let pairs = self.source_pairs(self, crossings_of(result).into_iter())?;
         let normals = settings.layer_normals()?;
-        Ok(
-            mesh_reply(&self.with_layer_normals(self.moved(&result.mesh)?, normals)?)
-                .set("crossings", u32s(&pairs))
-                .set("crossingKinds", crossing_kinds(result))
-                .done(),
-        )
+        let mesh = self.with_layer_normals(self.moved(&result.mesh)?, normals)?;
+        listening! {
+            reports::note(&result.report, vec![self.as_input()?]);
+            reports::note_result(&result.mesh, &mesh);
+            reports::same(self, &mesh)?;
+        }
+        Ok(mesh_reply(&mesh)
+            .set("crossings", u32s(&pairs))
+            .set("crossingKinds", crossing_kinds(result))
+            .done())
     }
 }
 
@@ -980,13 +1181,24 @@ impl MeshHandle {
     /// Joins equal vertices and removes flat, double and unused elements.
     pub fn weld(&self, distance: f32, settings: &Value) -> Result<Value> {
         let clean = cleanup_mesh(&self.mesh, Settings(settings).weld(distance)?);
-        Ok(mesh_data(&clean.map_err(err)?.mesh))
+        let clean = clean.map_err(err)?;
+        listening! {
+            let faces = clean.report.output_triangle_sources.iter();
+            let vertices = clean.report.output_vertex_sources.iter();
+            let vertices = vertices.map(|all| all.first().map_or(-1, |&v| v as i32));
+            let faces = faces.map(|&t| t as i32).collect();
+            let from = Source::of_vertices(&self.mesh, faces, vertices.collect());
+            reports::source(Some(from));
+            reports::note(&clean.report, vec![Default::default()]);
+        }
+        Ok(mesh_data(&clean.mesh))
     }
 
     pub fn orient(&self, settings: &Value) -> Result<Value> {
         let shape = self.shape()?;
         let options = Settings(settings).orientation()?;
         let result = orient_mesh(&shape.mesh, options).map_err(err)?;
+        note!(&result.report, self.as_input()?);
         self.turned(&result.report.flipped_triangles)
     }
 }
@@ -1021,6 +1233,7 @@ impl MeshHandle {
         let vertices = self.mesh.vertices().to_vec();
         let mesh =
             Mesh::new_with_attributes(vertices, triangles, attributes, materials).map_err(err)?;
+        listening!(reports::same(self, &mesh)?);
         Ok(mesh_reply(&mesh)
             .set("flipped", flipped.len() as u32)
             .done())
@@ -1031,8 +1244,9 @@ impl MeshHandle {
 impl MeshHandle {
     pub fn extract(&self, triangles: &[u32], settings: &Value) -> Result<Value> {
         let options = Settings(settings).subset()?;
-        let subset = extract_mesh_triangles(&self.mesh, triangles, options);
-        Ok(mesh_data(&subset.map_err(err)?.mesh))
+        let subset = extract_mesh_triangles(&self.mesh, triangles, options).map_err(err)?;
+        listening!(self.subset(&subset.maps));
+        Ok(mesh_data(&subset.mesh))
     }
 
     /// Handles are vertices of this mesh and where they go; the rest follows.
@@ -1047,7 +1261,9 @@ impl MeshHandle {
         };
         let options = settings.deformation()?;
         let result = deform_mesh(&self.shape()?.mesh, constraints, options).map_err(err)?;
-        Ok(mesh_reply(&self.moved(&result.mesh)?)
+        let mesh = self.moved(&result.mesh)?;
+        listening!(self.deformed(&result, &mesh)?);
+        Ok(mesh_reply(&mesh)
             .set("converged", result.report.converged)
             .done())
     }
@@ -1072,17 +1288,33 @@ impl MeshHandle {
             };
             let shell =
                 extract_outer_shell(&self.shape()?.mesh, semantics, settings.outer_shell()?);
-            return Ok(mesh_data(&shell.map_err(err)?.mesh));
+            let shell = shell.map_err(err)?;
+            listening! {
+                let faces = &shell.report.triangle_provenance;
+                let from = |t: usize| Some(faces[t].owner);
+                reports::on_shape(self, Mat4::IDENTITY, &shell.mesh, from)?;
+                reports::note(&shell.report, vec![self.as_input()?]);
+            }
+            return Ok(mesh_data(&shell.mesh));
         }
+        let steps = told::count();
         let mut solids = Vec::new();
-        for part in self.parts(ComponentConnectivity::Edge)? {
+        let parts = self.parts(ComponentConnectivity::Edge)?;
+        // The caller's triangle for each one, only when somebody listens.
+        let mut origins = told::taken().into_iter();
+        for part in parts {
+            let mut from = origins.next().unwrap_or_default();
             // The walls of a room face into it. As a solid, the room is hidden.
             let part = if signed_volume(&part) < 0.0 {
                 part.reversed_winding().map_err(err)?
             } else {
                 part
             };
-            solids.push(MeshHandle::from_mesh(part).without_crossings(settings.outer_shell()?)?);
+            let solid = MeshHandle::from_mesh(part).without_crossings(settings.outer_shell()?)?;
+            if let Some(new) = told::taken().pop() {
+                from = told::through(&from, &new);
+            }
+            solids.push((solid, from));
         }
         // Two by two, so that no part is cut more often than needed.
         let engine = BooleanEngine::new();
@@ -1090,23 +1322,28 @@ impl MeshHandle {
         while solids.len() > 1 {
             let mut joined = Vec::with_capacity(solids.len().div_ceil(2));
             let mut rest = solids.into_iter();
-            while let Some(a) = rest.next() {
-                joined.push(match rest.next() {
-                    Some(b) => engine
-                        .compute("union", &a, &still, &b, &still, &[])?
-                        .take()
-                        .ok_or_else(|| err("the parts could not be joined"))?,
-                    None => a,
-                });
+            while let Some((a, from_a)) = rest.next() {
+                let Some((b, from_b)) = rest.next() else {
+                    joined.push((a, from_a));
+                    break;
+                };
+                let both = engine
+                    .compute("union", &a, &still, &b, &still, &[])?
+                    .take()
+                    .ok_or_else(|| err("the parts could not be joined"))?;
+                joined.push((both, told::taken_from(&from_a, &from_b)));
             }
             solids = joined;
         }
-        let Some(whole) = solids.pop() else {
+        let Some((whole, from)) = solids.pop() else {
             return Ok(mesh_data(&self.mesh));
         };
         // Together the parts can still enclose rooms.
         let meshes = whole.parts(ComponentConnectivity::Edge)?;
+        let kept = told::taken();
+        told::forget(steps);
         if meshes.len() < 2 {
+            told::on_surface(&self.mesh, &whole.mesh, &from);
             return Ok(mesh_data(&whole.mesh));
         }
         let seen = |part: &&Mesh| signed_volume(part) > 0.0;
@@ -1114,8 +1351,14 @@ impl MeshHandle {
         let options = MeshConcatenationOptions {
             limits: settings.limits()?,
         };
-        let all = concatenate_mesh_instances(&seen, options);
-        Ok(mesh_data(&all.map_err(err)?.mesh))
+        let all = concatenate_mesh_instances(&seen, options).map_err(err)?;
+        let kept = kept.iter().zip(&meshes);
+        let kept: Vec<_> = kept
+            .filter(|(_, part)| signed_volume(part) > 0.0)
+            .flat_map(|(ids, _)| told::through(&from, ids))
+            .collect();
+        told::on_surface(&self.mesh, &all.mesh, &kept);
+        Ok(mesh_data(&all.mesh))
     }
 
     /// One mesh per connected part.
@@ -1144,6 +1387,11 @@ impl MeshHandle {
         };
         let domains = decompose_mesh_domains(&self.shape()?.mesh, options).map_err(err)?;
         let shells = domains.split().map_err(err)?;
+        listening! {
+            reports::note(&domains.diagnostics(), vec![self.as_input()?]);
+            reports::note(&domains.labels().to_vec(), vec![self.as_input()?]);
+            reports::note(&shells, vec![self.as_input()?]);
+        }
         let shape = self.shape()?;
         let sides = [false, true].map(|flipped| Placed {
             source: &self.mesh,
@@ -1157,7 +1405,13 @@ impl MeshHandle {
                 operand: sources[t].winding_reversed.into(),
                 triangle: sources[t].source_triangle,
             })
-            .map(|mesh| mesh_data(&mesh))
+            .and_then(|mesh| {
+                listening! {
+                    let from = |t: usize| Some(sources[t].source_triangle);
+                    reports::on_shape(self, Mat4::IDENTITY, &mesh, from)?;
+                }
+                Ok(mesh_data(&mesh))
+            })
         });
         Ok(list(meshes.collect::<Result<Vec<_>>>()?))
     }
@@ -1168,8 +1422,10 @@ impl MeshHandle {
         let options = Settings(settings).slicing()?;
         let limits = Settings(settings).limits::<MultiContourLimits>()?;
         let found = scalar_multilevel_isocontours(shape, &values, levels, options, limits);
+        let found = found.map_err(err)?;
+        note!(&found, self.as_input()?);
         let mut contours = Contours::default();
-        for level in &found.map_err(err)?.levels {
+        for level in &found.levels {
             contours.add(&level.contour, self.shape()?);
         }
         Ok(contours)
@@ -1183,9 +1439,11 @@ impl MeshHandle {
         let limits = Settings(settings).limits::<MultiContourLimits>()?;
         let found = scalar_isobands(shape, &values, levels, Default::default(), limits);
         let found = found.map_err(err)?;
+        note!(&found, self.as_input()?);
         let whole = self.shape()?;
         let bands = found.bands.iter().map(|band| {
             let Some(mesh) = &band.mesh else {
+                listening!(reports::source(None));
                 return Ok(Value::NULL);
             };
             let placed = Placed {
@@ -1198,7 +1456,13 @@ impl MeshHandle {
                 operand: 0,
                 triangle: band.triangle_provenance[t],
             })
-            .map(|mesh| mesh_data(&mesh))
+            .and_then(|mesh| {
+                listening! {
+                    let from = |t: usize| Some(band.triangle_provenance[t]);
+                    reports::on_shape(self, Mat4::IDENTITY, &mesh, from)?;
+                }
+                Ok(mesh_data(&mesh))
+            })
         });
         Ok(list(bands.collect::<Result<Vec<_>>>()?))
     }
@@ -1232,9 +1496,10 @@ impl MeshHandle {
             ids[part as usize].push(shape.source(t as u32));
         }
         let extract = |ids: &Vec<u32>| {
-            extract_mesh_triangles(&self.mesh, ids, MeshSubsetOptions::default())
-                .map(|part| part.mesh)
-                .map_err(err)
+            let part = extract_mesh_triangles(&self.mesh, ids, MeshSubsetOptions::default());
+            let part = part.map_err(err)?;
+            listening!(self.subset(&part.maps));
+            Ok(part.mesh)
         };
         ids.iter().map(extract).collect()
     }
@@ -1260,6 +1525,12 @@ impl MeshHandle {
         let shell = shell.map_err(|_| {
             err("a connected part cuts through itself; only separate parts can be joined")
         })?;
+        listening! {
+            let faces = &shell.report.triangle_provenance;
+            let own = |face: &crater::ShellTriangleProvenance| self.shape().map(|shape| shape.source(face.owner) as i32);
+            let faces = faces.iter().map(own).collect::<Result<_>>()?;
+            reports::source(Some(Source::of_triangles(faces)));
+        }
         Ok(Self::from_mesh(shell.mesh))
     }
 
@@ -1342,6 +1613,7 @@ impl MeshHandle {
         };
         let mesh = self.segmented_shape(&settings)?;
         let found = segment_mesh(&mesh, signals, options).map_err(err)?;
+        note!(&found, self.as_input()?);
         let labels: Vec<u32> = found
             .faces
             .iter()
@@ -1354,6 +1626,7 @@ impl MeshHandle {
         let settings = Settings(settings);
         let shape = &self.shape()?.mesh;
         let found = analyze_curvature(shape, settings.curvature()?).map_err(err)?;
+        note!(&found, self.as_input()?);
         let details = settings.flag("details")? == Some(true);
         let details = details.then(|| self.curvature_details(&found));
         let (kinds, index, curved) = match details.transpose()? {
@@ -1393,6 +1666,7 @@ impl MeshHandle {
         settings: &Value,
     ) -> Result<Float32Array> {
         let surface = self.geodesic_surface(exact, &Settings(settings))?;
+        note!(surface.topology(), self.as_input()?);
         let field = surface.distances(&self.joined_ids(sources)?).map_err(err)?;
         let joined: Vec<f32> = field.vertex_distances().iter().map(|&d| d as f32).collect();
         Ok(f32s(&self.per_vertex(&joined, f32::INFINITY)?))
@@ -1416,6 +1690,7 @@ impl MeshHandle {
         let Some(path) = field.exact_path_to(ends[1]).map_err(err)? else {
             return Ok(Value::NULL);
         };
+        note!(&path, self.as_input()?);
         let first = self.first_vertices()?;
         let points: Vec<_> = path.points.iter().map(|p| p.position).collect();
         let along: Vec<_> = path.points.iter().map(|p| p.distance_from_source).collect();
@@ -1464,6 +1739,7 @@ impl MeshHandle {
             .instance(matrix(matrix_a)?)
             .map_err(err)?
             .collide(b.instance(matrix(matrix_b)?).map_err(err)?, options);
+        note!(&found, self.as_input()?, other.as_input()?);
         let contacts = &found.contacts;
         let pairs = contacts
             .iter()
@@ -1609,7 +1885,9 @@ impl MeshHandle {
         let preparation = SurfaceSamplerPreparationOptions::default();
         let sampler = PreparedSurfaceSampler::new(&self.mesh, preparation).map_err(err)?;
         let options = Settings(settings).sampling(count, seed)?;
-        let samples = sampler.sample(options).map_err(err)?.samples;
+        let found = sampler.sample(options).map_err(err)?;
+        note!(&found, Default::default());
+        let samples = found.samples;
         let points: Vec<_> = samples.iter().map(|s| s.position).collect();
         let normals: Vec<_> = samples.iter().map(|s| s.geometric_normal).collect();
         let triangles: Vec<_> = samples.iter().map(|s| s.provenance.triangle).collect();
@@ -1644,6 +1922,7 @@ impl MeshHandle {
             .map_err(err)?
             .distance_map(request)
             .map_err(err)?;
+        note!(&map.report, self.as_input()?);
         let nearest = map.closest_triangles.as_ref().map(|found| {
             let found = found.iter().map(|&t| shape.source(t));
             u32s(&found.collect::<Vec<_>>())
@@ -1677,12 +1956,16 @@ impl MeshHandle {
         };
         let found = found.map_err(err)?;
         // One solid inside another has a gap between the surfaces, too.
+        note!(&found, self.as_input()?, other.as_input()?);
         let solid = self.shape()?.faults() == 0 && other.shape()?.faults() == 0;
         let overlapping = solid
             && match a.signed_separation(b, options) {
-                Ok(SignedSeparation::Determinate {
-                    signed_distance, ..
-                }) => signed_distance < 0.0,
+                Ok(separation) => {
+                    note!(&separation, self.as_input()?, other.as_input()?);
+                    matches!(separation, SignedSeparation::Determinate {
+                        signed_distance, ..
+                    } if signed_distance < 0.0)
+                }
                 _ => false,
             };
         Ok(proximity_reply(&found, self, other)?
@@ -1710,6 +1993,7 @@ impl MeshHandle {
         };
         if settings.flag("oneWay")? == Some(true) {
             let found = a.directed_fidelity_to(b, options).map_err(err)?;
+            note!(&found, self.as_input()?, other.as_input()?);
             let max = &found.hausdorff;
             return Ok(one_way_reply(
                 found.sampled_chamfer_mean_distance,
@@ -1719,6 +2003,7 @@ impl MeshHandle {
             ));
         }
         let found = a.symmetric_fidelity(b, options).map_err(err)?;
+        note!(&found, self.as_input()?, other.as_input()?);
         Ok(Reply::new()
             .set("mean", found.sampled_symmetric_chamfer_mean_distance)
             .set(
@@ -1757,6 +2042,7 @@ impl MeshHandle {
                 let options = settings.icp(initial, iterations)?;
                 let fit = register_points_to_prepared_surface(&points, &surface, options);
                 let fit = fit.map_err(err)?;
+                note!(&fit.report, Default::default());
                 let report = &fit.report;
                 Ok(pose_reply(
                     fit.transform,
@@ -1770,6 +2056,7 @@ impl MeshHandle {
                 let options = settings.planes(initial, iterations)?;
                 let fit = register_points_point_to_plane_prepared(&points, &surface, options);
                 let fit = fit.map_err(err)?;
+                note!(&fit, Default::default());
                 Ok(pose_reply(
                     fit.transform,
                     fit.iterations.len(),
@@ -1783,6 +2070,7 @@ impl MeshHandle {
                 let fit =
                     register_points_similarity_to_prepared_surface(&points, &surface, options)
                         .map_err(err)?;
+                note!(&fit.report, Default::default());
                 let report = &fit.report;
                 Ok(pose_reply(
                     fit.transform,
@@ -1850,6 +2138,7 @@ impl MeshHandle {
             .map(|ray| (ray, max_distance))
             .collect();
         let hits = query.raycast_all_batch(&rays);
+        note!(&hits, Default::default());
         let flat = || hits.iter().flatten();
         let points: Vec<_> = flat().map(|hit| hit.position.to_array()).collect();
         let normals: Vec<_> = flat().map(|hit| hit.geometric_normal.to_array()).collect();
@@ -1895,6 +2184,7 @@ impl MeshHandle {
             None => RefittableMeshQuery::new(&self.mesh).map_err(err)?,
         };
         moving.update_positions(0, mesh.vertices()).map_err(err)?;
+        listening!(reports::same(self, &mesh)?);
         let mut moved = MeshHandle::from_mesh(mesh);
         moved.moving = Some(moving);
         Ok(moved)
@@ -2024,6 +2314,10 @@ impl Merger {
             limits: settings.limits()?,
         };
         let merged = concatenate_mesh_instances(&placed, options).map_err(err)?;
+        listening! {
+            reports::note(&merged.maps, vec![Default::default(); self.0.len()]);
+            self.sources(&merged.mesh);
+        }
         let [vertices, triangles] = self.starts();
         Ok(mesh_reply(&merged.mesh)
             .set("vertexStarts", u32s(&vertices))
@@ -2033,6 +2327,17 @@ impl Merger {
 }
 
 impl Merger {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn sources(&self, merged: &Mesh) {
+        let [_, starts] = self.starts();
+        let inputs: Vec<_> = self.0.iter().map(|(mesh, place)| (mesh, *place)).collect();
+        let from = |t: usize| {
+            let mesh = starts.partition_point(|&start| start as usize <= t) - 1;
+            Some((mesh as u32, t as u32 - starts[mesh]))
+        };
+        reports::source(Some(Source::on_surface(merged, &inputs, from)));
+    }
+
     /// The first vertex and the first triangle of each mesh in the result.
     pub(crate) fn starts(&self) -> [Vec<u32>; 2] {
         [Mesh::vertex_count, Mesh::triangle_count].map(|count| {
@@ -2089,6 +2394,7 @@ pub fn hull(points: &[f32], settings: &Value) -> Result<Value> {
     // The hull has its own answer to points that are not numbers.
     let points = rows::<_, 3>(points, "points")?;
     let hull = convex_hull_3d(&points, Settings(settings).hull()?).map_err(err)?;
+    note!(&hull);
     Ok(mesh_data(hull_mesh(&hull.geometry)?))
 }
 
@@ -2097,6 +2403,7 @@ pub fn hull(points: &[f32], settings: &Value) -> Result<Value> {
 pub fn hull_2d(points: &[f32], settings: &Value) -> Result<Uint32Array> {
     let points = rows::<_, 2>(points, "points")?;
     let hull = convex_hull_2d(&points, Settings(settings).hull()?).map_err(err)?;
+    note!(&hull);
     Ok(u32s(
         &hull
             .vertex_sources
@@ -2119,9 +2426,9 @@ pub fn minkowski(a: &[f32], b: &[f32], difference: bool, settings: &Value) -> Re
         limits: Settings(settings).limits()?,
     };
     let result = convex_minkowski_points(&cells(a)?, &cells(b)?, operation, options);
-    Ok(mesh_data(hull_mesh(
-        &result.map_err(err)?.candidate_hull.geometry,
-    )?))
+    let result = result.map_err(err)?;
+    note!(&result);
+    Ok(mesh_data(hull_mesh(&result.candidate_hull.geometry)?))
 }
 
 /// The surface where a grid of numbers has the value `level`.
@@ -2137,7 +2444,9 @@ pub fn level_set(
     let options = level_options(level, &Settings(settings))?;
     let grid = level_grid(size, min, max)?;
     let field = PreparedLevelSet::from_dense_samples(grid, values, options.limits).map_err(err)?;
-    Ok(mesh_data(&field.extract(options).map_err(err)?.mesh))
+    let surface = field.extract(options).map_err(err)?;
+    note!(&surface);
+    Ok(mesh_data(&surface.mesh))
 }
 
 pub(crate) fn level_options(level: f64, settings: &Settings) -> Result<LevelSetOptions> {
@@ -2208,6 +2517,8 @@ pub fn reconstruct(
         .unwrap_or(ExactDuplicatePolicy::Consolidate);
     settings.grow(&mut options.limits)?;
     let result = reconstruct_oriented_point_cloud(&samples, options).map_err(err)?;
+    note!(&result.report);
+    note!(&result.provenance);
     let mesh = mesh_reply(&result.mesh);
     if settings.flag("details")? != Some(true) {
         return Ok(mesh.done());
@@ -2243,6 +2554,7 @@ pub fn reconstruct(
 pub fn oriented_box(points: &[f32], tight: bool, settings: &Value) -> Result<Value> {
     let method = Settings(settings).box_method(tight)?;
     let found = oriented_bounds(&cells(points)?, method).map_err(err)?;
+    note!(&found);
     Ok(box_reply(found.center, found.axes, found.half_extents))
 }
 
@@ -2479,6 +2791,7 @@ pub fn estimate_normals(
 ) -> Result<Float32Array> {
     let options = normal_options(neighbors, place, towards, &Settings(settings))?;
     let found = cloud(points)?.estimate_normals(options).map_err(err)?;
+    note!(&found);
     let normals: Vec<_> = found.samples.iter().map(|s| s.normal.to_array()).collect();
     Ok(f32s(normals.as_flattened()))
 }
@@ -2488,6 +2801,7 @@ pub fn estimate_normals(
 pub fn downsample(points: &[f32], size: f64, settings: &Value) -> Result<Value> {
     let options = Settings(settings).voxels(size)?;
     let found = voxel_downsample(&points_of(points)?, options).map_err(err)?;
+    note!(&found.samples);
     Ok(points_reply(&found.points, &found.source_to_output))
 }
 
@@ -2496,6 +2810,7 @@ pub fn unique_points(points: &[f32], settings: &Value) -> Result<Value> {
     let points = points_of(points)?;
     let (normals, options) = Settings(settings).duplicates(points.len())?;
     let found = consolidate_exact_duplicates(&points, normals.as_deref(), options).map_err(err)?;
+    note!(&found.samples);
     Ok(points_reply(&found.points, &found.source_to_output))
 }
 
@@ -2526,9 +2841,9 @@ pub fn outliers(
                 minimum_neighbors: count,
                 limits,
             };
-            classify_radius_outliers(&cloud, options)
-                .map_err(err)?
-                .outlier_indices
+            let found = classify_radius_outliers(&cloud, options).map_err(err)?;
+            note!(&found);
+            found.outlier_indices
         }
         None => {
             let options = StatisticalOutlierOptions {
@@ -2536,9 +2851,9 @@ pub fn outliers(
                 standard_deviation_multiplier: deviations,
                 limits,
             };
-            classify_statistical_outliers(&cloud, options)
-                .map_err(err)?
-                .outlier_indices
+            let found = classify_statistical_outliers(&cloud, options).map_err(err)?;
+            note!(&found);
+            found.outlier_indices
         }
     };
     Ok(u32s(&found))
@@ -2601,6 +2916,7 @@ pub fn triangulate(
             options.max_additional_vertices = points as usize;
         }
         let found = refine_planar_polygon_with_options(&polygon, &options).map_err(err)?;
+        note!(&found);
         let faces = found.triangle_provenance.iter();
         let edges: Vec<i32> = faces
             .flat_map(|face| face.edges)
@@ -2616,6 +2932,7 @@ pub fn triangulate(
     } else {
         let options = settings.limits::<PlanarTriangulationOptions>()?;
         let found = triangulate_planar_polygon_with_options(&polygon, &options).map_err(err)?;
+        note!(&found);
         let faces = found.triangle_provenance.iter();
         let edges: Vec<i32> = faces
             .flat_map(|face| face.edges)

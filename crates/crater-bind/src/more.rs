@@ -35,6 +35,8 @@ use crater::{
 
 use super::*;
 use crate::ops::{NONE, f32s, f64s, list, mesh_data, mesh_reply, pose_reply, u32s};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::reports::{self, Source};
 use crate::settings::Settings;
 
 impl MeshHandle {
@@ -180,6 +182,14 @@ impl MeshHandle {
             ..Default::default()
         };
         let found = extract_mesh_features(&mesh, options).map_err(err)?;
+        listening! {
+            let input = if matches!(kind, "sharp" | "materials") {
+                self.as_input()?
+            } else {
+                self.channel_input()?
+            };
+            reports::note(&found, vec![input]);
+        }
         Ok((mesh, found))
     }
 
@@ -196,6 +206,10 @@ impl MeshHandle {
             operand: 0,
             triangle: sources[t].source_triangle,
         })?;
+        listening! {
+            let from = |t: usize| Some(sources[t].source_triangle);
+            reports::on_shape(self, matrix, &mesh, from)?;
+        }
         let shape = self.shape()?;
         let from: Vec<_> = sources
             .iter()
@@ -235,8 +249,11 @@ impl MeshHandle {
         let measured = measure_mesh(shape);
         let adjacency = MeshAdjacency::build(shape).map_err(err)?;
         let euler = adjacency.euler_characteristic();
+        note!(&measured, self.as_input()?);
+        note!(&euler, self.as_input()?);
         let limits = settings.limits::<RepairResourceLimits>()?;
         let faults = diagnose_mesh_repair(shape, check, limits).map_err(err)?;
+        note!(&faults, self.as_input()?);
         let whole = self.shape()?;
         let contacts = &faults.self_intersections.contacts;
         let crossings: Vec<_> = contacts
@@ -309,6 +326,7 @@ impl MeshHandle {
         let options = Settings(settings).directions(rings)?;
         let found =
             analyze_principal_curvature_directions(&self.shape()?.mesh, options).map_err(err)?;
+        note!(&found, self.as_input()?);
         let nothing = [f32::NAN; 3];
         let (low, high): (Vec<_>, Vec<_>) = found
             .vertices
@@ -355,6 +373,7 @@ impl MeshHandle {
             feature_labels: groups.as_deref(),
         };
         let found = segment_mesh_from_seeds(&mesh, signals, &seeds, options).map_err(err)?;
+        note!(&found, self.as_input()?);
         let faces = found.faces.iter().map(|f| (f.seed_label, f.region));
         self.seeded_labels(faces, labels.iter().copied().max().unwrap_or(0))
     }
@@ -405,10 +424,13 @@ impl MeshHandle {
                 Settings(settings).arrangement()?,
             )
             .map_err(err)?;
-        Ok(list([
+        note!(&found, self.as_input()?, other.as_input()?);
+        let both = [
             self.imprinted(&found.a, place_a)?,
             other.imprinted(&found.b, place_b)?,
-        ]))
+        ];
+        listening!(reports::one_from_each());
+        Ok(list(both))
     }
 
     /// The same for a surface that cuts itself.
@@ -421,6 +443,7 @@ impl MeshHandle {
             .collider()?
             .arrange_self_intersection_rounded(Mat4::IDENTITY, options)
             .map_err(err)?;
+        note!(&found, self.as_input()?);
         self.imprinted(&found.arranged, Mat4::IDENTITY)
     }
 
@@ -441,7 +464,9 @@ impl MeshHandle {
             attributes,
             turned.triangle_materials().map(<[u32]>::to_vec),
         );
-        Ok(mesh_data(&mesh.map_err(err)?))
+        let mesh = mesh.map_err(err)?;
+        listening!(reports::same(self, &mesh)?);
+        Ok(mesh_data(&mesh))
     }
 
     /// How often the surface goes around each point: 1 inside, 0 outside, 2
@@ -670,6 +695,7 @@ impl Group {
             arrangement_limits: settings.limits()?,
         };
         let found = trace_nary_mesh_intersection_rounded(&inputs, options).map_err(err)?;
+        listening!(reports::note(&found, self.inputs()?));
         let place = |p: u32| found.points[p as usize].position;
         let lines = found.paths.iter().map(|path| {
             let repeats = path.closed && path.points.first() == path.points.last();
@@ -767,12 +793,31 @@ impl Group {
                 triangle: faces[t].owner.triangle,
             }
         })?;
+        listening! {
+            let owner = |t: usize| {
+                let owner = &faces[t].owner;
+                let (_, shape, _) = &self.meshes[owner.input as usize];
+                Some((owner.input, shape.source(owner.triangle)))
+            };
+            let from = self.meshes.iter();
+            let from: Vec<_> = from.map(|(mesh, _, place)| (mesh, *place)).collect();
+            reports::source(Some(Source::on_surface(&mesh, &from, owner)));
+            reports::note(&result.report, self.inputs()?);
+            reports::note_result(&result.mesh, &mesh);
+        }
         let operands: Vec<_> = faces.iter().map(|face| face.owner.input).collect();
         Ok(mesh_reply(&mesh).set("operands", u32s(&operands)).done())
     }
 }
 
 impl Group {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn inputs(&self) -> Result<Vec<reports::Input>> {
+        let input =
+            |(mesh, _, _): &(Mesh, Shape, Mat4)| MeshHandle::from_mesh(mesh.clone()).as_input();
+        self.meshes.iter().map(input).collect()
+    }
+
     fn instances(&self) -> Vec<MeshInstance<'_>> {
         self.meshes
             .iter()
@@ -813,7 +858,10 @@ pub fn align_points(
         "soft" => {
             let mut options = SoftKnnIcpOptions {
                 rigid: settings.icp(initial, iterations)?,
+                #[cfg(target_arch = "wasm32")]
                 capture_neighbor_provenance: false,
+                #[cfg(not(target_arch = "wasm32"))]
+                capture_neighbor_provenance: reports::on(),
                 resource_limits: settings.limits()?,
                 ..Default::default()
             };
@@ -824,6 +872,7 @@ pub fn align_points(
                 options.gaussian_sigma = softness;
             }
             let fit = register_points_soft_knn(&source, &target, options).map_err(err)?;
+            note!(&fit.report);
             let report = &fit.report;
             Ok(pose_reply(
                 fit.transform,
@@ -836,6 +885,7 @@ pub fn align_points(
         "boxes" => {
             let options = settings.boxes()?;
             let fit = align_point_clouds_obb_coarse(&source, &target, options).map_err(err)?;
+            note!(&fit);
             let rms =
                 fit.candidates[fit.selected_candidate].symmetric_trimmed_root_mean_square_distance;
             Ok(pose_reply(fit.transform, 1, fit.uniform_scale, rms, None))
@@ -860,6 +910,7 @@ pub fn fit_points(
         let options = settings.scaled_fit()?;
         let fit =
             fit_similarity_correspondences(&source, &target, weights, options).map_err(err)?;
+        note!(&fit.report);
         let report = &fit.report;
         (
             fit.transform,
@@ -876,6 +927,7 @@ pub fn fit_points(
             options.degeneracy_tolerance = tolerance;
         }
         let fit = fit_rigid_correspondences(&source, &target, weights, options).map_err(err)?;
+        note!(&fit);
         (
             fit.transform,
             1.0,
@@ -898,6 +950,8 @@ pub fn measure_points(points: &[f32]) -> Result<Value> {
     let places: Vec<_> = cloud.points().iter().map(|p| p.to_array()).collect();
     let found = point_statistics(&Mesh::new(places, vec![[0; 3]]).map_err(err)?);
     let same = cloud.statistics();
+    note!(&found);
+    note!(&same);
     let bounds = &found.bounds;
     Ok(Reply::new()
         .set("points", same.point_count as u32)
@@ -926,6 +980,7 @@ pub fn triangulate_points(points: &[f64], settings: &Value) -> Result<Uint32Arra
     let found =
         triangulate_delaunay_points_with_options(&rows::<_, 2>(points, "points")?, &options)
             .map_err(err)?;
+    note!(&found);
     // Points at one place count as the first of them.
     let source = |v: u32| found.vertex_provenance[v as usize].input_vertices[0];
     let triangles: Vec<_> = found.triangles.iter().map(|t| t.map(source)).collect();
@@ -981,6 +1036,8 @@ pub fn from_polygons(
         limits,
     };
     let found = soup.triangulate(options).map_err(err)?;
+    note!(&found.report);
+    note!(&found.triangle_provenance);
     let faces: Vec<_> = found
         .triangle_provenance
         .iter()
@@ -1004,6 +1061,8 @@ pub fn from_polygons(
     };
     let framed = found.mesh.condition(options).map_err(err)?;
     let frame = framed.frame();
+    note!(&frame);
+    note!(framed.report());
     Ok(mesh_reply(framed.mesh())
         .set("faces", u32s(&faces))
         .set("origin", f64s(&frame.origin()))
@@ -1025,10 +1084,13 @@ pub fn compare_points(a: &[f32], b: &[f32], settings: &Value) -> Result<Value> {
     if let Some(samples) = settings.number("samples")? {
         options.maximum_samples_per_direction = samples.is_finite().then_some(samples as usize);
     }
-    options.capture_provenance = settings.flag("pairs")? == Some(true);
+    let details = settings.flag("pairs")? == Some(true);
+    options.capture_provenance = details;
+    listening!(options.capture_provenance = true);
     settings.grow(&mut options.resource_limits)?;
     let found =
         trimmed_point_cloud_chamfer(&points_of(a)?, &points_of(b)?, options).map_err(err)?;
+    note!(&found);
     let (there, back) = (&found.source_to_target, &found.target_to_source);
     // The nearest point of the other cloud, and what became of each pair.
     let pairs = |found: &DirectionalChamferReport| {
@@ -1047,7 +1109,6 @@ pub fn compare_points(a: &[f32], b: &[f32], settings: &Value) -> Result<Value> {
             .set("used", Uint8Array::from(kept.as_slice()))
             .done()
     };
-    let details = options.capture_provenance;
     Ok(Reply::new()
         .some("pairsAToB", details.then(|| pairs(there)))
         .some("pairsBToA", details.then(|| pairs(back)))

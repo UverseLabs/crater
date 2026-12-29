@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://crates.io/crates/crater-mesh"><img src="https://img.shields.io/crates/v/crater-mesh.svg" alt="crates.io"></a>
   <a href="https://www.npmjs.com/package/@uverse.dev/crater"><img src="https://img.shields.io/npm/v/%40uverse.dev%2Fcrater.svg" alt="npm"></a>
+  <a href="https://pypi.org/project/crater-mesh/"><img src="https://img.shields.io/pypi/v/crater-mesh.svg" alt="PyPI"></a>
   <a href="https://docs.rs/crater-mesh"><img src="https://img.shields.io/docsrs/crater-mesh" alt="docs.rs"></a>
   <a href="https://github.com/UverseLabs/crater/actions/workflows/ci.yml"><img src="https://github.com/UverseLabs/crater/actions/workflows/ci.yml/badge.svg?branch=dev" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
@@ -31,12 +32,13 @@ engines, CAD, 3D printing and simulation.
   `wgpu`, WebGPU in the browser, and a CPU mode that needs no GPU. No CUDA.
 - **One of the fastest.** Ahead of MeshLib, Trueform and Manifold in
   [our main comparison](#benchmarks), and we list where others win.
-- **Rust and JavaScript.** Use the Rust library, or the npm package that takes
-  and returns your three.js meshes.
+- **Rust, Python and JavaScript.** Use the Rust library, the Python package that
+  works with NumPy arrays, or the npm package that takes and returns your three.js
+  meshes.
 - **Free to ship.** MIT, commercial use included.
 
 <table>
-<tr><th align="left">JavaScript and three.js</th><th align="left">Rust</th></tr>
+<tr><th align="left">JavaScript and three.js</th><th align="left">Python</th><th align="left">Rust</th></tr>
 <tr>
 <td valign="top">
 
@@ -45,6 +47,15 @@ npm install @uverse.dev/crater
 ```
 
 [Documentation](packages/js/README.md) · [three.js guide](docs/guides/mesh-boolean-threejs.md)
+
+</td>
+<td valign="top">
+
+```sh
+pip install crater-mesh
+```
+
+[Documentation](packages/python/README.md)
 
 </td>
 <td valign="top">
@@ -99,6 +110,22 @@ The package is `crater-mesh`; in code the library is `crater`. It needs Rust
 ```sh
 cargo add crater-mesh --no-default-features
 ```
+
+For Python 3.10 and newer, on Windows, macOS and Linux:
+
+```sh
+pip install crater-mesh
+```
+
+```python
+import crater
+
+part = crater.subtract(crater.box(), crater.cylinder(radius=0.2, height=2))
+crater.write_mesh(part, "part.stl")
+```
+
+It takes and returns NumPy arrays, needs nothing else, and has 96 operations. 56 of
+them also run on the GPU: [how to use it, and what runs where](packages/python/README.md).
 
 For JavaScript and three.js:
 
@@ -251,7 +278,7 @@ and we add it.
 ## Is it for you?
 
 Crater works on triangle meshes. For curved CAD surfaces (STEP, NURBS), look at
-Open CASCADE. For C++ or Python bindings today, look at
+Open CASCADE. For C++ bindings today, look at
 [Manifold](https://github.com/elalish/manifold).
 [Choosing a mesh Boolean library](docs/guides/choose-mesh-boolean-library.md)
 compares the options.
@@ -269,7 +296,7 @@ major version and are listed in the [changelog](CHANGELOG.md).
 | [`crates/crater-wasm`](crates/crater-wasm) | WebAssembly bindings for the website and the workbench |
 | [`packages/js`](packages/js) | The JavaScript package `@uverse.dev/crater`, with helpers for three.js |
 | [`crates/crater-js`](crates/crater-js) | Its WebAssembly half |
-| [`packages/python`](packages/python) | The Python package, which is not released yet |
+| [`packages/python`](packages/python) | The Python package `crater-mesh` |
 | [`crates/crater-py`](crates/crater-py) | Its Rust half |
 | [`crates/crater-bind`](crates/crater-bind) | What both packages share |
 | [`crates/crater-bench`](crates/crater-bench) | Benchmark runner |
@@ -294,7 +321,7 @@ Crater is free to use. Your support helps pay for:
   Apple GPUs are next.
 - **Tools.** The software and services Crater is built, tested and hosted with.
 - **Time.** Living costs, food and plenty of coffee while working on it.
-- **Bindings.** JavaScript is here. Python and C++ come next.
+- **Bindings.** JavaScript and Python are here. C++ comes next.
 
 The more help there is, the more we can give away: we would love to publish more
 free tools and open-source libraries for 3D work, also beyond Crater.

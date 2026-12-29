@@ -20,6 +20,7 @@ use pyo3::prelude::*;
 
 mod arrays;
 mod cpu;
+mod details;
 mod gpu;
 mod gpu_ops;
 mod kept;
@@ -131,5 +132,6 @@ fn _crater(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<kept::Kept>()?;
     m.add_class::<gpu::Preview>()?;
     ops::register(m)?;
+    details::register(m)?;
     cpu::register(m)
 }

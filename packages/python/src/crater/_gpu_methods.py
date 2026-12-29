@@ -124,7 +124,7 @@ class Methods(Runner):
         crease_angle: float = 30.0,
         keep: bool = False,
     ) -> Mesh | GpuMesh:
-        """Fewer triangles for nearly the as_mesh shape.
+        """Fewer triangles for nearly the same shape.
 
         ``keep_borders``, ``keep_seams``, ``max_error``, ``max_turn``, ``fast`` and other settings
         that change the steps exist on the CPU only, and are an error here. With ``keep``, a mesh
@@ -424,7 +424,7 @@ class Methods(Runner):
         *,
         distance: float = 0.0,
         average: bool | None = None,
-        duplicates: Literal["keep", "as_mesh", "any"] | None = None,
+        duplicates: Literal["keep", "same", "any"] | None = None,
         flat_below: float | None = None,
         keep_unused: bool | None = None,
         reject: Sequence[Defect] = (),
@@ -438,7 +438,7 @@ class Methods(Runner):
         *,
         distance: float = 0.0,
         average: bool | None = None,
-        duplicates: Literal["keep", "as_mesh", "any"] | None = None,
+        duplicates: Literal["keep", "same", "any"] | None = None,
         flat_below: float | None = None,
         keep_unused: bool | None = None,
         reject: Sequence[Defect] = (),
@@ -451,7 +451,7 @@ class Methods(Runner):
         *,
         distance: float = 0.0,
         average: bool | None = None,
-        duplicates: Literal["keep", "as_mesh", "any"] | None = None,
+        duplicates: Literal["keep", "same", "any"] | None = None,
         flat_below: float | None = None,
         keep_unused: bool | None = None,
         reject: Sequence[Defect] = (),
@@ -1866,7 +1866,7 @@ class Methods(Runner):
     @overload
     def raycast(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         origins: npt.ArrayLike,
         directions: npt.ArrayLike,
         *,
@@ -1878,7 +1878,7 @@ class Methods(Runner):
     @overload
     def raycast(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         origins: npt.ArrayLike,
         directions: npt.ArrayLike,
         *,
@@ -1889,7 +1889,7 @@ class Methods(Runner):
     ) -> GpuResult[RayHits]: ...
     def raycast(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         origins: npt.ArrayLike,
         directions: npt.ArrayLike,
         *,
@@ -1900,6 +1900,8 @@ class Methods(Runner):
     ) -> RayHits | GpuResult[RayHits]:
         """The first triangle on each ray.
 
+        Takes a ``GpuMesh`` from ``move_vertices``, too.
+
         For the settings see ``crater.raycast``.
         """
         args = {"origins": origins, "directions": directions, "max_distance": max_distance}
@@ -1908,7 +1910,7 @@ class Methods(Runner):
     @overload
     def closest_points(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         points: npt.ArrayLike,
         *,
         reject: Sequence[Defect] = (),
@@ -1918,7 +1920,7 @@ class Methods(Runner):
     @overload
     def closest_points(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         points: npt.ArrayLike,
         *,
         reject: Sequence[Defect] = (),
@@ -1927,7 +1929,7 @@ class Methods(Runner):
     ) -> GpuResult[NearestPoints]: ...
     def closest_points(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         points: npt.ArrayLike,
         *,
         reject: Sequence[Defect] = (),
@@ -1935,6 +1937,8 @@ class Methods(Runner):
         keep: bool = False,
     ) -> NearestPoints | GpuResult[NearestPoints]:
         """The nearest place on the surface for each point.
+
+        Takes a ``GpuMesh`` from ``move_vertices``, too.
 
         For the settings see ``crater.closest_points``.
         """

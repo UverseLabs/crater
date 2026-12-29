@@ -6,7 +6,7 @@ import os
 from collections.abc import Sequence
 from typing import IO, Literal
 
-from . import _crater
+from . import _crater, _details
 from ._arguments import mending
 from ._crater import BooleanResult, Mesh
 from ._types import (
@@ -49,12 +49,12 @@ def read_mesh(
         "limits": limits,
     }
     if isinstance(source, (str, os.PathLike)):
-        return _crater.read(source, None, options)
+        return _details.call("read_mesh", _crater.read, source, None, options)
     if isinstance(source, (bytes, bytearray, memoryview)):
-        return _crater.read(None, bytes(source), options)
+        return _details.call("read_mesh", _crater.read, None, bytes(source), options)
     if not hasattr(source, "read"):
         raise TypeError(f"expected a path, bytes or an open file, not {type(source).__name__}")
-    return _crater.read(None, source.read(), options)
+    return _details.call("read_mesh", _crater.read, None, source.read(), options)
 
 
 def write_mesh(
@@ -77,7 +77,7 @@ def write_mesh(
         raise TypeError(f"expected a path or an open file, not {type(target).__name__}")
     elif format is None:
         raise TypeError("an open file needs format")
-    content = _crater.write(mesh, path, format)
+    content = _details.call("write_mesh", _crater.write, mesh, path, format)
     if content is not None:
         target.write(content)  # type: ignore[union-attr]
 
@@ -105,7 +105,9 @@ def subtract(
     :param reject: Give an error when a mesh has one of these.
     :param crease_angle: For ``creases`` in ``reject``, in degrees.
     """
-    return _crater.boolean("subtract", mesh, others, allow_open, sheets, list(reject), crease_angle)
+    return _details.call(
+        "subtract", _crater.boolean, "subtract", mesh, others, allow_open, sheets, list(reject), crease_angle
+    )
 
 
 def union(
@@ -118,7 +120,9 @@ def union(
     crease_angle: float = 30.0,
 ) -> BooleanResult:
     """The volume of all meshes together. For the settings see ``subtract``."""
-    return _crater.boolean("union", mesh, others, allow_open, sheets, list(reject), crease_angle)
+    return _details.call(
+        "union", _crater.boolean, "union", mesh, others, allow_open, sheets, list(reject), crease_angle
+    )
 
 
 def intersect(
@@ -131,7 +135,17 @@ def intersect(
     crease_angle: float = 30.0,
 ) -> BooleanResult:
     """The volume that all meshes share. For the settings see ``subtract``."""
-    return _crater.boolean("intersect", mesh, others, allow_open, sheets, list(reject), crease_angle)
+    return _details.call(
+        "intersect",
+        _crater.boolean,
+        "intersect",
+        mesh,
+        others,
+        allow_open,
+        sheets,
+        list(reject),
+        crease_angle,
+    )
 
 
 # One mesh
@@ -179,8 +193,8 @@ def repair(
         "limits": limits,
     }
     mending(holes, stitch, options)
-    found, closed, (filled, removed, flipped), sources, vertices = _crater.repair(
-        mesh, holes, stitch, options, list(reject), crease_angle
+    found, closed, (filled, removed, flipped), sources, vertices = _details.call(
+        "repair", _crater.repair, mesh, holes, stitch, options, list(reject), crease_angle
     )
     return RepairResult(found, closed, filled, removed, flipped, sources, vertices)
 

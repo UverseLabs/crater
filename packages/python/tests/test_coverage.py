@@ -58,7 +58,7 @@ def operations() -> list[str]:
 
 
 def test_every_operation_has_a_case():
-    assert set(operations()) - set(CASES) == {"read_mesh", "write_mesh", "clear_cache"}
+    assert set(operations()) - set(CASES) == {"read_mesh", "write_mesh", "clear_cache", "details"}
 
 
 def snake(name: str) -> str:

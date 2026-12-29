@@ -23,7 +23,7 @@ We make Crater, so read this with that in mind. Every library here is good at so
 | [MeshLib](https://meshlib.io) | C++, with bindings | Free for non-commercial use, else paid | You want many tools with commercial support |
 | [Trueform](https://github.com/polydera/trueform) | C++, with bindings | PolyForm Noncommercial, else paid | You want speed from C++ and the license fits |
 | [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) | JavaScript | MIT | You cut three.js geometry for display |
-| [Crater](https://github.com/UverseLabs/crater) | Rust, on CPU, GPU and WebGPU; JavaScript | MIT | You use Rust or three.js, or want results on the GPU, or the largest meshes |
+| [Crater](https://github.com/UverseLabs/crater) | Rust, on CPU, GPU and WebGPU; JavaScript, Python | MIT | You use Rust, Python or three.js, or want results on the GPU, or the largest meshes |
 
 ## Closed or not
 
@@ -38,4 +38,4 @@ That should make you suspicious, because authors pick their own meshes. [One scr
 ## When not to choose Crater
 
 - You need curved CAD surfaces (STEP, NURBS). Crater works on triangles; look at Open CASCADE.
-- You work in C++ or Python. Crater has no bindings for them yet.
+- You work in C++. Crater has no bindings for it yet.

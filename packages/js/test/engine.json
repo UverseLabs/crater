@@ -564,7 +564,8 @@
   "fn validate_gpu_mesh_query_resource_limits",
   "fn validate_gpu_mesh_raycast_resource_limits",
   "fn validate_gpu_mesh_resource_limits",
-  "fn validate_gpu_pointcloud_query_resource_limits"
+  "fn validate_gpu_pointcloud_query_resource_limits",
+  "fn ResidentClasses.constrain"
  ],
  "Another way to call an operation that the package has": [
   "fn BooleanStage.translated",
@@ -757,7 +758,8 @@
   "fn sampled_symmetric_surface_fidelity",
   "fn scalar_isocontours",
   "fn signed_surface_separation",
-  "fn RefittableMeshQuery.update_all_positions"
+  "fn RefittableMeshQuery.update_all_positions",
+  "fn GpuMeshDevice.prepare_mesh_smoothing_from_buffers"
  ],
  "A second GPU path for an operation that the package already runs on the GPU, such as many meshes in one go": [
   "fn GpuConvexMinkowski.prepare_asset",
@@ -1112,7 +1114,10 @@
   "fn GpuMeshDevice.check_device"
  ],
  "For the Python package only: operations on a result that is still on the GPU": [
-  "fn GpuMeshDevice.prepare_mesh_smoothing_from_buffers",
-  "fn ResidentClasses.constrain"
+  "fn GpuMeshDevice.prepare_resident_mesh",
+  "fn GpuResidentEdges.prepare_split",
+  "fn GpuResidentMesh.prepare_smoothing",
+  "fn GpuResidentMesh.triangle_origins",
+  "fn GpuResidentMesh.triangle_places"
  ]
 }

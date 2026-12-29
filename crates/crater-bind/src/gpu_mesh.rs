@@ -14,7 +14,7 @@ use crater::gpu_simplify::GpuPreparedSurfaceSimplifier;
 use crater::gpu_slice::GpuPreparedPlaneSlicer;
 use crater::gpu_split::{GpuPreparedPlaneSplitter, GpuSplitError};
 use crater::repair::{RepairResourceLimits, SelfIntersectionPolicy};
-use crater::{Mesh, SliceError, Vec3};
+use crater::{ClosestProjection, Mesh, SliceError, Vec3};
 
 use crate::settings::Settings;
 
@@ -140,7 +140,7 @@ impl GpuMeshEngine {
             .collect();
         Ok(Hits {
             hits: query.first_hits(&rays).map_err(err)?,
-            mesh: mesh.mesh.clone(),
+            faces: Faces::Of(mesh.mesh.clone()),
         })
     }
 
@@ -151,7 +151,8 @@ impl GpuMeshEngine {
         points: Vec<f32>,
     ) -> Result<Nearest> {
         let query = cache.surface(&self.device, &mesh.mesh)?;
-        nearest(query, &points_of(&points)?).await
+        let moves = matches!(cache.surface.get(), Some(Surface::Moving(_)));
+        nearest(query, &points_of(&points)?, moves).await
     }
 
     /// The nearest points of the solid; the sign of the squared distance says
@@ -172,7 +173,7 @@ impl GpuMeshEngine {
             .map_err(err)?;
         let mut running = batch.project_resident().map_err(err)?;
         running.wait_retain().await.map_err(err)?;
-        Ok(Nearest(RefCell::new(batch)))
+        Ok(Nearest::new(batch))
     }
 
     /// The numbers of [`MeshHandle::inspect`].
@@ -226,7 +227,9 @@ impl GpuMeshEngine {
             let slice = slicer
                 .slice_resident(asset, plane(point, &normal)?, options)
                 .map_err(err)?;
-            contours.add(&slice.download().await.map_err(err)?, mesh.shape()?);
+            let slice = slice.download().await.map_err(err)?;
+            note!(&slice, mesh.as_input()?);
+            contours.add(&slice, mesh.shape()?);
         }
         Ok(contours)
     }
@@ -293,15 +296,19 @@ impl GpuMeshEngine {
                 })?;
                 let mut simplifier = simplifier.borrow_mut();
                 let result = simplifier.simplify_async(asset, target).await;
-                result.map_err(err)?.mesh
+                let result = result.map_err(err)?;
+                listening!(mesh.tell_simplified(&result, mesh.as_input()?));
+                result.mesh
             }
             None => mesh.simplify_channels(settings.simplify(target)?)?,
         };
         let Some(normals) = &mesh.mesh.attributes().normals else {
-            return Ok(MeshHandle::from_mesh(mesh.with_unused(simple, &settings)?));
+            let full = mesh.with_unused(simple.clone(), &settings)?;
+            listening!(crate::reports::note_result(&simple, &full));
+            return Ok(MeshHandle::from_mesh(full));
         };
         let query = cache.surface(&self.device, &mesh.mesh)?;
-        let found = nearest(query, &normal_lookups(&simple)).await?;
+        let found = nearest(query, &normal_lookups(&simple), false).await?;
         let weights: Vec<_> = found
             .rows()
             .await?
@@ -309,11 +316,38 @@ impl GpuMeshEngine {
             .map(|(point, _, triangle)| (triangle, weights(&mesh.mesh, triangle, point)))
             .collect();
         let full = with_nearest_normals(&simple, &mesh.mesh, normals, &weights)?;
-        Ok(MeshHandle::from_mesh(mesh.with_unused(full, &settings)?))
+        let full = mesh.with_unused(full, &settings)?;
+        listening!(crate::reports::note_result(&simple, &full));
+        Ok(MeshHandle::from_mesh(full))
     }
 }
 
 impl GpuMeshEngine {
+    /// The search tree that follows new positions, taken from the cache where
+    /// it is there already.
+    fn movable_surface(
+        &self,
+        mesh: &MeshHandle,
+        cache: &mut GpuMeshCache,
+    ) -> Result<GpuRefittableMeshQuery> {
+        match cache.surface.take() {
+            Some(Surface::Moving(surface)) => Ok(surface),
+            _ => {
+                let first = self.device.prepare_refittable_mesh_query(&mesh.mesh);
+                first.map_err(err)
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn follow(
+        &self,
+        mesh: &MeshHandle,
+        mut cache: GpuMeshCache,
+    ) -> Result<GpuRefittableMeshQuery> {
+        self.movable_surface(mesh, &mut cache)
+    }
+
     /// A copy with other positions, and what the GPU holds for it.
     fn with_moved(
         &self,
@@ -322,14 +356,9 @@ impl GpuMeshEngine {
         positions: &[f32],
     ) -> Result<(MeshHandle, GpuMeshCache)> {
         let moved = mesh.with_positions(cells(positions)?)?;
-        let mut surface = match cache.surface.take() {
-            Some(Surface::Moving(surface)) => surface,
-            _ => {
-                let first = self.device.prepare_refittable_mesh_query(&mesh.mesh);
-                first.map_err(err)?
-            }
-        };
+        let mut surface = self.movable_surface(mesh, &mut cache)?;
         surface.update_positions(moved.vertices()).map_err(err)?;
+        listening!(crate::reports::same(mesh, &moved)?);
         // The rest was made for the old positions.
         let cache = GpuMeshCache::default();
         let _ = cache.surface.set(Surface::Moving(surface));
@@ -391,20 +420,80 @@ fn weights(mesh: &Mesh, triangle: u32, point: Vec3) -> Vec3 {
     weights.into()
 }
 
-async fn nearest(query: &GpuPreparedMeshQuery, points: &[Vec3]) -> Result<Nearest> {
+/// `moves`: the mesh can get other positions before anyone reads the result, so
+/// that it cannot be computed again.
+pub(crate) async fn nearest(
+    query: &GpuPreparedMeshQuery,
+    points: &[Vec3],
+    moves: bool,
+) -> Result<Nearest> {
     let mut batch = query
         .prepare_closest_points_with_triangles(points)
         .map_err(err)?;
     let mut running = batch.project_resident().map_err(err)?;
-    running.wait_retain().await.map_err(err)?;
-    Ok(Nearest(RefCell::new(batch)))
+    let known = if moves {
+        Some(places(
+            running.download_with_triangles().await.map_err(err)?,
+        ))
+    } else {
+        running.wait_retain().await.map_err(err)?;
+        None
+    };
+    Ok(Nearest {
+        known,
+        ..Nearest::new(batch)
+    })
+}
+
+/// Place, distance and triangle of each point.
+type Places = Vec<(Vec3, f32, u32)>;
+
+fn places((points, triangles): (Vec<ClosestProjection>, Vec<u32>)) -> Places {
+    let rows = points.iter().zip(triangles);
+    rows.map(|(hit, triangle)| (hit.position, hit.distance_squared.sqrt(), triangle))
+        .collect()
+}
+
+/// What the normals at the hits come from.
+pub(crate) enum Faces {
+    Of(Mesh),
+    /// The corners of the triangle at each hit, on the GPU.
+    #[cfg(not(target_arch = "wasm32"))]
+    Corners(GpuMeshDevice, wgpu::Buffer),
+}
+
+impl Faces {
+    async fn normals(&self, triangles: impl Iterator<Item = Option<u32>>) -> Result<Vec<Vec3>> {
+        match self {
+            Self::Of(mesh) => Ok(triangles
+                .map(|t| t.map_or(Vec3::ZERO, |t| flat_normal(mesh, t as usize)))
+                .collect()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Corners(device, corners) => {
+                let words =
+                    crate::gpu_ops::read_words(device, corners, 0, corners.size() / 4).await?;
+                let places: Vec<Vec3> = words
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .map(|&place| Vec3::from(place.map(f32::from_bits)))
+                    .collect();
+                Ok(places
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .map(|&[a, b, c]| (b - a).cross(c - a).normalize_or_zero())
+                    .collect())
+            }
+        }
+    }
 }
 
 /// First hits in GPU memory.
 #[wasm_bindgen]
 pub struct Hits {
-    hits: GpuFirstHits,
-    mesh: Mesh,
+    pub(crate) hits: GpuFirstHits,
+    pub(crate) faces: Faces,
 }
 
 #[wasm_bindgen]
@@ -419,14 +508,16 @@ impl Hits {
     pub async fn read(&self) -> Result<Float32Array> {
         let hits = self.hits.download().await.map_err(err)?;
         let mut out = Vec::with_capacity(hits.len() * 8);
-        for hit in hits {
+        let triangles = hits.iter().map(|hit| hit.as_ref().map(|hit| hit.1));
+        let normals = self.faces.normals(triangles).await?;
+        for (hit, normal) in hits.into_iter().zip(normals) {
             let Some((hit, triangle)) = hit else {
                 out.extend([-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
                 continue;
             };
             out.extend([hit.distance, f32::from_bits(triangle)]);
             out.extend(hit.position.to_array());
-            out.extend(flat_normal(&self.mesh, triangle as usize).to_array());
+            out.extend(normal.to_array());
         }
         Ok(out.as_slice().into())
     }
@@ -434,24 +525,33 @@ impl Hits {
 
 /// Nearest points in GPU memory: x, y, z and the squared distance of each.
 #[wasm_bindgen]
-pub struct Nearest(RefCell<GpuPreparedClosestPointBatch>);
+pub struct Nearest {
+    batch: RefCell<GpuPreparedClosestPointBatch>,
+    known: Option<Places>,
+}
 
 impl Nearest {
-    async fn rows(&self) -> Result<Vec<(Vec3, f32, u32)>> {
-        let mut batch = self.0.borrow_mut();
+    fn new(batch: GpuPreparedClosestPointBatch) -> Self {
+        Self {
+            batch: RefCell::new(batch),
+            known: None,
+        }
+    }
+
+    async fn rows(&self) -> Result<Places> {
+        if let Some(known) = &self.known {
+            return Ok(known.clone());
+        }
+        let mut batch = self.batch.borrow_mut();
         let found = batch.project_resident().map_err(err)?;
-        let (points, triangles) = found.download_with_triangles().await.map_err(err)?;
-        let rows = points.iter().zip(triangles);
-        Ok(rows
-            .map(|(hit, triangle)| (hit.position, hit.distance_squared.sqrt(), triangle))
-            .collect())
+        Ok(places(found.download_with_triangles().await.map_err(err)?))
     }
 }
 
 #[wasm_bindgen]
 impl Nearest {
     pub fn buffer(&self) -> Result<Value> {
-        js(self.0.borrow().output_buffer())
+        js(self.batch.borrow().output_buffer())
     }
     /// The numbers of [`MeshHandle::closest`].
     pub async fn read(&self) -> Result<Float32Array> {
@@ -464,7 +564,7 @@ impl Nearest {
     }
     /// 1 for every point inside.
     pub async fn inside(&self) -> Result<Uint8Array> {
-        let mut batch = self.0.borrow_mut();
+        let mut batch = self.batch.borrow_mut();
         let found = batch.project_resident().map_err(err)?;
         let signed = found.download().await.map_err(err)?;
         let inside: Vec<u8> = signed

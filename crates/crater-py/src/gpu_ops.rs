@@ -1,18 +1,21 @@
 //! The operations of `ops.rs` on the GPU, by name. Each one says what the
 //! engine leaves on the GPU, and what the CPU has to finish.
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::Poll;
 
 use crater_bind::gpu_mesh::{GpuMeshCache, Hits, Nearest};
 use crater_bind::gpu_ops::GpuArrays;
-use crater_bind::host::Value;
+use crater_bind::host::{Error, Value};
 use crater_bind::ops::Merger;
 use crater_bind::{self as bind, Result};
 use pollster::block_on;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::gpu::{Engines, Inner};
-use crate::mesh::Checks;
+use crate::gpu::{Engines, Inner, Tree};
+use crate::mesh::{Checks, Shared};
 use crate::ops::{Args, Meshes, Out, openings, padding, sheets_of, sides};
 
 /// What an operation returns.
@@ -57,7 +60,33 @@ fn is_empty(settings: &Value) -> bool {
 
 /// The same for a mesh that is only on the GPU. `None` where the engine cannot
 /// do that yet.
-pub fn prepare_kept(name: &str, mesh: Arc<GpuArrays>, a: Args, s: Value) -> PyResult<Option<Work>> {
+pub fn prepare_kept(
+    name: &str,
+    mesh: Arc<GpuArrays>,
+    tree: &Tree,
+    a: Args,
+    s: Value,
+) -> PyResult<Option<Work>> {
+    /// Work with the search tree that `move_vertices` gave the mesh.
+    macro_rules! find {
+        (|$e:ident, $m:ident, $tree:ident| $work:expr) => {{
+            if tree.lock().is_none() {
+                return Err(PyValueError::new_err(format!(
+                    "{name} takes a GpuMesh only when it is the newest one from move_vertices. \
+                     Copy it first with .numpy()"
+                )));
+            }
+            let tree = tree.clone();
+            Box::new(move |engines: &Engines, _: &Checks, _: bool| {
+                let ($e, $m, own) = (&engines.mesh, &*mesh, tree.lock());
+                let gone = || Error::new("another thread moved this GpuMesh meanwhile");
+                let $tree = own.as_ref().ok_or_else(gone)?;
+                let _ = $m;
+                Ok($work)
+            })
+        }};
+    }
+
     macro_rules! with {
         (|$e:ident, $m:ident| $work:expr) => {
             Box::new(move |engines: &Engines, _: &Checks, _: bool| {
@@ -90,8 +119,109 @@ pub fn prepare_kept(name: &str, mesh: Arc<GpuArrays>, a: Args, s: Value) -> PyRe
             }
             with!(|e, m| e.split_kept(m, &point, &normal, &s))
         }
+        "raycast" => {
+            let (rays, far) = (a.rays()?, a.number("max_distance")?);
+            find!(|e, m, tree| Got::Hits(e.raycast_kept(m, tree, &rays, far as f32)?))
+        }
+        "closest_points" => {
+            let points = a.rows::<3>("points")?;
+            find!(|e, m, tree| Got::Nearest(block_on(e.closest_kept(tree, &points))?))
+        }
         _ => return Ok(None),
     }))
+}
+
+type Later<'a> = Pin<Box<dyn Future<Output = Result<Got>> + 'a>>;
+/// Starts an operation, and has its result when the GPU is done.
+pub type Start = Box<dyn for<'a> FnOnce(&'a Engines) -> Later<'a> + Send>;
+
+/// An operation that can wait together with others, or `None`. It must not
+/// hold a lock that the same operation on another mesh needs.
+pub fn prepare_together(
+    gpu: &Arc<Inner>,
+    name: &str,
+    own: Arc<Shared>,
+    checks: Checks,
+    a: Args,
+    s: Value,
+) -> PyResult<Option<Start>> {
+    let cache = gpu.prepared(&own);
+    macro_rules! with {
+        (|$e:ident, $m:ident, $c:ident| $work:expr) => {
+            Box::new(move |engines: &Engines| {
+                let $e = &engines.mesh;
+                Box::pin(async move {
+                    checks.run(&own.handle)?;
+                    let ($m, $c) = (&*own.handle, &*cache);
+                    Ok(Got::from($work))
+                }) as Later<'_>
+            })
+        };
+    }
+    Ok(Some(match name {
+        "smooth" => {
+            let (rounds, volume) = (a.count("iterations")?, a.flag("keep_volume")?);
+            with!(|e, m, c| e.smooth(m, c, rounds, volume, s).await?)
+        }
+        "vertex_normals" => with!(|e, m, c| e.vertex_normals(m, c, s).await?),
+        "face_normals" => with!(|e, m, c| e.face_normals(m, c).await?),
+        "components" => with!(|e, m, c| e.components(m, c, s).await?),
+        "curvature" => with!(|e, m, c| e.curvature(m, c, s).await?),
+        "segment" => {
+            let angle = a.number("angle")?;
+            with!(|e, m, c| e.segment(m, c, angle, s).await?)
+        }
+        "sharp_edges" => {
+            let angle = a.number("angle")?;
+            with!(|e, m, c| e.sharp_edges(m, c, angle).await?)
+        }
+        "geodesic_distances" if !a.flag("exact")? => {
+            let sources = a.uints("sources")?;
+            with!(|e, m, c| e.geodesics(m, c, sources, s).await?)
+        }
+        "sample_surface" => {
+            let (count, seed) = (a.count("count")?, a.count("seed")?);
+            with!(|e, m, c| e.sample(m, c, count, seed, s).await?)
+        }
+        "signed_distances" => {
+            let points = a.rows::<3>("points")?;
+            with!(|e, m, c| e.signed_distances(m, c, points, s).await?)
+        }
+        "raycast" => {
+            let (rays, far) = (a.rays()?, a.number("max_distance")? as f32);
+            with!(|e, m, c| Got::Hits(e.raycast(m, c, &rays, far)?))
+        }
+        "closest_points" => {
+            let points = a.rows::<3>("points")?;
+            with!(|e, m, c| Got::Nearest(e.closest(m, c, points).await?))
+        }
+        "contains" => {
+            let points = a.rows::<3>("points")?;
+            with!(|e, m, c| Got::Inside(e.contains(m, c, points, s).await?))
+        }
+        _ => return Ok(None),
+    }))
+}
+
+/// All results in the same order, after the GPU worked on all of them at the
+/// same time.
+pub async fn together<T>(mut waiting: Vec<Pin<Box<dyn Future<Output = T> + '_>>>) -> Vec<T> {
+    let mut done: Vec<Option<T>> = waiting.iter().map(|_| None).collect();
+    std::future::poll_fn(|context| {
+        for (waiting, done) in waiting.iter_mut().zip(&mut done) {
+            if done.is_none()
+                && let Poll::Ready(result) = waiting.as_mut().poll(context)
+            {
+                *done = Some(result);
+            }
+        }
+        match done.iter().all(Option::is_some) {
+            true => Poll::Ready(()),
+            false => Poll::Pending,
+        }
+    })
+    .await;
+    done.into_iter().flatten().collect()
 }
 
 /// Prepares an operation: everything that needs Python happens here, and the

@@ -7,7 +7,7 @@ from typing import Literal
 
 import numpy.typing as npt
 
-from . import _crater
+from . import _crater, _details
 from ._arguments import chained, needs, simplified, target
 from ._crater import BooleanResult, Mesh
 from ._run import run
@@ -59,7 +59,9 @@ def boolean_chain(
         "flat": flat,
         "limits": limits,
     }
-    return _crater.chain(mesh, chained(steps), allow_open, options, list(reject), crease_angle)
+    return _details.call(
+        "boolean_chain", _crater.chain, mesh, chained(steps), allow_open, options, list(reject), crease_angle
+    )
 
 
 def field_boolean(
@@ -124,7 +126,7 @@ def simplify(
     reject: Sequence[Defect] = (),
     crease_angle: float = 30.0,
 ) -> Mesh:
-    """Fewer triangles for nearly the as_mesh shape.
+    """Fewer triangles for nearly the same shape.
 
     Without ``max_error`` and similar settings, a closed surface that would cut through itself is
     refused. When that leaves the mesh as it was, a warning says so. It happens with surfaces that
@@ -143,7 +145,7 @@ def simplify(
     :param branching: Where more than two triangles share an edge, or parts touch in one point
         only, vertices stay (``fixed``, default), take part like the others (``free``), or are
         an error (``stop``).
-    :param conflicting: The as_mesh for edges whose two triangles disagree about the outside.
+    :param conflicting: The same for edges whose two triangles disagree about the outside.
     :param min_area: Leave out steps after which a triangle would have no more than this area.
     :param blend: Two vertices that become one mix their UVs and colours. Default: true.
     :param keep_unused: Keep vertices that no triangle uses.
@@ -364,7 +366,7 @@ def weld(
     *,
     distance: float = 0.0,
     average: bool | None = None,
-    duplicates: Literal["keep", "as_mesh", "any"] | None = None,
+    duplicates: Literal["keep", "same", "any"] | None = None,
     flat_below: float | None = None,
     keep_unused: bool | None = None,
     reject: Sequence[Defect] = (),
@@ -375,7 +377,7 @@ def weld(
     :param distance: Join all vertices that are closer than this.
     :param average: All vertices at one place give their normal, UV and colour, and not only the
         first. Default: false.
-    :param duplicates: Which double triangles stay: all (``keep``), or not those with the ``as_mesh``
+    :param duplicates: Which double triangles stay: all (``keep``), or not those with the ``same``
         side outside (default), or none with ``any`` side.
     :param flat_below: Triangles go when their area is not above this. -1 keeps even those without
         any. Default: 0.
@@ -437,7 +439,7 @@ def extract(
 ) -> Mesh:
     """Only the triangles with these numbers.
 
-    :param keep_vertices: Keep all vertices, so that their numbers stay the as_mesh. Default: false.
+    :param keep_vertices: Keep all vertices, so that their numbers stay the same. Default: false.
     """
     options = {"keep_vertices": keep_vertices, "limits": limits}
     return run("extract", [mesh], {"triangles": triangles}, options, as_mesh, reject, crease_angle)

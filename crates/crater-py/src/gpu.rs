@@ -1,9 +1,12 @@
 //! `crater.Gpu`: the same operations on the GPU, with results in NumPy or in
 //! the memory of the GPU.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::pin::Pin;
 use std::sync::Arc;
 
+use crater::gpu_mesh_query::GpuRefittableMeshQuery;
 use crater::{Mesh as EngineMesh, MeshAttributes, wgpu};
 use crater_bind::MeshHandle;
 use crater_bind::finish::finish;
@@ -12,22 +15,26 @@ use crater_bind::gpu_mesh::{GpuMeshCache, GpuMeshEngine};
 use crater_bind::gpu_ops::GpuArrays;
 use crater_bind::gpu_ops::live::LiveBoolean;
 use crater_bind::host::{Error, Fields, Value};
-use parking_lot::{Mutex, MutexGuard};
+use crater_bind::reports;
+use parking_lot::{Mutex, MutexGuard, RwLock};
 use pollster::block_on;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyDict, PyList, PyTuple};
 
 use crate::arrays::{Target, matrix, settings};
 use crate::cpu::{Job, RepairParts, repair_parts};
 use crate::gpu_ops::{self, Got};
-use crate::kept::{Contents, Held, Kept, Stored, finished};
+use crate::kept::{Contents, GpuArray, Held, Kept, Stored, finished, finished_all};
 use crate::mesh::{Angle, BooleanResult, Checks, Mesh, Shared, one, placed};
-use crate::ops::{Args, Meshes, Out};
+use crate::ops::{Args, Meshes, Out, nearest_points, ray_hits};
 use crate::values::{to_python, wrap_lines};
 use crate::{
     CraterError, GpuLostError, GpuMemoryError, GpuUnavailableError, panicked, raise, unlocked,
 };
+
+/// So many operations wait for the GPU at the same time.
+const TOGETHER: usize = 256;
 
 pub struct Engines {
     pub boolean: GpuBooleanEngine,
@@ -36,8 +43,11 @@ pub struct Engines {
 
 /// What a `Gpu` shares with everything that it made.
 pub struct Inner {
-    /// One operation at a time: they share buffers of the engine.
-    engines: Mutex<Option<Arc<Engines>>>,
+    /// Several threads can work at once. What the engine shares between
+    /// operations has a lock of its own. Closing waits for all of them.
+    engines: RwLock<Option<Arc<Engines>>>,
+    /// Held by the one thread that works on many meshes at once.
+    together: Mutex<()>,
     /// What the GPU holds for each mesh, by the number of the mesh.
     prepared: Mutex<HashMap<u64, Arc<GpuMeshCache>>>,
 }
@@ -65,7 +75,7 @@ impl Inner {
         work: impl FnOnce(&Engines) -> crater_bind::Result<T> + Send,
     ) -> PyResult<T> {
         py.detach(|| {
-            let engines = self.engines.lock();
+            let engines = self.engines.read();
             let Some(engines) = &*engines else {
                 return Err(CraterError::new_err("this Gpu was closed"));
             };
@@ -183,7 +193,7 @@ impl Engines {
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|error| failed(error.to_string()))?;
-        match told.try_recv() {
+        match told.recv() {
             Ok(Ok(())) => {}
             Ok(Err(error)) => return Err(failed(error.to_string())),
             Err(_) => return Err(failed("the device is lost".into())),
@@ -338,6 +348,39 @@ impl Engines {
         }))
     }
 
+    /// The same for many results. Those that come back share one copy.
+    fn settle_all(&self, got: Vec<Got>, keep: bool) -> crater_bind::Result<Vec<Done>> {
+        let plain = |got: &Got| matches!(got, Got::Arrays(arrays, _) if !is_mesh(arrays));
+        let found = |got: &Got| matches!(got, Got::Hits(_) | Got::Nearest(_) | Got::Inside(_));
+        if !keep && got.iter().all(found) {
+            let reads = got.iter().map(|got| {
+                Box::pin(async move {
+                    Ok(match got {
+                        Got::Hits(hits) => ray_hits(&hits.read().await?.0),
+                        Got::Nearest(near) => nearest_points(&near.read().await?.0),
+                        Got::Inside(near) => near.inside().await?.into(),
+                        _ => unreachable!("checked above"),
+                    })
+                }) as Pin<Box<dyn Future<Output = crater_bind::Result<Value>> + '_>>
+            });
+            let all = block_on(gpu_ops::together(reads.collect())).into_iter();
+            return all
+                .map(|value| Ok(Done::Plain(Out::Value(value?))))
+                .collect();
+        }
+        if keep || !got.iter().all(plain) {
+            return got.into_iter().map(|got| self.settle(got, keep)).collect();
+        }
+        let mut contents = Vec::with_capacity(got.len());
+        for got in got {
+            if let Got::Arrays(arrays, _) = got {
+                contents.push(Contents::of_arrays(arrays)?);
+            }
+        }
+        let all = finished_all(self, &contents)?.into_iter();
+        Ok(all.map(|value| Done::Plain(Out::Value(value))).collect())
+    }
+
     fn stay(&self, got: Got) -> crater_bind::Result<Done> {
         Ok(match got {
             Got::Arrays(arrays, loose) if is_mesh(&arrays) => {
@@ -475,8 +518,163 @@ impl Gpu {
                 tidy,
                 operands,
                 uploaded,
+                tree: Tree::default(),
             },
         )
+    }
+
+    /// The mesh with positions that are on the GPU, and with what it needs
+    /// for rays and nearest points.
+    fn move_on_gpu(
+        &self,
+        py: Python<'_>,
+        mesh: &Bound<'_, PyAny>,
+        positions: Moved,
+    ) -> PyResult<Py<GpuMesh>> {
+        enum From {
+            Cpu(Arc<Shared>, GpuMeshCache),
+            Gpu(Arc<GpuArrays>),
+        }
+        let on_gpu = mesh.cast::<GpuMesh>().ok().map(|mesh| mesh.get());
+        let mut tree = None;
+        let from = match on_gpu {
+            Some(mesh) => {
+                let (arrays, size) = (mesh.on(&self.0)?, mesh.size);
+                positions.fits(size.0)?;
+                tree = mesh.tree.lock().take();
+                if tree.is_none() {
+                    return Err(PyValueError::new_err(
+                        "move_vertices takes a GpuMesh only once, and only one that came from \
+                         move_vertices. Pass the newest one, or the Mesh",
+                    ));
+                }
+                From::Gpu(arrays)
+            }
+            None => {
+                let mesh = one(mesh)?;
+                let vertices = mesh.handle.mesh().vertex_count();
+                positions.fits(vertices)?;
+                let cache = self.0.prepared.lock().remove(&mesh.number);
+                let cache = cache.and_then(Arc::into_inner).unwrap_or_default();
+                From::Cpu(mesh, cache)
+            }
+        };
+        let arrays = self.0.run(py, |engines| {
+            let engine = &engines.mesh;
+            let arrays = match from {
+                From::Cpu(mesh, cache) => {
+                    tree = Some(engine.follow(&mesh.handle, cache)?);
+                    Arc::new(engine.upload(mesh.handle.mesh()))
+                }
+                From::Gpu(arrays) => arrays,
+            };
+            let tree = tree.as_mut().expect("taken or just made");
+            let sent;
+            let buffer = match &positions {
+                Moved::Here(numbers) => {
+                    sent = engines.send(bytemuck::cast_slice(numbers));
+                    &sent
+                }
+                Moved::Mesh(arrays) => arrays
+                    .parts()
+                    .iter()
+                    .find(|part| part.0 == "positions")
+                    .map(|part| &part.2)
+                    .ok_or_else(|| Error::new("this result is no mesh"))?,
+                Moved::Array(contents, index) => &contents.parts[*index].buffer,
+            };
+            block_on(engine.moved_kept(&arrays, tree, buffer))
+        });
+        let arrays = match (arrays, on_gpu) {
+            (Ok(arrays), _) => arrays,
+            (Err(error), mesh) => {
+                // The old mesh keeps what it had.
+                if let Some(mesh) = mesh {
+                    *mesh.tree.lock() = tree;
+                }
+                return Err(error);
+            }
+        };
+        let moved = self.kept(py, arrays, Tidy::None, None, false)?;
+        *moved.get().tree.lock() = tree;
+        Ok(moved)
+    }
+}
+
+impl Gpu {
+    /// A result in the form that the Python half expects.
+    fn hand_over(&self, py: Python<'_>, name: &str, done: Done) -> PyResult<Py<PyAny>> {
+        let own = |arrays, uploaded| {
+            Ok(self
+                .kept(py, arrays, Tidy::None, None, uploaded)?
+                .into_any())
+        };
+        match done {
+            Done::Plain(Out::Value(value)) => to_python(py, name, value),
+            Done::Plain(Out::Lines(lines)) => wrap_lines(py, &lines),
+            Done::Plain(Out::Mesh(mesh)) => Ok(Py::new(py, Mesh::new(mesh))?.into_any()),
+            Done::Mesh(arrays, tidy, fields, uploaded) => {
+                let mesh = self.kept(py, arrays, tidy, None, uploaded)?.into_any();
+                if fields.is_empty() {
+                    return Ok(mesh);
+                }
+                let all = to_python(py, name, Value::Object(fields))?;
+                all.bind(py).cast::<PyDict>()?.set_item("mesh", mesh)?;
+                Ok(all)
+            }
+            Done::Many(all, uploaded) => {
+                let all = all.into_iter().map(|one| own(one, uploaded));
+                let all = all.collect::<PyResult<Vec<Py<PyAny>>>>()?;
+                Ok(PyList::new(py, all)?.into_any().unbind())
+            }
+            Done::Sides(sides, uploaded) => {
+                let both = PyDict::new(py);
+                for (name, side) in ["front", "back"].into_iter().zip(sides) {
+                    let side = side.map(|side| own(side, uploaded)).transpose()?;
+                    both.set_item(name, side)?;
+                }
+                Ok(both.into_any().unbind())
+            }
+            Done::Kept(contents, uploaded) => {
+                let stored = Stored {
+                    gpu: self.0.clone(),
+                    operation: name.into(),
+                    contents: Mutex::new(Some(Arc::new(contents))),
+                    uploaded,
+                };
+                Ok(Py::new(py, Kept(Arc::new(stored)))?.into_any())
+            }
+        }
+    }
+}
+
+/// What a mesh on the GPU needs for rays and nearest points.
+pub type Tree = Arc<Mutex<Option<GpuRefittableMeshQuery>>>;
+
+/// New positions for a mesh.
+enum Moved {
+    Here(Vec<f32>),
+    Mesh(Arc<GpuArrays>),
+    Array(Arc<Contents>, usize),
+}
+
+impl Moved {
+    fn fits(&self, vertices: usize) -> PyResult<()> {
+        let length = match self {
+            Self::Here(numbers) => numbers.len(),
+            Self::Mesh(arrays) => {
+                let part = arrays.parts().iter().find(|part| part.0 == "positions");
+                part.map_or(0, |part| part.3)
+            }
+            Self::Array(contents, index) => contents.parts[*index].length,
+        };
+        if length == vertices * 3 {
+            return Ok(());
+        }
+        Err(PyValueError::new_err(format!(
+            "there must be one position per vertex: {vertices}, not {}",
+            length / 3
+        )))
     }
 }
 
@@ -497,6 +695,12 @@ impl Gpu {
             return Ok(BooleanResult::make(py, mesh, operands)?.into_any());
         }
         let (arrays, operands, uploaded) = self.0.run(py, |engines| {
+            if reports::on() {
+                // Where everything comes from is known only here.
+                let left = cut(engines, steps)?;
+                let arrays = engines.mesh.upload(left.whole()?.mesh());
+                return Ok((arrays, left.operands, true));
+            }
             let left = cut(engines, steps.saturating_sub(1))?;
             let first = left.whole()?;
             let last = job.steps.last().map(|last| &last.other.mesh.handle);
@@ -559,13 +763,14 @@ impl Gpu {
             .map_err(|reason| none(panicked(&*reason).to_string()))?
             .map_err(|error| none(error.to_string()))?;
         Ok(Self(Arc::new(Inner {
-            engines: Mutex::new(Some(Arc::new(engines))),
+            engines: RwLock::new(Some(Arc::new(engines))),
+            together: Mutex::default(),
             prepared: Mutex::default(),
         })))
     }
 
-    /// The name of the GPU and of the interface to it.
-    fn _info(&self, py: Python<'_>) -> PyResult<(String, String)> {
+    /// The name, the interface to it, the kind and the driver.
+    fn _info(&self, py: Python<'_>) -> PyResult<[String; 4]> {
         self.0.run(py, |engines| Ok(engines.mesh.adapter()))
     }
 
@@ -628,7 +833,7 @@ impl Gpu {
             checks.run(&mesh.handle)?;
             let fill = holes != "none";
             let first = block_on(engines.mesh.repair(&mesh.handle, fill, stitch, options))?;
-            let done = finish(first, holes == "all")?;
+            let done = finish(&mesh.handle, first, holes == "all")?;
             let arrays = keep.then(|| engines.mesh.upload(done.mesh.mesh()));
             Ok((done, arrays))
         })?;
@@ -666,12 +871,17 @@ impl Gpu {
         let chained = match on_gpu {
             Some(mesh) => {
                 let arrays = mesh.on(&self.0)?;
-                gpu_ops::prepare_kept(name, arrays, Args(args), options.clone())?
+                gpu_ops::prepare_kept(name, arrays, &mesh.tree, Args(args), options.clone())?
                     .map(|work| (work, mesh.tidy))
             }
             None => None,
         };
         let (work, tidy) = match chained {
+            Some(_) if reports::on() => {
+                return Err(PyValueError::new_err(
+                    "details need the mesh on the CPU. Copy it first with .numpy()",
+                ));
+            }
             Some(_) if !checks.defects.is_empty() => {
                 return Err(PyValueError::new_err(
                     "reject needs the mesh on the CPU. Copy it first with .numpy()",
@@ -687,7 +897,8 @@ impl Gpu {
             }
         };
         let done = self.0.run(py, |engines| {
-            let got = work(engines, &checks, keep)?;
+            // The forms that never come back have nothing to tell.
+            let got = work(engines, &checks, keep && !reports::on())?;
             // The mesh has the vertices of the one that it came from.
             match (got, tidy) {
                 (Got::Arrays(arrays, _), Some(tidy)) if is_mesh(&arrays) => Ok(if keep {
@@ -699,47 +910,63 @@ impl Gpu {
                 (got, _) => engines.settle(got, keep),
             }
         })?;
-        let own = |arrays, uploaded| {
-            Ok(self
-                .kept(py, arrays, Tidy::None, None, uploaded)?
-                .into_any())
-        };
-        match done {
-            Done::Plain(Out::Value(value)) => to_python(py, name, value),
-            Done::Plain(Out::Lines(lines)) => wrap_lines(py, &lines),
-            Done::Plain(Out::Mesh(mesh)) => Ok(Py::new(py, Mesh::new(mesh))?.into_any()),
-            Done::Mesh(arrays, tidy, fields, uploaded) => {
-                let mesh = self.kept(py, arrays, tidy, None, uploaded)?.into_any();
-                if fields.is_empty() {
-                    return Ok(mesh);
-                }
-                let all = to_python(py, name, Value::Object(fields))?;
-                all.bind(py).cast::<PyDict>()?.set_item("mesh", mesh)?;
-                Ok(all)
+        self.hand_over(py, name, done)
+    }
+
+    /// One operation on many meshes, given with their settings. The GPU works
+    /// on all of them at the same time. `None` where it cannot.
+    fn _together(
+        &self,
+        py: Python<'_>,
+        name: &str,
+        calls: Vec<Bound<'_, PyTuple>>,
+        keep: bool,
+    ) -> PyResult<Option<Vec<Py<PyAny>>>> {
+        let mut starts = Vec::with_capacity(calls.len());
+        let mut seen = HashSet::new();
+        for call in &calls {
+            let (mesh, args, options, reject, angle): (
+                Bound<'_, PyAny>,
+                Bound<'_, PyDict>,
+                Bound<'_, PyDict>,
+                Vec<String>,
+                Angle,
+            ) = call.extract()?;
+            if mesh.is_instance_of::<GpuMesh>() {
+                return Ok(None);
             }
-            Done::Many(all, uploaded) => {
-                let all = all.into_iter().map(|one| own(one, uploaded));
-                let all = all.collect::<PyResult<Vec<Py<PyAny>>>>()?;
-                Ok(PyList::new(py, all)?.into_any().unbind())
+            let checks = Checks {
+                defects: reject,
+                angle,
+            };
+            let mesh = one(&mesh)?;
+            // Two operations on one mesh share what the GPU holds for it.
+            if !seen.insert(mesh.number) {
+                return Ok(None);
             }
-            Done::Sides(sides, uploaded) => {
-                let both = PyDict::new(py);
-                for (name, side) in ["front", "back"].into_iter().zip(sides) {
-                    let side = side.map(|side| own(side, uploaded)).transpose()?;
-                    both.set_item(name, side)?;
-                }
-                Ok(both.into_any().unbind())
-            }
-            Done::Kept(contents, uploaded) => {
-                let stored = Stored {
-                    gpu: self.0.clone(),
-                    operation: name.into(),
-                    contents: Mutex::new(Some(Arc::new(contents))),
-                    uploaded,
-                };
-                Ok(Py::new(py, Kept(Arc::new(stored)))?.into_any())
+            let options = settings(&options)?;
+            match gpu_ops::prepare_together(&self.0, name, mesh, checks, Args(&args), options)? {
+                Some(start) => starts.push(start),
+                None => return Ok(None),
             }
         }
+        let mut results = Vec::with_capacity(starts.len());
+        while !starts.is_empty() {
+            let rest = starts.split_off(starts.len().min(TOGETHER));
+            let starts = std::mem::replace(&mut starts, rest);
+            let done = self.0.run(py, |engines| {
+                // Another thread could hold what these need, and wait for theirs.
+                let _alone = self.0.together.lock();
+                let waiting = starts.into_iter().map(|start| start(engines)).collect();
+                let got = block_on(gpu_ops::together(waiting));
+                let got = got.into_iter().collect::<crater_bind::Result<Vec<_>>>()?;
+                engines.settle_all(got, keep)
+            })?;
+            for done in done {
+                results.push(self.hand_over(py, name, done)?);
+            }
+        }
+        Ok(Some(results))
     }
 
     /// A copy of a mesh with other positions. What the GPU holds for rays and
@@ -749,7 +976,27 @@ impl Gpu {
         py: Python<'_>,
         mesh: &Bound<'_, PyAny>,
         positions: &Bound<'_, PyDict>,
-    ) -> PyResult<Mesh> {
+    ) -> PyResult<Py<PyAny>> {
+        let given = positions.get_item("positions")?;
+        let given = given.ok_or_else(|| PyValueError::new_err("positions are missing"))?;
+        let on_gpu = if let Ok(other) = given.cast::<GpuMesh>() {
+            Some(Moved::Mesh(other.get().on(&self.0)?))
+        } else if let Ok(array) = given.cast::<GpuArray>() {
+            let (contents, index) = array.get().places(&self.0)?;
+            Some(Moved::Array(contents, index))
+        } else if mesh.is_instance_of::<GpuMesh>() {
+            Some(Moved::Here(Args(positions).rows::<3>("positions")?))
+        } else {
+            None
+        };
+        if let Some(positions) = on_gpu {
+            if reports::on() {
+                return Err(PyValueError::new_err(
+                    "details need the mesh on the CPU. Copy it first with .numpy()",
+                ));
+            }
+            return Ok(self.move_on_gpu(py, mesh, positions)?.into_any());
+        }
         let mesh = one(mesh)?;
         let positions = Args(positions).rows::<3>("positions")?;
         let cache = self.0.prepared.lock().remove(&mesh.number);
@@ -766,7 +1013,7 @@ impl Gpu {
             .prepared
             .lock()
             .insert(moved.0.number, Arc::new(cache));
-        Ok(moved)
+        Ok(Py::new(py, moved)?.into_any())
     }
 
     fn _preview(
@@ -820,7 +1067,7 @@ impl Gpu {
     /// Ends the connection and frees everything on the GPU.
     fn close(&self, py: Python<'_>) {
         py.detach(|| {
-            let engines = self.0.engines.lock().take();
+            let engines = self.0.engines.write().take();
             self.0.prepared.lock().clear();
             if let Some(engines) = engines {
                 engines.boolean.clear();
@@ -831,7 +1078,7 @@ impl Gpu {
 
     #[getter]
     fn closed(&self, py: Python<'_>) -> bool {
-        py.detach(|| self.0.engines.lock().is_none())
+        py.detach(|| self.0.engines.read().is_none())
     }
 
     /// For tests: how many buffers exist.
@@ -863,7 +1110,7 @@ impl Gpu {
     /// For tests: the GPU goes away, as after a crash of the driver.
     fn _lose(&self, py: Python<'_>) {
         py.detach(|| {
-            if let Some(engines) = &*self.0.engines.lock() {
+            if let Some(engines) = &*self.0.engines.read() {
                 engines.boolean.device().destroy();
             }
         });
@@ -879,6 +1126,7 @@ pub struct GpuMesh {
     tidy: Tidy,
     operands: Option<Vec<u32>>,
     uploaded: bool,
+    tree: Tree,
 }
 
 impl GpuMesh {
@@ -1015,7 +1263,7 @@ impl GpuMesh {
 
     /// Frees the memory. Deleting the object does the same.
     fn close(&self) {
-        let gone = self.arrays.lock().take();
+        let gone = (self.arrays.lock().take(), self.tree.lock().take());
         drop(gone);
     }
 

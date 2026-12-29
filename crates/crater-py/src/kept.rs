@@ -8,6 +8,7 @@ use crater_bind::host::{Error, Value};
 use crater_bind::{Contours, Result};
 use parking_lot::Mutex;
 use pollster::block_on;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::CraterError;
@@ -214,6 +215,31 @@ pub fn joined(fields: Value, arrays: Vec<(String, Value)>) -> Value {
     }
 }
 
+/// Results that are only arrays, read with one copy.
+pub fn finished_all(engines: &Engines, all: &[Contents]) -> Result<Vec<Value>> {
+    let parts = || all.iter().flat_map(|contents| &contents.parts);
+    let sizes: Vec<_> = parts()
+        .map(|part| (&part.buffer, bytes_of(part.kind, part.length)))
+        .collect();
+    let mut found = Vec::with_capacity(sizes.len());
+    let names: Vec<_> = parts().map(|part| (part.name.clone(), part.kind)).collect();
+    engines.download(&sizes, |i, bytes| {
+        found.push((names[i].0.clone(), value_of(names[i].1, bytes)));
+    })?;
+    let mut found = found.into_iter();
+    Ok(all
+        .iter()
+        .map(|contents| {
+            let arrays = found.by_ref().take(contents.parts.len()).collect();
+            let fields = match &contents.held {
+                Held::Arrays(_, fields) => fields.clone(),
+                _ => Value::Object(Vec::new()),
+            };
+            joined(fields, arrays)
+        })
+        .collect())
+}
+
 /// The result in ordinary memory.
 pub fn finished(engines: &Engines, contents: &Contents) -> Result<Value> {
     Ok(match &contents.held {
@@ -305,6 +331,24 @@ pub struct GpuArray {
 }
 
 impl GpuArray {
+    /// Its buffer as one place for each vertex.
+    pub fn places(&self, gpu: &Arc<Inner>) -> PyResult<(Arc<Contents>, usize)> {
+        if !Arc::ptr_eq(&self.stored.gpu, gpu) {
+            return Err(PyValueError::new_err(
+                "this GpuArray belongs to another Gpu. Copy it first with .numpy()",
+            ));
+        }
+        let contents = self.stored.open()?;
+        let part = &contents.parts[self.index];
+        let shape = self.form(part).1;
+        if part.kind != "f32" || shape.get(1) != Some(&3) || shape.len() != 2 {
+            return Err(PyValueError::new_err(format!(
+                "positions must have the shape (n, 3), not {shape:?}"
+            )));
+        }
+        Ok((contents, self.index))
+    }
+
     fn form(&self, part: &Part) -> (Form, Vec<usize>) {
         let form = form(&self.stored.operation, &part.name, part.kind);
         let shape = form.shape(part.length);

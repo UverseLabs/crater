@@ -43,7 +43,7 @@ def refused() -> set[tuple[str, str]]:
 
 def test_the_table():
     rows = table()
-    assert set(rows) == set(operations()) - {"clear_cache"}
+    assert set(rows) == set(operations()) - {"clear_cache", "details"}
     on_gpu = {name for name in rows if hasattr(crater.Gpu, name)}
     assert {name for name, marks in rows.items() if marks[1]} == on_gpu
     assert all(marks[0] == "✓" for marks in rows.values())
@@ -56,7 +56,7 @@ def test_the_table():
     assert f"All {len(rows)} operations run on the CPU. {len(on_gpu)} of them" in README
     listed = README.split("\nThese are ")[1].split(". ")[0]
     assert set(re.findall(r"`(\w+)`", listed)) == chains
-    assert len(chains) == 9 and "nine operations take them" in README
+    assert len(chains) == 12 and "twelve operations take them" in README
 
 
 def parts(kept):
@@ -74,7 +74,10 @@ def parts(kept):
 
 def test_what_stays_on_the_gpu(gpu):
     for name, (_, there, stays, _) in table().items():
-        if not there or name in ("move_vertices", *FILES):
+        if name == "move_vertices":
+            # Where the positions are decides, and not `keep`.
+            continue
+        if not there or name in FILES:
             assert not stays, name
             continue
         uploaded = set(parts(call(gpu, name, keep=True)))

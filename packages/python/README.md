@@ -1,5 +1,9 @@
 # Crater for Python
 
+[![PyPI](https://img.shields.io/pypi/v/crater-mesh.svg)](https://pypi.org/project/crater-mesh/)
+[![Python versions](https://img.shields.io/pypi/pyversions/crater-mesh.svg)](https://pypi.org/project/crater-mesh/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/UverseLabs/crater/blob/main/LICENSE)
+
 Fast mesh geometry for NumPy arrays: cut, join, repair, simplify, remesh, smooth,
 slice and measure 3D models, on the CPU and the GPU. Crater is one of the fastest
 mesh libraries. On an RTX 4090 its Rust engine cuts two meshes in 12.8 ms, where
@@ -12,7 +16,7 @@ Apple M1 Max, Python adds 1 to 3 ms to `subtract` with a moving cutter, 7 ms to
   themselves give a closed result, with no tolerance to tune.
 - **CPU or GPU.** All 96 operations run on the CPU. 56 of them also run on the GPU,
   through Metal, Vulkan or DirectX 12. No CUDA.
-- **Results can stay on the GPU**, and nine operations take them from there without
+- **Results can stay on the GPU**, and twelve operations take them from there without
   a copy. [The full list](#all-operations) shows which.
 - **One wheel for every Python from 3.10 on**, also inside Blender. It needs only
   NumPy.
@@ -88,7 +92,8 @@ normals = gpu.vertex_normals(smooth)
 ```
 
 These are `smooth`, `vertex_normals`, `face_normals`, `components`, `curvature`,
-`edges`, `sharp_edges`, `triangle_neighbors` and `split`. All others stop with an
+`edges`, `sharp_edges`, `triangle_neighbors`, `split` and `move_vertices`, and for a
+mesh that `move_vertices` made also `raycast` and `closest_points`. All others stop with an
 error that asks for `.numpy()`. Crater never copies behind your back.
 
 Time after a cut that stayed on the GPU, on an Apple M1 Max:
@@ -101,6 +106,44 @@ Time after a cut that stayed on the GPU, on an Apple M1 Max:
 
 Without a GPU that Crater can use, `crater.Gpu()` raises `GpuUnavailableError`. It
 never switches to the CPU by itself, and the functions of the module work anyway.
+
+### Meshes that move
+
+`move_vertices` takes positions that are already on the GPU. The result stays there
+and is ready for rays and nearest points. Pass the newest mesh in each step, because
+it takes over what the last one had prepared:
+
+```python
+moved = gpu.move_vertices(ball, gpu.smooth(ball, keep=True))
+points = np.random.default_rng(1).normal(size=(1000, 3))
+nearest = gpu.closest_points(moved, points)
+moved = gpu.move_vertices(moved, ball.positions * 2)
+```
+
+### Many meshes
+
+`many` runs one operation on a list of meshes. The settings go to all of them, and a
+tuple has the arguments of one call:
+
+```python
+meshes = [crater.sphere(radius=1 + i / 100) for i in range(100)]
+many_normals = gpu.many(gpu.vertex_normals, meshes)
+cuts = gpu.many(gpu.subtract, [(mesh, body) for mesh in meshes])
+```
+
+Time per mesh on an Apple M1 Max, for meshes that the GPU has not seen before:
+
+| | One by one | `many` |
+| --- | ---: | ---: |
+| `subtract`, 400 triangles | 0.65 ms | 0.11 ms |
+| `simplify`, 400 triangles | 3.0 ms | 0.8 ms |
+| `vertex_normals`, 400 triangles | 1.2 ms | 0.4 ms |
+| `smooth`, 400 triangles | 1.3 ms | 1.0 ms |
+| `subtract`, 260,000 triangles | 103 ms | 38 ms |
+| `vertex_normals`, 260,000 triangles | 77 ms | 73 ms |
+
+Large meshes gain little, except where the CPU helps, as in `subtract` and
+`simplify`. `inspect` and `repair` gain nothing, because they check one mesh at a time.
 
 ### Live previews
 
@@ -131,6 +174,26 @@ The memory on the GPU is freed when the object is deleted, or earlier with
 `.close()` or a `with` block. What the GPU prepared for a mesh goes with the mesh,
 or with `gpu.release(mesh)`. `crater.clear_cache()` frees what the CPU remembers
 from recent Booleans.
+
+## Where a result comes from
+
+`details` collects what the engine knows about its work: the triangle and the vertex
+of yours that each new one comes from, and the reports of the Rust library with all
+their numbers.
+
+```python
+with crater.details() as calls:
+    small = crater.simplify(part, ratio=0.5)
+
+source = calls[0].source
+print(source.triangles[:5])  # the triangle of `part` that each new one comes from
+report = calls[0].report("MeshSimplifyReport")
+print(report.achieved_triangle_count, dir(report))
+```
+
+A source also has the vertices: the triangle that each one lies on, and the weights
+of its corners. `calls` has one entry for each operation inside the block. Without
+the block nothing is collected, so it costs no time.
 
 ## All operations
 
@@ -166,12 +229,12 @@ and settings. ↑ means that the CPU finishes the result and copies it to the GP
 | `separate` | One mesh for each connected part | ✓ | ◐ | ✓ | |
 | `outer_shell` | Only what can be seen from outside | ✓ | | | |
 | `volumes` | One mesh for each enclosed space | ✓ | | | |
-| `move_vertices` | New positions for an animated mesh, without preparing it again | ✓ | ✓ | | |
+| `move_vertices` | New positions for an animated mesh, without preparing it again; it stays where the positions are | ✓ | ✓ | ✓ | ✓ |
 | `inspect` | Open edges, area, volume and size | ✓ | ◐ | ◐ | |
 | `measure` | Centre of mass, edges, tunnels and more | ✓ | | | |
-| `raycast` | The first triangle on each ray | ✓ | ✓ | ✓ | |
+| `raycast` | The first triangle on each ray; chains after `move_vertices` | ✓ | ✓ | ✓ | ✓ |
 | `raycast_all` | All triangles on each ray | ✓ | | | |
-| `closest_points` | The nearest place on the surface | ✓ | ✓ | ✓ | |
+| `closest_points` | The nearest place on the surface; chains after `move_vertices` | ✓ | ✓ | ✓ | ✓ |
 | `contains` | Whether points are inside | ✓ | ✓ | ✓ | |
 | `locate` | Whether points are inside, outside or on the surface | ✓ | | | |
 | `winding_numbers` | How often the surface goes around each point | ✓ | | | |
@@ -256,12 +319,9 @@ mesh.
 **Not in Python.** You can reach every operation and setting of the Rust engine,
 except the ones that only choose how the engine works. Missing are:
 
-- working on many meshes in one GPU call
-- moving a mesh straight from a buffer on the GPU: `move_vertices` takes arrays
-- where every vertex and triangle of a result comes from. Booleans, `repair`,
-  `merge`, `imprint`, `from_polygons` and `reconstruct` have it
-- more numbers about a result, such as the faults before and after
-- steps, timings and memory of the engine
+- how the engine worked: some of its steps, timings and memory
+- one batch for many meshes inside the engine. It has such a batch for a few
+  operations, and `many` starts them side by side instead
 - 3MF, glTF and the other files that the Crater website opens
 
 Two lists give a reason for everything that is left out:
@@ -270,6 +330,11 @@ which the JavaScript package shares, and
 [fields of results](https://github.com/UverseLabs/crater/blob/main/packages/python/tests/engine.json).
 A test fails when the engine gets something that is neither in Python nor in them.
 
+**Details.** They need the mesh on the CPU, so inside `details` a `GpuMesh` gives an
+error. With `keep=True` the result comes back to the CPU and is uploaded again. `inspect`, `raycast`, `closest_points`, `distance_field`, `nearest_sources`,
+`collisions` and `self_collisions` have no report, because everything the engine says
+is already in their result. New shapes such as `sphere` have none either.
+
 **Drawing from GPU memory.** Blender, PyTorch and CuPy cannot use the memory of a
 `GpuMesh` yet. Copy it with `.numpy()` or `read_into`.
 
@@ -277,9 +342,8 @@ A test fails when the engine gets something that is neither in Python nor in the
 `level_set`, `reconstruct`, `convex_hull` and the Minkowski operations return new
 surfaces without UVs, colours or materials. `repair` keeps only the materials.
 
-**One operation at a time.** A `Gpu` runs one operation at a time, and other threads
-wait. The CPU functions run side by side, because long work releases Python's
-lock.
+**Threads.** Several threads can use the CPU functions, one mesh and one `Gpu` at the
+same time, because long work releases Python's lock. `close()` waits for the others.
 
 **What is tested.** Every operation and setting, with the GPU compared to the CPU:
 

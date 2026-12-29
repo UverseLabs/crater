@@ -914,24 +914,38 @@ impl GpuMeshEngine {
     }
 
     /// Copies a few words back.
-    async fn read_words(&self, source: &wgpu::Buffer, first: u64, count: u64) -> Result<Vec<u32>> {
-        let device = self.wgpu_device();
-        let copy = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("Crater counts"),
-            size: count * 4,
-            usage: Usage::COPY_DST | Usage::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut encoder = device.create_command_encoder(&Default::default());
-        encoder.copy_buffer_to_buffer(source, first * 4, &copy, 0, count * 4);
-        self.device.preview_queue().submit([encoder.finish()]);
-        crate::host::mapped(device, &copy).await?;
-        let bytes = copy.get_mapped_range(..).map_err(err)?;
-        let words = bytes.chunks_exact(4);
-        Ok(words
-            .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
-            .collect())
+    pub(super) async fn read_words(
+        &self,
+        source: &wgpu::Buffer,
+        first: u64,
+        count: u64,
+    ) -> Result<Vec<u32>> {
+        read_words(&self.device, source, first, count).await
     }
+}
+
+pub(crate) async fn read_words(
+    gpu: &GpuMeshDevice,
+    source: &wgpu::Buffer,
+    first: u64,
+    count: u64,
+) -> Result<Vec<u32>> {
+    let device = gpu.preview_device();
+    let copy = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Crater counts"),
+        size: count * 4,
+        usage: Usage::COPY_DST | Usage::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.copy_buffer_to_buffer(source, first * 4, &copy, 0, count * 4);
+    gpu.preview_queue().submit([encoder.finish()]);
+    crate::host::mapped(device, &copy).await?;
+    let bytes = copy.get_mapped_range(..).map_err(err)?;
+    let words = bytes.chunks_exact(4);
+    Ok(words
+        .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+        .collect())
 }
 
 fn channel_lists(mesh: &Mesh) -> Vec<(&'static str, usize, &[f32])> {

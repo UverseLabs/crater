@@ -28,10 +28,14 @@ CHAINS = {
     "sharp_edges",
     "triangle_neighbors",
     "split",
+    "raycast",
+    "closest_points",
 }
 CHAIN = "Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU."
 ROWS = f"""{CHAIN} The result
         has a row for each of its ``vertex_count`` vertices, also for the unused ones that ``.numpy()`` leaves out."""
+
+MOVED = "Takes a ``GpuMesh`` from ``move_vertices``, too."
 
 # What the GPU has, and what is different there.
 METHODS = {
@@ -73,8 +77,8 @@ METHODS = {
     "vertex_normals": ROWS,
     "face_normals": CHAIN,
     "sample_surface": "",
-    "raycast": "",
-    "closest_points": "",
+    "raycast": MOVED,
+    "closest_points": MOVED,
     "contains": "",
     "signed_distances": "",
     "distance_field": "",

@@ -12,6 +12,8 @@ mod chain;
 pub mod live;
 #[path = "gpu_resident.rs"]
 mod resident;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use resident::read_words;
 
 use crate::host::*;
 use crater::convex::{DuplicatePointPolicy, NonFinitePointPolicy};
@@ -56,6 +58,8 @@ use wgpu::util::DeviceExt;
 
 use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine, js, made};
 use crate::ops::*;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::reports::{self, Source};
 use crate::settings::Settings;
 use crate::{Contours, MeshHandle, Result, err, matrix, points_of, rows};
 
@@ -66,7 +70,7 @@ const ROW: u32 = 65_535;
 
 #[derive(Default)]
 pub(crate) struct Tools {
-    pipelines: [OnceCell<wgpu::ComputePipeline>; 9],
+    pipelines: [OnceCell<wgpu::ComputePipeline>; 10],
     copies: OnceCell<GpuMeshCopyEngine>,
     hull: OnceCell<GpuConvexHull>,
     whole_hull: OnceCell<crater::gpu_convex::GpuResidentHullBuilder>,
@@ -206,6 +210,8 @@ enum Shader {
     Compact,
     #[cfg(not(target_arch = "wasm32"))]
     Place,
+    #[cfg(not(target_arch = "wasm32"))]
+    Largest,
 }
 
 /// What to read from a buffer of the engine; see `gather.wgsl`.
@@ -265,6 +271,8 @@ impl GpuMeshEngine {
                 Shader::Compact => include_str!("compact.wgsl"),
                 #[cfg(not(target_arch = "wasm32"))]
                 Shader::Place => include_str!("place.wgsl"),
+                #[cfg(not(target_arch = "wasm32"))]
+                Shader::Largest => include_str!("largest.wgsl"),
             };
             let device = self.wgpu_device();
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -671,6 +679,12 @@ impl GpuMeshEngine {
         let running = smoothing.smooth_resident(options);
         let running = running.map_err(err)?;
         let moved = self.moved_gpu(mesh, cache, running.buffer(), 4)?;
+        listening! {
+            let found = running.download().await.map_err(err)?;
+            reports::note(&found, vec![mesh.as_input()?]);
+            reports::same(mesh, &mesh.channels()?)?;
+            return Ok(moved);
+        }
         running.wait().await.map_err(err)?;
         Ok(moved)
     }
@@ -736,11 +750,20 @@ impl GpuMeshEngine {
             let (values, length) = self.per_vertex_gpu(mesh, cache, running.buffer(), row, NAN)?;
             arrays = arrays.with(name, "f32", values, length);
         }
-        if Settings(&settings).flag("details")? != Some(true) {
+        let details = Settings(&settings).flag("details")? == Some(true);
+        #[cfg(not(target_arch = "wasm32"))]
+        let quick = !details && !reports::on();
+        #[cfg(target_arch = "wasm32")]
+        let quick = !details;
+        if quick {
             running.wait().await.map_err(err)?;
             return Ok(arrays);
         }
         let found = running.download().await.map_err(err)?;
+        note!(&found, mesh.as_input()?);
+        if !details {
+            return Ok(arrays);
+        }
         let (kinds, index, curvedness) = mesh.curvature_details(&found)?;
         Ok(arrays
             .field("kinds", kinds)
@@ -756,6 +779,10 @@ impl GpuMeshEngine {
         settings: Value,
     ) -> Result<GpuArrays> {
         let sources = mesh.joined_ids(&sources)?;
+        listening! {
+            let surface = mesh.geodesic_surface(false, &Settings(&settings))?;
+            reports::note(surface.topology(), vec![mesh.as_input()?]);
+        }
         let surface = self.geodesic_graph(mesh, cache, &Settings(&settings))?;
         let mut surface = surface.borrow_mut();
         let mut running = surface.distances_resident(&sources).map_err(err)?;
@@ -831,6 +858,7 @@ impl GpuMeshEngine {
         };
         let running = segmentation.segment_from_seeds_resident(asset, signals, &seeds, options);
         let found = running.map_err(err)?.download().await.map_err(err)?;
+        note!(&found, mesh.as_input()?);
         let faces = (0..mesh.shape()?.mesh.triangle_count())
             .map(|t| (found.seed_label(t), found.region(t)));
         mesh.seeded_labels(faces, labels.iter().copied().max().unwrap_or(0))
@@ -955,6 +983,10 @@ impl GpuMeshEngine {
         let row = layout(1, 1, 0);
         let regions = running.regions_buffer();
         let (values, length) = self.per_triangle_gpu(mesh, cache, regions, row, NONE)?;
+        listening! {
+            let found = running.download().await.map_err(err)?;
+            reports::note(&found, vec![mesh.as_input()?]);
+        }
         Ok(GpuArrays::new()
             .field("count", count)
             .with("labels", "i32", values, length))
@@ -1018,6 +1050,10 @@ impl GpuMeshEngine {
             for (source, target, row) in rows {
                 self.gather(source, target, chunk.len, Layout { start, ..row }, None);
             }
+        }
+        listening! {
+            let found = running.download().await.map_err(err)?;
+            reports::note(&found, vec![Default::default()]);
         }
         Ok(GpuArrays::new()
             .with("points", "f32", points, count * 3)
@@ -1115,6 +1151,14 @@ impl GpuMeshEngine {
         let options = Settings(&settings).subset()?;
         let asset = made(&cache.kept.whole, || self.device.prepare_mesh(&mesh.mesh))?;
         let part = GpuMeshCopyInstance::subset(asset, Mat4::IDENTITY, &triangles);
+        listening! {
+            let maps = self.copy_maps(&[part], options).await?;
+            let of = |all: &[crater::MeshElementSource]| all.iter().map(|v| v.element as i32).collect();
+            let vertices = of(&maps.output_vertex_sources);
+            let faces = of(&maps.output_triangle_sources);
+            reports::source(Some(Source::of_vertices(&mesh.mesh, faces, vertices)));
+            reports::note(&maps, vec![Default::default()]);
+        }
         self.copied(&[part], options).await
     }
 
@@ -1133,12 +1177,51 @@ impl GpuMeshEngine {
             vertex_indexing: VertexIndexingPolicy::Preserve,
             limits: Settings(&settings).limits()?,
         };
+        listening! {
+            let (maps, mesh) = self.copy_mesh(&placed, options).await?;
+            meshes.sources(&mesh);
+            reports::note(&maps, vec![Default::default(); placed.len()]);
+        }
         let [vertices, triangles] = meshes.starts();
         Ok(self
             .copied(&placed, options)
             .await?
             .field("vertexStarts", u32s(&vertices))
             .field("triangleStarts", u32s(&triangles)))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl GpuMeshEngine {
+    /// The same copy once more, with the numbers of its source.
+    async fn copy_mesh(
+        &self,
+        parts: &[GpuMeshCopyInstance<'_>],
+        options: MeshSubsetOptions,
+    ) -> Result<(crater::GpuMeshCopyMaps, Mesh)> {
+        let options = GpuMeshCopyOptions {
+            vertex_indexing: options.vertex_indexing,
+            limits: options.limits,
+            ..Default::default()
+        };
+        let copies = self.copies().await?;
+        let found = copies.copy_instances_resident(parts, options);
+        let found = found.map_err(err)?.download().await.map_err(err)?;
+        Ok((found.maps, found.mesh))
+    }
+
+    async fn copy_maps(
+        &self,
+        parts: &[GpuMeshCopyInstance<'_>],
+        options: MeshSubsetOptions,
+    ) -> Result<crater::GpuMeshCopyMaps> {
+        Ok(self.copy_mesh(parts, options).await?.0)
+    }
+
+    /// The first `count` whole numbers of a buffer.
+    async fn numbers(&self, from: &wgpu::Buffer, count: usize) -> Result<Vec<i32>> {
+        let words = self.read_words(from, 0, count as u64).await?;
+        Ok(words.into_iter().map(|word| word as i32).collect())
     }
 }
 
@@ -1271,6 +1354,8 @@ impl GpuMeshEngine {
     ) -> Result<Value> {
         let settings = Settings(&settings);
         let copies = self.copies().await?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let steps = RefCell::new(crate::ops::told::Subdivided::new(mesh, smooth)?);
         let next = async |mesh: Mesh, scheme| -> Result<Mesh> {
             let asset = self.device.prepare_mesh(&mesh).map_err(err)?;
             let options = settings.subdivision(scheme)?;
@@ -1279,7 +1364,17 @@ impl GpuMeshEngine {
                 .prepare_subdivision(&asset, options, limits)
                 .map_err(err)?;
             let fine = plan.subdivide_resident().map_err(err)?;
-            Ok(fine.download().await.map_err(err)?.mesh)
+            let fine = fine.download().await.map_err(err)?;
+            listening! {
+                let mut steps = steps.borrow_mut();
+                if scheme == SubdivisionScheme::Midpoint {
+                    steps.faces(&fine.triangle_provenance);
+                }
+                if (scheme == SubdivisionScheme::Loop) == smooth {
+                    steps.gpu_level(&fine.vertex_origins, &fine.triangle_provenance);
+                }
+            }
+            Ok(fine.mesh)
         };
         let mut channels = mesh.channels()?;
         let mut shape = mesh.shape()?.mesh.clone();
@@ -1289,6 +1384,7 @@ impl GpuMeshEngine {
                 shape = next(shape, SubdivisionScheme::Loop).await?;
             }
         }
+        listening!(steps.borrow().done(mesh, &channels));
         Ok(mesh_data(&if smooth {
             on_positions(&channels, &shape)?
         } else {
@@ -1314,7 +1410,18 @@ impl GpuMeshEngine {
         settings.refuse(&["average"])?;
         let options = settings.weld(0.0)?;
         let mut cleanup = self.device.prepare_mesh_cleanup(&mesh.mesh).map_err(err)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut running = cleanup.cleanup_resident(options).map_err(err)?;
+        #[cfg(target_arch = "wasm32")]
         let running = cleanup.cleanup_resident(options).map_err(err)?;
+        listening! {
+            let counts = running.wait_retain().await.map_err(err)?;
+            let vertices = self.numbers(running.vertex_source_buffer(), counts.vertex_count);
+            let vertices = vertices.await?;
+            let faces = self.numbers(running.triangle_source_buffer(), counts.triangle_count);
+            let from = Source::of_vertices(&mesh.mesh, faces.await?, vertices);
+            reports::source(Some(from));
+        }
         Ok(mesh_data(&running.download().await.map_err(err)?))
     }
 
@@ -1332,6 +1439,7 @@ impl GpuMeshEngine {
             .map_err(err)?;
         let running = orientation.orient_resident().map_err(err)?;
         let result = running.download_result(asset).await.map_err(err)?;
+        note!(&result.report, mesh.as_input()?);
         mesh.turned(&result.report.flipped_triangles)
     }
 
@@ -1364,7 +1472,9 @@ impl GpuMeshEngine {
         let mut solver = solver.borrow_mut();
         let result = prepared.deform_gpu(constraints, &mut solver).await;
         let result = result.map_err(err)?;
-        Ok(mesh_reply(&mesh.moved(&result.mesh)?)
+        let moved = mesh.moved(&result.mesh)?;
+        listening!(mesh.deformed(&result, &moved)?);
+        Ok(mesh_reply(&moved)
             .set("converged", result.report.converged)
             .done())
     }
@@ -1421,6 +1531,7 @@ impl GpuMeshEngine {
             Ok::<_, Error>((running.download().await.map_err(err)?, sums))
         };
         let (there, sums_there) = one_way(&meshes[0], &meshes[1]).await?;
+        note!(&there, a.as_input()?, b.as_input()?);
         if settings.flag("oneWay")? == Some(true) {
             let result = one_way_reply(
                 there.sampled_chamfer_mean_distance,
@@ -1434,6 +1545,7 @@ impl GpuMeshEngine {
                 .with("bToA", "f32", self.empty(8), 8));
         }
         let (back, sums_back) = one_way(&meshes[1], &meshes[0]).await?;
+        note!(&back, b.as_input()?, a.as_input()?);
         let mean = there.sampled_chamfer_mean_distance + back.sampled_chamfer_mean_distance;
         let square = there.sampled_chamfer_root_mean_square_distance.powi(2)
             + back.sampled_chamfer_root_mean_square_distance.powi(2);
@@ -1472,6 +1584,7 @@ impl GpuMeshEngine {
                 let options = settings.icp(&initial, iterations)?;
                 let mut fit = query.prepare_rigid_icp(&points, options).map_err(err)?;
                 let fit = fit.run().await.map_err(err)?;
+                note!(&fit.report, Default::default());
                 let report = &fit.report;
                 Ok(pose_reply(
                     fit.transform,
@@ -1486,6 +1599,7 @@ impl GpuMeshEngine {
                 let normals = mesh.mesh.attributes().normals.as_deref();
                 let fit = query.prepare_point_to_plane_icp(normals, &points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
+                note!(&fit, Default::default());
                 Ok(pose_reply(
                     fit.transform,
                     fit.iterations.len(),
@@ -1498,6 +1612,7 @@ impl GpuMeshEngine {
                 let options = similarity_options(&settings, &initial, iterations)?;
                 let fit = query.prepare_similarity_icp(&points, options);
                 let fit = fit.map_err(err)?.run().await.map_err(err)?;
+                note!(&fit.report, Default::default());
                 let report = &fit.report;
                 Ok(pose_reply(
                     fit.transform,
@@ -1583,6 +1698,10 @@ impl GpuMeshEngine {
         let row = layout(3, 3, 0);
         self.gather(running.vertex_buffer(), &positions, vertices, row, None);
         self.gather(running.triangle_buffer(), &indices, triangles, row, None);
+        listening!(reports::note(
+            &running.download().await.map_err(err)?,
+            vec![]
+        ));
         Ok(GpuArrays::new()
             .with("positions", "f32", positions, vertices * 3)
             .with("indices", "u32", indices, triangles * 3))
@@ -1688,6 +1807,7 @@ impl GpuMeshEngine {
         };
         let result = engine.minkowski_points(&a, &b, operation, options).await;
         let result = result.map_err(err)?;
+        note!(&result);
         Ok(mesh_data(hull_mesh(&result.candidate_hull.geometry)?))
     }
 
@@ -1702,6 +1822,7 @@ impl GpuMeshEngine {
         let bounds = PreparedOrientedBounds::from_points(&cells(&points)?).map_err(err)?;
         let found = bounds.bounds_gpu(method, &self.device);
         let found = found.await.map_err(err)?;
+        note!(&found);
         Ok(box_reply(found.center, found.axes, found.half_extents))
     }
 
@@ -1753,6 +1874,10 @@ impl GpuMeshEngine {
         let count = cloud.len();
         let values = self.empty(count * 3);
         self.gather(running.buffer(), &values, count, layout(3, 4, 0), None);
+        listening!(reports::note(
+            &running.download().await.map_err(err)?,
+            vec![]
+        ));
         Ok(GpuArrays::new().with("values", "f32", values, count * 3))
     }
 
@@ -1762,6 +1887,7 @@ impl GpuMeshEngine {
         let mut prepared = prepared.map_err(err)?;
         let running = prepared.downsample_resident(options);
         let found = running.map_err(err)?.download_voxels().await.map_err(err)?;
+        note!(&found.samples);
         Ok(points_reply(&found.points, &found.source_to_output))
     }
 
@@ -1779,6 +1905,7 @@ impl GpuMeshEngine {
         let running = prepared.consolidate_resident(options);
         let found = running.map_err(err)?.download_duplicates().await;
         let found = found.map_err(err)?;
+        note!(&found.samples);
         Ok(points_reply(&found.points, &found.source_to_output))
     }
 
@@ -1804,6 +1931,7 @@ impl GpuMeshEngine {
         let mut scores = scores.map_err(err)?;
         let running = scores.score_resident().map_err(err)?;
         let found = running.download(deviations).await.map_err(err)?;
+        note!(&found);
         Ok(u32s(&found.outlier_indices))
     }
 }

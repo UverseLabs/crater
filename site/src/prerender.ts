@@ -175,7 +175,7 @@ function starter(): string[] {
     '## When to use Crater',
     '',
     '- Good fit: triangle meshes in Rust; closed (watertight) Boolean results; large meshes or many edits per second; GPU work without CUDA; results that go straight to a wgpu renderer; commercial products (MIT).',
-    '- Not a fit: STEP or NURBS solids (use a CAD kernel such as Open CASCADE); C++ or Python projects (no bindings yet); 3MF files in the Rust library (the website\'s tools read and write them). Crater is version 1.x and follows semantic versioning.',
+    '- Not a fit: STEP or NURBS solids (use a CAD kernel such as Open CASCADE); C++ projects (no bindings yet); 3MF files in the Rust library (the website\'s tools read and write them). Crater is version 1.x and follows semantic versioning.',
     '',
   ];
 }

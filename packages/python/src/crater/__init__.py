@@ -17,6 +17,7 @@ from ._crater import (
     Preview,
     __version__,
 )
+from ._details import Details, Numbers, Report, Source, VertexSources, details
 from ._functions import clear_cache, intersect, read_mesh, repair, subtract, union, write_mesh
 from ._gpu import Gpu
 from ._meshes import (
@@ -171,6 +172,7 @@ __all__ = [
     "Curvature",
     "CurvatureDirections",
     "DeformResult",
+    "Details",
     "FeatureLines",
     "Field",
     "FlatMesh",
@@ -192,6 +194,7 @@ __all__ = [
     "NearestPoints",
     "NeighborLists",
     "NetworkLine",
+    "Numbers",
     "OffsetResult",
     "OpenMeshError",
     "OrientResult",
@@ -208,12 +211,15 @@ __all__ = [
     "ReconstructResult",
     "ReducedPoints",
     "RepairResult",
+    "Report",
     "SharedArea",
     "Size",
+    "Source",
     "SplitResult",
     "SurfacePath",
     "SurfaceSamples",
     "TriangleLabels",
+    "VertexSources",
     "__version__",
     "align",
     "align_points",
@@ -235,6 +241,7 @@ __all__ = [
     "curvature_directions",
     "cylinder",
     "deform",
+    "details",
     "distance",
     "distance_field",
     "downsample",

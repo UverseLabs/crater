@@ -2,8 +2,14 @@
 //! goes into the next operation from there, and the CPU never sees it.
 use crater::gpu_resident_mesh::GpuResidentMesh;
 
+use crater::gpu_mesh_query::GpuRefittableMeshQuery;
+
 use super::*;
-use crate::split_options;
+use crate::gpu_mesh::{Faces, Hits, Nearest, nearest};
+use crate::{rays_of, split_options};
+
+/// The engine's queries take no coordinates beyond that.
+const FARTHEST: f32 = 1.0e18;
 
 impl GpuArrays {
     fn find(&self, name: &str) -> Option<&(&'static str, &'static str, wgpu::Buffer, usize)> {
@@ -12,6 +18,29 @@ impl GpuArrays {
 }
 
 impl GpuMeshEngine {
+    /// Why the GPU cannot be used any more.
+    pub fn lost(&self) -> Option<String> {
+        self.device
+            .check_device()
+            .err()
+            .map(|error| error.to_string())
+    }
+
+    /// The name, the backend, the kind and the driver.
+    pub fn adapter(&self) -> [String; 4] {
+        let info = self.device.preview_device().adapter_info();
+        let kind = match info.device_type {
+            wgpu::DeviceType::DiscreteGpu => "discrete",
+            wgpu::DeviceType::IntegratedGpu => "integrated",
+            wgpu::DeviceType::VirtualGpu => "virtual",
+            wgpu::DeviceType::Cpu => "software",
+            wgpu::DeviceType::Other => "other",
+        };
+        let backend = format!("{:?}", info.backend).to_lowercase();
+        let driver = format!("{} {}", info.driver, info.driver_info);
+        [info.name, backend, kind.into(), driver.trim().into()]
+    }
+
     async fn resident(&self, mesh: &GpuArrays) -> Result<GpuResidentMesh> {
         let (Some(positions), Some(indices)) = (mesh.find("positions"), mesh.find("indices"))
         else {
@@ -222,5 +251,85 @@ impl GpuMeshEngine {
         let counts = split.wait_retain().await.map_err(err)?.ok_or_else(on_cpu)?;
         let [back, front] = self.sides_of(&split, counts);
         Ok([front, back])
+    }
+}
+
+/// A mesh whose new positions never leave the GPU, with the search tree that
+/// follows them.
+impl GpuMeshEngine {
+    /// The mesh with positions from a buffer, three packed numbers for each
+    /// vertex, and `tree` fitted to them.
+    pub async fn moved_kept(
+        &self,
+        mesh: &GpuArrays,
+        tree: &mut GpuRefittableMeshQuery,
+        positions: &wgpu::Buffer,
+    ) -> Result<GpuArrays> {
+        let length = mesh.find("positions").map_or(0, |p| p.3);
+        let largest = self.words(&[0]);
+        let shader = self.shader(Shader::Largest);
+        self.run(
+            shader,
+            length as u32,
+            &[length as u32],
+            &[positions, &largest],
+        );
+        let found = f32::from_bits(self.read_words(&largest, 0, 1).await?[0]);
+        if found.is_nan() || found > FARTHEST {
+            return Err(crate::input_error(
+                "the positions hold numbers that are not finite or too large",
+            ));
+        }
+        // The tree takes four numbers for each vertex, and ignores the last.
+        let wide = self.empty(length / 3 * 4);
+        self.gather(positions, &wide, length / 3, layout(4, 3, 0), None);
+        tree.update_positions_from_buffer(&wide).map_err(err)?;
+        let mut arrays =
+            GpuArrays::new().with("positions", "f32", self.twin(positions, length), length);
+        for (name, kind, buffer, length) in mesh.arrays.iter().filter(|a| a.0 != "positions") {
+            arrays = arrays.with(name, kind, self.twin(buffer, *length), *length);
+        }
+        Ok(arrays)
+    }
+
+    pub fn raycast_kept(
+        &self,
+        mesh: &GpuArrays,
+        tree: &GpuRefittableMeshQuery,
+        rays: &[f32],
+        max_distance: f32,
+    ) -> Result<Hits> {
+        let rays: Vec<_> = rays_of(rays)?
+            .into_iter()
+            .map(|ray| (ray, max_distance))
+            .collect();
+        let hits = tree.query().first_hits(&rays).map_err(err)?;
+        let (Some(positions), Some(indices)) = (mesh.find("positions"), mesh.find("indices"))
+        else {
+            return Err(Error::new("this result is no mesh"));
+        };
+        let (vertices, corners) = (self.empty(rays.len() * 3), self.empty(rays.len() * 9));
+        let row = layout(3, 3, 0);
+        // A ray that hits nothing has no triangle, and keeps the zeros.
+        self.gather(
+            &indices.2,
+            &vertices,
+            rays.len(),
+            row,
+            Some(hits.triangle_buffer()),
+        );
+        self.gather(&positions.2, &corners, rays.len() * 3, row, Some(&vertices));
+        Ok(Hits {
+            hits,
+            faces: Faces::Corners(self.device.clone(), corners),
+        })
+    }
+
+    pub async fn closest_kept(
+        &self,
+        tree: &GpuRefittableMeshQuery,
+        points: &[f32],
+    ) -> Result<Nearest> {
+        nearest(tree.query(), &points_of(points)?, true).await
     }
 }

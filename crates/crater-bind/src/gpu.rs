@@ -66,7 +66,9 @@ impl GpuBooleanEngine {
         let pair = Pair::new(a, &matrix_a, b, &matrix_b)?;
         let (left, right) = pair.instances();
         let result = self.engine.boolean_instances(left, right, request).await;
-        Ok(crate::ops::mesh_data(&result.map_err(err)?.mesh))
+        let result = result.map_err(err)?;
+        note!(&result, a.as_input()?, b.as_input()?);
+        Ok(crate::ops::mesh_data(&result.mesh))
     }
 
     /// The same with its surface left on the GPU.

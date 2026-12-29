@@ -52,6 +52,12 @@ def offered() -> set[str]:
     return found
 
 
+def told() -> set[tuple[str, str]]:
+    """The fields of the reports that ``crater.details`` hands over, by type."""
+    lists = json.loads(pathlib.Path(__file__).with_name("reports.json").read_text(encoding="utf-8"))
+    return {(kind, name) for kind, names in lists.items() for name in names.split()}
+
+
 class Uses:
     """Whether the source of the package uses something of the engine.
 
@@ -63,7 +69,7 @@ class Uses:
         # The live preview of the npm package draws into a buffer of the page.
         only_js = "live.rs", "gpu_live.rs", "wasm.rs"
         paths = [p for part in ("crater-bind", "crater-py") for p in (CRATES / part / "src").rglob("*.rs")]
-        paths = [path for path in sorted(paths) if path.name not in only_js]
+        paths = [path for path in sorted(paths) if path.name not in only_js and "reports" not in path.parts]
         files = [code(path) for path in paths]
         self.text = "\n".join(files)
         # Python's own functions have names of the engine, too.
@@ -83,6 +89,7 @@ class Uses:
         for block in re.findall(r"^limits! \{\n([\s\S]*?)^\}", self.text, re.MULTILINE):
             for kind, names in re.findall(r"(\w+)(?:<[^>]*>)?:([^;]*);", block):
                 self.limits |= {f"{kind}.{name}" for name in re.findall(r"\w+", names)}
+        self.told = {f"{kind}.{name}" for kind, name in told()}
         self.owners = Counter(item.split(".")[1] for item in offers if item.startswith("setting "))
 
     def __call__(self, item: str) -> bool:
@@ -91,7 +98,11 @@ class Uses:
         if kind == "fn":
             return bool(re.search(rf"\b{last}\b(?:::<[^>]*>)?\s*\(", self.calls))
         if kind == "result":
-            return name in self.limits or bool(re.search(rf"\.{last}\b(?!\()|\b{last}[,:}}]", self.text))
+            return (
+                name in self.limits
+                or name in self.told
+                or bool(re.search(rf"\.{last}\b(?!\()|\b{last}[,:}}]", self.text))
+            )
         if kind == "choice":
             return owner in self.words and bool(re.search(rf"\b{owner}::(?:\{{[^}}]*\b)?{last}\b", self.text))
         alone = self.owners[last] == 1 and re.search(rf"\.{last}\s*=[^=]", self.setters)
@@ -112,7 +123,12 @@ def reasons() -> dict[str, list[str]]:
     shared = json.loads((ROOT / "packages/js/test/engine.json").read_text(encoding="utf-8"))
     own = json.loads((pathlib.Path(__file__).with_name("engine.json")).read_text(encoding="utf-8"))
     used = set(own.pop("Python has these, and JavaScript does not"))
-    left = {reason: [item for item in items if item not in used] for reason, items in shared.items()}
+    used |= set(own.pop("Python uses a function of the same name of another type, so the search finds them"))
+    left = {
+        reason: [item for item in items if item not in used]
+        for reason, items in shared.items()
+        if not reason.startswith("For the Python package only")
+    }
     # The fields of results, with one line for each type.
     for reason, types in own.items():
         left[reason] = [f"result {kind}.{name}" for kind, names in types.items() for name in names.split()]
