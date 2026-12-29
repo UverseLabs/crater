@@ -472,6 +472,244 @@ fn offsets_minkowski_groups_and_large_downloads_leave_the_thread_free() {
     }
 }
 
+/// The async version of every function that waits for the GPU on its thread:
+/// the same result, a free thread and nothing broken by a drop.
+#[test]
+fn async_versions_of_waiting_functions_leave_the_thread_free() {
+    use crate::{
+        BooleanOperation, BooleanRequest, GpuEngine, MeshAttributes, SliceOptions, SlicePlane,
+        Vec3,
+        cleanup::MeshCleanupOptions,
+        registration::{PointToPlaneIcpOptions, RigidIcpOptions},
+        repair::LeanRepairOptions,
+        similarity_registration::SimilarityIcpOptions,
+    };
+    let Some(device) = device() else { return };
+    let passes = passes_for(&device, Duration::from_millis(40));
+    let mut dropped = Vec::new();
+    let mut names = Vec::new();
+    macro_rules! check {
+        ($device:expr, $name:literal, $blocking:expr, $call:expr) => {{
+            let expected = $blocking;
+            assert_eq!(pollster::block_on(async { $call }), expected, "{}", $name);
+            stays_free!($device, passes, $name, $call);
+            survives_drops!(dropped, $name, Ok::<_, ()>($call));
+            names.push($name);
+        }};
+    }
+
+    // Registrations that use up their iterations, so that submitting waits.
+    let target = primitives::deformed_sphere(1.0, 64, 48).unwrap();
+    let axes = Vec3::new(1.4, 0.75, 1.1);
+    let vertices: Vec<[f32; 3]> =
+        target.vertices().iter().map(|&p| (Vec3::from(p) * axes).to_array()).collect();
+    let normals =
+        vertices.iter().map(|&p| (Vec3::from(p) / (axes * axes)).normalize().to_array()).collect();
+    let target = crate::Mesh::new_with_attributes(
+        vertices,
+        target.triangles().to_vec(),
+        MeshAttributes { normals: Some(normals), ..Default::default() },
+        None,
+    )
+    .unwrap();
+    let normals = target.attributes().normals.as_deref();
+    let query = device.prepare_mesh_query(&target).unwrap();
+    let turn = crate::Quat::from_rotation_y(0.3);
+    let source: Vec<Vec3> = target
+        .vertices()
+        .iter()
+        .map(|&p| turn * Vec3::from(p) + Vec3::new(0.03, -0.02, 0.01))
+        .collect();
+    let sources = [source.as_slice(), &source[..source.len() / 2]];
+    let rigid = RigidIcpOptions {
+        maximum_iterations: 64,
+        translation_tolerance: 0.0,
+        rotation_tolerance_radians: 0.0,
+        ..Default::default()
+    };
+    let plane = PointToPlaneIcpOptions { rigid, ..Default::default() };
+    let similarity = SimilarityIcpOptions { maximum_iterations: 64, ..Default::default() };
+    macro_rules! registration {
+        ($name:literal, $icp:expr, $download:ident, submit) => {{
+            let mut icp = $icp.unwrap();
+            check!(
+                &device,
+                $name,
+                format!("{:?}", pollster::block_on(icp.submit().unwrap().finish()).unwrap()),
+                format!("{:?}", icp.submit_async().await.unwrap().finish().await.unwrap())
+            );
+        }};
+        ($name:literal, $icp:expr, $download:ident, submit_resident) => {{
+            let mut icp = $icp.unwrap();
+            check!(
+                &device,
+                $name,
+                format!(
+                    "{:?}",
+                    pollster::block_on(icp.submit_resident().unwrap().$download()).unwrap()
+                ),
+                format!(
+                    "{:?}",
+                    icp.submit_resident_async().await.unwrap().$download().await.unwrap()
+                )
+            );
+        }};
+    }
+    registration!("rigid", query.prepare_rigid_icp(&source, rigid), finish, submit);
+    registration!(
+        "plane",
+        query.prepare_point_to_plane_icp(normals, &source, plane),
+        finish,
+        submit
+    );
+    registration!(
+        "rigid batch",
+        query.prepare_rigid_icp_batch(&sources, rigid),
+        finish,
+        submit
+    );
+    registration!(
+        "plane batch",
+        query.prepare_point_to_plane_icp_batch(normals, &sources, plane),
+        finish,
+        submit
+    );
+    registration!(
+        "resident rigid",
+        query.prepare_rigid_icp(&source, rigid),
+        download,
+        submit_resident
+    );
+    registration!(
+        "resident plane",
+        query.prepare_point_to_plane_icp(normals, &source, plane),
+        download,
+        submit_resident
+    );
+    registration!(
+        "resident similarity",
+        query.prepare_similarity_icp(&source, similarity),
+        download,
+        submit_resident
+    );
+    registration!(
+        "resident rigid batch",
+        query.prepare_rigid_icp_batch(&sources, rigid),
+        download_rigid,
+        submit_resident
+    );
+    registration!(
+        "resident plane batch",
+        query.prepare_point_to_plane_icp_batch(normals, &sources, plane),
+        download_point_to_plane,
+        submit_resident
+    );
+
+    let mesh = primitives::deformed_sphere(1.0, 192, 128).unwrap();
+    let options = MeshCleanupOptions::default();
+    check!(
+        &device,
+        "cleanup",
+        {
+            let mut cleanup = device.prepare_mesh_cleanup(&mesh).unwrap();
+            let result = pollster::block_on(cleanup.cleanup_resident(options).unwrap().download());
+            result.unwrap().fingerprint()
+        },
+        {
+            let mut cleanup = device.prepare_mesh_cleanup_async(&mesh).await.unwrap();
+            let result = cleanup.cleanup_resident(options).unwrap().download().await;
+            result.unwrap().fingerprint()
+        }
+    );
+    let asset = device.prepare_mesh(&mesh).unwrap();
+    let cut = SlicePlane::from_point_normal([0.0, 0.0, 0.125], [0.0, 0.0, 1.0]).unwrap();
+    let options = SliceOptions::default();
+    check!(
+        &device,
+        "slicer",
+        {
+            let mut slicer = device.prepare_plane_slicer(&asset).unwrap();
+            let slice = slicer.slice_resident(&asset, cut, options).unwrap();
+            format!("{:?}", pollster::block_on(slice.download()).unwrap())
+        },
+        {
+            let mut slicer = device.prepare_plane_slicer_async(&asset).await.unwrap();
+            let slice = slicer.slice_resident(&asset, cut, options).unwrap();
+            format!("{:?}", slice.download().await.unwrap())
+        }
+    );
+
+    let mut repair = device.mesh_repair().unwrap();
+    macro_rules! diagnosis {
+        () => {
+            repair.submit_diagnosis(&mesh, Default::default(), Default::default()).unwrap()
+        };
+    }
+    check!(
+        &device,
+        "diagnosis",
+        {
+            let diagnosis = diagnosis!();
+            diagnosis.wait_resident().unwrap();
+            format!("{:?}", pollster::block_on(diagnosis.download()).unwrap())
+        },
+        {
+            let diagnosis = diagnosis!();
+            diagnosis.wait_resident_async().await.unwrap();
+            // Again, when the work is done.
+            diagnosis.wait_resident_async().await.unwrap();
+            format!("{:?}", diagnosis.download().await.unwrap())
+        }
+    );
+    let mut cleanup = device.prepare_mesh_cleanup(&mesh).unwrap();
+    let options = LeanRepairOptions::default();
+    check!(
+        &device,
+        "lean repair",
+        {
+            let lean =
+                pollster::block_on(repair.lean_repair_resident(&mut cleanup, options)).unwrap();
+            lean.wait_resident().unwrap();
+            pollster::block_on(lean.download()).unwrap().mesh.fingerprint()
+        },
+        {
+            let lean = repair.lean_repair_resident(&mut cleanup, options).await.unwrap();
+            lean.wait_resident_async().await.unwrap();
+            lean.download().await.unwrap().mesh.fingerprint()
+        }
+    );
+
+    let engine = pollster::block_on(GpuEngine::new()).unwrap();
+    let engine_device = pollster::block_on(engine.mesh_device()).unwrap();
+    let other = primitives::uv_sphere(0.9, 96, 64).unwrap();
+    let request =
+        BooleanRequest { operation: BooleanOperation::Difference, ..Default::default() };
+    macro_rules! preview {
+        () => {{
+            let preview = engine.prepare_surface_preview(&mesh, &other, request).await.unwrap();
+            engine.readback_surface_preview(preview).await.unwrap().fingerprint()
+        }};
+    }
+    check!(
+        &engine_device,
+        "surface inputs",
+        {
+            engine.prepare_surface_inputs(&mesh, &other).unwrap();
+            pollster::block_on(async { preview!() })
+        },
+        {
+            let stats = engine.prepare_surface_inputs_async(&mesh, &other).await.unwrap();
+            assert!(stats.gpu_entry_count > 0);
+            preview!()
+        }
+    );
+    println!("dropped: {dropped:?}");
+    assert_eq!(names.len(), 14);
+    for name in names {
+        assert!(dropped.iter().any(|&(dropped, _)| dropped == name), "{name} never waited");
+    }
+}
+
 /// `wgpu` 30 panics when a wait with a timeout runs out while another thread
 /// sees the queue become empty, so no wait here has one.
 #[test]

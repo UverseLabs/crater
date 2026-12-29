@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+No breaking changes: code written for 1.0.0 compiles unchanged.
+
+### Added
+
+- Async versions of the functions that wait for the GPU on the calling thread: `prepare_surface_inputs_async`, `prepare_mesh_cleanup_async` and `prepare_plane_slicer_async`, `wait_resident_async` of `GpuRepairDiagnosis` and `GpuLeanRepair`, and `submit_async` and `submit_resident_async` of the registrations and their batches. They give the thread back while the GPU works and return the same results.
+
 ## [1.0.1] - 2026-12-29
 
 No breaking changes: code written for 1.0.0 compiles unchanged.

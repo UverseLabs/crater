@@ -286,11 +286,36 @@ fn readback_buffer(device: &wgpu::Device, prefix: usize) -> wgpu::Buffer {
 
 impl GpuMeshDevice {
     /// Prepares plane slicing over `asset`'s topology; positions may change
-    /// between slices.
+    /// between slices. Natively this blocks the thread until the GPU has run
+    /// every pass once; [`Self::prepare_plane_slicer_async`] does not.
     pub fn prepare_plane_slicer(
         &self,
         asset: &GpuMeshAsset,
     ) -> GpuMeshAssetResult<GpuPreparedPlaneSlicer> {
+        let (slicer, submission) = self.start_plane_slicer(asset)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.finish_polled_blocking(submission)?;
+        #[cfg(target_arch = "wasm32")]
+        let _ = submission;
+        self.check_device()?;
+        Ok(slicer)
+    }
+
+    /// [`Self::prepare_plane_slicer`] that gives its thread back while the
+    /// GPU works.
+    pub async fn prepare_plane_slicer_async(
+        &self,
+        asset: &GpuMeshAsset,
+    ) -> GpuMeshAssetResult<GpuPreparedPlaneSlicer> {
+        let (slicer, submission) = self.start_plane_slicer(asset)?;
+        self.finish_submitted(submission).await?;
+        Ok(slicer)
+    }
+
+    fn start_plane_slicer(
+        &self,
+        asset: &GpuMeshAsset,
+    ) -> GpuMeshAssetResult<(GpuPreparedPlaneSlicer, wgpu::SubmissionIndex)> {
         self.check_device()?;
         let vertex_count = asset.vertex_count();
         let triangle_count = asset.triangle_count();
@@ -477,8 +502,8 @@ impl GpuMeshDevice {
             helper_armed: false,
             active_scratch: Default::default(),
         };
-        slicer.warm_up(asset)?;
-        Ok(slicer)
+        let submission = slicer.warm_up(asset);
+        Ok((slicer, submission))
     }
 }
 
@@ -655,11 +680,11 @@ impl GpuPreparedPlaneSlicer {
         self.topology_min_active = active_triangles;
     }
 
-    /// Runs every pass once on a plane that leaves no triangle active, so
+    /// Submits every pass once on a plane that leaves no triangle active, so
     /// the first real slice does not pay first-use costs (pipeline
     /// compilation, buffer initialization and residency) and the topology
     /// pipelines exist when the first slice is expected to use them.
-    fn warm_up(&mut self, asset: &GpuMeshAsset) -> GpuMeshAssetResult<()> {
+    fn warm_up(&mut self, asset: &GpuMeshAsset) -> wgpu::SubmissionIndex {
         let topology = self.expected_active >= self.topology_min_active
             && self.vertex_count < 1 << 31
             && self.ensure_topology(2 * self.expected_active).is_ok();
@@ -707,12 +732,7 @@ impl GpuPreparedPlaneSlicer {
                 pass.dispatch_workgroups(step.dispatch.0, step.dispatch.1, 1);
             }
         }
-        let submission = self.device.raw_queue().submit([encoder.finish()]);
-        #[cfg(not(target_arch = "wasm32"))]
-        self.device.finish_polled_blocking(submission)?;
-        #[cfg(target_arch = "wasm32")]
-        let _ = submission;
-        self.device.check_device()
+        self.device.raw_queue().submit([encoder.finish()])
     }
 
     /// Trace probe: wall time of one submission that repeats the

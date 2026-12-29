@@ -74,9 +74,13 @@
 //!
 //! Work on the CPU still runs on the calling thread, also inside `async`
 //! functions: preparing a mesh, building a result and the CPU steps of a
-//! hybrid operation. Functions that are not `async`, such as `submit` of a
-//! registration, wait for the GPU on the calling thread if they need it. In a
-//! server or a user interface, run both on a worker thread.
+//! hybrid operation. In a server or a user interface, run it on a worker
+//! thread.
+//!
+//! A function that is not `async` and waits for the GPU has an async version
+//! ending in `_async`, such as `prepare_plane_slicer_async`. The `_blocking`
+//! functions have theirs without the ending, and `GpuPreparedSimplifier::simplify`
+//! names its own in its documentation.
 //!
 //! # Features
 //!

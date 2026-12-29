@@ -667,6 +667,9 @@ impl GpuPreparedSimplifier {
 
     /// `simplify_mesh(self.mesh(), options)` with GPU seeding, overlapping the
     /// GPU work and readback with the CPU setup. Equal to the CPU result.
+    /// Blocks the thread. In async code, await
+    /// [`GpuResidentSimplifySeed::download`] and pass the seed to
+    /// [`simplify_mesh_seeded`], which runs on the CPU alone.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn simplify(
         &mut self,
@@ -736,7 +739,8 @@ impl GpuResidentSimplifySeed<'_> {
     }
 
     /// Runs the CPU simplification of `mesh`, downloading the seeding only
-    /// when the CPU has built its topology (overlapping the GPU work).
+    /// when the CPU has built its topology (overlapping the GPU work). Blocks
+    /// the thread; [`GpuPreparedSimplifier::simplify`] names the async way.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn finish_on_cpu(
         self,

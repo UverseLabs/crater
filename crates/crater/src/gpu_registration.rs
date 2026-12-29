@@ -1646,7 +1646,7 @@ impl GpuPreparedRigidIcp {
 
     /// Runs the prepared ICP from `options.initial_transform`.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuRigidIcpResult> {
-        self.start().await?.finish().await
+        self.submit_async().await?.finish().await
     }
 
     /// Submits a run without waiting, so several prepared registrations
@@ -1660,13 +1660,14 @@ impl GpuPreparedRigidIcp {
     /// the run converged.
     ///
     /// Natively, a run of more than a few chunks blocks the thread here while
-    /// it reads back which registrations are done. [`Self::run`] does not.
+    /// it reads back which registrations are done. [`Self::submit_async`] does
+    /// not.
     pub fn submit(&mut self) -> GpuRegistrationResult<GpuRigidIcpRun<'_>> {
-        pollster::block_on(self.start())
+        pollster::block_on(self.submit_async())
     }
 
-    /// [`Self::submit`] without blocking the thread.
-    async fn start(&mut self) -> GpuRegistrationResult<GpuRigidIcpRun<'_>> {
+    /// [`Self::submit`] that gives its thread back while the GPU works.
+    pub async fn submit_async(&mut self) -> GpuRegistrationResult<GpuRigidIcpRun<'_>> {
         self.reset().await?;
         let total = self.options.maximum_iterations;
         let pending = if total <= ITERATIONS_PER_SUBMISSION {
@@ -1693,10 +1694,21 @@ impl GpuPreparedRigidIcp {
     /// every registration is done, so this call returns about one chunk
     /// before the run completes. In browsers it is one submission, in
     /// which a finished run's remaining iterations launch no work.
+    ///
+    /// Natively these waits block the thread;
+    /// [`Self::submit_resident_async`] does not.
     pub fn submit_resident(&mut self) -> GpuRegistrationResult<GpuResidentRigidIcpRun<'_>> {
-        pollster::block_on(self.reset())?;
+        pollster::block_on(self.submit_resident_async())
+    }
+
+    /// [`Self::submit_resident`] that gives its thread back while the GPU
+    /// works.
+    pub async fn submit_resident_async(
+        &mut self,
+    ) -> GpuRegistrationResult<GpuResidentRigidIcpRun<'_>> {
+        self.reset().await?;
         let mut progress = self.submit_leading(self.options.maximum_iterations);
-        let mut encoder = pollster::block_on(self.continue_run(&mut progress))?;
+        let mut encoder = self.continue_run(&mut progress).await?;
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("BoolCompute GPU registration final pass"),
@@ -2299,7 +2311,7 @@ impl GpuPreparedSimilarityIcp {
 
     /// Runs the prepared similarity ICP from `options.initial_transform`.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuSimilarityIcpResult> {
-        let bytes = self.inner.start().await?.finish_raw().await?;
+        let bytes = self.inner.submit_async().await?.finish_raw().await?;
         decode_similarity(&self.inner, &bytes, 0)
     }
 }
@@ -2414,7 +2426,7 @@ impl GpuPreparedPointToPlaneIcp {
 
     /// Runs the prepared point-to-plane ICP from the initial transform.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuPointToPlaneIcpResult> {
-        GpuPointToPlaneIcpRun { run: self.inner.start().await? }.finish().await
+        GpuPointToPlaneIcpRun { run: self.inner.submit_async().await? }.finish().await
     }
 
     /// Testing: see [`GpuPreparedRigidIcp::set_pipeline_first_chunk`].
@@ -2427,6 +2439,13 @@ impl GpuPreparedPointToPlaneIcp {
     pub fn submit(&mut self) -> GpuRegistrationResult<GpuPointToPlaneIcpRun<'_>> {
         Ok(GpuPointToPlaneIcpRun {
             run: self.inner.submit()?,
+        })
+    }
+
+    /// [`Self::submit`] that gives its thread back while the GPU works.
+    pub async fn submit_async(&mut self) -> GpuRegistrationResult<GpuPointToPlaneIcpRun<'_>> {
+        Ok(GpuPointToPlaneIcpRun {
+            run: self.inner.submit_async().await?,
         })
     }
 }
@@ -2520,16 +2539,16 @@ impl IcpBatch {
     }
 
     fn submit(&mut self) -> GpuRegistrationResult<IcpBatchRun<'_>> {
-        pollster::block_on(self.start())
+        pollster::block_on(self.submit_async())
     }
 
-    async fn start(&mut self) -> GpuRegistrationResult<IcpBatchRun<'_>> {
+    async fn submit_async(&mut self) -> GpuRegistrationResult<IcpBatchRun<'_>> {
         Ok(match &mut self.runs {
-            BatchRuns::Fused(run) => IcpBatchRun::Fused(run.start().await?),
+            BatchRuns::Fused(run) => IcpBatchRun::Fused(run.submit_async().await?),
             BatchRuns::Separate(runs) => {
                 let mut started = Vec::with_capacity(runs.len());
                 for run in runs {
-                    started.push(run.start().await?);
+                    started.push(run.submit_async().await?);
                 }
                 IcpBatchRun::Separate(started)
             }
@@ -2599,13 +2618,20 @@ impl GpuPreparedRigidIcpBatch {
     /// Runs every registration; per registration its result or its CPU
     /// registration error.
     pub async fn run(&mut self) -> GpuRegistrationResult<GpuIcpBatchResults<GpuRigidIcpResult>> {
-        GpuRigidIcpBatchRun { run: self.batch.start().await? }.finish().await
+        GpuRigidIcpBatchRun { run: self.batch.submit_async().await? }.finish().await
     }
 
     /// Submits the batch without waiting (see [`GpuPreparedRigidIcp::submit`]).
     pub fn submit(&mut self) -> GpuRegistrationResult<GpuRigidIcpBatchRun<'_>> {
         Ok(GpuRigidIcpBatchRun {
             run: self.batch.submit()?,
+        })
+    }
+
+    /// [`Self::submit`] that gives its thread back while the GPU works.
+    pub async fn submit_async(&mut self) -> GpuRegistrationResult<GpuRigidIcpBatchRun<'_>> {
+        Ok(GpuRigidIcpBatchRun {
+            run: self.batch.submit_async().await?,
         })
     }
 }
@@ -2653,13 +2679,20 @@ impl GpuPreparedPointToPlaneIcpBatch {
     pub async fn run(
         &mut self,
     ) -> GpuRegistrationResult<GpuIcpBatchResults<GpuPointToPlaneIcpResult>> {
-        GpuPointToPlaneIcpBatchRun { run: self.batch.start().await? }.finish().await
+        GpuPointToPlaneIcpBatchRun { run: self.batch.submit_async().await? }.finish().await
     }
 
     /// Submits the batch without waiting.
     pub fn submit(&mut self) -> GpuRegistrationResult<GpuPointToPlaneIcpBatchRun<'_>> {
         Ok(GpuPointToPlaneIcpBatchRun {
             run: self.batch.submit()?,
+        })
+    }
+
+    /// [`Self::submit`] that gives its thread back while the GPU works.
+    pub async fn submit_async(&mut self) -> GpuRegistrationResult<GpuPointToPlaneIcpBatchRun<'_>> {
+        Ok(GpuPointToPlaneIcpBatchRun {
+            run: self.batch.submit_async().await?,
         })
     }
 }
@@ -2766,6 +2799,16 @@ impl GpuPreparedSimilarityIcp {
             run: self.inner.submit_resident()?,
         })
     }
+
+    /// [`Self::submit_resident`] that gives its thread back while the GPU
+    /// works.
+    pub async fn submit_resident_async(
+        &mut self,
+    ) -> GpuRegistrationResult<GpuResidentSimilarityIcpRun<'_>> {
+        Ok(GpuResidentSimilarityIcpRun {
+            run: self.inner.submit_resident_async().await?,
+        })
+    }
 }
 
 /// A similarity run whose result stays on the GPU.
@@ -2794,6 +2837,16 @@ impl GpuPreparedPointToPlaneIcp {
     pub fn submit_resident(&mut self) -> GpuRegistrationResult<GpuResidentPointToPlaneIcpRun<'_>> {
         Ok(GpuResidentPointToPlaneIcpRun {
             run: self.inner.submit_resident()?,
+        })
+    }
+
+    /// [`Self::submit_resident`] that gives its thread back while the GPU
+    /// works.
+    pub async fn submit_resident_async(
+        &mut self,
+    ) -> GpuRegistrationResult<GpuResidentPointToPlaneIcpRun<'_>> {
+        Ok(GpuResidentPointToPlaneIcpRun {
+            run: self.inner.submit_resident_async().await?,
         })
     }
 }
@@ -2825,13 +2878,18 @@ pub struct GpuResidentIcpBatchRun<'a> {
 }
 
 impl IcpBatch {
-    fn submit_resident(&mut self) -> GpuRegistrationResult<GpuResidentIcpBatchRun<'_>> {
+    async fn submit_resident_async(
+        &mut self,
+    ) -> GpuRegistrationResult<GpuResidentIcpBatchRun<'_>> {
         let runs = match &mut self.runs {
-            BatchRuns::Fused(run) => vec![run.submit_resident()?],
-            BatchRuns::Separate(runs) => runs
-                .iter_mut()
-                .map(GpuPreparedRigidIcp::submit_resident)
-                .collect::<GpuRegistrationResult<_>>()?,
+            BatchRuns::Fused(run) => vec![run.submit_resident_async().await?],
+            BatchRuns::Separate(runs) => {
+                let mut submitted = Vec::with_capacity(runs.len());
+                for run in runs {
+                    submitted.push(run.submit_resident_async().await?);
+                }
+                submitted
+            }
         };
         Ok(GpuResidentIcpBatchRun { runs })
     }
@@ -2885,7 +2943,15 @@ impl GpuPreparedRigidIcpBatch {
     /// Submits the batch with its results staying on the GPU; download with
     /// [`GpuResidentIcpBatchRun::download_rigid`].
     pub fn submit_resident(&mut self) -> GpuRegistrationResult<GpuResidentIcpBatchRun<'_>> {
-        self.batch.submit_resident()
+        pollster::block_on(self.submit_resident_async())
+    }
+
+    /// [`Self::submit_resident`] that gives its thread back while the GPU
+    /// works.
+    pub async fn submit_resident_async(
+        &mut self,
+    ) -> GpuRegistrationResult<GpuResidentIcpBatchRun<'_>> {
+        self.batch.submit_resident_async().await
     }
 }
 
@@ -2893,7 +2959,15 @@ impl GpuPreparedPointToPlaneIcpBatch {
     /// Submits the batch with its results staying on the GPU; download with
     /// [`GpuResidentIcpBatchRun::download_point_to_plane`].
     pub fn submit_resident(&mut self) -> GpuRegistrationResult<GpuResidentIcpBatchRun<'_>> {
-        self.batch.submit_resident()
+        pollster::block_on(self.submit_resident_async())
+    }
+
+    /// [`Self::submit_resident`] that gives its thread back while the GPU
+    /// works.
+    pub async fn submit_resident_async(
+        &mut self,
+    ) -> GpuRegistrationResult<GpuResidentIcpBatchRun<'_>> {
+        self.batch.submit_resident_async().await
     }
 }
 

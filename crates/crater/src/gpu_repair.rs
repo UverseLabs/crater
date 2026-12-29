@@ -2062,11 +2062,20 @@ impl Mesh {
 
 impl GpuRepairDiagnosis<'_> {
     /// Waits for the GPU work (the GPU-only preview: every count and list
-    /// stays resident).
+    /// stays resident). This blocks the thread, and in the browser it returns
+    /// at once; [`Self::wait_resident_async`] waits without blocking on both.
     pub fn wait_resident(&self) -> GpuMeshRepairResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(submission) = &self.submission {
             self.repair.device.finish_polled_blocking(submission.clone())?;
+        }
+        Ok(())
+    }
+
+    /// [`Self::wait_resident`] that gives its thread back while the GPU works.
+    pub async fn wait_resident_async(&self) -> GpuMeshRepairResult<()> {
+        if let Some(submission) = &self.submission {
+            self.repair.device.finish_submitted(submission.clone()).await?;
         }
         Ok(())
     }
@@ -2580,7 +2589,9 @@ impl<'a> GpuLeanSubmission<'a> {
 
 impl GpuLeanRepair<'_> {
     /// Waits for the GPU work (the GPU-only preview: the cleaned mesh and
-    /// its boundary uses stay resident).
+    /// its boundary uses stay resident). This blocks the thread, and in the
+    /// browser it returns at once; [`Self::wait_resident_async`] waits without
+    /// blocking on both.
     pub fn wait_resident(&self) -> GpuMeshRepairResult<()> {
         #[cfg(not(target_arch = "wasm32"))]
         if let LeanState::Gpu {
@@ -2588,6 +2599,17 @@ impl GpuLeanRepair<'_> {
         } = &self.state
         {
             repair.device.finish_polled_blocking(submission.clone())?;
+        }
+        Ok(())
+    }
+
+    /// [`Self::wait_resident`] that gives its thread back while the GPU works.
+    pub async fn wait_resident_async(&self) -> GpuMeshRepairResult<()> {
+        if let LeanState::Gpu {
+            repair, submission, ..
+        } = &self.state
+        {
+            repair.device.finish_submitted(submission.clone()).await?;
         }
         Ok(())
     }

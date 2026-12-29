@@ -173,8 +173,33 @@ fn table_slots(keys: usize) -> usize {
 
 impl GpuMeshDevice {
     /// Uploads `mesh` and prepares every cleanup pass; the mesh is retained
-    /// (shared, not copied) as the identity result.
+    /// (shared, not copied) as the identity result. Natively this blocks the
+    /// thread until the upload is complete;
+    /// [`Self::prepare_mesh_cleanup_async`] does not.
     pub fn prepare_mesh_cleanup(&self, mesh: &Mesh) -> GpuMeshCleanupResult<GpuPreparedMeshCleanup> {
+        let (prepared, submission) = self.start_mesh_cleanup(mesh)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.finish_polled_blocking(submission)?;
+        #[cfg(target_arch = "wasm32")]
+        let _ = submission;
+        Ok(prepared)
+    }
+
+    /// [`Self::prepare_mesh_cleanup`] that gives its thread back while the
+    /// GPU works.
+    pub async fn prepare_mesh_cleanup_async(
+        &self,
+        mesh: &Mesh,
+    ) -> GpuMeshCleanupResult<GpuPreparedMeshCleanup> {
+        let (prepared, submission) = self.start_mesh_cleanup(mesh)?;
+        self.finish_submitted(submission).await?;
+        Ok(prepared)
+    }
+
+    fn start_mesh_cleanup(
+        &self,
+        mesh: &Mesh,
+    ) -> GpuMeshCleanupResult<(GpuPreparedMeshCleanup, wgpu::SubmissionIndex)> {
         self.check_device()?;
         let vertex_count = mesh.vertex_count();
         let triangle_count = mesh.triangle_count();
@@ -388,11 +413,7 @@ impl GpuMeshDevice {
             encoder.clear_buffer(buffers.binding(binding), 0, None);
         }
         let submission = queue.submit([encoder.finish()]);
-        #[cfg(not(target_arch = "wasm32"))]
-        self.finish_polled_blocking(submission)?;
-        #[cfg(target_arch = "wasm32")]
-        let _ = submission;
-        Ok(GpuPreparedMeshCleanup {
+        let prepared = GpuPreparedMeshCleanup {
             device: self.clone(),
             mesh: mesh.clone(),
             buffers,
@@ -401,7 +422,8 @@ impl GpuMeshDevice {
             finish,
             params,
             params_written: false,
-        })
+        };
+        Ok((prepared, submission))
     }
 }
 

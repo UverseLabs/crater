@@ -379,6 +379,16 @@ pub struct GpuSurfaceInputPreparationStats {
     pub gpu_entry_count: usize,
 }
 
+/// Surface inputs whose upload is not yet complete, with the times so far.
+struct StartedSurfaceInputs {
+    started: Instant,
+    cpu: crate::MeshPreparationStats,
+    scene_cache_hit: bool,
+    cpu_finished: Duration,
+    scene_finished: Duration,
+    scratch_finished: Duration,
+}
+
 /// Timing and residency evidence for a Boolean field kept entirely on the GPU.
 ///
 /// This path performs no full-field readback, surface extraction, or topology
@@ -1439,12 +1449,35 @@ impl GpuEngine {
 
     /// Builds immutable CPU acceleration data and uploads the packed Surface
     /// scene. This is intended for mesh import/registration boundaries so the
-    /// first visible GPU operation only computes the requested pose.
+    /// first visible GPU operation only computes the requested pose. Natively
+    /// it blocks the thread until the upload is complete;
+    /// [`Self::prepare_surface_inputs_async`] does not.
     pub fn prepare_surface_inputs(
         &self,
         a: &Mesh,
         b: &Mesh,
     ) -> Result<GpuSurfaceInputPreparationStats> {
+        let prepared = self.start_surface_inputs(a, b)?;
+        let fence_started = Instant::now();
+        self.gpu.finish_input_preparation()?;
+        Ok(self.surface_input_stats(prepared, fence_started))
+    }
+
+    /// [`Self::prepare_surface_inputs`] that gives its thread back while the
+    /// GPU works. The CPU part still runs on the thread that polls it.
+    pub async fn prepare_surface_inputs_async(
+        &self,
+        a: &Mesh,
+        b: &Mesh,
+    ) -> Result<GpuSurfaceInputPreparationStats> {
+        let prepared = self.start_surface_inputs(a, b)?;
+        let fence_started = Instant::now();
+        self.gpu.finish_input_preparation_async().await?;
+        Ok(self.surface_input_stats(prepared, fence_started))
+    }
+
+    /// Everything of [`Self::prepare_surface_inputs`] before the wait.
+    fn start_surface_inputs(&self, a: &Mesh, b: &Mesh) -> Result<StartedSurfaceInputs> {
         let started = Instant::now();
         let cpu = self.cpu.prepare_meshes(a, b);
         let cpu_finished = started.elapsed();
@@ -1460,9 +1493,29 @@ impl GpuEngine {
         let scratch_started = Instant::now();
         self.gpu
             .prepare_surface_pair_capacity(&scene, &instance_a, &instance_b)?;
-        let scratch_finished = scratch_started.elapsed();
-        let fence_started = Instant::now();
-        self.gpu.finish_input_preparation()?;
+        Ok(StartedSurfaceInputs {
+            started,
+            cpu,
+            scene_cache_hit,
+            cpu_finished,
+            scene_finished,
+            scratch_finished: scratch_started.elapsed(),
+        })
+    }
+
+    fn surface_input_stats(
+        &self,
+        prepared: StartedSurfaceInputs,
+        fence_started: Instant,
+    ) -> GpuSurfaceInputPreparationStats {
+        let StartedSurfaceInputs {
+            started,
+            cpu,
+            scene_cache_hit,
+            cpu_finished,
+            scene_finished,
+            scratch_finished,
+        } = prepared;
         let fence_finished = fence_started.elapsed();
         if crate::screen_env::is_set("CRATER_TRACE_PREPARE") {
             eprintln!(
@@ -1475,13 +1528,13 @@ impl GpuEngine {
             );
         }
         let (gpu_resident_bytes, gpu_entry_count) = self.gpu.scene_metrics();
-        Ok(GpuSurfaceInputPreparationStats {
+        GpuSurfaceInputPreparationStats {
             elapsed: started.elapsed(),
             cpu,
             scene_cache_hit,
             gpu_resident_bytes,
             gpu_entry_count,
-        })
+        }
     }
 
     pub async fn boolean(
@@ -4525,6 +4578,23 @@ impl GpuContext {
         #[cfg(target_arch = "wasm32")]
         let _ = submission;
         Ok(())
+    }
+
+    /// [`Self::finish_input_preparation`] without blocking the thread.
+    async fn finish_input_preparation_async(&self) -> Result<()> {
+        let submission = self.queue.submit(std::iter::empty());
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.finish(submission).await;
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = submission;
+            let (sender, done) = futures_channel::oneshot::channel();
+            self.queue.on_submitted_work_done(move || {
+                let _ = sender.send(());
+            });
+            done.await
+                .map_err(|_| Error::GpuExecution("submitted work callback dropped".into()))
+        }
     }
 
     fn scene_metrics(&self) -> (usize, usize) {

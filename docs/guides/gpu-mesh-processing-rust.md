@@ -32,7 +32,9 @@ async fn cut() -> crater::Result<()> {
 
 While the GPU works, an `async` call gives its thread back, so other tasks can run on it. This works with every async runtime. Without one, use the `_blocking` functions or `pollster::block_on`.
 
-The CPU part of an operation still runs on the thread that polls the future, for example preparing the meshes. Functions that are not `async` wait for the GPU on the thread that calls them. In a server or a user interface, run these on a worker thread, such as Tokio's `spawn_blocking`.
+The CPU part of an operation still runs on the thread that polls the future, for example preparing the meshes. In a server or a user interface, run it on a worker thread, such as Tokio's `spawn_blocking`.
+
+Some functions that are not `async` wait for the GPU too, for example `prepare_plane_slicer`. In async code, use the version that ends in `_async`, such as `prepare_plane_slicer_async`.
 
 ## Three places for the result
 

@@ -1512,6 +1512,28 @@ impl GpuMeshDevice {
         self.finish_polled(self.raw_queue().submit(None)).await
     }
 
+    /// [`Self::finish_polled`] natively; in the browser, the queue reports
+    /// when its work is done.
+    pub(crate) async fn finish_submitted(
+        &self,
+        submission: wgpu::SubmissionIndex,
+    ) -> GpuMeshAssetResult<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.finish_polled(submission).await;
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = submission;
+            let (sender, done) = futures_channel::oneshot::channel();
+            self.raw_queue().on_submitted_work_done(move || {
+                let _ = sender.send(());
+            });
+            done.await.map_err(|_| {
+                GpuMeshAssetError::Execution("submitted work callback dropped".into())
+            })?;
+            self.check_device()
+        }
+    }
+
     /// [`Self::finish_polled`] for functions that are not async: blocks.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn finish_polled_blocking(
