@@ -19,7 +19,7 @@
 //! submission (`gpu_creases.wgsl`, appended to `gpu_softf64.wgsl`).
 use futures_channel::oneshot;
 
-use crate::gpu_asset::{GpuMeshAsset, GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice};
+use crate::gpu_asset::{GpuMeshAsset, GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice, NeighborBuffers};
 
 /// Edges per counting block (`BLOCK` in the shader).
 const BLOCK: usize = 1024;
@@ -218,8 +218,20 @@ impl GpuMeshDevice {
     /// Prepares crease extraction over `asset`'s fixed topology; positions
     /// may change between calls.
     pub fn prepare_creases(&self, asset: &GpuMeshAsset) -> GpuMeshAssetResult<GpuPreparedCreases> {
+        let mut prepared = self.prepare_creases_of(asset.into())?;
+        let edges = asset.incidence().edges().iter();
+        prepared.edge_keys = edges.map(|edge| edge.vertices).collect();
+        Ok(prepared)
+    }
+
+    /// The same for a mesh that may be only on the GPU. The result has no
+    /// `edge_keys`, which only the routes through the CPU read.
+    pub(crate) fn prepare_creases_of(
+        &self,
+        mesh: NeighborBuffers<'_>,
+    ) -> GpuMeshAssetResult<GpuPreparedCreases> {
         self.check_device()?;
-        let edge_count = asset.incidence().edges().len();
+        let edge_count = mesh.edge_count;
         if edge_count == 0 {
             return Err(GpuMeshAssetError::EmptyTopology);
         }
@@ -283,25 +295,15 @@ impl GpuMeshDevice {
             STATUS_BYTES,
             wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         );
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("BoolCompute GPU crease shader"),
-            source: wgpu::ShaderSource::Wgsl(
+        let pipeline = |entry_point: &str| {
+            self.kernel(
                 concat!(
                     include_str!("shaders/gpu_softf64.wgsl"),
                     include_str!("shaders/gpu_creases.wgsl")
-                )
-                .into(),
-            ),
-        });
-        let pipeline = |entry_point: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("BoolCompute GPU crease pipeline"),
-                layout: None,
-                module: &shader,
-                entry_point: Some(entry_point),
-                compilation_options: Default::default(),
-                cache: None,
-            })
+                ),
+                entry_point,
+                &[],
+            )
         };
         let build = |specs: Vec<PassSpec<'_>>| -> Vec<Pass> {
             specs
@@ -345,7 +347,7 @@ impl GpuMeshDevice {
                 (
                     "scatter",
                     vec![
-                        (2, asset.edge_buffer()),
+                        (2, mesh.edges),
                         (4, &flags),
                         (5, &block_counts),
                         (6, &creases),
@@ -356,10 +358,10 @@ impl GpuMeshDevice {
             ]
         };
         let source = [
-            (0, asset.position_buffer()),
-            (1, asset.triangle_buffer()),
-            (2, asset.edge_buffer()),
-            (3, asset.edge_incident_buffer()),
+            (0, mesh.positions),
+            (1, mesh.triangles),
+            (2, mesh.edges),
+            (3, mesh.edge_incidents),
         ];
         let specs: Vec<PassSpec<'_>> = if edge_count > SMALL_EDGES {
             let mut specs = vec![
@@ -404,12 +406,6 @@ impl GpuMeshDevice {
         let passes = build(specs);
         let compaction = build(compaction_specs());
         let fixup_pipeline = pipeline("apply_fixups");
-        let edge_keys = asset
-            .incidence()
-            .edges()
-            .iter()
-            .map(|edge| edge.vertices)
-            .collect();
         Ok(GpuPreparedCreases {
             device: self.clone(),
             creases,
@@ -420,7 +416,7 @@ impl GpuMeshDevice {
             passes,
             compaction,
             fixup_pipeline,
-            edge_keys,
+            edge_keys: Vec::new(),
             test_mode: 0,
         })
     }

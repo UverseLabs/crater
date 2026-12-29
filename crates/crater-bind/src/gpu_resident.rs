@@ -5,6 +5,7 @@ use super::*;
 
 use crater::gpu_collision::CollisionPairOutput;
 use crater::gpu_convex::{GpuHullOutput, GpuResidentHullBuilder};
+use crater::gpu_split::GpuSplitMeshPair;
 use crater::minkowski::{MinkowskiOperand, PreparedMinkowskiOperand};
 use crater::registration::IcpTermination;
 
@@ -251,19 +252,7 @@ impl GpuMeshEngine {
         let Some(counts) = split.wait_retain().await.map_err(err)? else {
             return Ok(None);
         };
-        let [back, front] = [0, 1].map(|side| {
-            let [vertices, triangles] = counts[side].map(|n| n as usize);
-            let from = &split.sides()[side];
-            (triangles > 0).then(|| {
-                let [positions, indices] = [vertices * 3, triangles * 3].map(|n| self.empty(n));
-                let row = layout(3, 4, 0);
-                self.gather(&from.positions, &positions, vertices, row, None);
-                self.gather(&from.triangles, &indices, triangles, row, None);
-                GpuArrays::new()
-                    .with("positions", "f32", positions, vertices * 3)
-                    .with("indices", "u32", indices, triangles * 3)
-            })
-        });
+        let [back, front] = self.sides_of(&split, counts);
         Ok(Some(Sides { front, back }))
     }
 
@@ -888,6 +877,27 @@ impl GpuMeshEngine {
 }
 
 impl GpuMeshEngine {
+    /// Behind the plane, then in front of it.
+    pub(super) fn sides_of(
+        &self,
+        split: &GpuSplitMeshPair,
+        counts: [[u32; 2]; 2],
+    ) -> [Option<GpuArrays>; 2] {
+        [0, 1].map(|side| {
+            let [vertices, triangles] = counts[side].map(|n| n as usize);
+            let from = &split.sides()[side];
+            (triangles > 0).then(|| {
+                let [positions, indices] = [vertices * 3, triangles * 3].map(|n| self.empty(n));
+                let row = layout(3, 4, 0);
+                self.gather(&from.positions, &positions, vertices, row, None);
+                self.gather(&from.triangles, &indices, triangles, row, None);
+                GpuArrays::new()
+                    .with("positions", "f32", positions, vertices * 3)
+                    .with("indices", "u32", indices, triangles * 3)
+            })
+        })
+    }
+
     fn reduced(
         &self,
         from: &wgpu::Buffer,

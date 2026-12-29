@@ -209,24 +209,12 @@ impl GpuMeshDevice {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("BoolCompute GPU mesh smoothing shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!("shaders/gpu_mesh_smoothing.wgsl").into(),
-            ),
-        });
         let pipeline = |entry: &str, constants: &[(&str, f64)]| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("BoolCompute GPU mesh smoothing pipeline"),
-                layout: None,
-                module: &shader,
-                entry_point: Some(entry),
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants,
-                    ..Default::default()
-                },
-                cache: None,
-            })
+            self.kernel(
+                include_str!("shaders/gpu_mesh_smoothing.wgsl"),
+                entry,
+                constants,
+            )
         };
         let pipelines = [0.0, 1.0].map(|reverse| pipeline("smooth_pass", &[("REVERSE", reverse)]));
         let check = pipeline("check_iteration", &[]);

@@ -50,6 +50,10 @@ fn without_area(corners: vec3<u32>) -> bool {
     return dot(normal, normal) <= longest * longest * 1.0e-12;
 }
 
+fn after(a: u32, b: u32) -> bool {
+    return a > b;
+}
+
 @compute @workgroup_size(64)
 fn count_uses(
     @builtin(workgroup_id) group: vec3<u32>,

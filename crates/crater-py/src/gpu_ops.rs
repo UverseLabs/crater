@@ -39,6 +39,11 @@ impl From<GpuArrays> for Got {
         Self::Arrays(arrays, false)
     }
 }
+impl From<[Option<GpuArrays>; 2]> for Got {
+    fn from(sides: [Option<GpuArrays>; 2]) -> Self {
+        Self::Sides(sides)
+    }
+}
 /// `true` when the result should stay on the GPU.
 pub type Work = Box<dyn FnOnce(&Engines, &Checks, bool) -> Result<Got> + Send>;
 
@@ -68,6 +73,23 @@ pub fn prepare_kept(name: &str, mesh: Arc<GpuArrays>, a: Args, s: Value) -> PyRe
         }
         "vertex_normals" => with!(|e, m| e.vertex_normals_kept(m, &s)),
         "face_normals" => with!(|e, m| e.face_normals_kept(m)),
+        "components" => with!(|e, m| e.components_kept(m, &s)),
+        "curvature" => with!(|e, m| e.curvature_kept(m, &s)),
+        "edges" => with!(|e, m| e.edges_kept(m)),
+        "sharp_edges" => {
+            let angle = a.number("angle")?;
+            with!(|e, m| e.sharp_edges_kept(m, angle))
+        }
+        "triangle_neighbors" => with!(|e, m| e.triangle_neighbors_kept(m)),
+        "split" => {
+            let (point, normal) = (a.place("point")?, a.place("normal")?);
+            if a.flag("cap")? {
+                return Err(PyValueError::new_err(
+                    "a cap needs the mesh on the CPU. Pass cap=False, or copy it first with .numpy()",
+                ));
+            }
+            with!(|e, m| e.split_kept(m, &point, &normal, &s))
+        }
         _ => return Ok(None),
     }))
 }

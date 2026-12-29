@@ -184,6 +184,15 @@ impl GpuArrays {
     }
 }
 
+/// The word of each curvature in the 16 of a vertex, and the flag that says it
+/// is defined.
+const CURVATURES: [(&str, u32, u32); 4] = [
+    ("mean", 8, 16),
+    ("gaussian", 9, 32),
+    ("min", 10, 128),
+    ("max", 11, 128),
+];
+
 #[derive(Clone, Copy)]
 enum Shader {
     Gather,
@@ -722,13 +731,7 @@ impl GpuMeshEngine {
         let mut curvature = curvature.borrow_mut();
         let running = curvature.analyze_resident().map_err(err)?;
         let mut arrays = GpuArrays::new();
-        // The word of the value and the flag that says it is defined.
-        for (name, word, flag) in [
-            ("mean", 8, 16),
-            ("gaussian", 9, 32),
-            ("min", 10, 128),
-            ("max", 11, 128),
-        ] {
+        for (name, word, flag) in CURVATURES {
             let row = layout(1, 16, word).mode(Mode::Flagged(13, flag));
             let (values, length) = self.per_vertex_gpu(mesh, cache, running.buffer(), row, NAN)?;
             arrays = arrays.with(name, "f32", values, length);

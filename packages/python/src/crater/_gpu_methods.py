@@ -697,7 +697,7 @@ class Methods(Runner):
     @overload
     def split(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         point: npt.ArrayLike,
         normal: npt.ArrayLike,
         *,
@@ -711,7 +711,7 @@ class Methods(Runner):
     @overload
     def split(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         point: npt.ArrayLike,
         normal: npt.ArrayLike,
         *,
@@ -724,7 +724,7 @@ class Methods(Runner):
     ) -> SplitResult[GpuMesh]: ...
     def split(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         point: npt.ArrayLike,
         normal: npt.ArrayLike,
         *,
@@ -737,7 +737,9 @@ class Methods(Runner):
     ) -> SplitResult[Mesh] | SplitResult[GpuMesh]:
         """Cuts the mesh in two along a plane.
 
-        With ``keep``, the parts stay on the GPU all the time only with ``cap=False``, and when the mesh has nothing but positions. Otherwise their ``uploaded`` is true.
+        With ``keep``, the parts stay on the GPU all the time only with ``cap=False``, and when
+        the mesh has nothing but positions. Otherwise their ``uploaded`` is true. A ``GpuMesh``
+        needs both, and a plane that cuts it cleanly: anything else is an error.
 
         For the settings see ``crater.split``.
         """
@@ -815,7 +817,7 @@ class Methods(Runner):
     @overload
     def components(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         connected_by: Literal["edges", "corners"] | None = None,
         reject: Sequence[Defect] = (),
@@ -825,7 +827,7 @@ class Methods(Runner):
     @overload
     def components(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         connected_by: Literal["edges", "corners"] | None = None,
         reject: Sequence[Defect] = (),
@@ -834,7 +836,7 @@ class Methods(Runner):
     ) -> GpuResult[TriangleLabels]: ...
     def components(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         connected_by: Literal["edges", "corners"] | None = None,
         reject: Sequence[Defect] = (),
@@ -842,6 +844,8 @@ class Methods(Runner):
         keep: bool = False,
     ) -> TriangleLabels | GpuResult[TriangleLabels]:
         """The connected part that each triangle belongs to. For ``connected_by`` see ``separate``.
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU.
 
         For the settings see ``crater.components``.
         """
@@ -998,7 +1002,7 @@ class Methods(Runner):
     @overload
     def curvature(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         areas: Literal["voronoi", "barycentric"] | None = None,
         details: bool | None = None,
@@ -1010,7 +1014,7 @@ class Methods(Runner):
     @overload
     def curvature(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         areas: Literal["voronoi", "barycentric"] | None = None,
         details: bool | None = None,
@@ -1021,7 +1025,7 @@ class Methods(Runner):
     ) -> GpuResult[Curvature]: ...
     def curvature(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         areas: Literal["voronoi", "barycentric"] | None = None,
         details: bool | None = None,
@@ -1031,6 +1035,10 @@ class Methods(Runner):
         keep: bool = False,
     ) -> Curvature | GpuResult[Curvature]:
         """How strongly the surface bends at each vertex.
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU. The result
+        has a row for each of its ``vertex_count`` vertices, also for the unused ones that ``.numpy()`` leaves out.
+        ``details`` need the mesh on the CPU.
 
         For the settings see ``crater.curvature``.
         """
@@ -1432,7 +1440,7 @@ class Methods(Runner):
     @overload
     def sharp_edges(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         angle: float = 30.0,
         reject: Sequence[Defect] = (),
@@ -1442,7 +1450,7 @@ class Methods(Runner):
     @overload
     def sharp_edges(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         angle: float = 30.0,
         reject: Sequence[Defect] = (),
@@ -1451,7 +1459,7 @@ class Methods(Runner):
     ) -> GpuArray: ...
     def sharp_edges(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         angle: float = 30.0,
         reject: Sequence[Defect] = (),
@@ -1460,6 +1468,8 @@ class Methods(Runner):
     ) -> Floats | GpuArray:
         """Both ends of the edges that are sharper than ``angle`` degrees, (n, 2, 3).
 
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU.
+
         For the settings see ``crater.sharp_edges``.
         """
         return self._run("sharp_edges", [mesh], {"angle": angle}, {}, same, reject, crease_angle, keep=keep)
@@ -1467,7 +1477,7 @@ class Methods(Runner):
     @overload
     def edges(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         reject: Sequence[Defect] = (),
         crease_angle: float = 30.0,
@@ -1475,12 +1485,24 @@ class Methods(Runner):
     ) -> Floats: ...
     @overload
     def edges(
-        self, mesh: Mesh, *, reject: Sequence[Defect] = (), crease_angle: float = 30.0, keep: Literal[True]
+        self,
+        mesh: Mesh | GpuMesh,
+        *,
+        reject: Sequence[Defect] = (),
+        crease_angle: float = 30.0,
+        keep: Literal[True],
     ) -> GpuArray: ...
     def edges(
-        self, mesh: Mesh, *, reject: Sequence[Defect] = (), crease_angle: float = 30.0, keep: bool = False
+        self,
+        mesh: Mesh | GpuMesh,
+        *,
+        reject: Sequence[Defect] = (),
+        crease_angle: float = 30.0,
+        keep: bool = False,
     ) -> Floats | GpuArray:
         """Both ends of every edge, each edge once, (n, 2, 3).
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU.
 
         For the settings see ``crater.edges``.
         """
@@ -1489,7 +1511,7 @@ class Methods(Runner):
     @overload
     def triangle_neighbors(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         reject: Sequence[Defect] = (),
         crease_angle: float = 30.0,
@@ -1497,12 +1519,24 @@ class Methods(Runner):
     ) -> Ints: ...
     @overload
     def triangle_neighbors(
-        self, mesh: Mesh, *, reject: Sequence[Defect] = (), crease_angle: float = 30.0, keep: Literal[True]
+        self,
+        mesh: Mesh | GpuMesh,
+        *,
+        reject: Sequence[Defect] = (),
+        crease_angle: float = 30.0,
+        keep: Literal[True],
     ) -> GpuArray: ...
     def triangle_neighbors(
-        self, mesh: Mesh, *, reject: Sequence[Defect] = (), crease_angle: float = 30.0, keep: bool = False
+        self,
+        mesh: Mesh | GpuMesh,
+        *,
+        reject: Sequence[Defect] = (),
+        crease_angle: float = 30.0,
+        keep: bool = False,
     ) -> Ints | GpuArray:
         """The neighbours of every triangle across its first, second and third edge, (m, 3).
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU.
 
         For the settings see ``crater.triangle_neighbors``.
         """

@@ -18,7 +18,17 @@ CLEAN = "With ``keep``, the CPU finishes the result and copies it to the GPU: it
 PIECES = f"{CLEAN} It then holds both ends of every piece of the lines."
 
 # These take a mesh from the GPU, too.
-CHAINS = {"smooth", "vertex_normals", "face_normals"}
+CHAINS = {
+    "smooth",
+    "vertex_normals",
+    "face_normals",
+    "components",
+    "curvature",
+    "edges",
+    "sharp_edges",
+    "triangle_neighbors",
+    "split",
+}
 CHAIN = "Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU."
 ROWS = f"""{CHAIN} The result
         has a row for each of its ``vertex_count`` vertices, also for the unused ones that ``.numpy()`` leaves out."""
@@ -38,23 +48,24 @@ METHODS = {
     "extract": "",
     "deform": "",
     "separate": "",
-    "split": "With ``keep``, the parts stay on the GPU all the time only with ``cap=False``, and when "
-    "the mesh has nothing but positions. Otherwise their ``uploaded`` is true.",
+    "split": """With ``keep``, the parts stay on the GPU all the time only with ``cap=False``, and when
+        the mesh has nothing but positions. Otherwise their ``uploaded`` is true. A ``GpuMesh``
+        needs both, and a plane that cuts it cleanly: anything else is an error.""",
     "field_boolean": "",
     "inspect": "",
-    "components": "",
+    "components": CHAIN,
     "segment": "",
     "segment_from": "",
-    "curvature": "",
+    "curvature": f"{ROWS}\n        ``details`` need the mesh on the CPU.",
     "geodesic_distances": "``exact=True`` exists on the CPU only.",
     "geodesic_path": f"The exact way exists on the CPU only, so pass ``exact=False``. {CLEAN}",
     "nearest_sources": "``exact=True`` exists on the CPU only.",
     "collisions": "",
     "compare": "",
     "align": "",
-    "sharp_edges": "",
-    "edges": "",
-    "triangle_neighbors": "",
+    "sharp_edges": CHAIN,
+    "edges": CHAIN,
+    "triangle_neighbors": CHAIN,
     "vertex_neighbors": "Up to two ``rings``. More, and ``only``, exist on the CPU only.",
     "open_edges": PIECES,
     "slice": PIECES,

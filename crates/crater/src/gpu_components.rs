@@ -8,7 +8,7 @@
 use futures_channel::oneshot;
 
 use crate::ComponentConnectivity;
-use crate::gpu_asset::{GpuMeshAsset, GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice};
+use crate::gpu_asset::{GpuMeshAsset, GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice, NeighborBuffers};
 
 /// Triangles per root-counting block (`BLOCK` in the shader).
 const BLOCK: usize = 1024;
@@ -91,8 +91,25 @@ impl GpuMeshDevice {
         asset: &GpuMeshAsset,
         connectivity: ComponentConnectivity,
     ) -> GpuMeshAssetResult<GpuPreparedComponents> {
+        let mut prepared = self.prepare_components_of(asset.into(), connectivity)?;
+        prepared.host_mesh = crate::gpu_host_emit::sealed::host_route_fits(
+            asset.triangle_count(),
+            COMPONENTS_HOST_ROUTE_MAX_TRIANGLES,
+        )
+        .then(|| crate::Mesh::new(asset.positions().to_vec(), asset.triangles().to_vec()).ok())
+        .flatten()
+        .map(|mesh| (mesh, connectivity));
+        Ok(prepared)
+    }
+
+    /// The same for a mesh that may be only on the GPU.
+    pub(crate) fn prepare_components_of(
+        &self,
+        source: NeighborBuffers<'_>,
+        connectivity: ComponentConnectivity,
+    ) -> GpuMeshAssetResult<GpuPreparedComponents> {
         self.check_device()?;
-        let triangle_count = asset.triangle_count();
+        let triangle_count = source.triangle_count;
         if triangle_count == 0 {
             return Err(GpuMeshAssetError::EmptyTopology);
         }
@@ -130,16 +147,12 @@ impl GpuMeshDevice {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("BoolCompute GPU components shader"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_components.wgsl").into()),
-        });
         let triangles = dispatch(limits, triangle_count.div_ceil(256))?;
-        let edge_buffers = [(1, asset.edge_buffer()), (2, asset.edge_incident_buffer())];
+        let edge_buffers = [(1, source.edges), (2, source.edge_incidents)];
         let vertex_buffers = [
-            (3, asset.vertex_incident_offset_buffer()),
-            (4, asset.vertex_incident_triangle_buffer()),
-            (8, asset.triangle_buffer()),
+            (3, source.vertex_offsets),
+            (4, source.vertex_triangles),
+            (8, source.triangles),
         ];
         let specs: Vec<PassSpec<'_>> = if triangle_count <= SMALL_TRIANGLES {
             let mut buffers = vec![(0, &parent), (5, &labels), (6, &block_roots), (7, &sizes)];
@@ -159,7 +172,7 @@ impl GpuMeshDevice {
                 ComponentConnectivity::Edge => (
                     "union_edges",
                     [(0, &parent)].into_iter().chain(edge_buffers).collect(),
-                    dispatch(limits, asset.incidence().edges().len().div_ceil(256))?,
+                    dispatch(limits, source.edge_count.div_ceil(256))?,
                 ),
                 ComponentConnectivity::Vertex => (
                     "union_vertices",
@@ -192,14 +205,8 @@ impl GpuMeshDevice {
         let passes = specs
             .into_iter()
             .map(|(entry_point, buffers, dispatch)| {
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some("BoolCompute GPU components pipeline"),
-                    layout: None,
-                    module: &shader,
-                    entry_point: Some(entry_point),
-                    compilation_options: Default::default(),
-                    cache: None,
-                });
+                let shader = include_str!("shaders/gpu_components.wgsl");
+                let pipeline = self.kernel(shader, entry_point, &[]);
                 let entries: Vec<_> = buffers
                     .iter()
                     .map(|&(binding, buffer)| wgpu::BindGroupEntry {
@@ -229,13 +236,7 @@ impl GpuMeshDevice {
             passes,
             emit_packed: true,
             label_pack: None,
-            host_mesh: crate::gpu_host_emit::sealed::host_route_fits(
-                triangle_count,
-                COMPONENTS_HOST_ROUTE_MAX_TRIANGLES,
-            )
-            .then(|| crate::Mesh::new(asset.positions().to_vec(), asset.triangles().to_vec()).ok())
-            .flatten()
-            .map(|mesh| (mesh, connectivity)),
+            host_mesh: None,
             host_route: true,
         })
     }

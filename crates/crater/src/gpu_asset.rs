@@ -19,6 +19,8 @@ use futures_channel::oneshot;
 #[cfg(feature = "gpu")]
 use parking_lot::Mutex;
 #[cfg(feature = "gpu")]
+use std::collections::HashMap;
+#[cfg(feature = "gpu")]
 use std::sync::Arc as ErrorShared;
 #[cfg(feature = "gpu")]
 use wgpu::util::DeviceExt;
@@ -805,6 +807,10 @@ enum GpuVertexNormalKernel {
     Angle,
 }
 
+/// Where a shader's text is, its length, the entry point and its constants.
+#[cfg(feature = "gpu")]
+type KernelKey = (usize, usize, String, Vec<(String, u64)>);
+
 #[cfg(feature = "gpu")]
 struct GpuMeshRuntime {
     #[cfg(not(target_arch = "wasm32"))]
@@ -858,6 +864,9 @@ struct GpuMeshRuntime {
     slice_pipelines: [std::sync::OnceLock<Vec<wgpu::ComputePipeline>>; 3],
     /// `gpu_oriented_bounds.wgsl` entry points, built on first use.
     oriented_bounds_pipelines: std::sync::OnceLock<Vec<wgpu::ComputePipeline>>,
+    /// See [`GpuMeshDevice::kernel`].
+    kernels: Mutex<HashMap<KernelKey, wgpu::ComputePipeline>>,
+    kernel_shaders: Mutex<HashMap<(usize, usize), wgpu::ShaderModule>>,
     pointcloud_query_pipeline: wgpu::ComputePipeline,
     pointcloud_query_wide_pipeline: wgpu::ComputePipeline,
     pointcloud_coop_pipeline: wgpu::ComputePipeline,
@@ -1422,6 +1431,8 @@ impl GpuMeshDevice {
                 expand_pipeline: std::sync::OnceLock::new(),
                 slice_pipelines: Default::default(),
                 oriented_bounds_pipelines: std::sync::OnceLock::new(),
+                kernels: Default::default(),
+                kernel_shaders: Default::default(),
                 pointcloud_query_pipeline,
                 pointcloud_query_wide_pipeline,
                 pointcloud_coop_pipeline,
@@ -1789,6 +1800,52 @@ impl GpuMeshDevice {
         runtime.slice_pipelines[slot].get_or_init(|| build(&runtime.device))
     }
 
+    /// The pipeline of an entry point with the layout that the shader implies,
+    /// built on first use and kept for the device's lifetime. A preparation is
+    /// then fast from the second one on.
+    pub(crate) fn kernel(
+        &self,
+        shader: &'static str,
+        entry: &str,
+        constants: &[(&str, f64)],
+    ) -> wgpu::ComputePipeline {
+        let runtime = &self.runtime;
+        let text = (shader.as_ptr() as usize, shader.len());
+        let named = |&(name, value): &(&str, f64)| (name.to_owned(), value.to_bits());
+        let given = constants.iter().map(named).collect();
+        let key = (text.0, text.1, entry.to_owned(), given);
+        if let Some(pipeline) = runtime.kernels.lock().get(&key) {
+            return pipeline.clone();
+        }
+        let module = {
+            let mut shaders = runtime.kernel_shaders.lock();
+            let build = || {
+                let source = wgpu::ShaderSource::Wgsl(shader.into());
+                runtime
+                    .device
+                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                        label: Some(entry),
+                        source,
+                    })
+            };
+            shaders.entry(text).or_insert_with(build).clone()
+        };
+        let descriptor = wgpu::ComputePipelineDescriptor {
+            label: Some(entry),
+            layout: None,
+            module: &module,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants,
+                ..Default::default()
+            },
+            cache: None,
+        };
+        let pipeline = runtime.device.create_compute_pipeline(&descriptor);
+        runtime.kernels.lock().insert(key, pipeline.clone());
+        pipeline
+    }
+
     /// The oriented-bounds screening pipelines, built by `build` on first
     /// use and kept for the device's lifetime.
     pub(crate) fn oriented_bounds_pipelines(
@@ -2149,6 +2206,39 @@ impl GpuPreparedScene {
 
     pub fn is_empty(&self) -> bool {
         self.assets.is_empty()
+    }
+}
+
+/// The mesh of an operation in GPU buffers with its neighbour lists, laid out
+/// as [`GpuMeshAsset`] has them. They come from an asset or from the GPU.
+#[cfg(feature = "gpu")]
+#[derive(Clone, Copy)]
+pub(crate) struct NeighborBuffers<'a> {
+    pub vertex_count: usize,
+    pub triangle_count: usize,
+    pub edge_count: usize,
+    pub positions: &'a wgpu::Buffer,
+    pub triangles: &'a wgpu::Buffer,
+    pub vertex_offsets: &'a wgpu::Buffer,
+    pub vertex_triangles: &'a wgpu::Buffer,
+    pub edges: &'a wgpu::Buffer,
+    pub edge_incidents: &'a wgpu::Buffer,
+}
+
+#[cfg(feature = "gpu")]
+impl<'a> From<&'a GpuMeshAsset> for NeighborBuffers<'a> {
+    fn from(asset: &'a GpuMeshAsset) -> Self {
+        Self {
+            vertex_count: asset.vertex_count(),
+            triangle_count: asset.triangle_count(),
+            edge_count: asset.incidence().edges().len(),
+            positions: asset.position_buffer(),
+            triangles: asset.triangle_buffer(),
+            vertex_offsets: asset.vertex_incident_offset_buffer(),
+            vertex_triangles: asset.vertex_incident_triangle_buffer(),
+            edges: asset.edge_buffer(),
+            edge_incidents: asset.edge_incident_buffer(),
+        }
     }
 }
 

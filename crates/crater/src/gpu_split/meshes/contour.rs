@@ -1,6 +1,6 @@
-use super::{Pass, buffer, map, readback_buffer};
+use super::{Pass, SHADER, buffer, map, readback_buffer};
 use crate::{
-    gpu_asset::{GpuMeshAsset, GpuMeshAssetResult, GpuMeshDevice},
+    gpu_asset::{GpuMeshAssetResult, GpuMeshDevice, NeighborBuffers},
     slice::{
         SliceDiagnostics, SlicePoint, SlicePointSource, SlicePolyline, SliceResult, SliceSegment,
         SliceSegmentKind,
@@ -26,13 +26,12 @@ pub struct GpuSplitContourBuffers {
 impl GpuSplitContourBuffers {
     pub(super) fn prepare(
         device: &GpuMeshDevice,
-        asset: &GpuMeshAsset,
-        shader: &wgpu::ShaderModule,
+        mesh: NeighborBuffers<'_>,
         edge_ids: &wgpu::Buffer,
         distances: &wgpu::Buffer,
     ) -> GpuMeshAssetResult<(Self, Vec<Pass>)> {
-        let e = asset.incidence().edges().len();
-        let f = asset.triangle_count();
+        let e = mesh.edge_count;
+        let f = mesh.triangle_count;
         let capacity = e.min(
             (16 * (f as f64).sqrt().ceil() as usize)
                 .next_power_of_two()
@@ -67,27 +66,17 @@ impl GpuSplitContourBuffers {
         ];
         let mut passes = Vec::with_capacity(specs.len());
         for &(name, used, dispatch) in specs {
-            let pipeline =
-                device
-                    .raw_device()
-                    .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                        label: Some(name),
-                        layout: None,
-                        module: shader,
-                        entry_point: Some(name),
-                        compilation_options: Default::default(),
-                        cache: None,
-                    });
+            let pipeline = device.kernel(SHADER, name, &[]);
             let entries: Vec<_> = used
                 .iter()
                 .map(|&binding| {
                     let buffer = match binding {
-                        0 => asset.position_buffer(),
-                        1 => asset.triangle_buffer(),
+                        0 => mesh.positions,
+                        1 => mesh.triangles,
                         2 => edge_ids,
                         3 => distances,
-                        12 => asset.edge_buffer(),
-                        13 => asset.edge_incident_buffer(),
+                        12 => mesh.edges,
+                        13 => mesh.edge_incidents,
                         14 => &links,
                         15 => &groups,
                         16 => &output.metadata,

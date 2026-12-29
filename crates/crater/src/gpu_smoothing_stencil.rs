@@ -7,6 +7,10 @@ use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 
 /// Vertices per block, and blocks per block of blocks.
 const BLOCK: u32 = 256;
+const SHADER: &str = concat!(
+    include_str!("shaders/gpu_smoothing_stencil.wgsl"),
+    include_str!("shaders/gpu_rows.wgsl"),
+);
 const GROUP: u32 = 64;
 
 /// Turns classes into constraints on the GPU.
@@ -118,16 +122,6 @@ impl GpuMeshDevice {
             0,
             bytemuck::cast_slice(&[vertices, triangles, blocks, tops]),
         );
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("BoolCompute GPU smoothing stencil shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                concat!(
-                    include_str!("shaders/gpu_smoothing_stencil.wgsl"),
-                    include_str!("shaders/gpu_rows.wgsl"),
-                )
-                .into(),
-            ),
-        });
         let all = [
             &params,
             positions,
@@ -141,14 +135,7 @@ impl GpuMeshDevice {
             &constraints,
         ];
         let kernel = |entry: &str, bindings: &[usize]| {
-            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("BoolCompute GPU smoothing stencil pipeline"),
-                layout: None,
-                module: &shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            });
+            let pipeline = self.kernel(SHADER, entry, &[]);
             let entries: Vec<_> = bindings
                 .iter()
                 .map(|&binding| wgpu::BindGroupEntry {

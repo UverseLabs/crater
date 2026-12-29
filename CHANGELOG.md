@@ -9,6 +9,10 @@
 - `close_mesh` closes every hole of a mesh, curved ones too, and says where its triangles and vertices went. The npm package already did this in `repair`.
 - `RefittableMeshQuery` and `RefitTopology` implement `Clone` and `Debug`.
 
+#### Changed
+
+- Components, sharp edges, curvature, smoothing and splitting on the GPU prepare a second mesh faster, because the device keeps the compiled shaders.
+
 #### Fixed
 
 - `simplify_packed_async`, which simplifies on the GPU and leaves the result there, never ended outside of a browser.
@@ -27,6 +31,10 @@ No breaking changes: code written for 1.2.0 keeps working.
 - `orientedBox`: `limits` allows shapes with more faces when `tight` is set, on the CPU and the GPU.
 
 `keepUnused` also works with the GPU. The GPU refuses the other new settings of `simplify`, and `onSurface`, with an error.
+
+#### Changed
+
+- `components`, `sharpEdges`, `curvature`, `smooth` and `split` on the GPU start faster on every mesh after the first one.
 
 #### Fixed
 

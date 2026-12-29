@@ -1,7 +1,7 @@
 // Rows of different lengths, one for each vertex, made on the GPU. The shader
 // before this declares `params`, `rows` (first where each row starts, then
 // where it ends), `sums` (the sum of every block of 256 vertices, then the sums
-// of 256 blocks each) and `entries`. It counts into the ends, and the steps
+// of 256 blocks each), `entries`, and `after` for their order. It counts into the ends, and the steps
 // here turn the counts into places.
 const GROUP: u32 = 64u;
 
@@ -92,10 +92,10 @@ fn sink(first: u32, start: u32, size: u32) {
         if child >= size {
             break;
         }
-        if child + 1u < size && entries[first + child + 1u] > entries[first + child] {
+        if child + 1u < size && after(entries[first + child + 1u], entries[first + child]) {
             child += 1u;
         }
-        if entries[first + child] <= value {
+        if !after(entries[first + child], value) {
             break;
         }
         entries[first + at] = entries[first + child];
@@ -111,7 +111,7 @@ fn sort(first: u32, size: u32) {
             var at = i;
             while at > 0u {
                 let before = entries[first + at - 1u];
-                if before <= value {
+                if !after(before, value) {
                     break;
                 }
                 entries[first + at] = before;

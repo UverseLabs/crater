@@ -61,6 +61,112 @@ def test_face_normals(gpu):
             np.testing.assert_array_equal(found, expected, err_msg=name)
 
 
+def both(run, kept, **settings):
+    """The result that stayed, and the one that came back at once."""
+    stays = run(kept, keep=True, **settings)
+    assert not stays.uploaded
+    return stays.numpy(), run(kept, **settings)
+
+
+def lines(ends):
+    """Pieces of lines in an order that does not depend on the vertices."""
+    ends = np.asarray(ends)
+    turned = np.array([sorted(map(tuple, pair)) for pair in ends]).reshape(-1, 6)
+    return turned[np.lexsort(turned.T)]
+
+
+@pytest.mark.parametrize("connected_by", ["edges", "corners"])
+def test_components(gpu, connected_by):
+    for name, kept in cuts(gpu):
+        expected = crater.components(kept.numpy(), connected_by=connected_by)
+        for found in both(gpu.components, kept, connected_by=connected_by):
+            assert found.count == expected.count, name
+            np.testing.assert_array_equal(found.labels, expected.labels, err_msg=name)
+    apart = gpu.subtract(ball(3), (box(1.0), np.diag([0.2, 4, 4, 1])), keep=True)
+    assert gpu.components(apart).count == 2
+
+
+def test_edges(gpu):
+    for name, kept in cuts(gpu):
+        mesh = kept.numpy()
+        expected = lines(crater.edges(mesh))
+        for found in both(gpu.edges, kept):
+            assert found.shape[1:] == (2, 3)
+            np.testing.assert_array_equal(lines(found), expected, err_msg=name)
+        for angle in (3, 30, 80):
+            expected = lines(crater.sharp_edges(mesh, angle=angle))
+            for found in both(gpu.sharp_edges, kept, angle=angle):
+                np.testing.assert_array_equal(lines(found), expected, err_msg=name)
+
+
+def test_triangle_neighbors(gpu):
+    for name, kept in cuts(gpu):
+        expected = crater.triangle_neighbors(kept.numpy())
+        for found in both(gpu.triangle_neighbors, kept):
+            np.testing.assert_array_equal(found, expected, err_msg=name)
+
+
+@pytest.mark.parametrize("areas", ["voronoi", "barycentric"])
+def test_curvature(gpu, areas):
+    for name, kept in cuts(gpu):
+        expected = gpu.curvature(kept.numpy(), areas=areas)
+        for found in both(gpu.curvature, kept, areas=areas):
+            for part in ("mean", "gaussian", "min", "max"):
+                own, other = getattr(found, part), getattr(expected, part)
+                assert own.shape == (kept.vertex_count,)
+                np.testing.assert_allclose(own[used(kept)], other, 1e-3, 1e-2, err_msg=f"{name} {part}")
+    with pytest.raises(crater.CraterError, match=r"details .*\.numpy\(\)"):
+        gpu.curvature(kept, details=True)
+
+
+def test_split(gpu):
+    point, normal = (0.05, 0.02, 0.03), (0.3, 0.5, 1)
+    for name, kept in cuts(gpu):
+        if name in ("dressed", "uploaded"):
+            with pytest.raises(crater.CraterError, match=r"nothing but positions.*\.numpy\(\)"):
+                gpu.split(kept, point, normal, cap=False)
+            continue
+        expected = crater.split(kept.numpy(), point, normal, cap=False)
+        stays = gpu.split(kept, point, normal, cap=False, keep=True)
+        found = gpu.split(kept, point, normal, cap=False)
+        for side in ("front", "back"):
+            own = getattr(stays, side)
+            assert isinstance(own, crater.GpuMesh) and not own.uploaded
+            for half in (own.numpy(), getattr(found, side)):
+                same(half, getattr(expected, side), 1e-5)
+            # And on it goes.
+            assert gpu.components(own).count >= 1
+    whole = gpu.smooth(ball(3), keep=True)
+    past = gpu.split(whole, (0, 0, 9), (0, 0, 1), cap=False)
+    assert past.front is None
+    same(past.back, whole.numpy())
+    with pytest.raises(ValueError, match=r"cap=False.*\.numpy\(\)"):
+        gpu.split(whole, point, normal)
+    touching = gpu.subdivide(box(), smooth=False, keep=True)
+    with pytest.raises(crater.CraterError, match=r"plane .*\.numpy\(\)"):
+        gpu.split(touching, (0, 0, 0.5), (0, 0, 1), cap=False)
+
+
+def test_collapsed_triangles(gpu):
+    """They are no triangles for an operation, but keep their number."""
+    mesh = ball(3)
+    a, b, c = mesh.indices[:40].T
+    odd = np.concatenate([np.stack([a, b, a], 1), mesh.indices, [[7, 7, 7]]])
+    kept = gpu.merge([crater.Mesh(mesh.positions, odd)], keep=True).mesh
+    whole = kept.numpy()
+    assert kept.triangle_count == whole.triangle_count == len(odd)
+    for name in ("components", "edges", "triangle_neighbors", "face_normals", "smooth"):
+        found, expected = getattr(gpu, name)(kept), getattr(crater, name)(whole)
+        if name == "components":
+            assert found.count == expected.count == 1
+            found, expected = found.labels, expected.labels
+        elif name == "edges":
+            found, expected = lines(found), lines(expected)
+        elif name == "smooth":
+            found, expected = found.positions, expected.positions
+        np.testing.assert_allclose(found, expected, atol=1e-5, err_msg=name)
+
+
 def test_long_chain(gpu):
     kept = gpu.subtract(ball(4), (ball(3), moved(0.8)), keep=True)
     for _ in range(4):
@@ -83,7 +189,8 @@ def test_what_cannot_go_on(gpu, own_gpu):
     with pytest.raises(ValueError, match="iterations"):
         gpu.smooth(kept, iterations=-1)
     nothing = gpu.intersect(ball(2), (ball(2), moved(9)), keep=True)
-    for name in ("smooth", "vertex_normals", "face_normals"):
+    names = ("smooth", "vertex_normals", "face_normals", "components", "edges", "curvature")
+    for name in names:
         with pytest.raises(crater.CraterError):
             getattr(gpu, name)(nothing)
     kept.close()

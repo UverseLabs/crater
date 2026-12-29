@@ -5,10 +5,18 @@ pub use owned::GpuOwnedPlaneSplit;
 use super::{GpuSplitError, Pass, dispatch, map, readback_buffer};
 use crate::{
     PlaneSplitOptions, SlicePlane, SliceResult,
-    gpu_asset::{GpuMeshAsset, GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice},
+    gpu_asset::{GpuMeshAsset, GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice, NeighborBuffers},
 };
 pub use contour::GpuSplitContourBuffers;
 use wgpu::util::DeviceExt;
+
+const SHADER: &str = concat!(
+    include_str!("../shaders/gpu_softf64.wgsl"),
+    "\n",
+    include_str!("../shaders/gpu_split_meshes.wgsl"),
+    "\n",
+    include_str!("../shaders/gpu_split_contour.wgsl")
+);
 
 /// Four words per vertex (xyz binary32 and padding) and per triangle
 /// (three indices and its source triangle). Only the counted prefixes are live.
@@ -117,12 +125,47 @@ impl GpuMeshDevice {
                 "the asset belongs to another GPU device".into(),
             ));
         }
-        let n = asset.vertex_count();
         let f = asset.triangle_count();
+        // Source incidence assigns one stable key to every undirected edge.
+        // Preparation transfers only the three input edge IDs of each triangle.
+        let mut indices = Vec::<[u32; 4]>::new();
+        indices
+            .try_reserve_exact(f)
+            .map_err(|_| GpuMeshAssetError::Allocation {
+                resource: "plane split input edge IDs",
+            })?;
+        indices.resize(f, [0; 4]);
+        let incidence = asset.incidence();
+        for (id, edge) in incidence.edges().iter().enumerate() {
+            let start = edge.incident_offset as usize;
+            for item in &incidence.edge_incidents()[start..start + edge.incident_count as usize] {
+                indices[item.triangle as usize][item.local_edge as usize] = id as u32;
+            }
+        }
+        self.prepare_split_meshes_of(asset.into(), |device| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("split input edge IDs"),
+                contents: bytemuck::cast_slice(&indices),
+                usage: wgpu::BufferUsages::STORAGE,
+            })
+        })
+    }
+
+    /// The same for a mesh that may be only on the GPU. `edge_ids` gives four
+    /// numbers for each triangle, the edge of each side and one without a
+    /// meaning, once the sizes fit the device.
+    pub(crate) fn prepare_split_meshes_of(
+        &self,
+        mesh: NeighborBuffers<'_>,
+        edge_ids: impl FnOnce(&wgpu::Device) -> wgpu::Buffer,
+    ) -> GpuMeshAssetResult<GpuPreparedSplitMeshes> {
+        self.check_device()?;
+        let n = mesh.vertex_count;
+        let f = mesh.triangle_count;
         if f == 0 {
             return Err(GpuMeshAssetError::EmptyTopology);
         }
-        let e = asset.incidence().edges().len();
+        let e = mesh.edge_count;
         if f > (u32::MAX as usize) / 4 || n.checked_add(e).is_none_or(|i| i >= u32::MAX as usize) {
             return Err(GpuMeshAssetError::IndexCapacity);
         }
@@ -147,27 +190,7 @@ impl GpuMeshDevice {
         let dv = dispatch(limits, n.div_ceil(128))?;
         let device = self.raw_device();
         let make = |label, size| buffer(device, label, size);
-        // Source incidence assigns one stable key to every undirected edge.
-        // Preparation transfers only the three input edge IDs of each triangle.
-        let mut indices = Vec::<[u32; 4]>::new();
-        indices
-            .try_reserve_exact(f)
-            .map_err(|_| GpuMeshAssetError::Allocation {
-                resource: "plane split input edge IDs",
-            })?;
-        indices.resize(f, [0; 4]);
-        let incidence = asset.incidence();
-        for (id, edge) in incidence.edges().iter().enumerate() {
-            let start = edge.incident_offset as usize;
-            for item in &incidence.edge_incidents()[start..start + edge.incident_count as usize] {
-                indices[item.triangle as usize][item.local_edge as usize] = id as u32;
-            }
-        }
-        let edge_ids = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("split input edge IDs"),
-            contents: bytemuck::cast_slice(&indices),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
+        let edge_ids = edge_ids(device);
         let distances = make("split signed binary64 distances", n as u64 * 16);
         let polys = make("split clipped polygon keys", f as u64 * 16);
         let slots = make("split first occurrences and output IDs", keys as u64 * 4);
@@ -188,19 +211,6 @@ impl GpuMeshDevice {
             positions: make("split side positions", keys as u64 * 16),
             triangles: make("split side triangles and provenance", f as u64 * 32),
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("split mesh construction"),
-            source: wgpu::ShaderSource::Wgsl(
-                concat!(
-                    include_str!("../shaders/gpu_softf64.wgsl"),
-                    "\n",
-                    include_str!("../shaders/gpu_split_meshes.wgsl"),
-                    "\n",
-                    include_str!("../shaders/gpu_split_contour.wgsl")
-                )
-                .into(),
-            ),
-        });
         let specs: &[(&str, &[u32], (u32, u32))] = &[
             ("vertex_distance", &[0, 3, 11], dv),
             ("clip", &[1, 2, 3, 4, 5, 11], df),
@@ -212,21 +222,12 @@ impl GpuMeshDevice {
         ];
         let pipelines: Vec<_> = specs
             .iter()
-            .map(|(name, _, _)| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(name),
-                    layout: None,
-                    module: &shader,
-                    entry_point: Some(name),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
-            })
+            .map(|(name, _, _)| self.kernel(SHADER, name, &[]))
             .collect();
         let passes = std::array::from_fn(|side| {
             let buffers = [
-                asset.position_buffer(),
-                asset.triangle_buffer(),
+                mesh.positions,
+                mesh.triangles,
                 &edge_ids,
                 &distances,
                 &polys,
@@ -263,13 +264,13 @@ impl GpuMeshDevice {
                 .collect()
         });
         let (contour, graph_passes) =
-            GpuSplitContourBuffers::prepare(self, asset, &shader, &edge_ids, &distances)?;
+            GpuSplitContourBuffers::prepare(self, mesh, &edge_ids, &distances)?;
         Ok(GpuPreparedSplitMeshes {
             contour,
             graph_passes,
             device: self.clone(),
-            positions: asset.position_buffer().clone(),
-            triangles: asset.triangle_buffer().clone(),
+            positions: mesh.positions.clone(),
+            triangles: mesh.triangles.clone(),
             uniforms,
             slots,
             passes,
@@ -324,11 +325,21 @@ impl GpuPreparedSplitMeshes {
         {
             return Err(GpuSplitError::ForeignAsset);
         }
-        if options.cap
-            || options.cap_material.is_some()
-            || asset.triangle_materials().is_some()
-            || asset.attributes() != &Default::default()
-        {
+        if asset.triangle_materials().is_some() || asset.attributes() != &Default::default() {
+            return Ok(None);
+        }
+        self.split_bare(plane, options)
+    }
+
+    /// [`Self::split`] of the prepared mesh, which has nothing but positions.
+    pub(crate) fn split_bare(
+        &mut self,
+        plane: SlicePlane,
+        options: PlaneSplitOptions,
+    ) -> Result<Option<GpuSplitMeshPair<'_>>, GpuSplitError> {
+        self.device.check_device()?;
+        crate::slice::validate_slice_options(options.slice)?;
+        if options.cap || options.cap_material.is_some() {
             return Ok(None);
         }
         let queue = self.device.raw_queue();

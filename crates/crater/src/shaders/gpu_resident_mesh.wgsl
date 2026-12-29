@@ -24,10 +24,23 @@ struct Params {
 @group(0) @binding(8) var<storage, read_write> corners: array<u32>;
 @group(0) @binding(9) var<storage, read_write> triangles: array<vec4<u32>>;
 @group(0) @binding(10) var<storage, read_write> entries: array<u32>;
-// The largest coordinate without its sign.
-@group(0) @binding(11) var<storage, read_write> largest: atomic<u32>;
+// The largest coordinate without its sign, and the number of triangles that
+// joining turned into a line or a point.
+@group(0) @binding(11) var<storage, read_write> found: array<atomic<u32>, 2>;
 @group(0) @binding(12) var<storage, read> old_normals: array<f32>;
 @group(0) @binding(13) var<storage, read_write> output: array<f32>;
+// The new number of each triangle that stays, and the reverse.
+@group(0) @binding(14) var<storage, read_write> kept: array<u32>;
+@group(0) @binding(15) var<storage, read_write> origins: array<u32>;
+@group(0) @binding(16) var<storage, read_write> kept_indices: array<u32>;
+
+fn after(a: u32, b: u32) -> bool {
+    return a > b;
+}
+
+fn collapsed(own: vec4<u32>) -> bool {
+    return own.x == own.y || own.y == own.z || own.z == own.x;
+}
 
 // The bits of a place, with one kind of zero.
 fn place(vertex: u32) -> vec3<u32> {
@@ -59,7 +72,7 @@ fn put_vertices(
     let bits = place(v);
     positions[v] = vec4<f32>(bitcast<vec3<f32>>(bits), 0.0);
     let sizes = bits & vec3<u32>(0x7fffffffu);
-    atomicMax(&largest, max(sizes.x, max(sizes.y, sizes.z)));
+    atomicMax(&found[0], max(sizes.x, max(sizes.y, sizes.z)));
     var slot = first_slot(bits);
     loop {
         var here = atomicLoad(&table[slot]);
@@ -121,6 +134,9 @@ fn count_corners(
         atomicAdd(&rows[params.vertices + own[i]], 1u);
     }
     triangles[t] = own;
+    if collapsed(own) {
+        atomicAdd(&found[1], 1u);
+    }
 }
 
 @compute @workgroup_size(64)
@@ -205,5 +221,41 @@ fn turn_normals(
     let normal = select(old, normalize(sum / size), size > 0.0);
     for (var c = 0u; c < 3u; c += 1u) {
         output[3u * v + c] = normal[c];
+    }
+}
+
+// The next two leave out the collapsed triangles. Here `params.vertices` is
+// the number of triangles, and `rows` has one row for each.
+@compute @workgroup_size(64)
+fn mark_kept(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(num_workgroups) groups: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let t = number(group, groups, local);
+    if t < params.vertices {
+        atomicStore(&rows[params.vertices + t], select(1u, 0u, collapsed(triangles[t])));
+    }
+}
+
+@compute @workgroup_size(64)
+fn keep(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(num_workgroups) groups: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let t = number(group, groups, local);
+    if t >= params.vertices {
+        return;
+    }
+    if collapsed(triangles[t]) {
+        kept[t] = 0xffffffffu;
+        return;
+    }
+    let place = atomicLoad(&rows[t]);
+    kept[t] = place;
+    origins[place] = t;
+    for (var i = 0u; i < 3u; i += 1u) {
+        kept_indices[3u * place + i] = indices[3u * t + i];
     }
 }

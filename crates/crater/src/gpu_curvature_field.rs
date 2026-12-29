@@ -64,7 +64,7 @@ const FLAG_PRINCIPAL: u32 = 128;
 /// The power of two the positions are divided by on upload (see the module
 /// documentation), with its exponent clamped to ±120 so it and its inverse
 /// are normal f32 values.
-fn length_unit(positions: &[[f32; 3]]) -> f32 {
+pub(crate) fn length_unit(positions: &[[f32; 3]]) -> f32 {
     let largest = positions
         .iter()
         .flatten()
@@ -108,13 +108,39 @@ fn invalid(message: impl Into<String>) -> GpuMeshAssetError {
     GpuMeshAssetError::Execution(message.into())
 }
 
+/// WebGPU's f32 normalization loses significant digits on folded fans. Refines
+/// only ill-conditioned projections, leaving the classification and every
+/// native pipeline unchanged.
+#[cfg(target_arch = "wasm32")]
+fn preview_shader() -> Option<&'static str> {
+    static TEXT: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let build = || {
+        let source = include_str!("shaders/gpu_curvature_field.wgsl");
+        let projection = "signed_mean = dot(mean_normal, normal);";
+        let (before, after) = source.split_once(projection)?;
+        let refine = r#"
+        if abs(signed_mean) * length(normal_sum) < 0.2 * mean_magnitude * angle_sum {
+            let accurate = fan_normal(vertex, p);
+            let sum = vec3<f32>(accurate.x.x, accurate.y.x, accurate.z.x);
+            let norm = length(sum);
+            if norm > 0.0 {
+                normal = sum / norm;
+                signed_mean = -(fan_dot(laplace, accurate).x / norm) / (4.0 * area);
+            }
+        }"#;
+        let helpers = include_str!("shaders/gpu_curvature_fan.wgsl");
+        Some(format!("{before}{projection}{refine}{after}\n{helpers}"))
+    };
+    TEXT.get_or_init(build).as_deref()
+}
+
 /// Prepared GPU curvature of one mesh topology.
 pub struct GpuPreparedCurvature {
     device: GpuMeshDevice,
     options: CurvatureOptions,
     /// The CPU analysis whose topology, validity counts and provenance the
-    /// GPU results reuse.
-    topology: MeshCurvature,
+    /// GPU results reuse. `None` for a mesh that is only on the GPU.
+    topology: Option<MeshCurvature>,
     count: u32,
     positions: wgpu::Buffer,
     params: wgpu::Buffer,
@@ -262,15 +288,14 @@ impl GpuMeshDevice {
             bytemuck::cast_slice(&kernel_parameters(count, options, unit)),
             wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         );
-        let size = u64::from(count) * FLOATS_PER_VERTEX * 4;
-        let output = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("BoolCompute resident curvature"),
-            size,
-            usage: storage | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
+        let mut prepared = self.curvature_of::<PREVIEW>(
+            options,
+            count,
+            [positions, params],
+            [&triangles, &offsets, &incident, &classes],
+        )?;
         let pieces = (count as usize).div_ceil(PIECE_VERTICES);
-        let readbacks = (0..pieces.min(PIECE_RING))
+        prepared.readbacks = (0..pieces.min(PIECE_RING))
             .map(|_| {
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("BoolCompute curvature readback"),
@@ -280,46 +305,72 @@ impl GpuMeshDevice {
                 })
             })
             .collect();
-        let source: std::borrow::Cow<'_, str> =
-            include_str!("shaders/gpu_curvature_field.wgsl").into();
-        // WebGPU's f32 normalization loses significant digits on folded
-        // fans. Refine only ill-conditioned projections, leaving the
-        // classification and every native pipeline unchanged.
+        prepared.topology = Some(topology);
+        Ok(prepared)
+    }
+
+    /// Curvature of a mesh that is only on the GPU. `positions` are divided by
+    /// the [`length_unit`] of `largest`, their largest coordinate. `lists` are
+    /// the triangles, where the row of each vertex starts, the rows, and the
+    /// classes as [`gpu_curvature_topology`] gives them. The values can only be
+    /// used in their buffer, because the CPU knows no topology.
+    pub(crate) fn prepare_curvature_of(
+        &self,
+        options: CurvatureOptions,
+        count: u32,
+        positions: wgpu::Buffer,
+        largest: f32,
+        lists: [&wgpu::Buffer; 4],
+    ) -> Result<GpuPreparedCurvature> {
+        self.check_device()?;
+        let size = u64::from(count) * FLOATS_PER_VERTEX * 4;
+        let limits = self.raw_limits();
+        let limit = limits
+            .max_storage_buffer_binding_size
+            .min(limits.max_buffer_size);
+        if size > limit {
+            return Err(GpuMeshAssetError::DeviceLimit {
+                resource: "curvature output storage binding",
+                required: size,
+                limit,
+            });
+        }
+        let unit = length_unit(&[[largest; 3]]);
+        let params = self
+            .raw_device()
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("BoolCompute curvature parameters"),
+                contents: bytemuck::cast_slice(&kernel_parameters(count, options, unit)),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
+        self.curvature_of::<false>(options, count, [positions, params], lists)
+    }
+
+    fn curvature_of<const PREVIEW: bool>(
+        &self,
+        options: CurvatureOptions,
+        count: u32,
+        [positions, params]: [wgpu::Buffer; 2],
+        [triangles, offsets, incident, classes]: [&wgpu::Buffer; 4],
+    ) -> Result<GpuPreparedCurvature> {
+        let device = self.raw_device();
+        let size = u64::from(count) * FLOATS_PER_VERTEX * 4;
+        let output = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("BoolCompute resident curvature"),
+            size,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let shader = include_str!("shaders/gpu_curvature_field.wgsl");
         #[cfg(target_arch = "wasm32")]
-        let source = if PREVIEW {
-            let projection = "signed_mean = dot(mean_normal, normal);";
-            let (before, after) = source
-                .split_once(projection)
-                .ok_or_else(|| invalid("missing curvature projection"))?;
-            let refine = r#"
-        if abs(signed_mean) * length(normal_sum) < 0.2 * mean_magnitude * angle_sum {
-            let accurate = fan_normal(vertex, p);
-            let sum = vec3<f32>(accurate.x.x, accurate.y.x, accurate.z.x);
-            let norm = length(sum);
-            if norm > 0.0 {
-                normal = sum / norm;
-                signed_mean = -(fan_dot(laplace, accurate).x / norm) / (4.0 * area);
-            }
-        }"#;
-            let helpers = include_str!("shaders/gpu_curvature_fan.wgsl");
-            format!("{before}{projection}{refine}{after}\n{helpers}").into()
+        let shader = if PREVIEW {
+            preview_shader().ok_or_else(|| invalid("missing curvature projection"))?
         } else {
-            source
+            shader
         };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("BoolCompute GPU curvature shader"),
-            source: wgpu::ShaderSource::Wgsl(source),
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("BoolCompute GPU curvature pipeline"),
-            layout: None,
-            module: &shader,
-            entry_point: Some("curvature_field"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let pipeline = self.kernel(shader, "curvature_field", &[]);
         let buffers = [
-            &params, &positions, &triangles, &offsets, &incident, &classes, &output,
+            &params, &positions, triangles, offsets, incident, classes, &output,
         ];
         let entries: Vec<_> = buffers
             .iter()
@@ -348,12 +399,12 @@ impl GpuMeshDevice {
         Ok(GpuPreparedCurvature {
             device: self.clone(),
             options,
-            topology,
+            topology: None,
             count,
             positions,
             params,
             output,
-            readbacks,
+            readbacks: Vec::new(),
             pipeline,
             bind_group,
             dispatch: (x as u32, y as u32),
@@ -508,6 +559,9 @@ impl GpuResidentCurvature<'_> {
         let _ = self.submission;
         let device = &batch.device;
         device.check_device()?;
+        let Some(topology) = &batch.topology else {
+            return Err(invalid("this curvature stays on the GPU"));
+        };
         let count = batch.count as usize;
         let pieces: Vec<_> = (0..count)
             .step_by(PIECE_VERTICES)
@@ -534,9 +588,9 @@ impl GpuResidentCurvature<'_> {
         }
         // Large provenance arrays copy in parallel while the pieces transfer.
         let provenance = if count >= PARALLEL_COPY_VERTICES {
-            copy_curvature_provenance(&batch.topology.provenance)
+            copy_curvature_provenance(&topology.provenance)
         } else {
-            batch.topology.provenance.clone()
+            topology.provenance.clone()
         };
         let mut vertices = Vec::new();
         vertices
@@ -561,7 +615,7 @@ impl GpuResidentCurvature<'_> {
                     .get_mapped_range()
                     .map_err(|error| invalid(error.to_string()))?;
                 let values: &[[f32; 16]] = bytemuck::cast_slice(&bytes);
-                let cpu = &batch.topology.vertices[piece.clone()];
+                let cpu = &topology.vertices[piece.clone()];
                 let first = vertices.len();
                 #[cfg(any(not(target_arch = "wasm32"), feature = "wasm-threads"))]
                 {

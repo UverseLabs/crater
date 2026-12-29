@@ -326,7 +326,15 @@ impl Engines {
             Got::Hits(hits) => Out::Value(finished(self, &Contents::of(Held::Hits(hits))?)?),
             Got::Nearest(near) => Out::Value(finished(self, &Contents::of(Held::Nearest(near))?)?),
             Got::Inside(near) => Out::Value(finished(self, &Contents::of(Held::Inside(near))?)?),
-            Got::Many(_) | Got::Sides(_) => unreachable!("made only for results that stay"),
+            Got::Sides(sides) => {
+                let mut both = Fields::new();
+                for (name, side) in ["front", "back"].into_iter().zip(sides) {
+                    let mesh = side.map(|side| self.mesh(&side, false)).transpose()?;
+                    both.push((name.into(), mesh.map_or(Value::Null, Value::Mesh)));
+                }
+                Out::Value(Value::Object(both))
+            }
+            Got::Many(_) => unreachable!("made only for results that stay"),
         }))
     }
 
