@@ -28,6 +28,9 @@ const YIELDING_POLL: Duration = Duration::from_millis(2);
 const SLEEP_PART: u32 = 50;
 const MIN_SLEEP: Duration = Duration::from_micros(50);
 const MAX_SLEEP: Duration = Duration::from_millis(1);
+/// The helper only yields before that. Windows cannot sleep for less than
+/// about half a millisecond, which would make shorter waits end late.
+const FIRST_SLEEP: Duration = Duration::from_millis(if cfg!(windows) { 25 } else { 0 });
 
 type WaitResult = Result<(), wgpu::PollError>;
 
@@ -162,7 +165,11 @@ fn spawn_helper() -> Option<mpsc::Sender<Arc<Job>>> {
                     }
                 }
                 if let Some(shortest) = jobs.iter().map(|job| job.started.elapsed()).min() {
-                    std::thread::sleep((shortest / SLEEP_PART).clamp(MIN_SLEEP, MAX_SLEEP));
+                    if shortest < FIRST_SLEEP {
+                        std::thread::yield_now();
+                    } else {
+                        std::thread::sleep((shortest / SLEEP_PART).clamp(MIN_SLEEP, MAX_SLEEP));
+                    }
                 }
             }
         })
