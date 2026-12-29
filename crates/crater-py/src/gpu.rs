@@ -14,6 +14,7 @@ use crater_bind::gpu_ops::live::LiveBoolean;
 use crater_bind::host::{Error, Fields, Value};
 use parking_lot::{Mutex, MutexGuard};
 use pollster::block_on;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
@@ -650,10 +651,45 @@ impl Gpu {
             angle: crease_angle,
         };
         let options = settings(options)?;
-        let work = gpu_ops::prepare(&self.0, name, Meshes(&meshes), Args(args), options)?;
+        let on_gpu = match &meshes[..] {
+            [mesh] => mesh.cast::<GpuMesh>().ok().map(|mesh| mesh.get()),
+            _ => None,
+        };
+        let chained = match on_gpu {
+            Some(mesh) => {
+                let arrays = mesh.on(&self.0)?;
+                gpu_ops::prepare_kept(name, arrays, Args(args), options.clone())?
+                    .map(|work| (work, mesh.tidy))
+            }
+            None => None,
+        };
+        let (work, tidy) = match chained {
+            Some(_) if !checks.defects.is_empty() => {
+                return Err(PyValueError::new_err(
+                    "reject needs the mesh on the CPU. Copy it first with .numpy()",
+                ));
+            }
+            Some((work, tidy)) => (work, Some(tidy)),
+            None => {
+                let meshes = Meshes(&meshes);
+                (
+                    gpu_ops::prepare(&self.0, name, meshes, Args(args), options)?,
+                    None,
+                )
+            }
+        };
         let done = self.0.run(py, |engines| {
             let got = work(engines, &checks, keep)?;
-            engines.settle(got, keep)
+            // The mesh has the vertices of the one that it came from.
+            match (got, tidy) {
+                (Got::Arrays(arrays, _), Some(tidy)) if is_mesh(&arrays) => Ok(if keep {
+                    Done::Mesh(arrays, tidy, Vec::new(), false)
+                } else {
+                    let mesh = engines.tidied(&arrays, tidy)?;
+                    Done::Plain(Out::Value(Value::Mesh(mesh)))
+                }),
+                (got, _) => engines.settle(got, keep),
+            }
         })?;
         let own = |arrays, uploaded| {
             Ok(self
@@ -835,6 +871,18 @@ pub struct GpuMesh {
     tidy: Tidy,
     operands: Option<Vec<u32>>,
     uploaded: bool,
+}
+
+impl GpuMesh {
+    /// Its arrays, for an operation on this `Gpu`.
+    fn on(&self, gpu: &Arc<Inner>) -> PyResult<Arc<GpuArrays>> {
+        if !Arc::ptr_eq(&self.gpu, gpu) {
+            return Err(PyValueError::new_err(
+                "this GpuMesh belongs to another Gpu. Copy it first with .numpy()",
+            ));
+        }
+        open(&self.arrays, "GpuMesh")
+    }
 }
 
 fn open(arrays: &Mutex<Option<Arc<GpuArrays>>>, name: &str) -> PyResult<Arc<GpuArrays>> {

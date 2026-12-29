@@ -50,6 +50,28 @@ fn is_empty(settings: &Value) -> bool {
     matches!(settings, Value::Object(fields) if fields.is_empty())
 }
 
+/// The same for a mesh that is only on the GPU. `None` where the engine cannot
+/// do that yet.
+pub fn prepare_kept(name: &str, mesh: Arc<GpuArrays>, a: Args, s: Value) -> PyResult<Option<Work>> {
+    macro_rules! with {
+        (|$e:ident, $m:ident| $work:expr) => {
+            Box::new(move |engines: &Engines, _: &Checks, _: bool| {
+                let ($e, $m) = (&engines.mesh, &*mesh);
+                Ok(Got::from(block_on($work)?))
+            })
+        };
+    }
+    Ok(Some(match name {
+        "smooth" => {
+            let (rounds, volume) = (a.count("iterations")?, a.flag("keep_volume")?);
+            with!(|e, m| e.smooth_kept(m, rounds, volume, &s))
+        }
+        "vertex_normals" => with!(|e, m| e.vertex_normals_kept(m, &s)),
+        "face_normals" => with!(|e, m| e.face_normals_kept(m)),
+        _ => return Ok(None),
+    }))
+}
+
 /// Prepares an operation: everything that needs Python happens here, and the
 /// rest in the function that it returns.
 pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) -> PyResult<Work> {

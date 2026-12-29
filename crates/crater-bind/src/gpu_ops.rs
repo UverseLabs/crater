@@ -5,6 +5,9 @@
 //! them. Reading such a result back gives what the CPU's form returns.
 #![allow(clippy::await_holding_refcell_ref)]
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "gpu_chain.rs"]
+mod chain;
+#[cfg(not(target_arch = "wasm32"))]
 #[path = "gpu_live.rs"]
 pub mod live;
 #[path = "gpu_resident.rs"]

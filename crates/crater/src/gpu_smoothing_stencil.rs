@@ -121,7 +121,11 @@ impl GpuMeshDevice {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU smoothing stencil shader"),
             source: wgpu::ShaderSource::Wgsl(
-                include_str!("shaders/gpu_smoothing_stencil.wgsl").into(),
+                concat!(
+                    include_str!("shaders/gpu_smoothing_stencil.wgsl"),
+                    include_str!("shaders/gpu_rows.wgsl"),
+                )
+                .into(),
             ),
         });
         let all = [

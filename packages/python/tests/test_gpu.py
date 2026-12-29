@@ -167,7 +167,7 @@ def test_kept_results_do_not_go_on_silently(gpu):
         lambda: gpu.preview("union", kept, box()),
         lambda: gpu.simplify(kept, ratio=0.5),
         lambda: gpu.repair(kept),
-        lambda: gpu.smooth(kept),
+        lambda: gpu.subdivide(kept),
         lambda: gpu.inspect(kept),
         lambda: crater.smooth(kept),
     ):

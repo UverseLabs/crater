@@ -1458,6 +1458,112 @@ impl GpuMeshDevice {
         GpuMeshAsset::new::<true>(self.runtime.clone(), mesh)
     }
 
+    /// Encodes [`GpuMeshAsset::compute_vertex_normals_resident`] and its
+    /// relatives for buffers laid out like those of an asset: positions,
+    /// triangles, incidence offsets, incident triangles, and the output.
+    #[allow(dead_code)]
+    pub(crate) fn encode_vertex_normals_of(
+        &self,
+        pass: &mut wgpu::ComputePass<'_>,
+        weighting: crate::VertexNormalWeighting,
+        buffers: [&wgpu::Buffer; 5],
+        vertices: usize,
+        triangles: usize,
+        largest_coordinate: f32,
+    ) -> GpuMeshAssetResult<()> {
+        let runtime = &*self.runtime;
+        check_normal_range("resident vertex normals", largest_coordinate)?;
+        let limits = &runtime.limits;
+        let dispatch = normal_dispatch_dimensions(limits, vertices, "normal-kernel dispatch")?;
+        let [positions, faces, offsets, incident, output] = buffers;
+        let group = |layout| {
+            create_normal_bind_group(runtime, layout, positions, faces, offsets, incident, output)
+        };
+        let unit_terms = match weighting {
+            crate::VertexNormalWeighting::Angle => {
+                let pipeline = &runtime.angle_normals_pipeline;
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, &group(&pipeline.get_bind_group_layout(0)), &[]);
+                pass.dispatch_workgroups(dispatch.0, dispatch.1, 1);
+                return Ok(());
+            }
+            crate::VertexNormalWeighting::Area => false,
+            crate::VertexNormalWeighting::Uniform => true,
+        };
+        let pick = |unit, area| runtime.exact_normal_pipeline(if unit_terms { unit } else { area });
+        let bytes = triangles as u64 * 24;
+        let limit = u64::from(limits.max_storage_buffer_binding_size).min(limits.max_buffer_size);
+        if bytes > limit || limits.max_storage_buffers_per_shader_stage < 6 {
+            pass.set_pipeline(pick(ExactNormalKernel::Uniform, ExactNormalKernel::Area));
+            pass.set_bind_group(0, &group(&runtime.vertex_normal_layout), &[]);
+            pass.dispatch_workgroups(dispatch.0, dispatch.1, 1);
+            return Ok(());
+        }
+        let terms = runtime.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("BoolCompute exact vertex-normal face terms"),
+            size: bytes,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let entries: Vec<_> = buffers
+            .into_iter()
+            .chain([&terms])
+            .enumerate()
+            .map(|(binding, buffer)| wgpu::BindGroupEntry {
+                binding: binding as u32,
+                resource: buffer.as_entire_binding(),
+            })
+            .collect();
+        let group = runtime.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("BoolCompute exact face-term bind group"),
+            layout: &runtime.face_term_layout,
+            entries: &entries,
+        });
+        let faces = normal_dispatch_dimensions(limits, triangles, "face-term dispatch")?;
+        let sums = normal_dispatch_dimensions(
+            limits,
+            vertices
+                .div_ceil(SUM_VERTICES_PER_GROUP)
+                .saturating_mul(NORMAL_WORKGROUP_SIZE as usize),
+            "vertex-sum dispatch",
+        )?;
+        pass.set_bind_group(0, &group, &[]);
+        for (pipeline, (x, y)) in [
+            (
+                pick(ExactNormalKernel::UniformGuarded, ExactNormalKernel::AreaGuarded),
+                dispatch,
+            ),
+            (pick(ExactNormalKernel::UnitTerms, ExactNormalKernel::AreaTerms), faces),
+            (runtime.exact_normal_pipeline(ExactNormalKernel::SumTerms), sums),
+        ] {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(x, y, 1);
+        }
+        Ok(())
+    }
+
+    /// Encodes [`GpuMeshAsset::compute_face_normals_resident`] for buffers laid
+    /// out like those of an asset: positions, triangles, and the output.
+    #[allow(dead_code)]
+    pub(crate) fn encode_face_normals_of(
+        &self,
+        pass: &mut wgpu::ComputePass<'_>,
+        [positions, triangles, output]: [&wgpu::Buffer; 3],
+        count: usize,
+        largest_coordinate: f32,
+    ) -> GpuMeshAssetResult<()> {
+        check_normal_range("resident face normals", largest_coordinate)?;
+        let (x, y) =
+            normal_dispatch_dimensions(&self.runtime.limits, count, "face-normal dispatch")?;
+        let group = create_face_normal_bind_group(&self.runtime, positions, triangles, output);
+        pass.set_bind_group(0, &group, &[]);
+        for kernel in EXACT_FACE_PASSES {
+            pass.set_pipeline(self.runtime.exact_normal_pipeline(kernel));
+            pass.dispatch_workgroups(x, y, 1);
+        }
+        Ok(())
+    }
+
     // The standalone gpu_asset integration test includes this source file as
     // its own module, where the companion gpu_mesh_ops module is absent.
     #[allow(dead_code)]
@@ -4419,6 +4525,20 @@ fn create_init_buffer(
             usage,
         })
     }
+}
+
+#[cfg(feature = "gpu")]
+#[allow(dead_code)]
+fn check_normal_range(operation: &'static str, observed: f32) -> GpuMeshAssetResult<()> {
+    // Written so that NaN fails, too.
+    if observed <= MAX_GPU_NORMAL_COORDINATE {
+        return Ok(());
+    }
+    Err(GpuMeshAssetError::UnsupportedNumericRange {
+        operation,
+        observed,
+        limit: MAX_GPU_NORMAL_COORDINATE,
+    })
 }
 
 #[cfg(feature = "gpu")]

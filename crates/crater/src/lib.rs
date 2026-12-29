@@ -178,6 +178,9 @@ pub mod gpu_repair;
 #[cfg(feature = "gpu")]
 pub mod gpu_repair_diagnose;
 #[cfg(feature = "gpu")]
+#[doc(hidden)]
+pub mod gpu_resident_mesh;
+#[cfg(feature = "gpu")]
 pub mod gpu_sampling;
 #[cfg(feature = "gpu")]
 pub mod gpu_segmentation;

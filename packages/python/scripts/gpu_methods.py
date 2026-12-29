@@ -8,6 +8,7 @@ that the GPU has, too:
 
 import ast
 import pathlib
+import re
 import subprocess
 
 SOURCE = pathlib.Path(__file__).parent.parent / "src" / "crater"
@@ -16,12 +17,18 @@ TARGET = SOURCE / "_gpu_methods.py"
 CLEAN = "With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true."
 PIECES = f"{CLEAN} It then holds both ends of every piece of the lines."
 
+# These take a mesh from the GPU, too.
+CHAINS = {"smooth", "vertex_normals", "face_normals"}
+CHAIN = "Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU."
+ROWS = f"""{CHAIN} The result
+        has a row for each of its ``vertex_count`` vertices, also for the unused ones that ``.numpy()`` leaves out."""
+
 # What the GPU has, and what is different there.
 METHODS = {
     "simplify": """``keep_borders``, ``keep_seams``, ``max_error``, ``max_turn``, ``fast`` and other settings
         that change the steps exist on the CPU only, and are an error here. With ``keep``, a mesh
         with normals, UVs, colours or materials is finished by the CPU, and ``uploaded`` is true.""",
-    "smooth": "",
+    "smooth": CHAIN,
     "subdivide": "",
     "offset": "",
     "thicken": CLEAN,
@@ -52,8 +59,8 @@ METHODS = {
     "open_edges": PIECES,
     "slice": PIECES,
     "slice_layers": PIECES,
-    "vertex_normals": "",
-    "face_normals": "",
+    "vertex_normals": ROWS,
+    "face_normals": CHAIN,
     "sample_surface": "",
     "raycast": "",
     "closest_points": "",
@@ -101,6 +108,8 @@ def method(function: ast.FunctionDef, note: str) -> str:
     name, args = function.name, function.args
     returns = ast.unparse(function.returns)
     first = ast.get_docstring(function).split("\n")[0]
+    if name in CHAINS:
+        args.args[0].annotation = ast.parse("Mesh | GpuMesh", mode="eval").body
     args.args.insert(0, ast.arg("self"))
     listed = ast.unparse(args)
     if not args.kwonlyargs:
@@ -114,7 +123,7 @@ def method(function: ast.FunctionDef, note: str) -> str:
     heads = [f"def {name}({listed}, keep: {keep}) -> {found}:" for keep, found in both]
     body = [ast.unparse(ToMethod().visit(line)) for line in function.body[1:]]
     text = [f"@overload\n{heads[0]} ...", f"@overload\n{heads[1]} ...", heads[2]]
-    note = f"\n\n        {note}" if note else ""
+    note = "\n\n    " + re.sub(r"\n *", "\n    ", note) if note else ""
     text.append(f'    """{first}{note}\n\n        For the settings see ``crater.{name}``.\n        """')
     text += ["    " + line for part in body for line in part.split("\n")]
     return "\n".join(

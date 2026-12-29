@@ -126,9 +126,9 @@ class Methods(Runner):
     ) -> Mesh | GpuMesh:
         """Fewer triangles for nearly the as_mesh shape.
 
-            ``keep_borders``, ``keep_seams``, ``max_error``, ``max_turn``, ``fast`` and other settings
-            that change the steps exist on the CPU only, and are an error here. With ``keep``, a mesh
-            with normals, UVs, colours or materials is finished by the CPU, and ``uploaded`` is true.
+        ``keep_borders``, ``keep_seams``, ``max_error``, ``max_turn``, ``fast`` and other settings
+        that change the steps exist on the CPU only, and are an error here. With ``keep``, a mesh
+        with normals, UVs, colours or materials is finished by the CPU, and ``uploaded`` is true.
 
         For the settings see ``crater.simplify``.
         """
@@ -153,7 +153,7 @@ class Methods(Runner):
     @overload
     def smooth(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         iterations: int = 10,
         keep_volume: bool = True,
@@ -172,7 +172,7 @@ class Methods(Runner):
     @overload
     def smooth(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         iterations: int = 10,
         keep_volume: bool = True,
@@ -190,7 +190,7 @@ class Methods(Runner):
     ) -> GpuMesh: ...
     def smooth(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         iterations: int = 10,
         keep_volume: bool = True,
@@ -207,6 +207,8 @@ class Methods(Runner):
         keep: bool = False,
     ) -> Mesh | GpuMesh:
         """Takes noise and steps out of the surface.
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU.
 
         For the settings see ``crater.smooth``.
         """
@@ -398,7 +400,7 @@ class Methods(Runner):
     ) -> OffsetResult[Mesh] | OffsetResult[GpuMesh]:
         """Makes a closed plate out of an open surface. For the other settings see ``offset``.
 
-            With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true.
+        With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true.
 
         For the settings see ``crater.thicken``.
         """
@@ -458,7 +460,7 @@ class Methods(Runner):
     ) -> Mesh | GpuMesh:
         """Joins equal vertices, and removes flat and double triangles.
 
-            Only equal vertices: a ``distance`` exists on the CPU only.
+        Only equal vertices: a ``distance`` exists on the CPU only.
 
         For the settings see ``crater.weld``.
         """
@@ -735,7 +737,7 @@ class Methods(Runner):
     ) -> SplitResult[Mesh] | SplitResult[GpuMesh]:
         """Cuts the mesh in two along a plane.
 
-            With ``keep``, the parts stay on the GPU all the time only with ``cap=False``, and when the mesh has nothing but positions. Otherwise their ``uploaded`` is true.
+        With ``keep``, the parts stay on the GPU all the time only with ``cap=False``, and when the mesh has nothing but positions. Otherwise their ``uploaded`` is true.
 
         For the settings see ``crater.split``.
         """
@@ -1076,7 +1078,7 @@ class Methods(Runner):
     ) -> Floats | GpuArray:
         """The way along the surface from the nearest of the ``sources`` (vertices) to every vertex.
 
-            ``exact=True`` exists on the CPU only.
+        ``exact=True`` exists on the CPU only.
 
         For the settings see ``crater.geodesic_distances``.
         """
@@ -1135,7 +1137,7 @@ class Methods(Runner):
     ) -> SurfacePath | None | GpuResult[SurfacePath] | None:
         """The shortest way along the surface between two vertices.
 
-            The exact way exists on the CPU only, so pass ``exact=False``. With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true.
+        The exact way exists on the CPU only, so pass ``exact=False``. With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true.
 
         For the settings see ``crater.geodesic_path``.
         """
@@ -1183,7 +1185,7 @@ class Methods(Runner):
     ) -> Ints | GpuArray:
         """For every vertex the nearest of the ``sources`` (vertices) along the surface.
 
-            ``exact=True`` exists on the CPU only.
+        ``exact=True`` exists on the CPU only.
 
         For the settings see ``crater.nearest_sources``.
         """
@@ -1549,7 +1551,7 @@ class Methods(Runner):
     ) -> NeighborLists | GpuResult[NeighborLists]:
         """The vertices near each vertex.
 
-            Up to two ``rings``. More, and ``only``, exist on the CPU only.
+        Up to two ``rings``. More, and ``only``, exist on the CPU only.
 
         For the settings see ``crater.vertex_neighbors``.
         """
@@ -1577,7 +1579,7 @@ class Methods(Runner):
     ) -> list[Contour] | GpuResult[list[Contour]]:
         """The rims of holes and of open surfaces, in the direction of the triangles along them.
 
-            With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true. It then holds both ends of every piece of the lines.
+        With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true. It then holds both ends of every piece of the lines.
 
         For the settings see ``crater.open_edges``.
         """
@@ -1623,7 +1625,7 @@ class Methods(Runner):
     ) -> list[Contour] | GpuResult[list[Contour]]:
         """The outlines where a plane cuts the mesh. For many planes see ``slice_layers``.
 
-            With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true. It then holds both ends of every piece of the lines.
+        With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true. It then holds both ends of every piece of the lines.
 
         For the settings see ``crater.slice``.
         """
@@ -1671,7 +1673,7 @@ class Methods(Runner):
     ) -> list[list[Contour]] | GpuResult[list[list[Contour]]]:
         """The outlines for many planes with one normal, one list for each of the ``points``, (n, 3).
 
-            With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true. It then holds both ends of every piece of the lines.
+        With ``keep``, the CPU finishes the result and copies it to the GPU: its ``uploaded`` is true. It then holds both ends of every piece of the lines.
 
         For the settings see ``crater.slice_layers``.
         """
@@ -1690,7 +1692,7 @@ class Methods(Runner):
     @overload
     def vertex_normals(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         weights: Literal["area", "angle", "equal"] | None = None,
         reject: Sequence[Defect] = (),
@@ -1700,7 +1702,7 @@ class Methods(Runner):
     @overload
     def vertex_normals(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         weights: Literal["area", "angle", "equal"] | None = None,
         reject: Sequence[Defect] = (),
@@ -1709,7 +1711,7 @@ class Methods(Runner):
     ) -> GpuArray: ...
     def vertex_normals(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         weights: Literal["area", "angle", "equal"] | None = None,
         reject: Sequence[Defect] = (),
@@ -1717,6 +1719,9 @@ class Methods(Runner):
         keep: bool = False,
     ) -> Floats | GpuArray:
         """A smooth normal for every vertex, (n, 3).
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU. The result
+        has a row for each of its ``vertex_count`` vertices, also for the unused ones that ``.numpy()`` leaves out.
 
         For the settings see ``crater.vertex_normals``.
         """
@@ -1727,7 +1732,7 @@ class Methods(Runner):
     @overload
     def face_normals(
         self,
-        mesh: Mesh,
+        mesh: Mesh | GpuMesh,
         *,
         reject: Sequence[Defect] = (),
         crease_angle: float = 30.0,
@@ -1735,12 +1740,24 @@ class Methods(Runner):
     ) -> Floats: ...
     @overload
     def face_normals(
-        self, mesh: Mesh, *, reject: Sequence[Defect] = (), crease_angle: float = 30.0, keep: Literal[True]
+        self,
+        mesh: Mesh | GpuMesh,
+        *,
+        reject: Sequence[Defect] = (),
+        crease_angle: float = 30.0,
+        keep: Literal[True],
     ) -> GpuArray: ...
     def face_normals(
-        self, mesh: Mesh, *, reject: Sequence[Defect] = (), crease_angle: float = 30.0, keep: bool = False
+        self,
+        mesh: Mesh | GpuMesh,
+        *,
+        reject: Sequence[Defect] = (),
+        crease_angle: float = 30.0,
+        keep: bool = False,
     ) -> Floats | GpuArray:
         """The flat normal of every triangle, (m, 3).
+
+        Takes a ``GpuMesh``, too, and then no vertex or triangle leaves the GPU.
 
         For the settings see ``crater.face_normals``.
         """
@@ -2189,7 +2206,7 @@ class Methods(Runner):
     ) -> PointNeighbors | GpuResult[PointNeighbors]:
         """The nearest points of the cloud for each query.
 
-            Up to 32 neighbours, and a ``distance`` only for the points themselves.
+        Up to 32 neighbours, and a ``distance`` only for the points themselves.
 
         For the settings see ``crater.point_neighbors``.
         """
@@ -2235,7 +2252,7 @@ class Methods(Runner):
     ) -> Floats | GpuArray:
         """A normal for every point, from its neighbours, (n, 3).
 
-            Up to 31 neighbours.
+        Up to 31 neighbours.
 
         For the settings see ``crater.estimate_normals``.
         """
@@ -2361,7 +2378,7 @@ class Methods(Runner):
     ) -> Uints | GpuArray:
         """The numbers of the points that are far away from the others.
 
-            Up to 30 neighbours.
+        Up to 30 neighbours.
 
         For the settings see ``crater.outliers``.
         """
