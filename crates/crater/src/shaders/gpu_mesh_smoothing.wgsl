@@ -18,6 +18,9 @@ struct Params {
     reverse_relaxation: f32,
     minimum_opposition: f32,
     threshold: f32,
+    // The end of row v is at v + row_ends in the offsets: 1 when rows follow
+    // each other, and the vertex count when their ends are a list of their own.
+    row_ends: u32,
 }
 
 // done, completed iterations, completed passes, converged, step bits,
@@ -59,7 +62,7 @@ fn normalize_or_zero(v: vec3<f32>) -> vec3<f32> {
 
 fn feature_tangent(position: vec3<f32>, vertex: u32) -> vec3<f32> {
     let first = feature_offsets[vertex];
-    let end = feature_offsets[vertex + 1u];
+    let end = feature_offsets[vertex + params.row_ends];
     if end - first == 1u {
         return normalize_or_zero(current[feature_neighbors[first]].xyz - position);
     }
@@ -80,7 +83,7 @@ fn feature_tangent(position: vec3<f32>, vertex: u32) -> vec3<f32> {
 fn smoothed(vertex: u32) -> vec3<f32> {
     let position = current[vertex].xyz;
     let first = offsets[vertex];
-    let end = offsets[vertex + 1u];
+    let end = offsets[vertex + params.row_ends];
     if first == end {
         return position;
     }

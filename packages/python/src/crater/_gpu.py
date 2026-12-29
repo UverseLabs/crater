@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Literal, overload
 
 from . import _crater
-from ._arguments import mending, rounds, target
+from ._arguments import mending, rounds, simplified, target
 from ._crater import BooleanResult, GpuArray, GpuMesh, Mesh, Preview
 from ._types import (
     Constraint,
@@ -332,7 +332,8 @@ class Gpu(_crater.Gpu):
             "blend": blend,
             "keep_unused": keep_unused,
         }
-        return self._simplify(mesh, aim, is_count, options, list(reject), crease_angle, keep)  # type: ignore[no-any-return]
+        result = self._simplify(mesh, aim, is_count, options, list(reject), crease_angle, keep)
+        return simplified(mesh, result, aim, is_count)  # type: ignore[no-any-return]
 
     @overload
     def smooth(

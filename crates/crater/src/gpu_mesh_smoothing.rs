@@ -23,6 +23,8 @@ type Result<T> = std::result::Result<T, GpuMeshAssetError>;
 
 #[path = "gpu_smoothing_encoded.rs"]
 pub(crate) mod encoded;
+#[path = "gpu_smoothing_stencil.rs"]
+mod stencil;
 
 /// Passes encoded per submission.
 const PASSES_PER_SUBMISSION: u32 = 512;
@@ -52,7 +54,24 @@ pub struct GpuPreparedMeshSmoothing {
     check_group: wgpu::BindGroup,
     download: Download,
     dispatch: (u32, u32),
-    classes: Vec<u8>,
+    classes: Classes,
+    /// How far behind its start the end of a row is in the offsets.
+    row_ends: u32,
+}
+
+/// The class of every vertex.
+enum Classes {
+    Host(Vec<u8>),
+    Resident(stencil::ResidentClasses),
+}
+
+/// The neighbours of every vertex: all, and those along feature edges.
+struct Rows {
+    offsets: wgpu::Buffer,
+    neighbors: wgpu::Buffer,
+    feature_offsets: wgpu::Buffer,
+    feature_neighbors: wgpu::Buffer,
+    ends: u32,
 }
 
 /// How positions come back to the host.
@@ -100,20 +119,11 @@ impl GpuMeshDevice {
             .iter()
             .map(|p| [p[0], p[1], p[2], 0.0])
             .collect();
-        let copy = wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST;
         let source = init(
             "BoolCompute smoothing source positions",
             bytemuck::cast_slice(&packed),
             storage | wgpu::BufferUsages::COPY_SRC,
         );
-        let positions = [0, 1].map(|_| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("BoolCompute smoothing positions"),
-                size: u64::from(count) * 16,
-                usage: storage | copy,
-                mapped_at_creation: false,
-            })
-        });
         let offsets = init(
             "BoolCompute smoothing offsets",
             bytemuck::cast_slice(&stencil.offsets),
@@ -140,11 +150,51 @@ impl GpuMeshDevice {
             usage: storage | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let rows = Rows {
+            offsets,
+            neighbors,
+            feature_offsets,
+            feature_neighbors,
+            ends: 1,
+        };
+        let classes = Classes::Host(prepared.class_codes());
+        self.smoothing_over(
+            count,
+            source,
+            Some(source_mesh.vertices()),
+            rows,
+            constraints,
+            classes,
+        )
+    }
+
+    /// `source` with its `rows`. Without `host_positions` the result comes
+    /// back uncompressed.
+    fn smoothing_over(
+        &self,
+        count: u32,
+        source: wgpu::Buffer,
+        host_positions: Option<&[[f32; 3]]>,
+        rows: Rows,
+        constraints: wgpu::Buffer,
+        classes: Classes,
+    ) -> Result<GpuPreparedMeshSmoothing> {
+        let device = self.raw_device();
+        let storage = wgpu::BufferUsages::STORAGE;
+        let copy = wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST;
+        let positions = [0, 1].map(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("BoolCompute smoothing positions"),
+                size: u64::from(count) * 16,
+                usage: storage | copy,
+                mapped_at_creation: false,
+            })
+        });
         // The vertex count is set from the start: the download kernels read
         // it, also for positions uploaded before any smoothing run.
         let params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("BoolCompute smoothing parameters"),
-            contents: bytemuck::cast_slice(&[count, 0, 0, 0, 0, 0, 0, 0]),
+            contents: bytemuck::cast_slice(&[count, 0, 0, 0, 0, 0, 0, 0, rows.ends, 0, 0, 0]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let state = device.create_buffer(&wgpu::BufferDescriptor {
@@ -180,10 +230,11 @@ impl GpuMeshDevice {
         };
         let pipelines = [0.0, 1.0].map(|reverse| pipeline("smooth_pass", &[("REVERSE", reverse)]));
         let check = pipeline("check_iteration", &[]);
-        let download = if count >= ENCODE_MIN_VERTICES {
+        let compressed = host_positions.filter(|_| count >= ENCODE_MIN_VERTICES);
+        let download = if let Some(host_positions) = compressed {
             Download::Encoded(Box::new(EncodedPositions::new(
                 self,
-                source_mesh.vertices(),
+                host_positions,
                 &source,
                 &positions,
                 STATE_BYTES,
@@ -235,10 +286,10 @@ impl GpuMeshDevice {
                     &params,
                     input,
                     output,
-                    &offsets,
-                    &neighbors,
-                    &feature_offsets,
-                    &feature_neighbors,
+                    &rows.offsets,
+                    &rows.neighbors,
+                    &rows.feature_offsets,
+                    &rows.feature_neighbors,
                     &constraints,
                     &state,
                 ];
@@ -293,7 +344,8 @@ impl GpuMeshDevice {
             check_group,
             download,
             dispatch,
-            classes: prepared.class_codes(),
+            classes,
+            row_ends: rows.ends,
         })
     }
 }
@@ -344,12 +396,18 @@ impl GpuPreparedMeshSmoothing {
         let queue = self.device.raw_queue();
         let mapping = class_constraints(options);
         if self.uploaded_constraints != Some(mapping) {
-            let codes: Vec<u32> = self
-                .classes
-                .iter()
-                .map(|&class| mapping[class as usize])
-                .collect();
-            queue.write_buffer(&self.constraints, 0, bytemuck::cast_slice(&codes));
+            match &self.classes {
+                Classes::Host(classes) => {
+                    let codes: Vec<u32> =
+                        classes.iter().map(|&class| mapping[class as usize]).collect();
+                    queue.write_buffer(&self.constraints, 0, bytemuck::cast_slice(&codes));
+                }
+                Classes::Resident(classes) => {
+                    let mut encoder = self.encoder();
+                    classes.constrain(queue, &mut encoder, mapping);
+                    queue.submit([encoder.finish()]);
+                }
+            }
             self.uploaded_constraints = Some(mapping);
         }
         let (forward, reverse, per_iteration) = match options.method {
@@ -360,7 +418,7 @@ impl GpuPreparedMeshSmoothing {
             } => (forward_relaxation, reverse_relaxation, 2),
         };
         let measure = options.convergence_threshold > 0.0;
-        let params: [u32; 8] = [
+        let params: [u32; 12] = [
             self.count,
             u32::from(measure),
             per_iteration,
@@ -369,6 +427,10 @@ impl GpuPreparedMeshSmoothing {
             reverse.to_bits(),
             options.feature_tangent_minimum_opposition.to_bits(),
             options.convergence_threshold.to_bits(),
+            self.row_ends,
+            0,
+            0,
+            0,
         ];
         queue.write_buffer(&self.params, 0, bytemuck::cast_slice(&params));
         queue.write_buffer(&self.state, 0, &[0u8; STATE_BYTES as usize]);

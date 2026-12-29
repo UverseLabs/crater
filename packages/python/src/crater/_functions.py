@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import IO, Literal
 
 from . import _crater
-from ._arguments import mending, rounds, target
+from ._arguments import mending, rounds, simplified, target
 from ._crater import BooleanResult, Mesh
 from ._types import (
     Constraint,
@@ -210,6 +210,10 @@ def simplify(
 ) -> Mesh:
     """Fewer triangles for nearly the same shape.
 
+    Without ``max_error`` and similar settings, a closed surface that would cut through itself is
+    refused. When that leaves the mesh as it was, a warning says so. It happens with surfaces that
+    already cut through themselves, such as a cut whose thin triangles were smoothed.
+
     Keeps UVs, colours and materials, and looks up the normals again. Tangents are left out.
 
     :param ratio: The share of triangles to keep, above 0 and up to 1.
@@ -242,7 +246,8 @@ def simplify(
         "blend": blend,
         "keep_unused": keep_unused,
     }
-    return _crater.simplify(mesh, aim, is_count, options, list(reject), crease_angle)
+    result = _crater.simplify(mesh, aim, is_count, options, list(reject), crease_angle)
+    return simplified(mesh, result, aim, is_count)
 
 
 def smooth(

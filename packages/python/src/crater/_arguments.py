@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+import warnings
+from typing import Any, TypeVar
+
+from ._crater import GpuMesh, Mesh
+
+Result = TypeVar("Result", Mesh, GpuMesh)
 
 
 def target(ratio: float | None, triangles: int | None) -> tuple[float, bool]:
@@ -17,6 +22,20 @@ def target(ratio: float | None, triangles: int | None) -> tuple[float, bool]:
     if not 0 < ratio <= 1:
         raise ValueError("ratio must be above 0 and up to 1")
     return float(ratio), False
+
+
+def simplified(mesh: Mesh, result: Result, aim: float, is_count: bool) -> Result:
+    """Says so when nothing could be simplified, instead of returning the same mesh in silence."""
+    count = mesh.triangle_count
+    wanted = aim if is_count else count * aim
+    # A closed surface loses two triangles at a time.
+    if result.triangle_count == count and wanted <= count - 2:
+        warnings.warn(
+            f"simplify left all {count} triangles. Every way to remove some makes the surface cut through "
+            "itself, or a setting forbids it",
+            stacklevel=3,
+        )
+    return result
 
 
 def mending(holes: str, stitch: float | None, options: dict[str, Any]) -> None:

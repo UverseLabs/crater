@@ -1,6 +1,8 @@
 """Every operation with every setting, on the CPU, and where it exists on the
 GPU, with the result in NumPy and kept on the GPU."""
 
+import warnings
+
 import numpy as np
 import pytest
 from shapes import ball, box, dressed_torus, moved, same, torus, without
@@ -266,9 +268,21 @@ def test_simplify(gpu):
 
 
 def test_simplify_with_channels(gpu):
-    result = all_modes(gpu, "simplify", dressed_torus(), ratio=0.5, tolerance=1e-5)
-    assert result.uvs is not None and result.materials is not None
-    assert gpu.simplify(dressed_torus(), ratio=0.5, keep=True).uploaded
+    whole = dressed_torus()
+    mesh = crater.Mesh(
+        whole.positions,
+        whole.indices,
+        normals=whole.normals,
+        uvs=whole.uvs,
+        colors=whole.colors,
+        materials=np.arange(whole.triangle_count) // 768,
+    )
+    result = all_modes(gpu, "simplify", mesh, ratio=0.5, tolerance=1e-5)
+    assert abs(result.triangle_count - 1152) <= 2
+    assert np.all(np.bincount(result.materials) > 100)
+    assert np.abs(np.linalg.norm(result.normals, axis=1) - 1).max() < 1e-5
+    assert result.colors.shape == (result.vertex_count, 4) and result.uvs.min() >= 0
+    assert gpu.simplify(mesh, ratio=0.5, keep=True).uploaded
 
 
 SIMPLER = [
@@ -335,6 +349,19 @@ def test_every_simplify_setting_does_something(gpu, settings):
 def test_simplify_can_stop(name):
     with pytest.raises(crater.CraterError):
         crater.simplify(difficult(), ratio=0.5, **{name: "stop"})
+
+
+def test_simplify_says_when_it_did_nothing(gpu):
+    # Smoothing folds the thin triangles along the cut.
+    cut = crater.subtract(torus(1000, 500), (torus(96, 48), moved(0.5, 0.3, 0.1)))
+    folded = crater.smooth(cut, iterations=1)
+    for simplify in (crater.simplify, gpu.simplify):
+        with pytest.warns(UserWarning, match="left all"):
+            assert simplify(folded, ratio=0.5).triangle_count == folded.triangle_count
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            simplify(folded, ratio=1)
+            simplify(ball(3), ratio=0.5)
 
 
 def test_wrong_simplify(gpu):

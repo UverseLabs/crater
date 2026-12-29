@@ -1110,5 +1110,9 @@
  ],
  "For the Python package only: whether the GPU still works. The npm package asks WebGPU itself": [
   "fn GpuMeshDevice.check_device"
+ ],
+ "A trial: smoothing the result of a Boolean without leaving the GPU": [
+  "fn GpuMeshDevice.prepare_mesh_smoothing_from_buffers",
+  "fn ResidentClasses.constrain"
  ]
 }
