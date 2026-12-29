@@ -176,6 +176,7 @@ More complete programs, each run with one command from a clone:
 | [`boolean`](crates/crater/examples/boolean.rs) | Union, difference and intersection, saved as STL |
 | [`repair_stl`](crates/crater/examples/repair_stl.rs) | Weld, clean and close a broken STL |
 | [`simplify_lods`](crates/crater/examples/simplify_lods.rs) | Build levels of detail |
+| [`remesh`](crates/crater/examples/remesh.rs) | Give a mesh even triangles of one size, saved as STL |
 | [`slice_layers`](crates/crater/examples/slice_layers.rs) | Slice a mesh into closed contours for printing |
 | [`convert`](crates/crater/examples/convert.rs) | Convert between STL, OBJ and PLY |
 | [`gpu_boolean`](crates/crater/examples/gpu_boolean.rs) | Compare CPU and GPU on your machine: a cutter moving through a million triangles |
