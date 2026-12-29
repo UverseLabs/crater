@@ -907,13 +907,13 @@ const EXACT_FACE_PASSES: [ExactNormalKernel; 3] = [
 impl GpuMeshRuntime {
     /// Waits for a submission; device loss and recorded errors fail the wait.
     #[cfg(not(target_arch = "wasm32"))]
-    async fn finish(
+    async fn finish<const CHECKS: bool>(
         &self,
         submission: wgpu::SubmissionIndex,
         done: impl FnMut() -> bool,
     ) -> GpuMeshAssetResult<()> {
         self.waiter
-            .wait(&self.device, submission, done)
+            .wait::<CHECKS>(&self.device, &self.queue, submission, done)
             .await
             .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
         self.check_device()
@@ -1491,7 +1491,7 @@ impl GpuMeshDevice {
         &self,
         submission: wgpu::SubmissionIndex,
     ) -> GpuMeshAssetResult<()> {
-        self.runtime.finish(submission, || false).await
+        self.runtime.finish::<false>(submission, || false).await
     }
 
     /// [`Self::finish_polled`], also done as soon as `done` (checked after
@@ -1503,7 +1503,7 @@ impl GpuMeshDevice {
         submission: wgpu::SubmissionIndex,
         done: impl FnMut() -> bool,
     ) -> GpuMeshAssetResult<()> {
-        self.runtime.finish(submission, done).await
+        self.runtime.finish::<true>(submission, done).await
     }
 
     /// Waits for everything submitted so far.
@@ -1518,17 +1518,7 @@ impl GpuMeshDevice {
         &self,
         submission: wgpu::SubmissionIndex,
     ) -> GpuMeshAssetResult<()> {
-        self.finish_polled_blocking_until(submission, || false)
-    }
-
-    /// [`Self::finish_polled_until`], blocking.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn finish_polled_blocking_until(
-        &self,
-        submission: wgpu::SubmissionIndex,
-        done: impl FnMut() -> bool,
-    ) -> GpuMeshAssetResult<()> {
-        crate::gpu_wait::wait_blocking(self.raw_device(), submission, done)
+        crate::gpu_wait::wait_blocking(self.raw_device(), submission)
             .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
         self.check_device()
     }
@@ -3745,7 +3735,7 @@ impl GpuResidentFaceNormalGroup<'_> {
         {
             // Taken only after the wait: a dropped wait can be repeated.
             if let Some(submission) = self.submission.clone() {
-                self.assets[0].runtime.finish(submission, || false).await?;
+                self.assets[0].runtime.finish::<false>(submission, || false).await?;
                 self.submission = None;
             }
             self.assets[0].runtime.check_device()
@@ -3950,7 +3940,7 @@ impl GpuResidentVertexNormalGroup<'_> {
         {
             // Taken only after the wait: a dropped wait can be repeated.
             if let Some(submission) = self.submission.clone() {
-                self.assets[0].runtime.finish(submission, || false).await?;
+                self.assets[0].runtime.finish::<false>(submission, || false).await?;
                 self.submission = None;
             }
             self.assets[0].runtime.check_device()
@@ -4254,7 +4244,7 @@ async fn finish_mapped_submission(
         let submission = submission.unwrap_or_else(|| runtime.queue.submit(None));
         runtime
             .waiter
-            .wait(&runtime.device, submission, || false)
+            .wait::<false>(&runtime.device, &runtime.queue, submission, || false)
             .await
             .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))
     };

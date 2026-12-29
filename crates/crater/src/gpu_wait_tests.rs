@@ -280,10 +280,14 @@ fn every_kind_of_call_can_be_dropped_and_repeated() {
             .await
     });
     let mut repair = device.mesh_repair().unwrap();
-    survives_drops!(dropped, "repair", repair.repair(&mesh, Default::default()).await);
+    // Smaller meshes take the CPU path.
+    let large = primitives::deformed_sphere(1.0, 384, 256).unwrap();
+    survives_drops!(dropped, "repair", repair.repair(&large, Default::default()).await);
 
     let hull = crate::gpu_convex::GpuConvexHull::new(&device).unwrap();
-    survives_drops!(dropped, "hull", hull.hull_3d(mesh.vertices(), Default::default()).await);
+    // Smaller point sets take the CPU path.
+    assert!(large.vertex_count() >= crate::gpu_convex::GPU_MINIMUM_POINTS);
+    survives_drops!(dropped, "hull", hull.hull_3d(large.vertices(), Default::default()).await);
 
     let engine = pollster::block_on(GpuEngine::new()).unwrap();
     let request =
@@ -303,5 +307,195 @@ fn every_kind_of_call_can_be_dropped_and_repeated() {
         engine.boolean(&mesh, &other, field).await.map(|result| result.mesh.fingerprint())
     });
     println!("dropped: {dropped:?}");
-    assert!(dropped.len() > 12, "{dropped:?}");
+    // A call that never waited would prove nothing.
+    for name in ["slice", "split", "components", "measure", "orientation", "geodesic",
+        "geodesic on the GPU", "collision", "repair", "hull", "Boolean", "field Boolean"]
+    {
+        assert!(dropped.iter().any(|&(dropped, _)| dropped == name), "{name} never waited");
+    }
+}
+
+/// Runs `$call` alone and then beside GPU work that never ends, and checks
+/// that the thread did not spend the extra time inside the call. Other load
+/// on the machine can spoil a try, so one good try is enough: a call that
+/// blocks spends all of its time on the thread and has none.
+macro_rules! stays_free {
+    ($device:expr, $passes:expr, $name:literal, $call:expr) => {{
+        let warm = run(async { $call });
+        let mut tries = Vec::new();
+        let free = (0..25).any(|_| {
+            let quiet = run(async { $call });
+            assert_eq!(warm.value, quiet.value, "{}", $name);
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let loaded = std::thread::scope(|scope| {
+                for _ in 0..2 {
+                    scope.spawn(|| {
+                        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                            let submission = occupy($device, $passes);
+                            let _ = $device.raw_device().poll(wgpu::PollType::Wait {
+                                submission_index: Some(submission),
+                                timeout: None,
+                            });
+                        }
+                    });
+                }
+                std::thread::sleep(Duration::from_millis(80));
+                let loaded = run(async { $call });
+                stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                loaded
+            });
+            assert_eq!(loaded.value, quiet.value, "{}", $name);
+            let extra = loaded.total.saturating_sub(quiet.total);
+            let held = loaded.busy.saturating_sub(quiet.busy);
+            tries.push((held, extra));
+            extra > Duration::from_millis(20) && held * 3 < extra
+        });
+        println!("{}: on the thread, of the extra time: {tries:?}", $name);
+        assert!(free, "{} blocks its thread: {tries:?}", $name);
+    }};
+}
+
+#[test]
+fn offsets_minkowski_groups_and_large_downloads_leave_the_thread_free() {
+    use crate::{
+        gpu_minkowski::GpuConvexMinkowski,
+        minkowski::{ConvexMinkowskiOperation, MinkowskiOperand},
+        offset::{MeshOffsetOptions, OffsetIntersectionPolicy, OffsetOperation, PreparedMeshOffset},
+        sampling::{PreparedSurfaceSampler, SurfaceSamplingOptions},
+    };
+    let Some(device) = device() else { return };
+    let passes = passes_for(&device, Duration::from_millis(40));
+    let mut dropped = Vec::new();
+    let shape = |result: Option<crate::offset::MeshOffsetResult>| {
+        result.map(|result| (result.mesh.fingerprint(), format!("{:?}", result.report.embedding)))
+    };
+
+    // A small mesh, and one whose upload streams while it is computed.
+    for (segments, rings) in [(96, 64), (256, 160)] {
+        let mesh = primitives::uv_sphere(1.0, segments, rings).unwrap();
+        let mut embedding = device.prepare_offset_embedding(&mesh).unwrap();
+        for intersections in
+            [OffsetIntersectionPolicy::DiagnoseExact, OffsetIntersectionPolicy::DiagnosePotential]
+        {
+            let options = MeshOffsetOptions { intersections, ..Default::default() };
+            let prepared = PreparedMeshOffset::new(&mesh, options).unwrap();
+            let expected = shape(prepared.apply(OffsetOperation::Surface { distance: 0.01 }).ok());
+            macro_rules! call {
+                () => {{
+                    let surface = OffsetOperation::Surface { distance: 0.01 };
+                    // Twice, so that the second call needs the upload buffer
+                    // of the first.
+                    let first = shape(prepared.apply_gpu(surface, &mut embedding).await.ok());
+                    let second = shape(prepared.apply_gpu(surface, &mut embedding).await.ok());
+                    assert!(first == expected && second == expected);
+                }};
+            }
+            stays_free!(&device, passes, "offset", call!());
+            survives_drops!(dropped, "offset", {
+                call!();
+                Ok::<_, ()>(())
+            });
+        }
+        // Outside the certified screen's domain: every pair goes to the CPU.
+        let far = PreparedMeshOffset::new(
+            &mesh,
+            MeshOffsetOptions {
+                intersections: OffsetIntersectionPolicy::DiagnoseExact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let away = OffsetOperation::Surface { distance: 1.0e18 };
+        let expected = shape(far.apply(away).ok());
+        for _ in 0..2 {
+            let result = pollster::block_on(far.apply_gpu(away, &mut embedding));
+            let error = result.as_ref().err().map(|error| format!("{error:?}"));
+            assert_eq!(shape(result.ok()), expected, "{error:?}");
+        }
+    }
+
+    let minkowski = GpuConvexMinkowski::new(&device).unwrap();
+    let left = primitives::deformed_sphere(1.0, 64, 40).unwrap();
+    let right = primitives::uv_sphere(0.4, 48, 24).unwrap();
+    let options = Default::default();
+    let (left, right) = pollster::block_on(async {
+        (
+            minkowski
+                .prepare_points(left.vertices(), MinkowskiOperand::Left, options)
+                .await
+                .unwrap(),
+            minkowski
+                .prepare_points(right.vertices(), MinkowskiOperand::Right, options)
+                .await
+                .unwrap(),
+        )
+    });
+    let members = [
+        (&left, &right, ConvexMinkowskiOperation::Sum),
+        (&left, &right, ConvexMinkowskiOperation::Difference),
+        (&left, &right, ConvexMinkowskiOperation::Sum),
+        (&left, &right, ConvexMinkowskiOperation::Difference),
+    ];
+    macro_rules! group {
+        () => {
+            minkowski
+                .minkowski_prepared_group(&members, options)
+                .await
+                .into_iter()
+                .map(|result| format!("{:?}", result.unwrap().candidate_hull.geometry))
+                .collect::<Vec<_>>()
+        };
+    }
+    stays_free!(&device, passes, "Minkowski sums", group!());
+    survives_drops!(dropped, "Minkowski sums", Ok::<_, ()>(group!()));
+
+    let mesh = primitives::uv_sphere(1.0, 96, 64).unwrap();
+    let sampler = PreparedSurfaceSampler::new(&mesh, Default::default()).unwrap();
+    let mut sampler = device.prepare_surface_sampler(sampler).unwrap();
+    // Eleven slices, more than the ring holds.
+    let request = SurfaceSamplingOptions { count: 1_400_000, ..Default::default() };
+    macro_rules! download {
+        () => {
+            sampler.sample_resident(request).unwrap().download().await.unwrap().samples
+        };
+    }
+    stays_free!(&device, passes, "surface samples", {
+        let samples = download!();
+        (samples.len(), format!("{:?}{:?}", samples[0], samples[1_399_999]))
+    });
+    survives_drops!(dropped, "surface samples", {
+        let samples = download!();
+        Ok::<_, ()>((samples.len(), format!("{:?}{:?}", samples[0], samples[1_399_999])))
+    });
+    for name in ["offset", "Minkowski sums", "surface samples"] {
+        assert!(dropped.iter().any(|&(dropped, _)| dropped == name), "{name} never waited");
+    }
+}
+
+/// `wgpu` 30 panics when a wait with a timeout runs out while another thread
+/// sees the queue become empty, so no wait here has one.
+#[test]
+fn many_threads_wait_on_one_device() {
+    let Some(device) = device() else { return };
+    let started = Instant::now();
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for index in 0..3 {
+            let (device, calls) = (&device, &calls);
+            scope.spawn(move || {
+                // Short work, so that the queue runs empty all the time.
+                let mesh = primitives::uv_sphere(1.0, 192 + 64 * index, 128).unwrap();
+                let mut asset = device.prepare_mesh(&mesh).unwrap();
+                let mut expected = None;
+                while started.elapsed() < Duration::from_secs(2) {
+                    let normals = pollster::block_on(async {
+                        asset.compute_face_normals_resident().unwrap().download().await.unwrap()
+                    });
+                    assert!(*expected.get_or_insert_with(|| normals.clone()) == normals);
+                    calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+            });
+        }
+    });
+    println!("{calls:?} calls");
 }

@@ -74,11 +74,9 @@
 //!
 //! Work on the CPU still runs on the calling thread, also inside `async`
 //! functions: preparing a mesh, building a result and the CPU steps of a
-//! hybrid operation. These also hold the thread for some GPU waits: mesh
-//! offsets, batches of Minkowski sums, downloads of large sets of surface
-//! samples, and functions that are not `async`, such as `submit` of a
-//! registration. In a server or a user interface, run them on a worker
-//! thread.
+//! hybrid operation. Functions that are not `async`, such as `submit` of a
+//! registration, wait for the GPU on the calling thread if they need it. In a
+//! server or a user interface, run both on a worker thread.
 //!
 //! # Features
 //!

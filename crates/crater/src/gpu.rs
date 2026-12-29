@@ -4507,7 +4507,7 @@ impl GpuContext {
     #[cfg(not(target_arch = "wasm32"))]
     async fn finish(&self, submission: wgpu::SubmissionIndex) -> Result<()> {
         self.waiter
-            .wait(&self.device, submission, || false)
+            .wait::<false>(&self.device, &self.queue, submission, || false)
             .await
             .map_err(|error| Error::GpuExecution(error.to_string()))
     }
@@ -4520,7 +4520,7 @@ impl GpuContext {
         // registration and observe the submitted upload before compute.
         let submission = self.queue.submit(std::iter::empty());
         #[cfg(not(target_arch = "wasm32"))]
-        crate::gpu_wait::wait_blocking(&self.device, submission, || false)
+        crate::gpu_wait::wait_blocking(&self.device, submission)
             .map_err(|error| Error::GpuExecution(error.to_string()))?;
         #[cfg(target_arch = "wasm32")]
         let _ = submission;

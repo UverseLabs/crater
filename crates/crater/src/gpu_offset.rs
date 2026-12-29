@@ -214,11 +214,11 @@ impl MappedUpload {
         })
     }
 
-    /// Whether the buffer is mapped, waiting (natively) for a pending remap.
-    /// `Err` when the remap failed (the buffer is unusable).
-    fn ready(&mut self, device: &GpuMeshDevice) -> Result<bool, ()> {
+    /// Ends a pending remap. `Err` when it failed (the buffer is unusable).
+    /// On the web it may stay pending: WebGPU maps from the event loop.
+    async fn settle(&mut self, device: &GpuMeshDevice) -> Result<(), ()> {
         let Some((receiver, submission)) = &mut self.pending else {
-            return Ok(true);
+            return Ok(());
         };
         #[allow(unused_mut)]
         let mut received = receiver.try_recv();
@@ -226,10 +226,7 @@ impl MappedUpload {
         if matches!(received, Ok(None)) {
             // The copy was submitted before the previous screen, so this
             // rarely waits.
-            let _ = device.raw_device().poll(wgpu::PollType::Wait {
-                submission_index: Some(submission.clone()),
-                timeout: None,
-            });
+            let _ = device.finish_polled(submission.clone()).await;
             received = receiver.try_recv();
         }
         #[cfg(target_arch = "wasm32")]
@@ -237,10 +234,9 @@ impl MappedUpload {
         match received {
             Ok(Some(Ok(()))) => {
                 self.pending = None;
-                Ok(true)
+                Ok(())
             }
-            // Not mapped yet (WebGPU maps from the event loop).
-            Ok(None) => Ok(false),
+            Ok(None) => Ok(()),
             Ok(Some(Err(_))) | Err(_) => Err(()),
         }
     }
@@ -707,6 +703,7 @@ impl GpuPreparedOffsetEmbedding {
         output: &Mesh,
         cutoff: Option<f32>,
     ) -> Result<Vec<PotentialOffsetIntersection>, GpuOffsetError> {
+        self.settle_staging().await;
         let _inside = self.upload(output)?;
         let pair_limit = self.pair_limit;
         self.search(cutoff).await?.ok_or_else(|| {
@@ -727,23 +724,18 @@ impl GpuPreparedOffsetEmbedding {
     }
 
     /// The persistent upload buffer for `vertices` positions, when it is
-    /// mapped now (after waiting for a pending remap), as the target of
+    /// mapped now (see [`Self::settle_staging`]), as the target of
     /// positions written while they are computed. `None`: the upload stages
     /// the positions itself.
     #[cfg(not(target_arch = "wasm32"))]
     fn begin_staged_upload(&mut self, vertices: usize) -> Option<StagedPositions> {
         let staging = self.staging.as_mut()?;
         let len = vertices.checked_mul(12)?;
-        if staging.buffer.size() != len as u64 || self.device.check_device().is_err() {
+        if staging.pending.is_some()
+            || staging.buffer.size() != len as u64
+            || self.device.check_device().is_err()
+        {
             return None;
-        }
-        match staging.ready(&self.device) {
-            Ok(true) => {}
-            Ok(false) => return None,
-            Err(()) => {
-                self.staging = None;
-                return None;
-            }
         }
         let mut view = staging.buffer.slice(..).get_mapped_range_mut().ok()?;
         let base = view.slice(..).as_raw_ptr().cast::<u8>();
@@ -783,9 +775,7 @@ impl GpuPreparedOffsetEmbedding {
     ) -> Result<bool, GpuOffsetError> {
         // Releases the mapping view before anything else maps the buffer.
         let staged_flags = staged.and_then(|staged| staged.take(positions.len()));
-        // A screen of earlier positions that was not read (an error between
-        // its upload and its search) is finished and dropped.
-        self.drain_early_screen()?;
+        self.drop_early_screen();
         self.device.check_device()?;
         debug_assert!(source.is_none_or(|source| std::ptr::eq(source.triangles(), triangles)));
         let verified = source.is_some_and(|source| {
@@ -793,14 +783,9 @@ impl GpuPreparedOffsetEmbedding {
         });
         let bytes = positions.len() as u64 * 12;
         let staging = match &mut self.staging {
-            Some(staging) if staging.buffer.size() == bytes => match staging.ready(&self.device) {
-                Ok(true) => Some(staging),
-                Ok(false) => None,
-                Err(()) => {
-                    self.staging = None;
-                    None
-                }
-            },
+            Some(staging) if staging.pending.is_none() && staging.buffer.size() == bytes => {
+                Some(staging)
+            }
             _ => None,
         };
         let Some(staging) = staging else {
@@ -903,23 +888,22 @@ impl GpuPreparedOffsetEmbedding {
         Ok(inside)
     }
 
-    /// Waits for, and drops, an early screen that was not read.
-    fn drain_early_screen(&mut self) -> Result<(), GpuOffsetError> {
-        let Some((submission, receiver)) = self.early_screen.take() else {
-            return Ok(());
-        };
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            // Only after a run that failed between its two halves.
-            let mapped = pollster::block_on(finish_read(&self.device, submission, receiver));
-            if mapped.is_ok() {
-                self.screen.readback.unmap();
-            }
-            mapped?;
+    /// Takes back the mapping of an early screen that was not read (an error
+    /// between its upload and its search).
+    fn drop_early_screen(&mut self) {
+        if self.early_screen.take().is_some() {
+            self.screen.readback.unmap();
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = (submission, receiver);
-        Ok(())
+    }
+
+    /// Waits until the upload buffer of the previous call is mapped again.
+    /// Every call does this once, before its upload.
+    async fn settle_staging(&mut self) {
+        if let Some(staging) = &mut self.staging
+            && staging.settle(&self.device).await.is_err()
+        {
+            self.staging = None;
+        }
     }
 
     /// The pair search over the last uploaded positions, or `None` when the
@@ -928,7 +912,7 @@ impl GpuPreparedOffsetEmbedding {
         &mut self,
         cutoff: Option<f32>,
     ) -> Result<Option<Vec<PotentialOffsetIntersection>>, GpuOffsetError> {
-        Ok(self.search_pairs(cutoff).await?.map(|pairs| {
+        Ok(self.search_pairs(cutoff, None).await?.map(|pairs| {
             pairs
                 .into_iter()
                 .map(|[triangle_a, triangle_b]| PotentialOffsetIntersection {
@@ -939,44 +923,65 @@ impl GpuPreparedOffsetEmbedding {
         }))
     }
 
-    /// [`Self::search`] as `[a, b]` index pairs.
+    /// Submits the pair search over the last uploaded positions and requests
+    /// its readback.
+    fn submit_pairs(&self, cutoff: Option<f32>) -> PairsRead {
+        let queue = self.device.raw_queue();
+        let (enabled, cutoff_x) = match cutoff {
+            Some(x) => (1u32, x),
+            None => (0, 0.0),
+        };
+        queue.write_buffer(
+            &self.params,
+            0,
+            bytemuck::cast_slice(&[self.capacity, enabled, cutoff_x.to_bits(), 0]),
+        );
+        queue.write_buffer(&self.count, 0, &0u32.to_le_bytes());
+        let mut encoder =
+            self.device
+                .raw_device()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("BoolCompute GPU offset embedding"),
+                });
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("BoolCompute GPU offset embedding"),
+                timestamp_writes: None,
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.dispatch_workgroups(self.dispatch.0, self.dispatch.1, 1);
+        }
+        let window = self.window.min(self.capacity);
+        encoder.copy_buffer_to_buffer(&self.count, 0, &self.readback, 0, 4);
+        encoder.copy_buffer_to_buffer(&self.pairs, 0, &self.readback, 8, u64::from(window) * 8);
+        let submission = queue.submit([encoder.finish()]);
+        let (sender, receiver) = oneshot::channel();
+        self.readback.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            let _ = sender.send(result);
+        });
+        PairsRead {
+            submission,
+            receiver,
+            mapping: crate::gpu_pending_map::PendingMap::new(&self.readback),
+        }
+    }
+
+    /// [`Self::search`] as `[a, b]` index pairs. `submitted`: the search when
+    /// it runs already.
     async fn search_pairs(
         &mut self,
         cutoff: Option<f32>,
+        mut submitted: Option<PairsRead>,
     ) -> Result<Option<Vec<[u32; 2]>>, GpuOffsetError> {
-        self.drain_early_screen()?;
+        self.drop_early_screen();
         loop {
-            let queue = self.device.raw_queue();
-            let (enabled, cutoff_x) = match cutoff {
-                Some(x) => (1u32, x),
-                None => (0, 0.0),
-            };
-            queue.write_buffer(
-                &self.params,
-                0,
-                bytemuck::cast_slice(&[self.capacity, enabled, cutoff_x.to_bits(), 0]),
-            );
-            queue.write_buffer(&self.count, 0, &0u32.to_le_bytes());
-            let mut encoder =
-                self.device
-                    .raw_device()
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("BoolCompute GPU offset embedding"),
-                    });
-            {
-                let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                    label: Some("BoolCompute GPU offset embedding"),
-                    timestamp_writes: None,
-                });
-                pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, &self.bind_group, &[]);
-                pass.dispatch_workgroups(self.dispatch.0, self.dispatch.1, 1);
-            }
             let window = self.window.min(self.capacity);
-            encoder.copy_buffer_to_buffer(&self.count, 0, &self.readback, 0, 4);
-            encoder.copy_buffer_to_buffer(&self.pairs, 0, &self.readback, 8, u64::from(window) * 8);
-            let submission = queue.submit([encoder.finish()]);
-            let bytes = read(&self.device, &self.readback, submission).await?;
+            let PairsRead { submission, receiver, mapping } =
+                submitted.take().unwrap_or_else(|| self.submit_pairs(cutoff));
+            let queue = self.device.raw_queue();
+            let bytes =
+                read_requested(&self.device, &self.readback, submission, receiver, mapping).await?;
             let count = u32::from_le_bytes(bytes[..4].try_into().expect("four bytes"));
             if count > self.capacity {
                 // Grow to the reported count and rerun, unless the list
@@ -1041,8 +1046,15 @@ impl GpuPreparedOffsetEmbedding {
                 None => self.submit_screen(),
             };
             let (box_window, adjacent_window) = self.screen.windows;
-            let bytes =
-                read_requested(&self.device, &self.screen.readback, submission, receiver).await?;
+            let mapping = crate::gpu_pending_map::PendingMap::new(&self.screen.readback);
+            let bytes = read_requested(
+                &self.device,
+                &self.screen.readback,
+                submission,
+                receiver,
+                mapping,
+            )
+            .await?;
             let counter = |slot: usize| {
                 u32::from_le_bytes(bytes[4 * slot..4 * slot + 4].try_into().expect("four bytes"))
             };
@@ -1275,6 +1287,7 @@ impl PreparedMeshOffset {
         embedding: &mut GpuPreparedOffsetEmbedding,
     ) -> Result<MeshOffsetResult, GpuOffsetError> {
         let options = self.options();
+        embedding.settle_staging().await;
         if let OffsetOperation::Surface { distance } = operation
             && options.intersections.is_exact()
         {
@@ -1347,7 +1360,7 @@ impl PreparedMeshOffset {
                 None => (None, (None, None)),
             };
             #[cfg(not(target_arch = "wasm32"))]
-            let (checked, report) = rayon::join(
+            let (started, report) = rayon::join(
                 || {
                     let uploaded = uploaded.unwrap_or_else(|| {
                         embedding.upload_positions(
@@ -1358,12 +1371,7 @@ impl PreparedMeshOffset {
                             false,
                         )
                     });
-                    pollster::block_on(exact_embedding_gpu(
-                        &mesh,
-                        options,
-                        embedding,
-                        Some(uploaded),
-                    ))
+                    Ok::<_, GpuOffsetError>(StartedCheck::new(&mesh, embedding, uploaded?))
                 },
                 || {
                     self.surface_report(
@@ -1377,7 +1385,7 @@ impl PreparedMeshOffset {
                 },
             );
             #[cfg(target_arch = "wasm32")]
-            let (checked, report) = {
+            let (started, report) = {
                 let report =
                     self.surface_report(&mesh, distance, moved_vertices, false, None, None)?;
                 let uploaded = embedding.upload_positions(
@@ -1388,12 +1396,13 @@ impl PreparedMeshOffset {
                     false,
                 );
                 (
-                    exact_embedding_gpu(&mesh, options, embedding, Some(uploaded)).await,
+                    uploaded.map(|inside| StartedCheck::new(&mesh, embedding, inside)),
                     Ok::<_, OffsetError>(report),
                 )
             };
             let mut report = report?;
-            report.embedding = checked?;
+            trace.mark("report+exact_data");
+            report.embedding = started?.finish(&mesh, options, embedding).await?;
             trace.mark("report+embedding");
             return Ok(MeshOffsetResult { mesh, report });
         }
@@ -1401,8 +1410,12 @@ impl PreparedMeshOffset {
         let mut result = self.apply_without_embedding(operation)?;
         trace.mark("apply_without_embedding");
         if options.intersections.is_exact() {
-            result.report.embedding =
-                exact_embedding_gpu(&result.mesh, options, embedding, None).await?;
+            // The upload checks the screen's domain while it writes the
+            // positions; the refit runs on the GPU while the CPU continues.
+            let inside = embedding.upload(&result.mesh)?;
+            result.report.embedding = StartedCheck::new(&result.mesh, embedding, inside)
+                .finish(&result.mesh, options, embedding)
+                .await?;
         } else if options.intersections != OffsetIntersectionPolicy::Unchecked {
             // The upload and refit run on the GPU during the sweep summary.
             let _inside = embedding.upload(&result.mesh)?;
@@ -1425,91 +1438,80 @@ impl PreparedMeshOffset {
     }
 }
 
-/// The exact embedding check of `mesh` (an exact policy): the candidate
-/// search, and the certified screen where its domain allows, on the GPU.
-///
-/// `uploaded`: the result of `upload_positions` of `mesh`'s positions when
-/// the caller already uploaded them, else `None` (uploaded here).
-async fn exact_embedding_gpu(
-    mesh: &Mesh,
-    options: MeshOffsetOptions,
-    embedding: &mut GpuPreparedOffsetEmbedding,
-    uploaded: Option<Result<bool, GpuOffsetError>>,
-) -> Result<OffsetEmbeddingDiagnostics, GpuOffsetError> {
-    let mut trace = PhaseTrace::new("apply_gpu");
-    // The upload checks the screen's domain while it writes the positions,
-    // so out-of-domain outputs never run the screen; the refit runs on the
-    // GPU while the CPU continues.
-    let inside = match uploaded {
-        Some(uploaded) => uploaded?,
-        None => embedding.upload(mesh)?,
-    };
-    trace.mark("upload+screen_domain");
-    #[cfg(not(target_arch = "wasm32"))]
-    if PhaseTrace::gpu_waits() {
-        let _ = embedding.device.raw_device().poll(wgpu::PollType::wait_indefinitely());
-        trace.mark("gpu_wait(upload+refit)");
-    }
-    let adjacency = Arc::clone(&embedding.adjacency);
-    if inside {
-        // The per-triangle exact data are computed on the CPU while
-        // the GPU screens every candidate pair.
-        #[cfg(not(target_arch = "wasm32"))]
-        let (triangles, screened) = rayon::join(
-            || {
-                let mut trace = PhaseTrace::new("apply_gpu");
-                let triangles = ExactTriangles::new(mesh);
-                trace.mark("exact_triangles(beside_screen)");
-                triangles
-            },
-            || {
-                let mut trace = PhaseTrace::new("apply_gpu");
-                let screened = pollster::block_on(embedding.search_screened());
-                trace.mark("search_screened(beside_exact_triangles)");
-                screened
-            },
-        );
-        trace.mark("screen_join");
-        #[cfg(target_arch = "wasm32")]
-        let (triangles, screened) = {
-            let screened = embedding.search_screened().await;
-            (ExactTriangles::new(mesh), screened)
-        };
-        if let Some((box_pairs, uncertain)) = screened? {
-            let diagnostics = diagnose_screened_exact_embedding(
-                options.intersections,
-                options.limits,
-                &adjacency,
-                box_pairs,
-                &uncertain,
-                &triangles,
-            )?;
-            trace.mark("exact_remainder");
-            return Ok(diagnostics);
+/// A pair search on the GPU with its readback mapping requested.
+struct PairsRead {
+    submission: wgpu::SubmissionIndex,
+    receiver: oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
+    mapping: crate::gpu_pending_map::PendingMap,
+}
+
+/// The exact embedding check of a mesh (an exact policy) whose positions are
+/// uploaded: the GPU searches the candidate pairs while the CPU computes what
+/// the check needs beside them. No thread waits for the GPU; [`Self::finish`]
+/// awaits it.
+enum StartedCheck<'a> {
+    /// The certified screen runs (`early_screen` of the embedding).
+    Screen(ExactTriangles<'a>),
+    /// Every pair takes the exact test. The index-adjacent contacts need no
+    /// broad phase, so the CPU computes them.
+    Pairs(LocalExactContacts<'a>, PairsRead),
+}
+
+impl<'a> StartedCheck<'a> {
+    /// `inside`: the positions are in the screen's domain.
+    fn new(mesh: &'a Mesh, embedding: &mut GpuPreparedOffsetEmbedding, inside: bool) -> Self {
+        if inside {
+            if embedding.early_screen.is_none() {
+                embedding.early_screen = Some(embedding.submit_screen());
+            }
+            Self::Screen(ExactTriangles::new(mesh))
+        } else {
+            let pairs = embedding.submit_pairs(None);
+            Self::Pairs(LocalExactContacts::new(mesh, &embedding.adjacency), pairs)
         }
-        // A pair list would exceed the device limits: unscreened.
     }
-    // Every pair takes the exact test. The index-adjacent contacts
-    // need no broad phase: compute them on the CPU while the GPU
-    // searches the box pairs (or the CPU, when they do not fit).
-    #[cfg(not(target_arch = "wasm32"))]
-    let (local, pairs) = rayon::join(
-        || LocalExactContacts::new(mesh, &adjacency),
-        || pollster::block_on(embedding.search_pairs(None)),
-    );
-    #[cfg(target_arch = "wasm32")]
-    let (local, pairs) = {
-        let pairs = embedding.search_pairs(None).await;
-        (LocalExactContacts::new(mesh, &adjacency), pairs)
-    };
-    Ok(diagnose_exact_embedding(
-        mesh,
-        options.intersections,
-        options.limits,
-        &adjacency,
-        pairs?,
-        Some(local),
-    )?)
+
+    async fn finish(
+        self,
+        mesh: &'a Mesh,
+        options: MeshOffsetOptions,
+        embedding: &mut GpuPreparedOffsetEmbedding,
+    ) -> Result<OffsetEmbeddingDiagnostics, GpuOffsetError> {
+        let mut trace = PhaseTrace::new("apply_gpu");
+        let adjacency = Arc::clone(&embedding.adjacency);
+        let (local, pairs) = match self {
+            Self::Screen(triangles) => {
+                let screened = embedding.search_screened().await?;
+                trace.mark("screen(rest)");
+                if let Some((box_pairs, uncertain)) = screened {
+                    let diagnostics = diagnose_screened_exact_embedding(
+                        options.intersections,
+                        options.limits,
+                        &adjacency,
+                        box_pairs,
+                        &uncertain,
+                        &triangles,
+                    )?;
+                    trace.mark("exact_remainder");
+                    return Ok(diagnostics);
+                }
+                // A pair list would exceed the device limits: unscreened.
+                let pairs = embedding.submit_pairs(None);
+                (LocalExactContacts::new(mesh, &adjacency), pairs)
+            }
+            Self::Pairs(local, pairs) => (local, pairs),
+        };
+        // `None`: the pairs do not fit, and the CPU searches them.
+        let pairs = embedding.search_pairs(None, Some(pairs)).await?;
+        Ok(diagnose_exact_embedding(
+            mesh,
+            options.intersections,
+            options.limits,
+            &adjacency,
+            pairs,
+            Some(local),
+        )?)
+    }
 }
 
 /// `left == right`, compared in parallel blocks for large topologies.
@@ -1536,7 +1538,8 @@ async fn read(
     buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
         let _ = sender.send(result);
     });
-    read_requested(device, buffer, submission, receiver).await
+    let mapping = crate::gpu_pending_map::PendingMap::new(buffer);
+    read_requested(device, buffer, submission, receiver, mapping).await
 }
 
 /// Waits until a readback whose mapping was requested is mapped. `Err`:
@@ -1562,8 +1565,8 @@ async fn read_requested(
     buffer: &wgpu::Buffer,
     submission: wgpu::SubmissionIndex,
     receiver: oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
+    pending: crate::gpu_pending_map::PendingMap,
 ) -> Result<Vec<u8>, GpuMeshAssetError> {
-    let pending = crate::gpu_pending_map::PendingMap::new(buffer);
     let mapped = finish_read(device, submission, receiver).await;
     pending.settled();
     if let Err(error) = mapped {
@@ -1815,7 +1818,7 @@ mod tests {
             let (box_pairs, mut uncertain) =
                 pollster::block_on(embedding.search_screened()).unwrap().unwrap();
             uncertain.sort_unstable();
-            let mut pairs = pollster::block_on(embedding.search_pairs(None)).unwrap().unwrap();
+            let mut pairs = pollster::block_on(embedding.search_pairs(None, None)).unwrap().unwrap();
             pairs.sort_unstable();
             (box_pairs, uncertain, pairs)
         };
@@ -1843,7 +1846,7 @@ mod tests {
             assert_eq!(screened(&mut embedding), (expected_far.0, expected_far.1.clone()));
             // Not read: dropped by the unscreened search.
             upload(&mut embedding, &near);
-            let mut pairs = pollster::block_on(embedding.search_pairs(None)).unwrap().unwrap();
+            let mut pairs = pollster::block_on(embedding.search_pairs(None, None)).unwrap().unwrap();
             pairs.sort_unstable();
             assert_eq!(pairs, expected_near.2, "round {round}");
             // A late screen after that one.

@@ -1271,82 +1271,55 @@ impl GpuResidentSurfaceSamples<'_> {
                 }
                 outputs.push(samples);
             }
-            // Native: each slice's words are copied out (the ring slot is
-            // released at once) and rebuilt by a pool task straight into its
-            // own range of the output while the main thread waits for the
-            // next slices, so the CPU rebuild overlaps the transfers.
+            // Native: every slice is rebuilt on the thread pool straight from
+            // its mapped ring slot, while the other slots of the ring take
+            // the next transfers.
             #[cfg(not(target_arch = "wasm32"))]
             {
-                let failure = std::sync::Mutex::new(None);
                 let mut spare: Vec<&mut [std::mem::MaybeUninit<SurfaceSample>]> = outputs
                     .iter_mut()
                     .zip(&selected)
                     .map(|(output, (_, member))| &mut output.spare_capacity_mut()[..member.count])
                     .collect();
-                // The first slice waits for the sampling itself, so without
-                // blocking; the ones after it only for their transfers.
-                if let Some(first) = pending.front() {
-                    let mapped = first.mapped.clone();
+                for index in 0..slices.len() {
+                    let slice = pending.pop_front().expect("one pending slice per index");
+                    let mapped = slice.mapped.clone();
                     device
-                        .finish_polled_until(first.submission.clone(), move || {
-                            mapped.load(Ordering::Acquire)
-                        })
+                        .finish_polled_until(slice.submission, move || mapped.load(Ordering::Acquire))
                         .await?;
-                }
-                rayon::in_place_scope(|scope| -> GpuSurfaceSamplingResult<()> {
-                    for index in 0..slices.len() {
-                        let mut slice = pending.pop_front().expect("one pending slice per index");
-                        let mapped = slice.mapped.clone();
-                        device.finish_polled_blocking_until(slice.submission, move || {
-                            mapped.load(Ordering::Acquire)
-                        })?;
-                        match slice.receiver.try_recv() {
-                            Ok(Some(Ok(()))) => {}
-                            Ok(Some(Err(error))) => {
-                                return Err(GpuMeshAssetError::Execution(error.to_string()).into());
-                            }
-                            _ => {
-                                return Err(GpuMeshAssetError::Execution(
-                                    "sampling map callback dropped".into(),
-                                )
-                                .into());
-                            }
-                        }
-                        let (member, _, _, len, _) = slices[index];
-                        let target = readback(index);
-                        let words: Vec<u32> = {
-                            let view = target
-                                .slice(..slice.bytes)
-                                .get_mapped_range()
-                                .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
-                            bytemuck::cast_slice(&view).to_vec()
-                        };
-                        target.unmap();
-                        if index + window < slices.len() {
-                            pending.push_back(submit(index + window));
-                        }
-                        let (destination, rest) = std::mem::take(&mut spare[member]).split_at_mut(len);
-                        spare[member] = rest;
-                        let sampler = &samplers[member].sampler;
-                        let failure = &failure;
-                        let positions = with_positions[member];
-                        scope.spawn(move |_| {
-                            if let Err(error) = rebuild_into(sampler, &words, positions, destination) {
-                                *failure.lock().unwrap_or_else(|poison| poison.into_inner()) =
-                                    Some(error);
-                            }
-                        });
+                    slice
+                        .receiver
+                        .await
+                        .map_err(|_| {
+                            GpuMeshAssetError::Execution("sampling map callback dropped".into())
+                        })?
+                        .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+                    let (member, _, _, len, _) = slices[index];
+                    let target = readback(index);
+                    let (destination, rest) = std::mem::take(&mut spare[member]).split_at_mut(len);
+                    spare[member] = rest;
+                    {
+                        let view = target
+                            .slice(..slice.bytes)
+                            .get_mapped_range()
+                            .map_err(|error| GpuMeshAssetError::Execution(error.to_string()))?;
+                        rebuild_into(
+                            &samplers[member].sampler,
+                            bytemuck::cast_slice(&view),
+                            with_positions[member],
+                            destination,
+                        )?;
                     }
-                    Ok(())
-                })?;
-                drop(spare);
-                if let Some(error) = failure.into_inner().unwrap_or_else(|poison| poison.into_inner()) {
-                    return Err(error);
+                    target.unmap();
+                    if index + window < slices.len() {
+                        pending.push_back(submit(index + window));
+                    }
                 }
+                drop(spare);
                 for (output, (_, member)) in outputs.iter_mut().zip(&selected) {
                     // SAFETY: the slices of every member tile its first
-                    // `count` spare elements, and every task wrote its range
-                    // (the scope waited for them; a failed task returned above).
+                    // `count` spare elements, and every range was written (a
+                    // failure returned above).
                     unsafe { output.set_len(member.count) };
                 }
             }

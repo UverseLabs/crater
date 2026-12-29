@@ -48,7 +48,7 @@ pub use resident::{
 };
 
 use std::num::NonZeroU64;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use futures_channel::oneshot;
@@ -141,6 +141,10 @@ impl From<crate::convex::ConvexHullError> for GpuConvexMinkowskiError {
     }
 }
 
+/// Member index and result, from one worker of a group.
+#[cfg(not(target_arch = "wasm32"))]
+type GroupResults = Vec<(usize, GpuResult<ConvexMinkowskiResult>)>;
+
 type GpuResult<T> = Result<T, GpuConvexMinkowskiError>;
 
 /// One member of [`GpuConvexMinkowski::minkowski_prepared_group`]: left
@@ -156,15 +160,27 @@ pub struct GpuMinkowskiOperand {
     device: GpuMeshDevice,
     /// Identifies the operand in the inner-polytope cache.
     id: u64,
-    prepared: PreparedMinkowskiOperand,
+    prepared: Arc<PreparedMinkowskiOperand>,
     /// Unique points as `[f32; 4]`, `None` when the operand is not served.
     points: Option<wgpu::Buffer>,
     /// Extreme unique-point indices for the directions and, after them, for
     /// the negated directions (`2 * DIRECTION_COUNT` entries).
-    extremes: Vec<u32>,
+    extremes: Arc<Vec<u32>>,
 }
 
 impl GpuMinkowskiOperand {
+    /// The same operand for another thread, without copying its points.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn share(&self) -> Self {
+        Self {
+            device: self.device.clone(),
+            id: self.id,
+            prepared: self.prepared.clone(),
+            points: self.points.clone(),
+            extremes: self.extremes.clone(),
+        }
+    }
+
     /// The CPU operand (for CPU calls and provenance).
     pub fn prepared(&self) -> &PreparedMinkowskiOperand {
         &self.prepared
@@ -307,12 +323,14 @@ pub struct GpuConvexMinkowski {
     directions: wgpu::Buffer,
     /// Idle scratch buffers (one per concurrent call, at most
     /// `MAX_POOLED_SCRATCH` kept).
-    scratch: Mutex<Vec<Scratch>>,
+    scratch: Arc<Mutex<Vec<Scratch>>>,
     /// The inner polytopes of the most recent operand pair.
-    polytopes: Mutex<Option<(PolytopeKey, std::sync::Arc<Option<Polytopes>>)>>,
-    survivor_hint: AtomicUsize,
-    last_used_gpu: AtomicBool,
+    polytopes: Arc<PolytopeCache>,
+    survivor_hint: Arc<AtomicUsize>,
+    last_used_gpu: Arc<AtomicBool>,
 }
+
+type PolytopeCache = Mutex<Option<(PolytopeKey, Arc<Option<Polytopes>>)>>;
 
 /// Left operand, right operand, difference.
 type PolytopeKey = (u64, u64, bool);
@@ -486,10 +504,10 @@ impl GpuConvexMinkowski {
             rank_global: pipeline("rank", &[]),
             rank_local: pipeline("rank", &[("LOCAL_HISTOGRAM", 1.0)]),
             directions,
-            scratch: Mutex::new(Vec::new()),
-            polytopes: Mutex::new(None),
-            survivor_hint: AtomicUsize::new(0),
-            last_used_gpu: AtomicBool::new(false),
+            scratch: Arc::new(Mutex::new(Vec::new())),
+            polytopes: Arc::new(Mutex::new(None)),
+            survivor_hint: Arc::new(AtomicUsize::new(0)),
+            last_used_gpu: Arc::new(AtomicBool::new(false)),
         };
         device.check_device()?;
         Ok(minkowski)
@@ -577,9 +595,9 @@ impl GpuConvexMinkowski {
             return Ok(GpuMinkowskiOperand {
                 device: self.device.clone(),
                 id: NEXT_OPERAND_ID.fetch_add(1, Ordering::Relaxed),
-                prepared,
+                prepared: Arc::new(prepared),
                 points: None,
-                extremes: Vec::new(),
+                extremes: Arc::new(Vec::new()),
             });
         }
         self.device.check_device()?;
@@ -732,9 +750,9 @@ impl GpuConvexMinkowski {
         Ok(GpuMinkowskiOperand {
             device: self.device.clone(),
             id: NEXT_OPERAND_ID.fetch_add(1, Ordering::Relaxed),
-            prepared,
+            prepared: Arc::new(prepared),
             points: Some(points),
-            extremes: words,
+            extremes: Arc::new(words),
         })
     }
 
@@ -771,48 +789,100 @@ impl GpuConvexMinkowski {
         members: &[GpuMinkowskiMember<'_>],
         options: ConvexMinkowskiOptions,
     ) -> Vec<GpuResult<ConvexMinkowskiResult>> {
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+        let mut results = (0..members.len()).map(|_| None).collect::<Vec<_>>();
         #[cfg(not(target_arch = "wasm32"))]
         if members.len() > 1 {
-            let workers = members.len().min(MAX_POOLED_SCRATCH);
-            let next = AtomicUsize::new(0);
-            let mut slots = (0..members.len()).map(|_| None).collect::<Vec<_>>();
-            std::thread::scope(|scope| {
-                let handles = (0..workers)
-                    .map(|_| {
-                        scope.spawn(|| {
-                            let mut done = Vec::new();
-                            loop {
-                                let index = next.fetch_add(1, Ordering::Relaxed);
-                                let Some(&(left, right, operation)) = members.get(index) else {
-                                    break done;
-                                };
-                                let result = pollster::block_on(
-                                    self.minkowski_prepared(left, right, operation, options),
-                                );
-                                done.push((index, result));
-                            }
-                        })
-                    })
-                    .collect::<Vec<_>>();
-                for handle in handles {
-                    let done = handle
-                        .join()
-                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-                    for (index, result) in done {
-                        slots[index] = Some(result);
+            for (finished, worker) in self.spawn_group(members, options) {
+                match finished.await {
+                    Ok(done) => {
+                        for (index, result) in done {
+                            results[index] = Some(result);
+                        }
+                    }
+                    // The worker went away without an answer: it panicked.
+                    Err(_) => {
+                        if let Err(panic) = worker.join() {
+                            std::panic::resume_unwind(panic);
+                        }
                     }
                 }
+            }
+        }
+        let mut group = Vec::with_capacity(members.len());
+        for (&(left, right, operation), result) in members.iter().zip(results) {
+            group.push(match result {
+                Some(result) => result,
+                None => self.minkowski_prepared(left, right, operation, options).await,
             });
-            return slots
-                .into_iter()
-                .map(|slot| slot.expect("every member ran"))
-                .collect();
         }
-        let mut results = Vec::with_capacity(members.len());
-        for &(left, right, operation) in members {
-            results.push(self.minkowski_prepared(left, right, operation, options).await);
+        group
+    }
+
+    /// The threads of [`Self::minkowski_prepared_group`], each with the
+    /// channel for its results. They own what they use, so the caller only
+    /// awaits them, and they stop after their current member when it is
+    /// dropped. Fewer (or none) when the system has no threads left.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn spawn_group(
+        &self,
+        members: &[GpuMinkowskiMember<'_>],
+        options: ConvexMinkowskiOptions,
+    ) -> Vec<(futures_channel::oneshot::Receiver<GroupResults>, std::thread::JoinHandle<()>)> {
+        let shared = Arc::new((
+            members
+                .iter()
+                .map(|&(left, right, operation)| (left.share(), right.share(), operation))
+                .collect::<Vec<_>>(),
+            AtomicUsize::new(0),
+        ));
+        (0..members.len().min(MAX_POOLED_SCRATCH))
+            .map_while(|_| {
+                let (minkowski, shared) = (self.share(), shared.clone());
+                let (sender, receiver) = futures_channel::oneshot::channel();
+                let worker = std::thread::Builder::new()
+                    .name("crater-minkowski".into())
+                    .spawn(move || {
+                        let mut done = Vec::new();
+                        while !sender.is_canceled() {
+                            let index = shared.1.fetch_add(1, Ordering::Relaxed);
+                            let Some((left, right, operation)) = shared.0.get(index) else {
+                                break;
+                            };
+                            let result = pollster::block_on(
+                                minkowski.minkowski_prepared(left, right, *operation, options),
+                            );
+                            done.push((index, result));
+                        }
+                        // Before the answer, so the caller drops the device last.
+                        drop((minkowski, shared));
+                        let _ = sender.send(done);
+                    })
+                    .ok()?;
+                Some((receiver, worker))
+            })
+            .collect()
+    }
+
+    /// The same pipelines and scratch pool for another thread.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn share(&self) -> Self {
+        Self {
+            device: self.device.clone(),
+            extremes_partial: self.extremes_partial.clone(),
+            extremes_reduce: self.extremes_reduce.clone(),
+            classify_coarse: self.classify_coarse.clone(),
+            classify_fine: self.classify_fine.clone(),
+            fine_args: self.fine_args.clone(),
+            insert: self.insert.clone(),
+            rank_global: self.rank_global.clone(),
+            rank_local: self.rank_local.clone(),
+            directions: self.directions.clone(),
+            scratch: self.scratch.clone(),
+            polytopes: self.polytopes.clone(),
+            survivor_hint: self.survivor_hint.clone(),
+            last_used_gpu: self.last_used_gpu.clone(),
         }
-        results
     }
 
     /// The geometry of [`Self::minkowski_prepared`] with its mesh uploaded
@@ -980,7 +1050,7 @@ impl GpuConvexMinkowski {
         let polytopes = match cached {
             Some(polytopes) => polytopes,
             None => {
-                let polytopes = std::sync::Arc::new(Polytopes::new(
+                let polytopes = Arc::new(Polytopes::new(
                     left_unique,
                     right_unique,
                     operation,
