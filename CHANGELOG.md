@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### JavaScript package, next version 1.3.0
+
+No breaking changes: code written for 1.2.0 keeps working.
+
+#### Added
+
+- `simplify`: `branching` and `conflicting` say what happens to vertices where the surface branches or where triangles disagree about the outside. `minArea` leaves out steps that make a triangle too small, `blend: false` keeps original UVs and colours instead of mixing them, and `keepUnused` keeps vertices that no triangle uses.
+- `compare`: `oneWay` measures only from the first mesh to the second, on the CPU and the GPU.
+- `distance`: `exact` rounds only the result, and `limits` allows larger meshes.
+- `contains`: `onSurface` marks points that lie on the surface.
+- `orientedBox`: `limits` allows shapes with more faces when `tight` is set, on the CPU and the GPU.
+
+`keepUnused` also works with the GPU. The GPU refuses the other new settings of `simplify`, and `onSurface`, with an error.
+
+#### Fixed
+
+- The README of 1.2.0 said that the package has every setting of the Rust engine, but the ones above were missing. The test that compares the two now reads the whole engine, and it also runs on Windows.
+- `orientedBox` gives an error for a setting that does not exist, as the other operations do.
+
+#### Not in JavaScript yet
+
+- `moveVertices` takes arrays only. The Rust engine can also move a mesh straight from a buffer on the GPU.
+
 ## [1.1.0] - 2026-12-29
 
 No breaking changes: code written for 1.0.0 compiles unchanged.
