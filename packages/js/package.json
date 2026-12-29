@@ -78,6 +78,7 @@
     "test:browsers": "node test/browsers.mjs",
     "test:gpu": "node test/gpu.mjs",
     "example": "npm run build && vite examples --open /live-cut/",
+    "example:repair": "npm run build && vite examples --open /repair-file/",
     "example:gpu": "npm run build && vite examples --open /live-cut-gpu/",
     "prepack": "npm run build:wasm && npm run build && npm test"
   },
