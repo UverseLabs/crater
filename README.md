@@ -78,6 +78,15 @@ stand here.
 </p>
 <!-- logos:end -->
 
+## Who uses Crater
+
+| Project | What it uses Crater for |
+| --- | --- |
+| [Uverse](https://uverse.dev) | The geometry engine of a browser-first game engine |
+| **Your project here** | [Tell us what you built](https://github.com/UverseLabs/crater/issues/new?title=We+use+Crater) and we add it, for free |
+
+Hobby projects, research and commercial products are all welcome.
+
 ## Install
 
 ```sh
