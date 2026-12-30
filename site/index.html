@@ -49,7 +49,7 @@
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }<!-- if:project.published -->,
         "downloadUrl": "{{ text:project.crates }}",
         "installUrl": "{{ text:project.crates }}",
-        "sameAs": ["{{ text:project.repository }}", "{{ text:project.crates }}", "{{ text:project.npm }}"]<!-- endif -->
+        "sameAs": ["{{ text:project.repository }}", "{{ text:project.crates }}", "{{ text:project.npm }}", "{{ text:project.pypi }}", "{{ text:project.nuget }}"]<!-- endif -->
       }
     </script>
     <!-- if:project.published -->
@@ -108,14 +108,24 @@
           <a class="button button--line" href="./editor/">Try your mesh</a>
           <!-- if:project.published -->
           <a class="button button--line" href="{{ text:project.repository }}" target="_blank" rel="noopener">View on GitHub</a>
-          <button class="install" type="button" data-copy="{{ text:project.install }}">
-            <code><span aria-hidden="true">$ </span>{{ text:project.install }}</code>
-            <span class="install-hint" data-copy-label>Copy</span>
-          </button>
-          <button class="install" type="button" data-copy="{{ text:project.installJs }}">
-            <code><span aria-hidden="true">$ </span>{{ text:project.installJs }}</code>
-            <span class="install-hint" data-copy-label>Copy</span>
-          </button>
+          <div class="installs">
+            <button class="install" type="button" data-copy="{{ text:project.install }}">
+              <code><span aria-hidden="true">$ </span>{{ text:project.install }}</code>
+              <span class="install-hint" data-copy-label>Copy</span>
+            </button>
+            <button class="install" type="button" data-copy="{{ text:project.installJs }}">
+              <code><span aria-hidden="true">$ </span>{{ text:project.installJs }}</code>
+              <span class="install-hint" data-copy-label>Copy</span>
+            </button>
+            <button class="install" type="button" data-copy="{{ text:project.installPython }}">
+              <code><span aria-hidden="true">$ </span>{{ text:project.installPython }}</code>
+              <span class="install-hint" data-copy-label>Copy</span>
+            </button>
+            <button class="install" type="button" data-copy="{{ text:project.installCsharp }}">
+              <code><span aria-hidden="true">$ </span>{{ text:project.installCsharp }}</code>
+              <span class="install-hint" data-copy-label>Copy</span>
+            </button>
+          </div>
           <!-- else -->
           <span class="hero-soon">Rust package and source code: coming soon</span>
           <!-- endif -->

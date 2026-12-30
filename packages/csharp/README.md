@@ -1,5 +1,8 @@
 # Crater for C#
 
+[![NuGet](https://img.shields.io/nuget/v/Crater.Mesh.svg)](https://www.nuget.org/packages/Crater.Mesh)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/UverseLabs/crater/blob/main/LICENSE)
+
 Fast mesh geometry for .NET: cut, join, repair, simplify, remesh, smooth, slice and
 measure 3D models, on the CPU and the GPU. Crater is one of the fastest mesh
 libraries. On an RTX 4090 its Rust engine cuts two meshes in 12.8 ms, where the next

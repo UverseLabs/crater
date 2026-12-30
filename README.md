@@ -13,6 +13,7 @@
   <a href="https://crates.io/crates/crater-mesh"><img src="https://img.shields.io/crates/v/crater-mesh.svg" alt="crates.io"></a>
   <a href="https://www.npmjs.com/package/@uverse.dev/crater"><img src="https://img.shields.io/npm/v/%40uverse.dev%2Fcrater.svg" alt="npm"></a>
   <a href="https://pypi.org/project/crater-mesh/"><img src="https://img.shields.io/pypi/v/crater-mesh.svg" alt="PyPI"></a>
+  <a href="https://www.nuget.org/packages/Crater.Mesh"><img src="https://img.shields.io/nuget/v/Crater.Mesh.svg" alt="NuGet"></a>
   <a href="https://docs.rs/crater-mesh"><img src="https://img.shields.io/docsrs/crater-mesh" alt="docs.rs"></a>
   <a href="https://github.com/UverseLabs/crater/actions/workflows/ci.yml"><img src="https://github.com/UverseLabs/crater/actions/workflows/ci.yml/badge.svg?branch=dev" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
@@ -32,13 +33,13 @@ engines, CAD, 3D printing and simulation.
   `wgpu`, WebGPU in the browser, and a CPU mode that needs no GPU. No CUDA.
 - **One of the fastest.** Ahead of MeshLib, Trueform and Manifold in
   [our main comparison](#benchmarks), and we list where others win.
-- **Rust, Python and JavaScript.** Use the Rust library, the Python package that
-  works with NumPy arrays, or the npm package that takes and returns your three.js
-  meshes.
+- **Rust, Python, C# and JavaScript.** Use the Rust library, the Python package that
+  works with NumPy arrays, the .NET package, or the npm package that takes and returns
+  your three.js meshes.
 - **Free to ship.** MIT, commercial use included.
 
 <table>
-<tr><th align="left">JavaScript and three.js</th><th align="left">Python</th><th align="left">Rust</th></tr>
+<tr><th align="left">JavaScript and three.js</th><th align="left">Python</th><th align="left">C# and .NET</th><th align="left">Rust</th></tr>
 <tr>
 <td valign="top">
 
@@ -56,6 +57,15 @@ pip install crater-mesh
 ```
 
 [Documentation](packages/python/README.md)
+
+</td>
+<td valign="top">
+
+```sh
+dotnet add package Crater.Mesh
+```
+
+[Documentation](packages/csharp/README.md)
 
 </td>
 <td valign="top">
@@ -130,6 +140,23 @@ crater.write_mesh(part, "part.stl")
 
 It takes and returns NumPy arrays, needs nothing else, and has 96 operations. 56 of
 them also run on the GPU: [how to use it, and what runs where](packages/python/README.md).
+
+For C# and .NET Core 3.0 or newer, on Windows (x64), macOS and Linux:
+
+```sh
+dotnet add package Crater.Mesh
+```
+
+```csharp
+using Crater;
+
+using Mesh part = Cpu.Subtract(Cpu.Box(), Cpu.Cylinder(0.2, 2));
+part.Write("part.stl");
+```
+
+It has the same 96 operations, 56 of them also on the GPU, and can write its results
+straight into the GPU buffers of a game engine:
+[how to use it, and what runs where](packages/csharp/README.md).
 
 For JavaScript and three.js:
 

@@ -89,11 +89,26 @@
   margin-top: 28px;
 }
 
+/* One command for each language: a column of equal boxes, or two where the
+   moon leaves room. */
+.installs {
+  display: grid;
+  flex-basis: 100%;
+  gap: 12px;
+}
+
+@media (min-width: 1400px) {
+  .installs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .install {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 18px;
-  max-width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
   min-height: 48px;
   padding: 0 16px 0 18px;
   border: 1px solid var(--basalt-line);
@@ -116,7 +131,7 @@
 .install-hint {
   font-size: var(--t-caption);
   color: var(--regolith);
-  min-width: 4.5em;
+  min-width: 3.4em;
   text-align: right;
 }
 
@@ -1389,5 +1404,11 @@
 @media (min-width: 900px) {
   .hero .hero-actions {
     max-width: 33rem;
+  }
+}
+
+@media (min-width: 1400px) {
+  .hero .hero-actions {
+    max-width: 44rem;
   }
 }

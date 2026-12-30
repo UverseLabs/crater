@@ -14,14 +14,6 @@
 - With DirectX 12, `gpu_geodesic` left vertices out, so distances were infinite and paths were missing. It affects Windows computers without Vulkan, also in the Python package. Vulkan and Metal always gave the right result.
 - With DirectX 12, smoothing a mesh that is only on the GPU, some kinds of splitting and `prepare_resident_simplifier` failed with an error.
 
-### C# package
-
-#### Added
-
-- `Crater.Mesh`, a package for .NET with all 96 operations on the CPU and 56 of them on the GPU. Results can stay on the GPU, and twelve operations take them from there. Every operation also has an `Async` version. The [README](packages/csharp/README.md) lists what the engine has and the package does not.
-- `GpuPlugin` lets your own GPU code override every operation, also the 40 that Crater has only on the CPU. Without a plugin these throw a `NoGpuVersionException`.
-- `new Gpu(device)` opens the graphics device of a game engine with Metal, DirectX 12 or Vulkan. `CopyTo` then writes results into its vertex and index buffers, and `FromBuffers` reads meshes from there, all on the GPU.
-
 ### C interface
 
 #### Added
@@ -33,6 +25,16 @@
 #### Fixed
 
 - In `details`, two kinds of intersection sources lost the kind of the report itself, because one of their fields has the same name. That field is now `contact_kind`.
+
+## C# package 1.1.1 - 2026-12-30
+
+The first version, with the engine of the Rust library 1.1.1 and the changes listed under Unreleased above.
+
+### Added
+
+- `Crater.Mesh`, a package for .NET with all 96 operations on the CPU and 56 of them on the GPU. Results can stay on the GPU, and twelve operations take them from there. Every operation also has an `Async` version. The [README](packages/csharp/README.md) lists what the engine has and the package does not.
+- `GpuPlugin` lets your own GPU code override every operation, also the 40 that Crater has only on the CPU. Without a plugin these throw a `NoGpuVersionException`.
+- `new Gpu(device)` opens the graphics device of a game engine with Metal, DirectX 12 or Vulkan. `CopyTo` then writes results into its vertex and index buffers, and `FromBuffers` reads meshes from there, all on the GPU.
 
 ## [1.1.1] - 2026-12-29
 
