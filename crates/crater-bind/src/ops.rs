@@ -605,7 +605,7 @@ impl MeshHandle {
     }
 
     /// Two rings from the GPU, whose lists leave out the vertex itself.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn two_ring_reply(
         &self,
         index: &crater::VertexNeighborhoodIndex,
@@ -777,7 +777,7 @@ pub(crate) mod told {
             reports::note(report, vec![input]);
         }
         /// The GPU tells no more than this.
-        #[cfg(feature = "gpu")]
+        #[cfg(feature = "gpu-core")]
         pub(crate) fn gpu_level(
             &mut self,
             vertices: &Vec<SubdivisionVertexOrigin>,

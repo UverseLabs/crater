@@ -624,7 +624,7 @@ impl MeshHandle {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl MeshHandle {
     /// The GPU knows one kind of border between regions, so materials become
     /// groups.

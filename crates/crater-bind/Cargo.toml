@@ -10,9 +10,11 @@ homepage.workspace = true
 publish = false
 
 [features]
-gpu = ["crater/gpu", "dep:wasm-bindgen-futures", "dep:wgpu", "dep:futures-channel", "dep:bytemuck", "dep:pollster"]
+gpu = ["gpu-core", "crater/gpu"]
+# Without a graphics system. Whoever uses it chooses them in crater-mesh.
+gpu-core = ["crater/gpu-core", "dep:wasm-bindgen-futures", "dep:wgpu", "dep:futures-channel", "dep:bytemuck", "dep:pollster"]
 # Counts buffers, for tests that look for leaks.
-counters = ["gpu", "wgpu/counters"]
+counters = ["gpu-core", "wgpu/counters"]
 
 [dependencies]
 # Without the default `gpu` feature: no wgpu in the first download of the npm package.

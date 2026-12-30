@@ -1,12 +1,13 @@
 //! Results other than meshes in the memory of the GPU.
 use std::sync::Arc;
 
+use crater_bind::calls::forms::{Form, form, snake};
 use crater_bind::calls::gpu::Moved;
 use crater_bind::calls::kept::{Kept as Stored, Part, Read};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::values::{Form, form, shaped, to_python, wrap_lines};
+use crate::values::{shaped, to_python, wrap_lines};
 use crate::{raise, unlocked};
 
 /// A result with one or more lists.
@@ -30,10 +31,7 @@ impl Kept {
         Ok(all
             .map(|(index, part)| {
                 let stored = self.0.clone();
-                (
-                    crate::values::python_name(&part.name),
-                    GpuArray { stored, index },
-                )
+                (snake(&part.name), GpuArray { stored, index })
             })
             .collect())
     }

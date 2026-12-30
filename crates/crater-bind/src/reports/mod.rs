@@ -34,10 +34,13 @@ pub enum Told {
     /// Numbers into a list of names.
     Names(Vec<u8>, &'static [&'static str]),
     Texts(Vec<String>),
+    Matrix(Mat4),
     /// An array with these sizes after the first one.
     Shaped(Box<Told>, Vec<usize>),
     List(Vec<Told>),
     Report(&'static str, Vec<(&'static str, Told)>),
+    /// Many of them, with an array for each field.
+    Reports(&'static str, Vec<(&'static str, Told)>),
 }
 
 /// Something that a report can hold.
@@ -209,15 +212,12 @@ impl Tell for Vec3 {
     }
 }
 
-/// With the movement in the last column.
 impl Tell for Mat4 {
     fn tell(&self) -> Told {
-        let rows = self.transpose().to_cols_array().to_vec();
-        Told::Shaped(Box::new(Told::Floats(rows)), vec![4])
+        Told::Matrix(*self)
     }
     fn rows(items: &[&Self]) -> Told {
-        let all = items.iter().flat_map(|m| m.transpose().to_cols_array());
-        Told::Shaped(Box::new(Told::Floats(all.collect())), vec![4, 4])
+        Told::List(items.iter().map(|item| item.tell()).collect())
     }
 }
 
@@ -232,7 +232,9 @@ impl<T: Tell + Clone, const N: usize> Tell for [T; N] {
                 sizes.insert(0, N);
                 Told::Shaped(values, sizes)
             }
-            values @ (Told::Report(..) | Told::List(_)) => ragged(items.iter().map(|_| N), values),
+            values @ (Told::Report(..) | Told::Reports(..) | Told::List(_)) => {
+                ragged(items.iter().map(|_| N), values)
+            }
             values => Told::Shaped(Box::new(values), vec![N]),
         }
     }
@@ -281,7 +283,7 @@ macro_rules! report {
             }
             #[allow(unused_variables)]
             fn rows(items: &[&Self]) -> $crate::reports::Told {
-                $crate::reports::Told::Report($name, vec![$((
+                $crate::reports::Told::Reports($name, vec![$((
                     stringify!($field),
                     $crate::reports::Tell::rows(
                         &items.iter().map(|item| &item.$field).collect::<Vec<_>>(),

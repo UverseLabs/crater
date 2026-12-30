@@ -132,7 +132,7 @@ impl Settings<'_> {
 
     /// An error when one of these is set, for the GPU, which must not
     /// ignore what it cannot do.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub fn refuse(&self, names: &[&str]) -> Result<()> {
         match names.iter().find(|name| self.get(name).is_some()) {
             Some(name) => Err(bad(format!("{name} exists on the CPU only"))),

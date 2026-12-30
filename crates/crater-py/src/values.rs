@@ -1,4 +1,5 @@
 //! Results on their way to Python.
+use crater_bind::calls::forms::{Form, form, is_count, snake};
 use crater_bind::host::Value;
 use crater_bind::{Contours, MeshHandle};
 use numpy::{Element, IntoPyArray, IxDyn, PyArray1, PyArrayMethods};
@@ -6,68 +7,6 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
 use crate::mesh::Mesh;
-
-/// `rmsAToB` becomes `rms_a_to_b`.
-pub fn python_name(name: &str) -> String {
-    let mut out = String::with_capacity(name.len() + 8);
-    for c in name.chars() {
-        if c.is_ascii_uppercase() {
-            out.push('_');
-        }
-        out.push(c.to_ascii_lowercase());
-    }
-    out
-}
-
-/// How an array looks in Python.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Form {
-    List,
-    /// Rows of so many numbers.
-    Rows(usize),
-    /// Both ends of a line, or of an edge.
-    Ends,
-    /// Four rows of four. The engine has them column after column.
-    Matrix,
-    Flags,
-}
-
-impl Form {
-    pub fn shape(self, length: usize) -> Vec<usize> {
-        match self {
-            Self::Rows(n) => vec![length / n, n],
-            Self::Ends => vec![length / 6, 2, 3],
-            Self::Matrix => vec![4, 4],
-            _ => vec![length],
-        }
-    }
-}
-
-/// What the array with this name is. `kind` is that of `Value`. A single list
-/// has the name `values`.
-pub fn form(operation: &str, name: &str, kind: &str) -> Form {
-    use Form::{Ends, Flags, List, Matrix, Rows};
-    let real = kind.starts_with('f');
-    match (operation, name) {
-        ("contains", "values") => Flags,
-        ("contacts", "flat") | ("compare_points", "used") => Flags,
-        ("edges" | "sharp_edges" | "slice" | "open_edges", "values") => Ends,
-        ("imprint" | "self_imprint", "edges") => Ends,
-        ("collisions" | "self_collisions", "values") => Rows(2),
-        ("triangle_neighbors" | "triangulate_points", "values") => Rows(3),
-        ("vertex_normals" | "face_normals" | "estimate_normals", "values") => Rows(3),
-        ("curvature_directions", "min" | "max") => Rows(3),
-        ("triangulate", "points") | ("compare_points", "points") => Rows(2),
-        ("triangulate", "indices" | "edges") => Rows(3),
-        ("contacts", "triangles") => Rows(2),
-        ("raycast", "hits") | (_, "places") if real => Rows(4),
-        (_, "places" | "crossings" | "doubleTriangles") => Rows(2),
-        (_, "covariance" | "vertexCovariance") => Rows(3),
-        (_, "points" | "normals" | "corners" | "touches") if real => Rows(3),
-        (_, "matrix") => Matrix,
-        _ => List,
-    }
-}
 
 /// An array in NumPy, without a copy.
 pub fn shaped(py: Python<'_>, value: Value, form: Form) -> PyResult<Py<PyAny>> {
@@ -130,7 +69,7 @@ fn named(py: Python<'_>, operation: &str, name: &str, value: Value) -> PyResult<
             let all = PyDict::new(py);
             for (name, value) in fields {
                 let value = named(py, operation, &name, value)?;
-                all.set_item(python_name(&name), value)?;
+                all.set_item(snake(&name), value)?;
             }
             all.into_any().unbind()
         }
@@ -141,27 +80,6 @@ fn named(py: Python<'_>, operation: &str, name: &str, value: Value) -> PyResult<
         Value::Uint32(_) => shaped(py, value, form(operation, name, "u32"))?,
         Value::Uint8(_) => shaped(py, value, form(operation, name, "u8"))?,
     })
-}
-
-fn is_count(name: &str) -> bool {
-    [
-        "count",
-        "edges",
-        "flipped",
-        "iterations",
-        "parts",
-        "pinchedVertices",
-        "places",
-        "points",
-        "rims",
-        "triangleA",
-        "triangleB",
-        "tunnels",
-        "usedA",
-        "usedB",
-        "vertices",
-    ]
-    .contains(&name)
 }
 
 /// A list for each layer, with the points, whether the line is closed, and

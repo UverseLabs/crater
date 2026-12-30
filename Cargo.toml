@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-bind", "crates/crater-bind-macros", "crates/crater-js", "crates/crater-py", "crates/crater-doc-samples"]
+members = ["crates/crater", "crates/crater-bench", "crates/crater-wasm", "crates/crater-bind", "crates/crater-bind-macros", "crates/crater-js", "crates/crater-py", "crates/crater-c", "crates/crater-c-gen", "crates/crater-doc-samples"]
 resolver = "3"
 
 [workspace.package]
@@ -43,6 +43,11 @@ panic = "abort"
 # For the Python package: a bug in Crater becomes an exception there, and
 # does not end the whole process.
 [profile.python]
+inherits = "release"
+panic = "unwind"
+
+# The C library, for the same reason.
+[profile.c]
 inherits = "release"
 panic = "unwind"
 

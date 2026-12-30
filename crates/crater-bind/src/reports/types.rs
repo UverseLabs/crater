@@ -88,7 +88,7 @@ impl Tell for crater::arrangement::ArrangementVertexOccurrence {
                 ),
             ),
         ];
-        Told::Report("ArrangementVertexOccurrence", all)
+        Told::Reports("ArrangementVertexOccurrence", all)
     }
 }
 report!(crater::mesh_io::AttributeChannels, "AttributeChannels", normals tangents tex_coords_0 colors_0 triangle_materials);
@@ -190,7 +190,7 @@ impl Tell for crater::BooleanChainVertexOccurrence {
                 ),
             ),
         ];
-        Told::Report("BooleanChainVertexOccurrence", all)
+        Told::Reports("BooleanChainVertexOccurrence", all)
     }
 }
 report!(crater::BooleanDiagnostics, "BooleanDiagnostics", algorithm input_a input_b output resolution voxel_size approximate);
@@ -278,7 +278,7 @@ impl Tell for crater::ContactGeometry {
                 ),
             ),
         ];
-        Told::Report("ContactGeometry", all)
+        Told::Reports("ContactGeometry", all)
     }
 }
 report!(crater::ContactPoint, "ContactPoint", position position_a position_b barycentric_a barycentric_b);
@@ -378,7 +378,7 @@ impl Tell for crater::convex::ConvexHull3dGeometry {
                 ),
             ),
         ];
-        Told::Report("ConvexHull3dGeometry", all)
+        Told::Reports("ConvexHull3dGeometry", all)
     }
 }
 report!(crater::convex::ConvexHullFacet, "ConvexHullFacet", vertices source_points triangles);
@@ -468,7 +468,7 @@ impl Tell for crater::distance_map::DistanceMapDomain {
                 ),
             ),
         ];
-        Told::Report("DistanceMapDomain", all)
+        Told::Reports("DistanceMapDomain", all)
     }
 }
 report!(crater::distance_map::DistanceMapReport, "DistanceMapReport", source bounds sample_count conservative_triangle_work peak_workspace_bytes parallel worker_count cpu_only);
@@ -501,7 +501,7 @@ impl Tell for crater::arrangement::EmbeddedIntersectionSource {
             all.push(("pair", Tell::tell(value)));
         }
         if let Self::Contact { kind: value, .. } = self {
-            all.push(("kind", Tell::tell(value)));
+            all.push(("contact_kind", Tell::tell(value)));
         }
         if let Self::CoplanarOverlapVertex { vertex: value, .. } = self {
             all.push(("vertex", Tell::tell(value)));
@@ -547,7 +547,7 @@ impl Tell for crater::arrangement::EmbeddedIntersectionSource {
                 ),
             ),
             (
-                "kind",
+                "contact_kind",
                 Tell::some_rows(
                     &items
                         .iter()
@@ -583,7 +583,7 @@ impl Tell for crater::arrangement::EmbeddedIntersectionSource {
                 ),
             ),
         ];
-        Told::Report("EmbeddedIntersectionSource", all)
+        Told::Reports("EmbeddedIntersectionSource", all)
     }
 }
 report!(crater::pointcloud::EstimatedNormal, "EstimatedNormal", normal eigenvalues rms_plane_distance quality);
@@ -660,7 +660,7 @@ impl Tell for crater::EulerValidity {
                 ),
             ),
         ];
-        Told::Report("EulerValidity", all)
+        Told::Reports("EulerValidity", all)
     }
 }
 report!(crater::geodesic::ExactGeodesicPath, "ExactGeodesicPath", source_vertex target_vertex distance points);
@@ -746,7 +746,7 @@ impl Tell for crater::geodesic::ExactPathLocation {
                 ),
             ),
         ];
-        Told::Report("ExactPathLocation", all)
+        Told::Reports("ExactPathLocation", all)
     }
 }
 report!(crater::geodesic::ExactPathPoint, "ExactPathPoint", position location distance_from_source);
@@ -827,31 +827,31 @@ impl Tell for crater::oriented_bounds::FrameProvenance {
                 ),
             ),
         ];
-        Told::Report("FrameProvenance", all)
+        Told::Reports("FrameProvenance", all)
     }
 }
 report!(crater::geodesic::GeodesicPath, "GeodesicPath", source_vertex target_vertex distance points);
 report!(crater::geodesic::GeodesicPathPoint, "GeodesicPathPoint", position provenance distance_from_source);
 report!(crater::geodesic::GeodesicTopology, "GeodesicTopology", source_vertex_count source_triangle_count boundary_edge_count non_manifold_edge_count orientation_conflict_count degenerate_triangle_count unreferenced_vertex_count traversal_component_count traversal_isolated_vertex_count);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_mesh_query::GpuEstimatedNormal, "GpuEstimatedNormal", normal quality);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_mesh_ops::GpuMeshCopyMaps, "GpuMeshCopyMaps", vertex_offsets triangle_offsets output_vertex_sources output_triangle_sources);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_registration::GpuPointToPlaneIcpResult, "GpuPointToPlaneIcpResult", transform termination iterations source_point_count sampled_point_count final_root_mean_square_plane_error);
 names!(crater::GpuReadbackPath, FullField "full_field" DirectMappedField "direct_mapped_field" CompactSurface "compact_surface" CompactOverflowFallback "compact_overflow_fallback" RenderMesh "render_mesh" SurfaceMesh "surface_mesh");
 report!(crater::GpuReadbackStats, "GpuReadbackStats", path duration active_surface_cells surface_capacity copied_bytes);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_registration::GpuRigidIcpReport, "GpuRigidIcpReport", termination iterations source_point_count sampled_point_count final_correspondence_count final_positive_weight_correspondence_count final_zero_weight_correspondence_count final_rejected_by_distance final_rejected_by_trimming initial_root_mean_square_error final_root_mean_square_error final_median_error final_maximum_error reflection_candidate_observed reflection_indeterminate_observed);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_segmentation::GpuSegmentationPartition, "GpuSegmentationPartition", face_regions seed_label_indices seed_label_values region_count);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_registration::GpuSimilarityIcpReport, "GpuSimilarityIcpReport", termination iterations source_point_count sampled_point_count final_correspondence_count final_positive_weight_correspondence_count final_zero_weight_correspondence_count final_rejected_by_distance final_rejected_by_trimming initial_root_mean_square_error final_root_mean_square_error final_median_error final_maximum_error final_scale scale_clamp_observed reflection_candidate_observed reflection_indeterminate_observed);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_mesh_smoothing::GpuSmoothedPositions, "GpuSmoothedPositions", positions completed_iterations completed_passes converged maximum_step_displacement);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_mesh_query::GpuStatisticalOutliers, "GpuStatisticalOutliers", mean_neighbor_distances global_mean population_standard_deviation threshold effective_neighbors inlier_indices outlier_indices rechecked_samples threshold_rechecks exact_threshold);
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 report!(crater::gpu_fidelity::GpuSurfaceFidelity, "GpuSurfaceFidelity", sample_count positive_area_sample_count source_surface_area sampled_chamfer_mean_distance sampled_chamfer_root_mean_square_distance sampled_hausdorff_lower_bound covering_hausdorff_upper_bound);
 names!(crater::proximity::HausdorffCertification, CoveringRadiusUnderExactArithmetic "covering_radius_under_exact_arithmetic");
 impl Tell for crater::repair::HoleFillOutcome {
@@ -918,7 +918,7 @@ impl Tell for crater::repair::HoleFillOutcome {
                 ),
             ),
         ];
-        Told::Report("HoleFillOutcome", all)
+        Told::Reports("HoleFillOutcome", all)
     }
 }
 report!(crater::repair::HoleFillRecord, "HoleFillRecord", source_loop boundary_vertices source_vertex_contributions source_boundary_triangles outcome);
@@ -995,7 +995,7 @@ impl Tell for crater::convex::InputPointDisposition {
                 ),
             ),
         ];
-        Told::Report("InputPointDisposition", all)
+        Told::Reports("InputPointDisposition", all)
     }
 }
 report!(crater::intersection::IntersectionDiagnostics, "IntersectionDiagnostics", broad_phase_work candidate_pairs narrow_phase_tests triangle_contacts transverse_segments coplanar_boundary_segments isolated_point_contacts coplanar_overlap_polygons coplanar_overlap_vertices maximum_join_distance);
@@ -1083,7 +1083,7 @@ impl Tell for crater::intersection::IntersectionFeature {
                 ),
             ),
         ];
-        Told::Report("IntersectionFeature", all)
+        Told::Reports("IntersectionFeature", all)
     }
 }
 report!(crater::intersection::IntersectionJunction, "IntersectionJunction", point incident_segments);
@@ -1177,7 +1177,7 @@ impl Tell for crater::IsobandVertexSource {
                 ),
             ),
         ];
-        Told::Report("IsobandVertexSource", all)
+        Told::Reports("IsobandVertexSource", all)
     }
 }
 report!(crater::IsotropicRemeshReport, "IsotropicRemeshReport", topology_before topology_after iterations vertex_provenance triangle_provenance source_triangle_outputs constraints initial_boundary_edges initial_feature_edges initial_material_boundary_edges initial_non_manifold_edges initial_non_manifold_vertices initial_orientation_conflicts);
@@ -1319,7 +1319,7 @@ impl Tell for crater::mesh_io::MeshIoWarning {
                 ),
             ),
         ];
-        Told::Report("MeshIoWarning", all)
+        Told::Reports("MeshIoWarning", all)
     }
 }
 report!(crater::MeshMeasurements, "MeshMeasurements", points edges surface_area volume topology);
@@ -1359,7 +1359,7 @@ impl Tell for crater::nary_intersection::NaryIntersectionSource {
             all.push(("pair", Tell::tell(value)));
         }
         if let Self::Contact { kind: value, .. } = self {
-            all.push(("kind", Tell::tell(value)));
+            all.push(("contact_kind", Tell::tell(value)));
         }
         if let Self::CoplanarOverlapVertex { vertex: value, .. } = self {
             all.push(("vertex", Tell::tell(value)));
@@ -1405,7 +1405,7 @@ impl Tell for crater::nary_intersection::NaryIntersectionSource {
                 ),
             ),
             (
-                "kind",
+                "contact_kind",
                 Tell::some_rows(
                     &items
                         .iter()
@@ -1441,7 +1441,7 @@ impl Tell for crater::nary_intersection::NaryIntersectionSource {
                 ),
             ),
         ];
-        Told::Report("NaryIntersectionSource", all)
+        Told::Reports("NaryIntersectionSource", all)
     }
 }
 report!(crater::nary_intersection::NaryMeshIntersection, "NaryMeshIntersection", points segments paths junctions point_contacts coplanar_overlaps diagnostics);
@@ -1542,7 +1542,7 @@ impl Tell for crater::offset::OffsetOperation {
                 ),
             ),
         ];
-        Told::Report("OffsetOperation", all)
+        Told::Reports("OffsetOperation", all)
     }
 }
 report!(crater::offset::OffsetTriangleIntersection, "OffsetTriangleIntersection", triangle_a triangle_b kind);
@@ -1613,7 +1613,7 @@ impl Tell for crater::offset::OffsetTriangleRole {
                 ),
             ),
         ];
-        Told::Report("OffsetTriangleRole", all)
+        Told::Reports("OffsetTriangleRole", all)
     }
 }
 report!(crater::offset::OffsetVertexProvenance, "OffsetVertexProvenance", output_vertex source_vertex role);
@@ -1713,7 +1713,7 @@ impl Tell for crater::triangulation::PlanarEdgeProvenance {
                 ),
             ),
         ];
-        Told::Report("PlanarEdgeProvenance", all)
+        Told::Reports("PlanarEdgeProvenance", all)
     }
 }
 report!(crater::triangulation::PlanarQualityCertificate, "PlanarQualityCertificate", requested_min_angle_degrees requested_max_triangle_area actual_min_angle_degrees actual_max_triangle_area below_min_angle_triangles above_max_area_triangles encroached_constraint_subsegments original_constraint_segments preserved_constraint_segments boundary_segments segment_steiner_vertices interior_steiner_vertices refinement_complete target_met exact_predicate_constrained_delaunay);
@@ -1759,7 +1759,7 @@ impl Tell for crater::triangulation::PlanarRingId {
                 ),
             ),
         ];
-        Told::Report("PlanarRingId", all)
+        Told::Reports("PlanarRingId", all)
     }
 }
 impl Tell for crater::triangulation::PlanarSegmentProvenance {
@@ -1834,7 +1834,7 @@ impl Tell for crater::triangulation::PlanarSegmentProvenance {
                 ),
             ),
         ];
-        Told::Report("PlanarSegmentProvenance", all)
+        Told::Reports("PlanarSegmentProvenance", all)
     }
 }
 report!(crater::triangulation::PlanarTopologyDiagnostics, "PlanarTopologyDiagnostics", vertex_count triangle_count boundary_edges interior_edges non_manifold_edges orientation_conflicts degenerate_triangles connected_components unreferenced_vertices euler_characteristic required_constraint_edges preserved_constraint_edges domain_area triangulated_area absolute_area_error);
@@ -1906,7 +1906,7 @@ impl Tell for crater::triangulation::RefinedPlanarEdgeProvenance {
                 ),
             ),
         ];
-        Told::Report("RefinedPlanarEdgeProvenance", all)
+        Told::Reports("RefinedPlanarEdgeProvenance", all)
     }
 }
 report!(crater::triangulation::RefinedPlanarTriangleProvenance, "RefinedPlanarTriangleProvenance", output_triangle edges);
@@ -1995,7 +1995,7 @@ impl Tell for crater::triangulation::RefinedPlanarVertexOrigin {
                 ),
             ),
         ];
-        Told::Report("RefinedPlanarVertexOrigin", all)
+        Told::Reports("RefinedPlanarVertexOrigin", all)
     }
 }
 report!(crater::triangulation::RefinedPlanarVertexProvenance, "RefinedPlanarVertexProvenance", output_vertex origin);
@@ -2100,7 +2100,7 @@ impl Tell for crater::repair::RepairTriangleOrigin {
                 ),
             ),
         ];
-        Told::Report("RepairTriangleOrigin", all)
+        Told::Reports("RepairTriangleOrigin", all)
     }
 }
 report!(crater::repair::RepairTriangleProvenance, "RepairTriangleProvenance", output_triangle origin);
@@ -2173,7 +2173,7 @@ impl Tell for crater::repair::SelfIntersectionPlanAction {
                 ),
             ),
         ];
-        Told::Report("SelfIntersectionPlanAction", all)
+        Told::Reports("SelfIntersectionPlanAction", all)
     }
 }
 report!(crater::repair::SelfIntersectionPlanEntry, "SelfIntersectionPlanEntry", triangle_id_space triangle_a triangle_b action);
@@ -2291,7 +2291,7 @@ impl Tell for crater::proximity::SignedSeparation {
                 ),
             ),
         ];
-        Told::Report("SignedSeparation", all)
+        Told::Reports("SignedSeparation", all)
     }
 }
 names!(crater::proximity::SignedSeparationIndeterminacy, OperandAOpen "operand_aopen" OperandBOpen "operand_bopen" OperandANonManifold "operand_anon_manifold" OperandBNonManifold "operand_bnon_manifold" OperandAInconsistentlyOriented "operand_ainconsistently_oriented" OperandBInconsistentlyOriented "operand_binconsistently_oriented" OperandADegenerate "operand_adegenerate" OperandBDegenerate "operand_bdegenerate" OperandAZeroOrientedVolume "operand_azero_oriented_volume" OperandBZeroOrientedVolume "operand_bzero_oriented_volume" NumericalWindingAmbiguity "numerical_winding_ambiguity");
@@ -2351,7 +2351,7 @@ impl Tell for crater::SimplifyTriangleRemovalReason {
                 ),
             ),
         ];
-        Told::Report("SimplifyTriangleRemovalReason", all)
+        Told::Reports("SimplifyTriangleRemovalReason", all)
     }
 }
 report!(crater::SimplifyVertexContribution, "SimplifyVertexContribution", source_vertex weight);
@@ -2421,7 +2421,7 @@ impl Tell for crater::SlicePointSource {
                 ),
             ),
         ];
-        Told::Report("SlicePointSource", all)
+        Told::Reports("SlicePointSource", all)
     }
 }
 report!(crater::SlicePolyline, "SlicePolyline", points segments closed);
@@ -2496,7 +2496,7 @@ impl Tell for crater::SplitTriangleSource {
                 ),
             ),
         ];
-        Told::Report("SplitTriangleSource", all)
+        Told::Reports("SplitTriangleSource", all)
     }
 }
 report!(crater::pointcloud_filters::StatisticalOutlierClassification, "StatisticalOutlierClassification", mean_neighbor_distances global_mean population_standard_deviation threshold requested_neighbors effective_neighbors inlier_indices outlier_indices);
@@ -2563,7 +2563,7 @@ impl Tell for crater::SubdivisionEdgeClass {
                 ),
             ),
         ];
-        Told::Report("SubdivisionEdgeClass", all)
+        Told::Reports("SubdivisionEdgeClass", all)
     }
 }
 report!(crater::SubdivisionEdgeProvenance, "SubdivisionEdgeProvenance", source_edge output_vertex class incident_triangles);
@@ -2626,7 +2626,7 @@ impl Tell for crater::SubdivisionVertexOrigin {
                 ),
             ),
         ];
-        Told::Report("SubdivisionVertexOrigin", all)
+        Told::Reports("SubdivisionVertexOrigin", all)
     }
 }
 report!(crater::SubdivisionVertexProvenance, "SubdivisionVertexProvenance", output_vertex origin contributions);
@@ -2751,7 +2751,7 @@ impl Tell for crater::geodesic::SurfacePointProvenance {
                 ),
             ),
         ];
-        Told::Report("SurfacePointProvenance", all)
+        Told::Reports("SurfacePointProvenance", all)
     }
 }
 report!(crater::sampling::SurfaceSample, "SurfaceSample", position geometric_normal normal tangent tex_coords_0 color_0 material provenance);
@@ -2891,7 +2891,7 @@ impl Tell for crater::TriangleRemovalReason {
                 ),
             ),
         ];
-        Told::Report("TriangleRemovalReason", all)
+        Told::Reports("TriangleRemovalReason", all)
     }
 }
 report!(crater::registration::TrimmedChamferReport, "TrimmedChamferReport", symmetric_mean_squared_distance symmetric_root_mean_square_distance source_to_target target_to_source);

@@ -198,8 +198,9 @@ impl GpuMeshEngine {
         let settings = Settings(settings);
         let options = settings.curvature()?;
         if settings.flag("details")? == Some(true) {
-            return Err(Error::new(
-                "details need the mesh on the CPU. Copy it first with .numpy()",
+            return Err(Error::of(
+                crate::host::ErrorKind::GpuLimit,
+                "details need the mesh on the CPU. Copy it to the CPU first",
             ));
         }
         let own = self.resident(mesh).await?;
@@ -230,18 +231,20 @@ impl GpuMeshEngine {
         let options = split_options(false, &Settings(settings))?;
         let plane = crate::plane(point, normal)?;
         if mesh.arrays.len() > 2 {
-            return Err(Error::new(
+            return Err(Error::of(
+                crate::host::ErrorKind::GpuLimit,
                 "split takes a GpuMesh with nothing but positions, and this one has more. \
-                 Copy it first with .numpy()",
+                 Copy it to the CPU first",
             ));
         }
         let own = self.resident(mesh).await?;
         let edges = own.edges().await.map_err(err)?;
         let mut prepared = edges.prepare_split().map_err(err)?;
         let on_cpu = || {
-            Error::new(
+            Error::of(
+                crate::host::ErrorKind::GpuLimit,
                 "only the CPU can split here, because the plane touches the mesh without \
-                 cutting it cleanly, or the mesh is open there. Copy it first with .numpy()",
+                 cutting it cleanly, or the mesh is open there. Copy it to the CPU first",
             )
         };
         let mut split = prepared

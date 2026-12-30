@@ -1,0 +1,34 @@
+[package]
+name = "crater-c"
+description = "The C interface of Crater"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lib]
+name = "crater"
+crate-type = ["cdylib", "staticlib"]
+test = false
+doctest = false
+
+[features]
+default = ["dx12", "gles", "metal", "vulkan"]
+# The graphics systems. Without one of them everything runs on the CPU, and
+# asking for a GPU is an error.
+dx12 = ["engine/dx12"]
+gles = ["engine/gles"]
+metal = ["engine/metal"]
+vulkan = ["engine/vulkan"]
+
+[dependencies]
+bytemuck.workspace = true
+# This library is called `crater`, too.
+engine = { package = "crater-mesh", path = "../crater", default-features = false }
+crater-bind = { path = "../crater-bind", features = ["counters"] }
+
+[dev-dependencies]
+pollster.workspace = true

@@ -5,47 +5,48 @@
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use std::sync::{
     Weak,
     atomic::{AtomicU64, Ordering},
 };
 
 use crater::Mat4;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use parking_lot::Mutex;
 
 use crate::host::Error;
 use crate::{MeshHandle, Result};
 
 pub mod cuts;
-#[cfg(feature = "gpu")]
+pub mod forms;
+#[cfg(feature = "gpu-core")]
 pub mod gpu;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_ops;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod kept;
 pub mod ops;
 
 /// A mesh with what everything that works with it shares.
 pub struct Shared {
     pub handle: Arc<MeshHandle>,
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) number: u64,
     /// Where the GPU holds something for this mesh, which goes with it.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) gpus: Mutex<Vec<Weak<gpu::Gpu>>>,
 }
 
 impl Shared {
     pub fn new(handle: Arc<MeshHandle>) -> Arc<Self> {
-        #[cfg(feature = "gpu")]
+        #[cfg(feature = "gpu-core")]
         static NEXT: AtomicU64 = AtomicU64::new(0);
         Arc::new(Self {
             handle,
-            #[cfg(feature = "gpu")]
+            #[cfg(feature = "gpu-core")]
             number: NEXT.fetch_add(1, Ordering::Relaxed),
-            #[cfg(feature = "gpu")]
+            #[cfg(feature = "gpu-core")]
             gpus: Mutex::default(),
         })
     }
@@ -63,7 +64,7 @@ impl Shared {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl Drop for Shared {
     fn drop(&mut self) {
         for gpu in self.gpus.get_mut().drain(..) {

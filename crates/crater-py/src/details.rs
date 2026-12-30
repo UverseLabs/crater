@@ -106,6 +106,8 @@ fn told<'py>(
             let mesh = Mesh::new(crater_bind::MeshHandle::from_mesh(mesh));
             Bound::new(py, mesh)?.into_any()
         }
+        // With the movement in the last column.
+        Told::Matrix(matrix) => shaped(py, matrix.transpose().to_cols_array().to_vec(), &[4])?,
         Told::Flags(all) => shaped(py, all, rows)?,
         Told::Bytes(all) => shaped(py, all, rows)?,
         Told::Uints(all) => shaped(py, all, rows)?,
@@ -124,7 +126,7 @@ fn told<'py>(
             let all = all.into_iter().map(|one| told(class, one, &[]));
             PyList::new(py, all.collect::<PyResult<Vec<_>>>()?)?.into_any()
         }
-        Told::Report(name, fields) => {
+        Told::Report(name, fields) | Told::Reports(name, fields) => {
             let own = PyDict::new(py);
             for (name, value) in fields {
                 own.set_item(name, told(class, value, rows)?)?;

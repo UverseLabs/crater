@@ -1,5 +1,6 @@
 //! NumPy in and out.
 use crater::Mat4;
+use crater_bind::calls::forms::camel;
 use crater_bind::host::Value;
 use numpy::ndarray::{ArrayView1, ArrayView2};
 use numpy::{
@@ -269,15 +270,4 @@ pub fn settings(from: &Bound<'_, PyDict>) -> PyResult<Value> {
         fields.push((camel(&name), value));
     }
     Ok(Value::Object(fields))
-}
-
-fn camel(name: &str) -> String {
-    let mut parts = name.split('_');
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let mut letters = part.chars();
-        out.extend(letters.next().map(|c| c.to_ascii_uppercase()));
-        out.extend(letters);
-    }
-    out
 }

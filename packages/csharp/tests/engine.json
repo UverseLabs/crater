@@ -1,0 +1,33 @@
+{
+ "engine": {
+  "How long the preparation took": [
+   "result GpuSurfaceInputPreparationStats.cpu"
+  ]
+ },
+ "shared": [],
+ "functions": {
+  "read_mesh": "Mesh.Read",
+  "write_mesh": "Mesh.Write",
+  "details": "Details.Collect",
+  "clear_cache": "Cpu.ClearCache, which takes no time and has no Async"
+ },
+ "parameters": {
+  "level_set": {
+   "field": "Values"
+  }
+ },
+ "results": {
+  "Field": {
+   "class": "GridField",
+   "triangles": "GridField.Triangles"
+  },
+  "Numbers": {
+   "class": "Numbering"
+  },
+  "Details": {
+   "inputs": "Told.Inputs",
+   "outputs": "Told.Vertices"
+  }
+ },
+ "choices": []
+}

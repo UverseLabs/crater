@@ -32,11 +32,11 @@ pub mod attributes;
 pub mod calls;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod finish;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_mesh;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_ops;
 pub mod host;
 pub mod more;
@@ -1105,7 +1105,7 @@ pub struct Contours {
 }
 
 impl Contours {
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     fn push_line(&mut self, points: impl Iterator<Item = [f32; 3]>, closed: bool) {
         let before = self.points.len();
         self.points.extend(points.flat_map(|p| p.map(f64::from)));
@@ -1113,7 +1113,7 @@ impl Contours {
         self.closed.push(closed.into());
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     fn end_layer(&mut self, lines: u32) {
         self.layers.push(lines);
     }

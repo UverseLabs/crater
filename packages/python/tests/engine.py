@@ -59,16 +59,16 @@ def told() -> set[tuple[str, str]]:
 
 
 class Uses:
-    """Whether the source of the package uses something of the engine.
+    """Whether the source of a package uses something of the engine.
 
     A setting counts only where a function that deals with its type sets it, or where any function
     does when no other type has a setting of that name.
     """
 
-    def __init__(self, offers: set[str]) -> None:
+    def __init__(self, offers: set[str], package: str = "crater-py") -> None:
         # The live preview of the npm package draws into a buffer of the page.
         only_js = "live.rs", "gpu_live.rs", "wasm.rs"
-        paths = [p for part in ("crater-bind", "crater-py") for p in (CRATES / part / "src").rglob("*.rs")]
+        paths = [p for part in ("crater-bind", package) for p in (CRATES / part / "src").rglob("*.rs")]
         paths = [path for path in sorted(paths) if path.name not in only_js and "reports" not in path.parts]
         files = [code(path) for path in paths]
         self.text = "\n".join(files)

@@ -8,6 +8,12 @@
 
 - The Cargo features `dx12`, `vulkan`, `metal` and `gles` choose which graphics systems are built in. `gpu` still turns on all of them, and nothing changes if you keep the defaults.
 
+### Python package
+
+#### Fixed
+
+- In `details`, two kinds of intersection sources lost the kind of the report itself, because one of their fields has the same name. That field is now `contact_kind`.
+
 ## [1.1.1] - 2026-12-29
 
 No breaking changes: code written for 1.1.0 compiles unchanged.

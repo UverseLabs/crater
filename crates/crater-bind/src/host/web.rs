@@ -3,9 +3,9 @@ use crater::mesh_io::MeshIoLimits;
 pub use js_sys::{Array, Float32Array, Float64Array, Int32Array, Uint8Array, Uint32Array};
 use js_sys::{Object, Reflect};
 pub use std::cell::OnceCell;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use std::cell::{RefCell, RefMut};
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use std::rc::Rc;
 use wasm_bindgen::JsCast;
 pub use wasm_bindgen::prelude::wasm_bindgen;
@@ -77,7 +77,7 @@ pub(crate) fn file_limits() -> MeshIoLimits {
 }
 
 /// The `GPUBuffer` behind a buffer.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn buffer(buffer: &wgpu::Buffer) -> crate::Result<Value> {
     let buffer = buffer.as_webgpu();
     let buffer = buffer.ok_or_else(|| crate::err("WebGPU is not available"))?;
@@ -85,7 +85,7 @@ pub(crate) fn buffer(buffer: &wgpu::Buffer) -> crate::Result<Value> {
 }
 
 /// Waits until the CPU can read `copy`.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) async fn mapped(_device: &wgpu::Device, copy: &wgpu::Buffer) -> crate::Result<()> {
     let mapped = js_sys::Promise::new(&mut |resolve, reject| {
         copy.map_async(wgpu::MapMode::Read, .., move |result| {

@@ -10,6 +10,7 @@
 #[cfg(panic = "abort")]
 compile_error!("build with `--profile python`, or with maturin and without `--release`");
 
+use crater_bind::calls::forms::in_words;
 use crater_bind::calls::{guarded, quiet_bugs};
 use crater_bind::host::{Error, ErrorKind};
 use pyo3::create_exception;
@@ -56,33 +57,16 @@ create_exception!(
     "The GPU stopped. Make a new `Gpu`."
 );
 
-/// Names of settings are written the way of Python, and names of types stay.
-fn snake(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 8);
-    let (mut before, mut small) = (' ', false);
-    for c in text.chars() {
-        if !before.is_ascii_alphanumeric() {
-            small = c.is_ascii_lowercase();
-        }
-        if small && c.is_ascii_uppercase() && before.is_ascii_lowercase() {
-            out.push('_');
-            out.push(c.to_ascii_lowercase());
-        } else {
-            out.push(c);
-        }
-        before = c;
-    }
-    out
+fn copy_first(message: &str) -> String {
+    message.replace("opy it to the CPU first", "opy it first with .numpy()")
 }
 
 fn raise(error: &Error) -> PyErr {
-    let message = snake(&error.to_string());
+    let message = in_words(&error.to_string());
     match error.kind {
         ErrorKind::Input => PyValueError::new_err(message),
-        ErrorKind::GpuChain => {
-            let how = "opy it to the CPU first";
-            PyValueError::new_err(message.replace(how, "opy it first with .numpy()"))
-        }
+        ErrorKind::GpuChain => PyValueError::new_err(copy_first(&message)),
+        ErrorKind::GpuLimit => CraterError::new_err(copy_first(&message)),
         ErrorKind::OpenMesh => OpenMeshError::new_err(message),
         ErrorKind::GpuUnavailable => GpuUnavailableError::new_err(message),
         ErrorKind::GpuLost => GpuLostError::new_err(message),

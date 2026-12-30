@@ -1,12 +1,12 @@
 use std::fmt;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use std::sync::Arc as Rc;
 pub use std::sync::OnceLock as OnceCell;
 
 use crater::Mesh;
 use crater::mesh_io::MeshIoLimits;
 pub use crater_bind_macros::wasm_bindgen;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use parking_lot::MappedMutexGuard as RefMut;
 use parking_lot::Mutex;
 
@@ -26,6 +26,8 @@ pub enum ErrorKind {
     GpuMemory,
     /// The engine cannot do this with something that is only on the GPU.
     GpuChain,
+    /// The same, but it depends on the mesh or a setting.
+    GpuLimit,
     /// Something was closed before.
     Closed,
     /// The engine stopped where it never should.
@@ -64,11 +66,11 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// A cell that several threads can hold. The callers take one at a time.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Default)]
 pub struct RefCell<T>(Mutex<T>);
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl<T> RefCell<T> {
     pub fn new(value: T) -> Self {
         Self(Mutex::new(value))
@@ -98,7 +100,7 @@ pub enum Value {
     List(Vec<Value>),
     Object(Fields),
     Mesh(Mesh),
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     Buffer(wgpu::Buffer),
 }
 
@@ -258,13 +260,13 @@ pub(crate) fn file_limits() -> MeshIoLimits {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn buffer(buffer: &wgpu::Buffer) -> crate::Result<Value> {
     Ok(Value::Buffer(buffer.clone()))
 }
 
 /// Waits until the CPU can read `copy`.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) async fn mapped(device: &wgpu::Device, copy: &wgpu::Buffer) -> crate::Result<()> {
     let (tell, told) = futures_channel::oneshot::channel();
     copy.map_async(wgpu::MapMode::Read, .., move |result| {
