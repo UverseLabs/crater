@@ -169,7 +169,7 @@ namespace Crater.Tests
         public static IEnumerable<object[]> Told() => Cases.Path is null
             ? new[] { new object[] { 0, "", "" } }
             : Cases.All.GetProperty("details").EnumerateArray().SelectMany((own, i) =>
-                new[] { "cpu", "gpu" }.Where(where => own.TryGetProperty(where, out _)).Select(where => new object[] { i, own.GetProperty("name").GetString()!, where }));
+                new[] { "cpu", "gpu" }.Where(where => (where == "cpu" || Graphics.IsThere) && own.TryGetProperty(where, out _)).Select(where => new object[] { i, own.GetProperty("name").GetString()!, where }));
 
         /// <summary>What the engine tells, with all fields of all reports.</summary>
         [CaseTheory]
