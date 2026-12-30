@@ -1,5 +1,5 @@
 //! Whole resident classifications, including fallback and retained ordered streams.
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::gpu_asset::GpuMeshDevice;
 use crater::pointcloud::PointCloud;

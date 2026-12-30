@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! GPU voxel downsampling and duplicate consolidation must equal the CPU
 //! results exactly (bitwise positions, cells, provenance, order, errors).
 //! Run also with `CRATER_GPU_LIMITS=webgpu-default`.

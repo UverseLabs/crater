@@ -24,7 +24,7 @@
 //! Verification affects cache/thermal state: these are instrumented development
 //! distributions, not an uninstrumented throughput or publication certificate.
 
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::gpu_adjacency::{GpuEdgeFaceCsr, GpuPreparedAdjacency};
 use crater::gpu_asset::GpuMeshDevice;

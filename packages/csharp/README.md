@@ -354,11 +354,31 @@ something that is neither in C# nor in the lists.
 `LevelSet`, `Reconstruct`, `ConvexHull` and the Minkowski operations return new
 surfaces without UVs, colours or materials. `Repair` keeps only the materials.
 
-**Systems.** The package has libraries for Windows (x64), macOS 11 and newer (Apple
-silicon and Intel) and Linux with glibc 2.17 or newer (x64 and ARM). Alpine, Windows
-on ARM, iOS, Android and WebAssembly are missing. It needs .NET Core 3.0 or newer, and
-.NET Framework does not work. The tests run every operation on the GPU on macOS and
-Windows. On Linux we tested the CPU only.
+**DirectX 12.** Crater uses Vulkan on Windows when the driver has it. Without Vulkan
+it uses DirectX 12, which gives the same results. But its compiler is slow, so the
+first call of an operation usually takes seconds, and for a few such as `LevelSet` and
+`VertexNeighbors` several minutes. Later calls are fast.
+
+**Systems.** The package has libraries for Windows (x64), macOS 11 and newer, and
+Linux with glibc 2.17 or newer. Alpine, Windows on ARM, iOS, Android and WebAssembly
+are missing. It needs .NET Core 3.0 or newer, and .NET Framework does not work.
+
+## What is tested
+
+Every operation runs with every setting, in its normal and its `Async` version. The
+results have to be those of the Python package, which uses the same engine.
+
+| System | GPU |
+| --- | --- |
+| macOS 26, Apple silicon | Metal, M1 Max |
+| macOS, Intel version on Apple silicon | Metal, M1 Max |
+| Windows 11, x64 | Vulkan and DirectX 12, RTX 4090 |
+| Linux (Debian 12), ARM | Vulkan, in software only |
+| Linux (Debian 12), x64, emulated | none |
+
+Not tested: a graphics card on Linux, AMD and Intel graphics, and a real Intel Mac.
+When the mesh or the settings leave a tie, such as two triangles that are equally
+near, different computers can choose differently.
 
 ## C and C++
 
@@ -370,7 +390,7 @@ that has the same operations, for every language that can call C.
 In `packages/csharp`, on a Mac:
 
 ```sh
-sh scripts/setup.sh
+sh scripts/setup.sh --libraries
 sh scripts/libraries.sh
 dotnet pack src/Crater -c Release -o dist
 ```

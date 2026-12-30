@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! `GpuPreparedMeshCleanup` must return exactly `cleanup_mesh_geometry`'s
 //! mesh (bitwise positions, triangles, channels, materials) or its error.
 

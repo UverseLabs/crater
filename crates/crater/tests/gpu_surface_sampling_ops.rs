@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Op-level check of the sampling kernel's software binary64: every helper
 //! of `gpu_surface_sampling.wgsl` that the sampler relies on is run on
 //! random and edge-case bit patterns (subnormals, near-overflow, ties,

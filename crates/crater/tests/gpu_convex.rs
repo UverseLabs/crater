@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU hull must equal the CPU hull exactly: geometry, provenance,
 //! facets, and input dispositions, including on degenerate and adversarial
 //! inputs. `gpu_convex_webgpu_limits.rs` reruns these cases with the WebGPU

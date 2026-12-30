@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::deformation::{
     DeformationConstraints, DeformationHandle, DeformationWeighting, MeshDeformationOptions,

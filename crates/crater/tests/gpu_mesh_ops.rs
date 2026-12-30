@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};

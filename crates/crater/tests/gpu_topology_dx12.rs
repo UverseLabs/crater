@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The component, crease, adjacency and two-hop neighborhood kernels must
 //! compile through D3D12's FXC (browsers on Windows reach the same
 //! compiler), including the fused single-workgroup paths with barriers

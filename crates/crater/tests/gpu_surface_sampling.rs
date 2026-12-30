@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU sampler must reproduce `PreparedSurfaceSampler::sample` bit for
 //! bit: positions, normals, attributes, provenance and barycentric f64.
 //! Run with and without `CRATER_GPU_LIMITS=webgpu-default`.

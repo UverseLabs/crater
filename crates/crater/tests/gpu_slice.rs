@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU plane slice must equal `slice_plane` exactly (run also with
 //! `CRATER_GPU_LIMITS=webgpu-default`).
 

@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! `GpuHostEmitter` (explicit GPU->CPU emit, single and pipelined frames)
 //! returns exactly the resident outputs' `download`, including frames whose
 //! variable-length output exceeds the count hint (follow-up copy when no

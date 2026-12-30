@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! GPU colliding pairs with large local coordinates (UTM-style data). The
 //! GPU maps A into B's frame in f32, so its evaluation and projection errors
 //! scale with the coordinate magnitudes, not with the mesh extent; the

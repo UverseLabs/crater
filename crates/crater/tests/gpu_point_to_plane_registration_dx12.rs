@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! Point-to-plane ICP executed on D3D12 (FXC, as browsers on Windows),
 //! against the CPU at unit scale and at scale 1000, on the hardware adapter
 //! (the RTX 4090's driver compiles FXC's `mad` as it likes) and on WARP

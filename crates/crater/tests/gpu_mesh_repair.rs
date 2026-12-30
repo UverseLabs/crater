@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! `GpuMeshRepair` must return exactly the CPU repair results: every
 //! diagnosis field (`diagnose_mesh_repair`), every repaired mesh and report
 //! (`repair_mesh`), every lean repair (`lean_repair_mesh`), and the same

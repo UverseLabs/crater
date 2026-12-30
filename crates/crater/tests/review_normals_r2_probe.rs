@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Review probe for gpu-w15/normals-r2 (ignored tests; run by hand).
 //!
 //! 1. The guarded hardware vertex pass on its own: every vertex it decides

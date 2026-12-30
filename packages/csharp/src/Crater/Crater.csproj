@@ -31,7 +31,7 @@
   <ItemGroup>
     <None Include="../../README.md;../../LICENSE;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
     <!-- From scripts/libraries.sh. NuGet copies the one that an app needs. -->
-    <None Include="$(Native)**/*crater_c.*" Pack="true" PackagePath="runtimes/%(RecursiveDir)native/" Visible="false" />
+    <None Include="$(Native)**/*crater_c.*" Pack="true" PackagePath="runtimes/%(RecursiveDir)native/%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 
   <!-- A package without a system would only fail when somebody runs it there. -->

@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::Mesh;
 use crater::generators::{PlaneOptions, plane};

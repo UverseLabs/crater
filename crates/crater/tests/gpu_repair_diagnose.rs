@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU exact zero-area triangle screen must return exactly the CPU list
 //! (same triangles, ascending), and its length must equal the CPU
 //! diagnosis' `exact_degenerate_triangles`, at native and WebGPU-default

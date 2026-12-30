@@ -625,7 +625,7 @@ fn components_junctions_and_degenerate_facets() {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_preparation_refuses_the_exact_mode() {
     use crater::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};

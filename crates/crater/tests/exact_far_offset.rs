@@ -129,7 +129,7 @@ fn far_offset_giant_difference_matches_world_space() {
     assert!(!instanced.mesh.triangles().is_empty());
     assert_same(&instanced, &reference, "Giant far-offset difference");
     drop(reference);
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     {
         let gpu = crater::GpuEngine::new_blocking().expect("Giant GPU regression requires an adapter");
         let request = BooleanRequest { backend: Backend::Gpu, operation, ..Default::default() };
@@ -157,7 +157,7 @@ fn far_offset_giant_difference_matches_world_space() {
 /// Exercise both bounds of the raw count-then-emit path. A forced GPU
 /// pass may count a dense set, but cannot allocate beyond the pair budget
 /// or dispatch a count that could wrap to zero.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn forced_two_pass_respects_count_and_allocation_bounds() {
     let Ok(gpu) = crater::GpuEngine::builder()
@@ -192,7 +192,7 @@ fn forced_two_pass_respects_count_and_allocation_bounds() {
 /// tolerance is too loose there, so the plan takes the CPU broad phase (the
 /// world-space traversal) and every lane returns the cpu-only mesh bit for
 /// bit, within the same time bound.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn far_offset_gpu_lanes_equal_the_cpu_lane() {
     let Ok(gpu) = crater::GpuEngine::new_blocking() else {

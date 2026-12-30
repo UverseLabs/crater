@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", target_endian = "little", not(target_arch = "wasm32")))]
+#![cfg(all(feature = "gpu-core", target_endian = "little", not(target_arch = "wasm32")))]
 
 use crater::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 use crater::gpu_ply_export::GpuPlyError;

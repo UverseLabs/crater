@@ -8,6 +8,11 @@
 
 - The Cargo features `dx12`, `vulkan`, `metal` and `gles` choose which graphics systems are built in. `gpu` still turns on all of them, and nothing changes if you keep the defaults.
 
+#### Fixed
+
+- With DirectX 12, `gpu_geodesic` left vertices out, so distances were infinite and paths were missing. It affects Windows computers without Vulkan, also in the Python package. Vulkan and Metal always gave the right result.
+- With DirectX 12, smoothing a mesh that is only on the GPU and some kinds of splitting failed with an error.
+
 ### C# package
 
 #### Added

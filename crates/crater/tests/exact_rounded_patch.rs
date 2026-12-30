@@ -79,7 +79,7 @@ fn giant_pose_nine_retains_the_boundary_without_a_collinear_face() {
     let a = MeshInstance::new(&body);
     let b = MeshInstance::translated(&cutter, translation);
     let engine = Engine::default();
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     let gpu = crater::GpuEngine::new_blocking().expect("rounding regression requires a GPU");
     for (operation, count, volume) in [
         (BooleanOperation::Difference, 2_248_042, 0x4004_ab4e_2f3e_1dcc),
@@ -104,7 +104,7 @@ fn giant_pose_nine_retains_the_boundary_without_a_collinear_face() {
         assert_eq!(replacements, 2, "{operation:?} replacement provenance");
         eprintln!("{operation:?}: mesh {}, volume bits {:016x}, slivers {}",
             cpu.mesh.fingerprint(), report.signed_volume.to_bits(), report.degenerate_triangles);
-        #[cfg(feature = "gpu")]
+        #[cfg(feature = "gpu-core")]
         {
             let request = BooleanRequest { backend: Backend::Gpu, ..request };
             let host = gpu.boolean_instances_blocking(a, b, request).unwrap();

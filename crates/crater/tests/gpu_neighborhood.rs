@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use std::collections::BTreeSet;
 use std::future::Future;

@@ -2,7 +2,7 @@
 
 pub use crater::Mesh;
 // The GPU survivor census in `convex/gpu_support.rs` names these by crate path.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use crater::{gpu_convex, primitives};
 
 #[allow(dead_code)]

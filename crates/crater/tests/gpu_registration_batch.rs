@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Batched GPU ICP: every registration of a batch returns exactly what its
 //! own single run returns (fused batches share each iteration's dispatches
 //! between registrations; above the fused limit, or in native screens with

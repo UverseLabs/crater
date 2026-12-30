@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! Every orientation entry point must compile through D3D12's FXC (browsers
 //! on Windows reach the same compiler), with the `positive` override both
 //! on and off. FXC is forced: the default `Auto` would prefer DXC when

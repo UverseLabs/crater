@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The software-binary64 sampling kernel must compile through D3D12 (browsers
 //! on Windows reach the same compilers).
 #[test]

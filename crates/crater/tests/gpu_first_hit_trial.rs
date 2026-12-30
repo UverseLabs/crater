@@ -2,7 +2,7 @@
 //! Declared kernel labels require external source/build binding; they are not
 //! selection telemetry. Every actual result is checked after its clock.
 //! Neither this producer nor a short screen proves native parity or a 5x gain.
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::gpu_asset::GpuMeshDevice;
 use crater::mesh_io::{MeshFileFormat, MeshImportOptions, ObjPolygonPolicy, import_mesh};

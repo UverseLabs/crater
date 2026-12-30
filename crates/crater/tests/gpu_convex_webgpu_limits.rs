@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU hull cases under the WebGPU default limits that every browser
 //! guarantees (own test binary: the limits are read from the environment
 //! when the device is requested).

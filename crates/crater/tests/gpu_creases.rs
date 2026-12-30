@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use std::f64::consts::{FRAC_PI_2, PI};
 

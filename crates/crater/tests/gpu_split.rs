@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU plane split must equal `split_mesh_by_plane` exactly: both side
 //! meshes (vertex order, attributes, materials), provenance, the contour and
 //! errors (run also with `CRATER_GPU_LIMITS=webgpu-default`).

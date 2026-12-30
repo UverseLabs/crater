@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Smoothing a mesh that is only in GPU buffers.
 
 use crater::gpu_asset::GpuMeshDevice;

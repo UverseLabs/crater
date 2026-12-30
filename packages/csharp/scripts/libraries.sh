@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the C library for every system that the package has, on one Mac, into
-# packages/csharp/native. Needs the Rust targets, uv (for zig, which links for
-# Linux) and mingw-w64 (which links for Windows). Pass names to build only some:
+# packages/csharp/native. `setup.sh --libraries` installs what it needs. Pass names
+# to build only some:
 #
 #   sh libraries.sh osx-arm64 win-x64
 set -eu

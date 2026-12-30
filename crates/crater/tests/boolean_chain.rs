@@ -1,6 +1,6 @@
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use approx::assert_relative_eq;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use crater::GpuEngine;
 use crater::{
     Backend, BooleanAlgorithm, BooleanOperation, BooleanRequest, BooleanStage, Engine, Mesh,
@@ -207,7 +207,7 @@ fn boolean_chain_rejects_an_empty_stage_list() -> Result<()> {
 }
 
 #[test]
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[ignore = "manual WebGPU exact-chain regression"]
 fn gpu_materialized_and_gpu_resident_chains_match_cpu_at_all_depths() -> Result<()> {
     let fixture = ChainFixture::new()?;

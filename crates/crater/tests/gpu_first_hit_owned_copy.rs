@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The copy route of the owned first-hit emit (`CRATER_RAY_HOST_OUTPUT=0`,
 //! the route of devices without mappable storage buffers, e.g. WebGPU): rows
 //! bit-identical to `raycast_first_resident` + `download`, and the

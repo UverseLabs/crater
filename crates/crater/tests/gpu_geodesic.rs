@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU field must equal `SurfaceGeodesic::distances` bit for bit: every
 //! node's f64 distance, nearest source and predecessor. Run once more with
 //! `CRATER_GPU_LIMITS=webgpu-default` for the browser limits.

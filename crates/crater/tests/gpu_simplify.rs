@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! GPU-seeded simplification must equal `simplify_mesh` exactly: every GPU
 //! initial priority bit-equals the CPU's `queue_priority`, and every result
 //! (mesh and complete report) equals the CPU result. Run also with

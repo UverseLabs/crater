@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Independent Wave 13 adversarial probes. Run native and with
 //! CRATER_GPU_LIMITS=webgpu-default; raw merge additionally on DX12/WARP.
 

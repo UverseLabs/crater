@@ -37,9 +37,13 @@ fn vertex_distance(@builtin(workgroup_id) w:vec3<u32>, @builtin(num_workgroups) 
     distances[i]=Distance(value,select(2u,value.x>>31u,outside),0u);
 }
 struct Polygon {keys:vec4<u32>, n:u32}
+// `keys[at]=key`, which DirectX does not take in a loop.
+fn with_key(keys:vec4<u32>,at:u32,key:u32)->vec4<u32> {
+    return select(keys,vec4<u32>(key),vec4<u32>(0u,1u,2u,3u)==vec4<u32>(at));
+}
 fn append(p:ptr<function,Polygon>,key:u32) {
     if (*p).n==0u || (*p).keys[(*p).n-1u]!=key {
-        if (*p).n<4u {(*p).keys[(*p).n]=key;(*p).n++;}
+        if (*p).n<4u {(*p).keys=with_key((*p).keys,(*p).n,key);(*p).n++;}
     }
 }
 @compute @workgroup_size(128)
@@ -57,10 +61,14 @@ fn clip(@builtin(workgroup_id) w:vec3<u32>,@builtin(num_workgroups) nw:vec3<u32>
             append(&p,key);
         }
     }
-    if p.n>1u && p.keys[p.n-1u]==p.keys.x {p.n--;p.keys[p.n]=NONE;}
+    if p.n>1u && p.keys[p.n-1u]==p.keys.x {p.n--;p.keys=with_key(p.keys,p.n,NONE);}
     if p.n<3u {polygons[t]=vec4<u32>(NONE);return;}
     polygons[t]=p.keys;
     for(var j=0u;j<p.n;j++) {atomicMax(&slots[p.keys[j]],~(4u*t+j));}
+}
+fn between(from_bits:u32,to_bits:u32,ratio:vec2<u32>)->u32 {
+    let x=f64_from_f32_bits(from_bits);let y=f64_from_f32_bits(to_bits);
+    return f32_bits_from_f64(f64_add(x,f64_mul(f64_sub(y,x),ratio)));
 }
 fn interpolate(a:u32,b:u32)->vec4<u32>{
     let av=f64_magnitude(distances[a].value);let bv=f64_magnitude(distances[b].value);
@@ -68,9 +76,8 @@ fn interpolate(a:u32,b:u32)->vec4<u32>{
     let first=f64_div(av,scale);let second=f64_div(bv,scale);
     var ratio=f64_div(first,f64_add(first,second));
     if a>b {ratio=f64_sub(vec2<u32>(0x3ff00000u,0u),ratio);}
-    let v=positions[min(a,b)];let u=positions[max(a,b)];var out=vec4<u32>(0u);
-    for(var j=0u;j<3u;j++){let x=f64_from_f32_bits(v[j]);let y=f64_from_f32_bits(u[j]);out[j]=f32_bits_from_f64(f64_add(x,f64_mul(f64_sub(y,x),ratio)));}
-    return out;
+    let v=positions[min(a,b)];let u=positions[max(a,b)];
+    return vec4<u32>(between(v.x,u.x,ratio),between(v.y,u.y,ratio),between(v.z,u.z,ratio),0u);
 }
 @compute @workgroup_size(128)
 fn crossings(@builtin(workgroup_id) w:vec3<u32>,@builtin(num_workgroups) nw:vec3<u32>,@builtin(local_invocation_index) l:u32){

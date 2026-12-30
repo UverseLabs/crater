@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The registration kernels (point-to-surface, similarity and point-to-plane
 //! ICP) must compile through D3D12's FXC (browsers on Windows reach the same
 //! compilers) with every override the host substitutes.

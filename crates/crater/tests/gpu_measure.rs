@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 use crater::{Mesh, primitives, signed_volume, surface_area};

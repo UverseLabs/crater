@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 // Full CSR comparisons below exercise the combined staging download as well as
 // repeated builds/uploads. Layout arithmetic and size-limit fallback selection

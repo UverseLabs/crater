@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", target_os = "windows"))]
+#![cfg(all(feature = "gpu-core", target_os = "windows"))]
 //! Timing screen (ignored): how long D3D12's FXC takes for each exact
 //! normal pipeline, one fresh device per pipeline. `CRATER_FXC_ENTRIES`
 //! picks entry points (comma-separated).

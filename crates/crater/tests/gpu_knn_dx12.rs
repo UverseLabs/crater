@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The kNN kernels must compile through D3D12's FXC (browsers on Windows
 //! reach the same compilers), for every k the host substitutes.
 #[test]

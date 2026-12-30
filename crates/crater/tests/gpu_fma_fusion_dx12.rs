@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! naga lowers WGSL `fma` to HLSL `mad`, and D3D does not require `mad` to
 //! be fused. This probe runs the error-term patterns the double-f32 shaders
 //! use on Vulkan and on D3D12 (FXC and, when the Windows SDK provides it,

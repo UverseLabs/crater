@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 use crater::convex::{
     ConvexHullOptions, DuplicatePointPolicy, NonFinitePointPolicy, convex_hull_3d,
 };

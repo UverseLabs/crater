@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The harmonic-deformation solve on D3D12 (FXC, as browsers on Windows):
 //! its double-f32 products must stay exact without a fused `mad`, so the
 //! GPU result equals the CPU's as on Vulkan.

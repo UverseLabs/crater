@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Resident face normals and area/uniform vertex normals carry the bits of
 //! the CPU's `face_normals` / `vertex_normals`: f32 and f64 paths, subnormal
 //! and large coordinates, near-collinear triangles that take the CPU's f64

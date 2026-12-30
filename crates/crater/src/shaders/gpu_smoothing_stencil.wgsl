@@ -66,9 +66,10 @@ fn count_uses(
     }
     let corners = vec3<u32>(indices[3u * t], indices[3u * t + 1u], indices[3u * t + 2u]);
     let mark = select(1u, 3u, without_area(corners));
+    // DirectX cannot take `corners[i]` in a loop.
     for (var i = 0u; i < 3u; i += 1u) {
-        let here = corners[i];
-        let next = corners[(i + 1u) % 3u];
+        let here = indices[3u * t + i];
+        let next = indices[3u * t + (i + 1u) % 3u];
         atomicOr(&marks[here], mark);
         if here != next {
             atomicAdd(&rows[params.vertices + here], 1u);
@@ -114,7 +115,7 @@ fn finish_rows(
     // Edges and their first two neighbours by class: 1 boundary, 2 conflict,
     // 3 non-manifold, 0 any other.
     var found = array<u32, 4>();
-    var ends = array<vec2<u32>, 4>();
+    var ends = array<u32, 8>();
     var out = first;
     var i = first;
     while i < end {
@@ -135,7 +136,7 @@ fn finish_rows(
             kind = 2u;
         }
         if found[kind] < 2u {
-            ends[kind][found[kind]] = neighbor;
+            ends[2u * kind + found[kind]] = neighbor;
         }
         found[kind] += 1u;
         entries[out] = neighbor;
@@ -160,8 +161,8 @@ fn finish_rows(
     var features = 0u;
     if kind >= 1u && kind <= 3u {
         features = min(found[kind], 3u);
-        feature_neighbors[2u * v] = ends[kind].x;
-        feature_neighbors[2u * v + 1u] = ends[kind].y;
+        feature_neighbors[2u * v] = ends[2u * kind];
+        feature_neighbors[2u * v + 1u] = ends[2u * kind + 1u];
     }
     feature_rows[v] = 2u * v;
     feature_rows[params.vertices + v] = 2u * v + features;

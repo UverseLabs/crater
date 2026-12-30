@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Operations on a mesh that is only in GPU buffers, against the CPU.
 
 use std::collections::HashMap;

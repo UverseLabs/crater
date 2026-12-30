@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::curvature::PreparedInteriorAngleDefects;
 use crater::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};

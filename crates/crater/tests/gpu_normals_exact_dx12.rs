@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", target_os = "windows"))]
+#![cfg(all(feature = "gpu-core", target_os = "windows"))]
 //! The exact face and area/uniform vertex normal kernels through D3D12 (which
 //! browsers on Windows reach): FXC must compile them, and the bits must
 //! survive D3D12's subnormal flushing and `mad` handling, on the hardware

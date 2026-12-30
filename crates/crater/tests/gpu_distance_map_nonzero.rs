@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::distance_map::{
     DistanceMapDomain, DistanceMapLimits, DistanceMapRequest, DistanceMapSign, PreparedDistanceMesh,

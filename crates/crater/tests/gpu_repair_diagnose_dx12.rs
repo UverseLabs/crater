@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! Every repair sub-diagnosis kernel must compile through D3D12's FXC
 //! (browsers on Windows reach the same compiler).
 #[test]

@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::curvature::{CurvatureAreaWeighting, CurvatureOptions, analyze_curvature};
 use crater::generators::{PlaneOptions, plane};

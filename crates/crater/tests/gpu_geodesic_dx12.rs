@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The geodesic kernels must compile through D3D12's FXC (browsers on
 //! Windows reach the same compilers): `relax` keeps its barriers in uniform
 //! control flow, in a round loop bounded by the `INNER_ROUNDS` override

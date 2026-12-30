@@ -88,7 +88,7 @@ struct Params {
 
 var<workgroup> shared_distance: array<vec2<u32>, BLOCK>;
 var<workgroup> shared_source: array<u32, BLOCK>;
-// f32 approximation of every distance (NaN outside the f32 normal range).
+// f32 approximation of every distance (negative outside the f32 normal range).
 var<workgroup> shared_approx: array<f32, BLOCK>;
 // Whether a node's label changed in the previous local round.
 var<workgroup> shared_changed: array<u32, BLOCK>;
@@ -142,18 +142,15 @@ fn add_f64(a: vec2<u32>, b: vec2<u32>) -> vec2<u32> {
     return select(result, vec2<u32>(INF_HI, 0u), e >= 2047u);
 }
 
-// The f64 value within a relative 2^-23 as f32, or NaN when that is not a
-// normal f32 (comparisons with NaN are false, so the exact path runs).
+// The f64 value within a relative 2^-23 as f32, or -1 when that is not a
+// normal f32. Not NaN: FXC takes `!(a > b)` for `a <= b`.
 fn approx(d: vec2<u32>) -> f32 {
     let e = d.x >> 20u;
     if (d.x | d.y) == 0u {
         return 0.0;
     }
     if e < 897u || e > 1150u {
-        // The bits go through a `let`: WGSL rejects a constant expression
-        // whose value is NaN, and Tint enforces that.
-        let quiet_nan_bits = 0x7fc00000u;
-        return bitcast<f32>(quiet_nan_bits);
+        return -1.0;
     }
     return bitcast<f32>(((e - 896u) << 23u) | ((d.x & 0xfffffu) << 3u) | (d.y >> 29u));
 }
@@ -161,6 +158,12 @@ fn approx(d: vec2<u32>) -> f32 {
 // An offer whose approximation exceeds the best by more than the summed
 // approximation errors cannot win.
 const SKIP_MARGIN: f32 = 1.0000019073486328;
+
+// Whether the offer `distance + weight` may win against `best`. Without an
+// approximation of all three, the exact path decides.
+fn may_win(distance: f32, weight: f32, best: f32) -> bool {
+    return min(distance, min(weight, best)) < 0.0 || distance + weight <= best * SKIP_MARGIN;
+}
 
 fn less(a: vec3<u32>, b: vec3<u32>) -> bool {
     return a.x < b.x || (a.x == b.x && (a.y < b.y || (a.y == b.y && a.z < b.z)));
@@ -362,7 +365,7 @@ fn relax(
             let slot = targets[edge] - base;
             let weight = weights[edge];
             if (full_round || shared_changed[slot] != 0u)
-                && !(shared_approx[slot] + approx(weight) > best_approx * SKIP_MARGIN) {
+                && may_win(shared_approx[slot], approx(weight), best_approx) {
                 let proposal = candidate(shared_distance[slot], shared_source[slot], weight, theta);
                 if less(proposal, best) {
                     best = proposal;

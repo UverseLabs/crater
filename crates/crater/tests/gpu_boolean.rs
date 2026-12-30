@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::primitives::{cube, deformed_sphere, sheet, uv_sphere};
 use crater::{

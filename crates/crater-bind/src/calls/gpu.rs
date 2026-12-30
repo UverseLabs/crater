@@ -124,8 +124,10 @@ fn is_full(text: &str) -> bool {
 }
 
 fn explained(text: &str) -> Error {
-    // The cause is in the last line.
-    let cause = text.lines().map(str::trim).rfind(|line| !line.is_empty());
+    // The cause is in the last line. DirectX ends its text with a zero.
+    let blank = |c: char| c.is_whitespace() || c.is_control();
+    let mut cause = text.lines().map(|line| line.trim_matches(blank));
+    let cause = cause.rfind(|line| !line.is_empty());
     let cause = cause.unwrap_or(text);
     if is_full(text) {
         return no_room(cause);

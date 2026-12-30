@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The WGSL software binary64 (`gpu_softf64.wgsl`) must round exactly as the
 //! CPU's f64 arithmetic: random, cancelling, subnormal and boundary operands
 //! (the general routines, the `_fast` short paths, the branch-free

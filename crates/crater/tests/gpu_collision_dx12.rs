@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The collision candidate kernel (with its contact certificate) must
 //! compile through D3D12's FXC (browsers on Windows reach the same
 //! compilers).

@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU orientation must reproduce `orient_mesh` exactly: oriented
 //! faces, provenance, and (rebuilt from the GPU flips) the complete report
 //! including signed-volume bits. Run also with

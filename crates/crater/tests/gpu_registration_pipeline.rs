@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Pipelined GPU ICP runs (native): the leading iterations are submitted in
 //! growing chunks and the rest in chunks of 8 after small done-flag
 //! readbacks, which stop the encoding once the run is done. Every result

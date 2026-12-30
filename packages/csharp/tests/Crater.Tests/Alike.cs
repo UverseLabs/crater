@@ -68,6 +68,11 @@ namespace Crater.Tests
                 Numbers(want.Numbers(), Flat(Matrix4x4.Transpose(matrix)), where, tolerance);
                 return;
             }
+            if (got is Matrix4x4[] matrices && want.ValueKind == JsonValueKind.Object)
+            {
+                Numbers(want.Numbers(), matrices.SelectMany(one => Flat(Matrix4x4.Transpose(one))).ToArray(), where, tolerance);
+                return;
+            }
             if (got is System.Runtime.CompilerServices.ITuple tuple)
             {
                 Check(want, Enumerable.Range(0, tuple.Length).Select(i => tuple[i]).ToArray(), where, tolerance);

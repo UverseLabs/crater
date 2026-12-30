@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! Every level-set kernel must compile through D3D12's FXC (browsers on
 //! Windows reach the same compiler), including the integer binary64
 //! arithmetic and the workgroup scans. FXC is forced: the default `Auto`

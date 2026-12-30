@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! Exact GPU containment: the EvenOdd signs of signed distances and the
 //! EvenOdd / NonZero signs of distance maps must equal the exact CPU rule
 //! (`MeshQuery::contains`, `MeshQuery::winding_number`) bit for bit, on

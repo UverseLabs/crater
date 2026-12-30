@@ -563,7 +563,7 @@ fn oriented_sheet_as_the_first_operand() {
 /// Triangles as corner records (position bits and every channel's bits),
 /// each rotated to start at its smallest corner, sorted: equal for equal
 /// meshes whatever their vertex order.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn canonical(mesh: &Mesh) -> Vec<[Vec<u32>; 3]> {
     let attributes = mesh.attributes();
     let corner = |vertex: usize| -> Vec<u32> {
@@ -598,7 +598,7 @@ fn canonical(mesh: &Mesh) -> Vec<[Vec<u32>; 3]> {
 /// gpu-cpu and gpu-only return the cpu-only result for vertex channels and
 /// for an `OrientedSheet` operand: the same triangles, positions and
 /// channels, bit for bit (gpu-only may order its vertices differently).
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_lanes_equal_the_cpu_lane_for_channels_and_sheets() {
     let Ok(gpu) = crater::GpuEngine::new_blocking() else {
@@ -657,7 +657,7 @@ fn gpu_lanes_equal_the_cpu_lane_for_channels_and_sheets() {
 
 /// Transfer a crossing cut through words, draw it, and bake its attributes.
 /// A readback of the drawn buffers contains indexed positions only.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn worker_payload_preserves_patch_channels_and_drawn_geometry() {
     let Ok(gpu) = crater::GpuEngine::new_blocking() else {
@@ -718,7 +718,7 @@ fn finite_oriented_sheet_cannot_supply_the_entire_cut() {
                 fill_rule_b: if first { FillRule::EvenOdd } else { FillRule::OrientedSheet },
                 ..request(BooleanOperation::Intersection)
             };
-            #[cfg(feature = "gpu")]
+            #[cfg(feature = "gpu-core")]
             assert!(matches!(
                 engine.surface_preview_payload_instances(a, b, request),
                 Err(crater::Error::UnsupportedSheetExtent)
@@ -800,7 +800,7 @@ fn unbounded_sheet_operations_emit_finite_source_fragments() {
 
 /// Baking a compact draw after its inputs and prepared cache have been dropped
 /// preserves both the per-vertex channel intersection and source materials.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn compact_draw_fields_survive_cache_clear_and_operand_drop() {
     let Ok(gpu) = crater::GpuEngine::new_blocking() else {
@@ -855,7 +855,7 @@ fn compact_draw_fields_survive_cache_clear_and_operand_drop() {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn compact_draw_rejects_incompatible_fields_before_upload() {
     let Ok(gpu) = crater::GpuEngine::new_blocking() else {
@@ -920,7 +920,7 @@ fn compact_draw_rejects_incompatible_fields_before_upload() {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn compact_draw_bake_reads_the_current_vertex_buffer() {
     let Ok(gpu) = crater::GpuEngine::new_blocking() else {

@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! Execution parity of the shipped shaders' `fma`-based error terms on
 //! D3D12. naga lowers WGSL `fma` to HLSL `mad`, which D3D does not require
 //! to be fused; WARP (Microsoft Basic Render Driver, D3D12's software

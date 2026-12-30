@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU Minkowski operations must equal the CPU results exactly: hull,
 //! distinct-candidate ranks, dispositions, facets, provenance and counts, or
 //! the CPU's error. `gpu_minkowski_webgpu_limits.rs` reruns these cases with

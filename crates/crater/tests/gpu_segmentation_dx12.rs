@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! Every segmentation kernel must compile through D3D12's FXC (browsers on
 //! Windows reach the same compiler). FXC is forced: the default `Auto` would
 //! prefer DXC when `dxcompiler.dll` is on PATH.

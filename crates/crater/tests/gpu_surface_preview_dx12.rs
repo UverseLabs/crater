@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The Surface preview assembly shader must compile through D3D12's FXC
 //! (browsers on Windows reach the same compiler) and its source-vertex
 //! transform must reproduce `glam::Mat4::transform_point3` bit for bit: the

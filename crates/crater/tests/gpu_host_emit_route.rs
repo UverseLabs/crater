@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The host route of `GpuHostEmitter` (small adjacency and components
 //! sources computed on the CPU at receive) returns exactly what the GPU
 //! route emits: every frame of the same sources prepared with the route off

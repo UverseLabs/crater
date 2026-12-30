@@ -302,7 +302,10 @@ major version and are listed in the [changelog](CHANGELOG.md).
 | [`crates/crater-js`](crates/crater-js) | Its WebAssembly half |
 | [`packages/python`](packages/python) | The Python package `crater-mesh` |
 | [`crates/crater-py`](crates/crater-py) | Its Rust half |
-| [`crates/crater-bind`](crates/crater-bind) | What both packages share |
+| [`packages/csharp`](packages/csharp) | The C# package `Crater.Mesh` |
+| [`crates/crater-c`](crates/crater-c) | The C interface, and its Rust half |
+| [`crates/crater-c-gen`](crates/crater-c-gen) | Writes the C header and the C# code from Rust |
+| [`crates/crater-bind`](crates/crater-bind) | What all packages share |
 | [`crates/crater-bench`](crates/crater-bench) | Benchmark runner |
 | [`benchmarks`](benchmarks) | A script to measure Crater yourself, the reports and the competitor adapters |
 | [`site`](site), [`web`](web) | The website and the live workbench |

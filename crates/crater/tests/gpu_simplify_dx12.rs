@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The simplification seeding kernels (soft f64 with square root) must
 //! compile through D3D12's FXC, which browsers on Windows reach too.
 #[test]

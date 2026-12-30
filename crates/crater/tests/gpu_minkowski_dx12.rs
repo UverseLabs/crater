@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The Minkowski kernels must compile through D3D12's FXC (browsers on
 //! Windows reach the same compilers), with the override constants the host
 //! sets.

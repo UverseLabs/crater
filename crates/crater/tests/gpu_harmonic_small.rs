@@ -1,5 +1,5 @@
 //! Complete public results for the explicitly device-resident small solver.
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::deformation::{
     DeformationConstraints, DeformationHandle, DeformationWeighting, MeshDeformationOptions,

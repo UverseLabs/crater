@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! GPU radius and statistical outliers equal the CPU bit for bit: neighbor
 //! counts, binary64 means (as f32 scores) and the inlier/outlier split, on
 //! adversarial clouds (samples exactly at the radius, ties, duplicates,

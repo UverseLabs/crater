@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", target_os = "windows"))]
+#![cfg(all(feature = "gpu-core", target_os = "windows"))]
 
 // GPU curvature through D3D12, which `GpuMeshDevice::request` may also pick
 // on Windows. The flag and count words are integers; D3D12 shaders may flush

@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The radius-list kernels must compile through D3D12's FXC, which rejects
 //! barriers under data-dependent loop bounds that Vulkan accepts (browsers
 //! on Windows reach the same compilers).

@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! GPU point-to-plane ICP against `register_points_point_to_plane_prepared`.
 //! Run native `screen` builds with `CRATER_ICP_FUSED=0|1` for either iteration path and with
 //! `CRATER_GPU_LIMITS=webgpu-default`.

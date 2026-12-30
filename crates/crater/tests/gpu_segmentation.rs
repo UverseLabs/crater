@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! The GPU segmentation partition must equal the CPU's exactly: every
 //! triangle's region and seed label, the region count and every edge's
 //! traversable flag. Run also with `CRATER_GPU_LIMITS=webgpu-default`.

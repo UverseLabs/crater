@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 //! `GpuPreparedLevelSet` must reproduce `PreparedLevelSet::extract` exactly:
 //! bit-identical f32 vertices in the same order, the same triangles, counts,
 //! topology report (including the f64 signed volume) and errors. Run also

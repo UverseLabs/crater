@@ -1,4 +1,4 @@
-#![cfg(all(feature = "gpu", windows))]
+#![cfg(all(feature = "gpu-core", windows))]
 //! The offset embedding kernels (box-pair search with the fused certified
 //! pair screen, and the index-adjacent pair screen) must compile through
 //! D3D12's FXC: browsers on Windows reach the same compilers.

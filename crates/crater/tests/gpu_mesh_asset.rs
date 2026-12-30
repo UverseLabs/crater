@@ -23,7 +23,7 @@ pub mod bvh {
         glam::Vec3::from_array([0.770_154_06, 0.449_256_54, 0.451_771_05]);
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use gpu_asset::GpuMeshAssetError;
 use gpu_asset::{
     GpuNormalBackend, GpuNormalDestination, cpu_vertex_normals, recommended_face_normal_backend,
@@ -110,7 +110,7 @@ fn face_normal_backend_uses_only_the_certified_resident_crossover() {
     );
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn resource_limits_fail_before_gpu_allocation() {
     let exact_limits = wgpu::Limits {
@@ -243,7 +243,7 @@ fn cpu_conditioning_handles_edges_whose_direct_subtraction_overflows() {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn device() -> Option<gpu_asset::GpuMeshDevice> {
     match pollster::block_on(gpu_asset::GpuMeshDevice::request()) {
         Ok(device) => Some(device),
@@ -252,7 +252,7 @@ fn device() -> Option<gpu_asset::GpuMeshDevice> {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn assert_normals_close(left: &[[f32; 3]], right: &[[f32; 3]]) {
     assert_eq!(left.len(), right.len());
     for (index, (left, right)) in left.iter().zip(right).enumerate() {
@@ -267,7 +267,7 @@ fn assert_normals_close(left: &[[f32; 3]], right: &[[f32; 3]]) {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_asset_preserves_all_edge_incidents_and_matches_cpu() {
     let Some(device) = device() else {
@@ -329,7 +329,7 @@ fn gpu_asset_preserves_all_edge_incidents_and_matches_cpu() {
     assert_normals_close(&expected, &actual);
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_face_normals_match_cpu_and_share_the_resident_contract() {
     let Some(device) = device() else {
@@ -379,7 +379,7 @@ fn gpu_face_normals_match_cpu_and_share_the_resident_contract() {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_face_normal_groups_match_singletons_with_one_shared_completion() {
     let Some(device) = device() else {
@@ -501,7 +501,7 @@ fn gpu_face_normal_groups_match_singletons_with_one_shared_completion() {
     ));
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_vertex_normal_groups_match_singletons_for_every_weighting() {
     let Some(device) = device() else {
@@ -624,7 +624,7 @@ fn gpu_vertex_normal_groups_match_singletons_for_every_weighting() {
     assert!(matches!(empty, GpuMeshAssetError::EmptyAssetGroup));
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_uniform_and_angle_normals_match_cpu_for_arbitrary_soup_and_extreme_scales() {
     let Some(device) = device() else {
@@ -683,7 +683,7 @@ fn gpu_uniform_and_angle_normals_match_cpu_for_arbitrary_soup_and_extreme_scales
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn cpu_normal_upload_uses_the_same_resident_output_contract() {
     let Some(device) = device() else {
@@ -724,7 +724,7 @@ fn cpu_normal_upload_uses_the_same_resident_output_contract() {
     ));
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_normals_match_cpu_across_tiny_unit_huge_and_overflowing_edges() {
     let Some(device) = device() else {
@@ -770,7 +770,7 @@ fn gpu_normals_match_cpu_across_tiny_unit_huge_and_overflowing_edges() {
     ));
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn gpu_conditioning_preserves_tiny_residual_after_huge_orientation_cancellation() {
     let Some(device) = device() else {
@@ -802,7 +802,7 @@ fn gpu_conditioning_preserves_tiny_residual_after_huge_orientation_cancellation(
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn updates_are_generation_stamped_range_tracked_and_recomputed() {
     let Some(device) = device() else {
@@ -876,7 +876,7 @@ fn updates_are_generation_stamped_range_tracked_and_recomputed() {
     );
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn topology_replacement_rebuilds_incidence_and_scene_owns_assets() {
     let Some(device) = device() else {
@@ -927,7 +927,7 @@ fn topology_replacement_rebuilds_incidence_and_scene_owns_assets() {
     assert_normals_close(&expected, &actual);
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn prepared_scene_assets_are_isolated() {
     let Some(device) = device() else {
@@ -966,7 +966,7 @@ fn prepared_scene_assets_are_isolated() {
     );
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[test]
 fn recorded_device_failure_blocks_future_work() {
     let Some(device) = device() else {
@@ -988,7 +988,7 @@ fn recorded_device_failure_blocks_future_work() {
     ));
 }
 
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 fn grid_mesh(width: usize, height: usize) -> Mesh {
     let vertex_count = (width + 1) * (height + 1);
     let mut vertices = Vec::with_capacity(vertex_count);
@@ -1013,7 +1013,7 @@ fn grid_mesh(width: usize, height: usize) -> Mesh {
     Mesh::new(vertices, triangles).unwrap()
 }
 
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 fn distribution_ms(samples: &[std::time::Duration]) -> (f64, f64, f64, f64) {
     let mut values: Vec<_> = samples
         .iter()
@@ -1031,7 +1031,7 @@ fn distribution_ms(samples: &[std::time::Duration]) -> (f64, f64, f64, f64) {
     (median, percentile(0.95), percentile(0.99), mad)
 }
 
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 #[test]
 #[ignore = "manual same-hardware cold/resident/readback A/B distribution"]
 fn benchmark_gpu_mesh_asset_normals() {

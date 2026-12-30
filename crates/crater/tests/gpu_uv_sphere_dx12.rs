@@ -1,4 +1,4 @@
-#![cfg(feature = "gpu")]
+#![cfg(feature = "gpu-core")]
 
 use crater::{gpu_asset::GpuMeshDevice, gpu_primitives::GpuSphereError, primitives::uv_sphere};
 
