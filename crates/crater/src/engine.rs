@@ -31,7 +31,7 @@ use crate::similarity::decompose_uniform_similarity;
 // (`Engine::boolean_instances`) reads it in every feature set.
 use crate::surface::surface_trace_enabled;
 use crate::surface::{SurfaceOptimization, TriangleAdjacency, exact_surface_preview};
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use crate::surface::{
     DeferredSurfaceChannels, SurfacePreviewPlan, materialize_compact_draw, materialize_preview_plan,
 };
@@ -1087,7 +1087,7 @@ impl Engine {
         Ok(payload)
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn boolean_surface_gpu_candidates(
         &self,
@@ -1193,7 +1193,7 @@ impl Engine {
         ))
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn surface_preview_gpu_plan(
         &self,

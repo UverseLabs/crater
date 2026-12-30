@@ -9,44 +9,54 @@ use glam::Vec3;
 use thiserror::Error;
 
 use crate::Mesh;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use crate::MeshAttributes;
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use bytemuck::{Pod, Zeroable};
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use futures_channel::oneshot;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use parking_lot::Mutex;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use std::collections::HashMap;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use std::sync::Arc as ErrorShared;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 use wgpu::util::DeviceExt;
 
-#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+#[cfg(all(feature = "gpu-core", target_arch = "wasm32"))]
 use std::rc::Rc as GpuShared;
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 use std::sync::Arc as GpuShared;
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 const NORMAL_WORKGROUP_SIZE: u32 = 128;
 /// Vertices per workgroup of the exact vertex-sum pass: three threads per
 /// vertex (`SUM_VERTICES_PER_GROUP` in gpu_normals_exact.wgsl).
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 const SUM_VERTICES_PER_GROUP: usize = 42;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 const MAX_GPU_NORMAL_COORDINATE: f32 = 1.0e30;
 const NORMAL_WEIGHT_BIN_COUNT: usize = 10;
 const NORMAL_WEIGHT_MIN_LOG2: f32 = -320.0;
 const NORMAL_WEIGHT_BIN_WIDTH: f32 = 64.0;
 const NORMAL_DIRECT_WEIGHT_RATIO: f32 = 1.0e12;
 
+/// Why there is no GPU. A build can also be the reason, not the computer.
+pub(crate) fn no_adapter() -> &'static str {
+    #[cfg(feature = "gpu-core")]
+    if wgpu::Instance::enabled_backend_features().is_empty() {
+        return "this build has no graphics system for this platform: turn on the Cargo feature \
+                `dx12`, `vulkan`, `metal` or `gles` of crater-mesh, or `gpu` for all of them";
+    }
+    "no compatible WebGPU adapter is available"
+}
+
 /// Failure from preparing or executing a reusable mesh asset.
 #[derive(Debug, Error)]
 pub enum GpuMeshAssetError {
-    #[error("no compatible WebGPU adapter is available")]
+    #[error("{}", no_adapter())]
     AdapterUnavailable,
     #[error("failed to request the WebGPU device: {0}")]
     DeviceRequest(String),
@@ -662,7 +672,7 @@ fn try_copy_slice<T: Copy>(source: &[T], resource: &'static str) -> GpuMeshAsset
     Ok(result)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn try_map_slice<T, U, F>(
     source: &[T],
     resource: &'static str,
@@ -679,7 +689,7 @@ where
     Ok(result)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn try_clone_attributes(attributes: &MeshAttributes) -> GpuMeshAssetResult<MeshAttributes> {
     Ok(MeshAttributes {
         normals: attributes
@@ -705,7 +715,7 @@ fn try_clone_attributes(attributes: &MeshAttributes) -> GpuMeshAssetResult<MeshA
     })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn position_magnitude(position: &[f32; 3]) -> f32 {
     position[0]
         .abs()
@@ -713,7 +723,7 @@ fn position_magnitude(position: &[f32; 3]) -> f32 {
         .max(position[2].abs())
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn maximum_referenced_position_magnitude(
     positions: &[[f32; 3]],
     incidence: &GpuMeshIncidence,
@@ -735,7 +745,7 @@ fn maximum_referenced_position_magnitude(
     (maximum, count)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn push_dirty_range(
     ranges: &mut Vec<GpuMeshDirtyRange>,
     start: usize,
@@ -770,7 +780,7 @@ fn push_dirty_range(
     Ok(())
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn try_clone_dirty_ranges(source: &GpuMeshDirtyRanges) -> GpuMeshAssetResult<GpuMeshDirtyRanges> {
     Ok(GpuMeshDirtyRanges {
         positions: try_copy_slice(&source.positions, "position dirty ranges")?,
@@ -779,27 +789,27 @@ fn try_clone_dirty_ranges(source: &GpuMeshDirtyRanges) -> GpuMeshAssetResult<Gpu
     })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PackedPosition([f32; 4]);
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PackedTriangle([u32; 4]);
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PackedEdge([u32; 4]);
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PackedEdgeIncident([u32; 4]);
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Clone, Copy)]
 enum GpuVertexNormalKernel {
     Area,
@@ -808,10 +818,10 @@ enum GpuVertexNormalKernel {
 }
 
 /// Where a shader's text is, its length, the entry point and its constants.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 type KernelKey = (usize, usize, String, Vec<(String, u64)>);
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 struct GpuMeshRuntime {
     #[cfg(not(target_arch = "wasm32"))]
     waiter: crate::gpu_wait::GpuWaiter,
@@ -882,7 +892,7 @@ struct GpuMeshRuntime {
     device_error: ErrorShared<Mutex<Option<String>>>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Clone, Copy)]
 enum ExactNormalKernel {
     Face = 0,
@@ -905,14 +915,14 @@ enum ExactNormalKernel {
 }
 
 /// The three face-normal passes, in dispatch order.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 const EXACT_FACE_PASSES: [ExactNormalKernel; 3] = [
     ExactNormalKernel::Face,
     ExactNormalKernel::FaceSoftF32,
     ExactNormalKernel::FaceF64,
 ];
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuMeshRuntime {
     /// Waits for a submission; device loss and recorded errors fail the wait.
     #[cfg(not(target_arch = "wasm32"))]
@@ -1024,7 +1034,7 @@ impl GpuMeshRuntime {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn record_device_error(state: &Mutex<Option<String>>, message: String) {
     let mut state = state.lock();
     if state.is_none() {
@@ -1035,12 +1045,12 @@ fn record_device_error(state: &Mutex<Option<String>>, message: String) {
 /// The native device-limit override: `CRATER_GPU_LIMITS`, else the
 /// pre-rename `BOOLCOMPUTE_GPU_LIMITS`, so existing scripts and test
 /// briefs keep working through the Crater rename. `var` reads one variable.
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 fn gpu_limits_override(var: impl Fn(&str) -> Option<String>) -> Option<String> {
     var("CRATER_GPU_LIMITS").or_else(|| var("BOOLCOMPUTE_GPU_LIMITS"))
 }
 
-#[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(test, feature = "gpu-core", not(target_arch = "wasm32")))]
 mod gpu_limits_override_tests {
     use super::gpu_limits_override;
 
@@ -1075,13 +1085,13 @@ mod gpu_limits_override_tests {
 }
 
 /// Shared WebGPU device and pipelines for a prepared mesh scene.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Clone)]
 pub struct GpuMeshDevice {
     runtime: GpuShared<GpuMeshRuntime>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuMeshDevice {
     /// Builds the exact face and area/uniform vertex-normal pipelines now.
     /// They are otherwise built on the first normal computation, so that a
@@ -1124,6 +1134,10 @@ impl GpuMeshDevice {
     pub async fn request_fallback_with_backends(
         backends: wgpu::Backends,
     ) -> GpuMeshAssetResult<Self> {
+        // wgpu panics without any graphics system.
+        if wgpu::Instance::enabled_backend_features().is_empty() {
+            return Err(GpuMeshAssetError::AdapterUnavailable);
+        }
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = backends;
         let adapter = wgpu::Instance::new(descriptor)
@@ -2140,7 +2154,7 @@ impl GpuMeshDevice {
 
 /// Rejects counts that cannot fit the buffers required by the resident normal
 /// path before allocating CPU incidence scratch or asking wgpu to allocate.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub fn validate_gpu_mesh_resource_limits(
     limits: &wgpu::Limits,
     vertex_count: usize,
@@ -2165,13 +2179,13 @@ pub fn validate_gpu_mesh_resource_limits(
 }
 
 /// A scene owns multiple independently reusable GPU mesh assets.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub struct GpuPreparedScene {
     device: GpuMeshDevice,
     assets: Vec<GpuMeshAsset>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuPreparedScene {
     pub fn new(device: GpuMeshDevice) -> Self {
         Self {
@@ -2211,7 +2225,7 @@ impl GpuPreparedScene {
 
 /// The mesh of an operation in GPU buffers with its neighbour lists, laid out
 /// as [`GpuMeshAsset`] has them. They come from an asset or from the GPU.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Clone, Copy)]
 pub(crate) struct NeighborBuffers<'a> {
     pub vertex_count: usize,
@@ -2225,7 +2239,7 @@ pub(crate) struct NeighborBuffers<'a> {
     pub edge_incidents: &'a wgpu::Buffer,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl<'a> From<&'a GpuMeshAsset> for NeighborBuffers<'a> {
     fn from(asset: &'a GpuMeshAsset) -> Self {
         Self {
@@ -2242,7 +2256,7 @@ impl<'a> From<&'a GpuMeshAsset> for NeighborBuffers<'a> {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 struct GpuAttributeBuffers {
     normals: Option<wgpu::Buffer>,
     tangents: Option<wgpu::Buffer>,
@@ -2251,7 +2265,7 @@ struct GpuAttributeBuffers {
     triangle_materials: Option<wgpu::Buffer>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 struct GpuFaceNormalBuffers {
     output: wgpu::Buffer,
     packed: wgpu::Buffer,
@@ -2263,7 +2277,7 @@ struct GpuFaceNormalBuffers {
 /// Topology, attributes, incidence, and derived output kept resident on one
 /// WebGPU device. The CPU mirrors make updates and exact reference comparisons
 /// possible without an implicit GPU download.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub struct GpuMeshAsset {
     runtime: GpuShared<GpuMeshRuntime>,
     positions: Vec<[f32; 3]>,
@@ -2303,7 +2317,7 @@ pub struct GpuMeshAsset {
     maximum_position_count: usize,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuMeshAsset {
     fn new<const UNMAPPED_UPLOAD: bool>(
         runtime: GpuShared<GpuMeshRuntime>,
@@ -3803,14 +3817,14 @@ impl GpuMeshAsset {
 /// A generation-stamped normal field that remains resident until explicitly
 /// waited on or downloaded. The mutable borrow prevents overwriting its shared
 /// output buffer while the handle is live.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub struct GpuResidentFaceNormals<'a> {
     asset: &'a mut GpuMeshAsset,
     submission: Option<wgpu::SubmissionIndex>,
     generations: GpuMeshGenerations,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuResidentFaceNormals<'_> {
     pub fn generations(&self) -> GpuMeshGenerations {
         self.generations
@@ -3908,14 +3922,14 @@ impl GpuResidentFaceNormals<'_> {
 
 /// Resident face normals of several assets produced by one submission. The
 /// mutable borrows prevent overwriting any member destination while live.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub struct GpuResidentFaceNormalGroup<'a> {
     assets: Vec<&'a mut GpuMeshAsset>,
     submission: Option<wgpu::SubmissionIndex>,
     generations: Vec<GpuMeshGenerations>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuResidentFaceNormalGroup<'_> {
     pub fn len(&self) -> usize {
         self.assets.len()
@@ -4084,7 +4098,7 @@ impl GpuResidentFaceNormalGroup<'_> {
 
 /// Copies four bytes of the last member's output to the first member's
 /// completion buffer, ordered after all earlier work in the queue.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn encode_group_completion_copy(assets: &[&mut GpuMeshAsset], encoder: &mut wgpu::CommandEncoder) {
     let last = assets.last().expect("group is non-empty");
     encoder.copy_buffer_to_buffer(
@@ -4102,7 +4116,7 @@ fn encode_group_completion_copy(assets: &[&mut GpuMeshAsset], encoder: &mut wgpu
 
 /// Copies four bytes of the last member's vertex normals to the first
 /// member's completion buffer, ordered after all earlier queue work.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn encode_vertex_group_completion_copy(
     assets: &[&mut GpuMeshAsset],
     encoder: &mut wgpu::CommandEncoder,
@@ -4119,14 +4133,14 @@ fn encode_vertex_group_completion_copy(
 
 /// Resident vertex normals of several assets produced by one submission. The
 /// mutable borrows prevent overwriting any member destination while live.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub struct GpuResidentVertexNormalGroup<'a> {
     assets: Vec<&'a mut GpuMeshAsset>,
     submission: Option<wgpu::SubmissionIndex>,
     generations: Vec<GpuMeshGenerations>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuResidentVertexNormalGroup<'_> {
     pub fn len(&self) -> usize {
         self.assets.len()
@@ -4275,14 +4289,14 @@ impl GpuResidentVertexNormalGroup<'_> {
 
 /// A generation-stamped vertex-normal field that remains resident until
 /// explicitly waited on or downloaded.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub struct GpuResidentVertexNormals<'a> {
     asset: &'a mut GpuMeshAsset,
     submission: Option<wgpu::SubmissionIndex>,
     generations: GpuMeshGenerations,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuResidentVertexNormals<'_> {
     pub fn generations(&self) -> GpuMeshGenerations {
         self.generations
@@ -4392,17 +4406,21 @@ impl GpuResidentVertexNormals<'_> {
 /// when Vulkan offers no discrete GPU, and win only with a better device
 /// type. (Retrying Vulkan after an all-backends request had picked D3D12,
 /// dropping that adapter, hung the process 3 of 4 times.)
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) async fn request_adapter(backends: wgpu::Backends) -> Option<wgpu::Adapter> {
     request_instance_adapter(backends).await.map(|(_, adapter)| adapter)
 }
 
 /// [`request_adapter`] together with the instance that enumerated the
 /// adapter, for callers that expose the instance (render integrations).
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) async fn request_instance_adapter(
     backends: wgpu::Backends,
 ) -> Option<(wgpu::Instance, wgpu::Adapter)> {
+    // wgpu panics without any graphics system.
+    if wgpu::Instance::enabled_backend_features().is_empty() {
+        return None;
+    }
     let request = |backends| async move {
         let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
         descriptor.backends = backends;
@@ -4449,7 +4467,7 @@ pub(crate) async fn request_instance_adapter(
     request(backends).await
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 async fn finish_mapped_submission(
     runtime: &GpuMeshRuntime,
     submission: Option<wgpu::SubmissionIndex>,
@@ -4483,7 +4501,7 @@ async fn finish_mapped_submission(
     map_result
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn normal_dispatch_dimensions(
     limits: &wgpu::Limits,
     count: usize,
@@ -4503,7 +4521,7 @@ fn normal_dispatch_dimensions(
     Ok((dispatch_x, dispatch_y as u32))
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn byte_len<T>(count: usize) -> GpuMeshAssetResult<u64> {
     let bytes = count
         .checked_mul(std::mem::size_of::<T>())
@@ -4511,7 +4529,7 @@ fn byte_len<T>(count: usize) -> GpuMeshAssetResult<u64> {
     u64::try_from(bytes).map_err(|_| GpuMeshAssetError::IndexCapacity)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn check_buffer_bytes<T>(
     limits: &wgpu::Limits,
     count: usize,
@@ -4528,7 +4546,7 @@ fn check_buffer_bytes<T>(
     Ok(())
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn check_storage_bytes<T>(
     limits: &wgpu::Limits,
     count: usize,
@@ -4546,7 +4564,7 @@ fn check_storage_bytes<T>(
     Ok(())
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn attribute_resident_bytes(attributes: &MeshAttributes) -> GpuMeshAssetResult<u64> {
     [
         attributes
@@ -4573,7 +4591,7 @@ fn attribute_resident_bytes(attributes: &MeshAttributes) -> GpuMeshAssetResult<u
 
 /// Queue writes initialize optional browser inputs without reserving a synchronous
 /// host mapping for each device buffer. Call under the requesting operation's error scopes.
-#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+#[cfg(all(feature = "gpu-core", target_arch = "wasm32"))]
 pub(crate) fn create_unmapped_upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -4594,7 +4612,7 @@ pub(crate) fn create_unmapped_upload(
     buffer
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn create_init_buffer(
     device: &wgpu::Device,
     label: &str,
@@ -4617,7 +4635,7 @@ fn create_init_buffer(
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[allow(dead_code)]
 fn check_normal_range(operation: &'static str, observed: f32) -> GpuMeshAssetResult<()> {
     // Written so that NaN fails, too.
@@ -4631,7 +4649,7 @@ fn check_normal_range(operation: &'static str, observed: f32) -> GpuMeshAssetRes
     })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn create_normal_bind_group(
     runtime: &GpuMeshRuntime,
     layout: &wgpu::BindGroupLayout,
@@ -4671,7 +4689,7 @@ fn create_normal_bind_group(
         })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn create_face_normal_bind_group(
     runtime: &GpuMeshRuntime,
     positions: &wgpu::Buffer,
@@ -4700,7 +4718,7 @@ fn create_face_normal_bind_group(
         })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn create_normal_pack_bind_group(
     runtime: &GpuMeshRuntime,
     source: &wgpu::Buffer,
@@ -4724,7 +4742,7 @@ fn create_normal_pack_bind_group(
         })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn create_attribute_buffers(
     runtime: &GpuMeshRuntime,
     attributes: &MeshAttributes,
@@ -4805,7 +4823,7 @@ fn create_attribute_buffers(
     })
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn checked_attribute_end(
     channel: &'static str,
     vertex_count: usize,

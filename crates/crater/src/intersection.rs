@@ -379,7 +379,7 @@ pub(crate) fn collision_options(options: IntersectionOptions) -> CollisionOption
 /// The binary graph from a conservative candidate pair set (GPU broad
 /// phase); equal to [`MeshColliderInstance::trace_intersection`] except for
 /// the broad-phase diagnostics.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn trace_from_candidates(
     a: MeshColliderInstance<'_>,
     b: MeshColliderInstance<'_>,

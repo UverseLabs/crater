@@ -43,7 +43,16 @@ name = "crater"
 
 [features]
 default = ["gpu"]
-gpu = ["dep:futures-channel", "dep:pollster", "dep:wgpu"]
+# The GPU, through every graphics system that the platform has.
+gpu = ["dx12", "gles", "metal", "vulkan"]
+# Only some of them: `default-features = false, features = ["vulkan"]`. OpenGL
+# (`gles`) has no tests yet. In browsers, all of these use WebGPU.
+dx12 = ["gpu-core", "wgpu?/dx12"]
+gles = ["gpu-core", "wgpu?/gles"]
+metal = ["gpu-core", "wgpu?/metal"]
+vulkan = ["gpu-core", "wgpu?/vulkan"]
+# What they share. Without one of them it finds no GPU, except in browsers.
+gpu-core = ["dep:futures-channel", "dep:pollster", "dep:wgpu"]
 wasm-threads = []
 # Unvalidated curvature-aware simplification queue experiment; off by default.
 experimental-simplify-midpoint = []

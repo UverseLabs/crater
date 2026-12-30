@@ -478,7 +478,7 @@ impl TriangleAdjacency {
     /// The incidence as CSR: `offsets[v]..offsets[v + 1]` indexes the
     /// triangles at vertex `v` in `incident`, in triangle order (the GPU
     /// pair screen walks the same lists).
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn incidence(&self) -> (&[u32], &[u32]) {
         (&self.offsets, &self.incident)
     }

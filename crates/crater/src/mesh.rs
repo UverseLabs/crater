@@ -316,7 +316,7 @@ impl Mesh {
 
     /// Decodes device-certified geometry. Validate transferred word ranges
     /// and retain its on-device XXH3-128 content fingerprint eagerly.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn from_decoded_resident_geometry(vertices: Vec<[f32;3]>, triangles: Vec<[u32;3]>, fingerprint:MeshFingerprint)->Result<Self>{
         let attributes=MeshAttributes::default();
         validate_parts(&vertices,&triangles,&attributes,None,false)?;

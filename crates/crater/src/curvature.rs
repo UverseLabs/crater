@@ -1867,7 +1867,7 @@ fn classify_feature([minimum, maximum]: [f64; 2], threshold: f64) -> CurvatureFe
 /// CPU analysis: incident-triangle rows in triangle order, and per vertex
 /// the class bits (1 interior manifold, 2 boundary manifold, 4 orientation
 /// conflict).
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn gpu_curvature_topology(curvature: &MeshCurvature) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
     let provenance = &curvature.provenance;
     let offsets = provenance
@@ -1895,13 +1895,13 @@ pub(crate) fn gpu_curvature_topology(curvature: &MeshCurvature) -> (Vec<u32>, Ve
     (offsets, incident, classes)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn summarize_curvature(vertices: &[VertexCurvature]) -> CurvatureSummary {
     summarize(vertices)
 }
 
 /// `a` and `b` of disjoint vertex ranges combined.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn merge_curvature_summaries(a: CurvatureSummary, b: CurvatureSummary) -> CurvatureSummary {
     CurvatureSummary {
         vertex_count: a.vertex_count + b.vertex_count,
@@ -1920,7 +1920,7 @@ pub(crate) fn merge_curvature_summaries(a: CurvatureSummary, b: CurvatureSummary
 }
 
 /// A copy of `provenance`, its arrays copied in parallel where threads exist.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn copy_curvature_provenance(provenance: &CurvatureProvenance) -> CurvatureProvenance {
     #[cfg(any(not(target_arch = "wasm32"), feature = "wasm-threads"))]
     {
@@ -1955,12 +1955,12 @@ pub(crate) fn copy_curvature_provenance(provenance: &CurvatureProvenance) -> Cur
     provenance.clone()
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn classify_curvature_feature(principal: [f64; 2], threshold: f64) -> CurvatureFeatureKind {
     classify_feature(principal, threshold)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) const CURVATURE_RELATIVE_AREA_SQUARED_LIMIT: f64 = RELATIVE_AREA_SQUARED_LIMIT;
 
 fn summarize(vertices: &[VertexCurvature]) -> CurvatureSummary {

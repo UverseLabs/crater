@@ -282,7 +282,7 @@ impl PreparedMeshSmoothing {
 
 /// The smoothing stencil flattened for the GPU path (`gpu_mesh_smoothing`):
 /// sorted neighbor rows, feature-neighbor rows, and the vertex classes.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) struct FlatSmoothingStencil {
     pub(crate) offsets: Vec<u32>,
     pub(crate) neighbors: Vec<u32>,
@@ -290,7 +290,7 @@ pub(crate) struct FlatSmoothingStencil {
     pub(crate) feature_neighbors: Vec<u32>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl PreparedMeshSmoothing {
     pub(crate) fn source(&self) -> &Mesh {
         &self.source

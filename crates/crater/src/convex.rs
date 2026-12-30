@@ -18,7 +18,7 @@ use thiserror::Error;
 use crate::Mesh;
 use crate::fast_hash::{U64Map, u64_map_with_capacity, unordered_edge_key};
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[path = "convex/gpu_support.rs"]
 pub(crate) mod gpu_support;
 
@@ -391,7 +391,7 @@ impl SortedHull {
 /// boundary, such as pre-filtered survivors: the serial solid path builds the
 /// hull depth first, as `solid_3d` already does on partition-reduced clouds.
 /// Only the construction order changes; the result is identical.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn convex_hull_3d_boundary_points(
     points: &[[f32; 3]],
     options: ConvexHullOptions,
@@ -6072,7 +6072,7 @@ mod arithmetic_regressions {
 /// differential tests, and an ignored timing screen of its stages
 /// (`benchmarks/reports/CPU_CONVEX_HULL_SCREEN.md`).
 #[cfg(test)]
-#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+#[cfg_attr(not(feature = "gpu-core"), allow(dead_code))]
 mod source_order_tests {
     use std::time::Instant;
 
@@ -6359,7 +6359,7 @@ mod source_order_tests {
         assert!(whole_total > 1_000 && merged_total > 100, "{whole_total} {merged_total}");
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[test]
     fn source_order_hull_equals_the_sorted_reference_on_the_screen_fixtures() {
         for (segments, rings) in [(32, 16), (160, 96)] {
@@ -6580,7 +6580,7 @@ mod source_order_tests {
         }
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[test]
     #[ignore = "timing screen; run with --ignored --nocapture --test-threads 1"]
     fn source_order_screen() {
@@ -6883,7 +6883,7 @@ mod source_order_tests {
         }
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[test]
     #[ignore = "timing screen; run with --ignored --nocapture --test-threads 1"]
     fn sorted_path_screen() {

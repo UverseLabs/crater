@@ -5,7 +5,7 @@ use crate::fast_hash::{U64Map, u64_map_with_capacity, unordered_edge_key};
 use crate::topology::triangle_is_degenerate;
 use crate::{Error, Mesh, MeshAttributes, Result, TopologyReport};
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[path = "subdivision_plan.rs"]
 pub(crate) mod plan;
 
@@ -727,7 +727,7 @@ fn weighted_tangent(
 /// first-occurrence edge order) as CSR offsets and `[source, weight bits]`
 /// entries, with the unique-edge count: the reference for the parallel GPU
 /// plan of [`plan`]. Errors exactly where [`subdivide_mesh`] rejects.
-#[cfg(all(test, feature = "gpu"))]
+#[cfg(all(test, feature = "gpu-core"))]
 pub(crate) fn stencil_plan(
     mesh: &Mesh,
     options: MeshSubdivisionOptions,

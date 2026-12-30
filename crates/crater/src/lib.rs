@@ -112,87 +112,87 @@ mod field;
 pub mod generators;
 pub mod geodesic;
 pub mod geometry64;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 mod gpu;
 pub mod gpu_asset;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 mod gpu_pending_map;
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 mod gpu_wait;
-#[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(test, feature = "gpu-core", not(target_arch = "wasm32")))]
 mod gpu_wait_tests;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_adjacency;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_cleanup;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_collision;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_components;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_convex;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_creases;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_host_emit;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_curvature;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_curvature_field;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_deformation;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_euclidean_neighborhood;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_geodesic;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_fidelity;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_level_set;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_measure;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_mesh_smoothing;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_mesh_ops;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_mesh_query;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_minkowski;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_neighborhood;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_offset;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_orientation;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_oriented_bounds;
-#[cfg(all(feature = "gpu", target_endian = "little"))]
+#[cfg(all(feature = "gpu-core", target_endian = "little"))]
 pub mod gpu_ply_export;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_point_filters;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_registration;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_repair;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_repair_diagnose;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[doc(hidden)]
 pub mod gpu_resident_mesh;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_sampling;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_segmentation;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_slice;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_simplify;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_split;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_smoothing;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub mod gpu_primitives;
 pub mod intersection;
 pub mod level_set;
@@ -280,16 +280,16 @@ pub use glam::{Mat4, Quat, Vec3};
 /// [`GpuEngine`] exposes its device, queue and render-pass hooks. Use this
 /// path (`crater::wgpu` after the Crater rename) so your wgpu version always
 /// matches; a wgpu major-version bump is a breaking change of this crate.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use wgpu;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use gpu::{
     GpuAdapterInfo, GpuEngine, GpuEngineBuilder, GpuFieldSamples, GpuMeshPatch,
     GpuMeshPatchSession, GpuMeshPatchStats, GpuResidentField, GpuResidentRenderInfo,
     GpuResidentRenderMesh, GpuResidentRenderStats, GpuResidentStats, GpuResidentSurfaceMesh,
     GpuSurfaceCellUpdate, GpuSurfaceInputPreparationStats, SurfaceSelection,
 };
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use gpu_mesh_ops::{
     GpuDownloadedMeshCopy, GpuDownloadedMidpointSubdivision, GpuHostMeshCopy, GpuMeshCopyEngine,
     GpuMeshCopyError,
@@ -297,7 +297,7 @@ pub use gpu_mesh_ops::{
     GpuPreparedMidpointSubdivision, GpuReflectionWinding, GpuResidentMeshCopy,
     GpuResidentMidpointSubdivision, GpuTriangleSelection,
 };
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use gpu_mesh_query::{
     GpuFirstHitRayStream, GpuPreparedClosestPointBatch, GpuPreparedFirstHitRayBatch,
     GpuPreparedMeshQuery,
@@ -312,12 +312,12 @@ pub use gpu_mesh_query::{
     GpuResidentRayHitProjections, validate_gpu_mesh_query_resource_limits,
     validate_gpu_mesh_raycast_resource_limits, validate_gpu_pointcloud_query_resource_limits,
 };
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use gpu_neighborhood::{
     GpuNeighborhoodError, GpuNeighborhoodOptions, GpuPreparedVertexNeighborhoods,
     GpuResidentVertexNeighborhoods, GpuVertexNeighborhoodSets,
 };
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub use gpu_smoothing::{
     GpuPreparedUniformSmoothing, GpuResidentSmoothedGroup, GpuResidentSmoothedPositions,
 };
@@ -425,13 +425,13 @@ pub use subdivision::{
 pub use topology::TopologyReport;
 
 /// Compiles the README's code samples as doctests.
-#[cfg(all(doctest, feature = "gpu"))]
+#[cfg(all(doctest, feature = "gpu-core"))]
 #[doc = include_str!("../README.md")]
 pub struct ReadmeDoctests;
 
 /// Compiles and runs the code samples of `docs/guides`, which are not part of
 /// the published package.
-#[cfg(all(doctest, feature = "gpu"))]
+#[cfg(all(doctest, feature = "gpu-core"))]
 pub mod guide_doctests {
     #[doc = include_str!("../../../docs/guides/mesh-boolean-rust.md")]
     pub struct Guide1;

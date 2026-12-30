@@ -261,13 +261,13 @@ pub struct PreparedOrientedBounds {
 #[derive(Debug, Default)]
 pub(crate) struct PreparedFrameCache {
     principal_axes: OnceLock<OrientedBox>,
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[cfg_attr(test, allow(dead_code))]
     gpu_frames: OnceLock<GpuFrameData>,
 }
 
 /// Hull facet-edge frames of a solid set in the GPU screening layout.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Debug)]
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) struct GpuFrameData {
@@ -284,7 +284,7 @@ pub(crate) struct GpuFrameData {
 
 /// Opaque GPU resources kept with the frames (`gpu_oriented_bounds` owns
 /// their type); a call takes them out while it runs. Native targets only.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Debug, Default)]
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) struct GpuFrameSlot {
@@ -506,14 +506,14 @@ struct FrameCandidate {
 /// (`gpu_oriented_bounds`): each frame's f32 volume over the hull vertices
 /// ranks it, and the CPU evaluates exactly every frame near the best. The
 /// frames and their f32 layouts are cached by the prepared set.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) struct GpuFacetFrames<'a> {
     data: &'a GpuFrameData,
     best: OrientedBox,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[cfg_attr(test, allow(dead_code))]
 impl GpuFacetFrames<'_> {
     /// Three f32 axis rows per candidate frame.
@@ -540,7 +540,7 @@ impl GpuFacetFrames<'_> {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[cfg_attr(test, allow(dead_code))]
 impl PreparedOrientedBounds {
     /// The GPU screening input for `HullFacetFrames`, or the finished CPU
@@ -1779,7 +1779,7 @@ struct FrameSupports {
 /// projection, least index for maxima), and the attained value is that of
 /// the least attaining index; that selection does not depend on scan order,
 /// so the box is identical to the sequential sorted-order scan.
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 #[cfg_attr(test, allow(dead_code))]
 fn evaluate_frame_parallel(
     points: &[[f32; 3]],
@@ -1872,7 +1872,7 @@ fn evaluate_frame_parallel(
 /// points (each point converted once); `None` where that function would scan
 /// sequentially. Every frame's extremes use the same scan and merge rules,
 /// so each box is identical to its own [`evaluate_frame_parallel`] result.
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 #[cfg_attr(test, allow(dead_code))]
 fn evaluate_frames_parallel(
     points: &[[f32; 3]],
@@ -3507,5 +3507,5 @@ mod lazy_aabb_tests {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 include!("oriented_bounds_resident_geometry.rs");

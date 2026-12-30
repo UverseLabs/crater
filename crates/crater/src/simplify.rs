@@ -500,7 +500,7 @@ pub fn simplify_reference_edge_costs(
 
 /// Whether externally computed initial priorities can equal the CPU's
 /// `queue_priority` for these options (edge-constrained placement scoring).
-#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+#[cfg_attr(not(feature = "gpu-core"), allow(dead_code))]
 pub(crate) fn seeded_costs_supported(options: MeshSimplifyOptions) -> bool {
     options.placement == SimplifyPlacement::EdgeConstrained
         && options.strategy == SimplifyStrategy::SequentialGreedy
@@ -509,7 +509,7 @@ pub(crate) fn seeded_costs_supported(options: MeshSimplifyOptions) -> bool {
 
 /// [`simplify_mesh`] whose initial edge priorities come from `costs` where
 /// [`seeded_costs_supported`] (identical result for exact priorities).
-#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+#[cfg_attr(not(feature = "gpu-core"), allow(dead_code))]
 pub(crate) fn simplify_mesh_with_initial_costs(
     mesh: &Mesh,
     options: MeshSimplifyOptions,
@@ -1882,7 +1882,7 @@ struct TopologyScan {
 }
 
 impl InitialTopology {
-    #[cfg(any(test, feature = "gpu"))]
+    #[cfg(any(test, feature = "gpu-core"))]
     fn build(mesh: &Mesh, _options: MeshSimplifyOptions, incident: &[Vec<usize>]) -> Self {
         let coincident_seam = coincident_vertex_seams(mesh);
         let scan = TopologyScan::new(mesh, &coincident_seam);
@@ -7272,5 +7272,5 @@ mod internal_tests {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) mod resident_report;

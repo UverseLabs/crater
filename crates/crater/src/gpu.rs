@@ -4183,7 +4183,7 @@ impl GpuContext {
         // made while other devices are being created can land on D3D12.
         let (instance, adapter) = crate::gpu_asset::request_instance_adapter(wgpu::Backends::all())
             .await
-            .ok_or_else(|| Error::GpuInitialization("no GPU adapter is available".into()))?;
+            .ok_or_else(|| Error::GpuInitialization(crate::gpu_asset::no_adapter().into()))?;
         let raw_info = adapter.get_info();
         let preview_triangle_soup_max_samples = preview_triangle_soup_max_samples(raw_info.backend);
         let timestamp_queries = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);

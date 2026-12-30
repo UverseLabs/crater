@@ -23,7 +23,7 @@ use crate::{Bounds, Error, Mesh, MeshInstance, Result};
 const PARALLEL_CONTACT_THRESHOLD: usize = 2_048;
 /// GPU candidates are nearly all true contacts, so their exact test runs in
 /// parallel from far fewer pairs (the filtered list is the same either way).
-#[cfg(all(feature = "gpu", any(not(target_arch = "wasm32"), feature = "wasm-threads")))]
+#[cfg(all(feature = "gpu-core", any(not(target_arch = "wasm32"), feature = "wasm-threads")))]
 const PARALLEL_CANDIDATE_THRESHOLD: usize = 512;
 const SIMILARITY_RELATIVE_TOLERANCE: f64 = 1.0e-5;
 
@@ -556,7 +556,7 @@ impl PairSubtreeQuery<'_> {
 /// GPU broad phase): the same sort, dedup and exact raw-contact test as
 /// [`MeshColliderInstance::colliding_pairs`], so the result is identical
 /// whenever the candidates contain every contacting pair.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn exact_pairs_from_candidates(
     a: MeshColliderInstance<'_>,
     b: MeshColliderInstance<'_>,
@@ -596,7 +596,7 @@ pub(crate) fn exact_pairs_from_candidates(
 /// sorted set of pairs that are certified in some emitted copy or accepted
 /// by the exact test, which is what sorting all keys, keeping each pair's
 /// certified copy first and testing the rest gave before.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn exact_pairs_from_certified_keys(
     a: MeshColliderInstance<'_>,
     b: MeshColliderInstance<'_>,
@@ -662,13 +662,13 @@ pub(crate) fn exact_pairs_from_certified_keys(
 
 /// Undecided GPU candidates from which the exact test runs in parallel
 /// (each test is about 0.5 us; the GPU path's latency matters).
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 const GPU_PARALLEL_UNDECIDED_THRESHOLD: usize = 64;
 
 /// Sorts `keys` ascending: an LSD radix sort on 8-bit digits that skips
 /// every digit equal in all keys (a stable pass over it would not move
 /// anything). For u64 keys the result equals `sort_unstable`'s.
-#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+#[cfg_attr(not(feature = "gpu-core"), allow(dead_code))]
 pub(crate) fn radix_sort_u64(keys: &mut Vec<u64>) {
     if keys.len() < 512 {
         keys.sort_unstable();
@@ -745,7 +745,7 @@ mod radix_sort_tests {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl<'a> MeshColliderInstance<'a> {
     /// Coefficients of the same B-to-A transform and local tolerances that
     /// exact_pairs_from_candidates passes to the CPU narrow phase.
@@ -767,7 +767,7 @@ impl<'a> MeshColliderInstance<'a> {
 /// The f32 matrix the GPU broad phase maps A's local vertices into B's frame
 /// with, and rigorous bounds (max-norm, B's local units) relating that GPU
 /// configuration to the configuration the CPU's exact test actually decides.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct GpuCollisionFrame {
     pub(crate) b_from_a: Mat4,
@@ -800,7 +800,7 @@ pub(crate) struct GpuCollisionFrame {
 /// *unshifted* vertices (the CPU rounds fl(M b) at those magnitudes); B's
 /// shift is exact in this bound since b' + b_shift = b. `None` when the
 /// bound cannot be established (non-finite, or |Z| >= 1/2).
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn gpu_collision_frame(
     a: MeshColliderInstance<'_>,
     b: MeshColliderInstance<'_>,
@@ -992,7 +992,7 @@ pub(crate) fn collect_contact_evidence(
 /// set (the GPU broad phase): every pair that has a contact must be present;
 /// extra pairs are rejected by the narrow phase, so the contacts are the
 /// CPU path's. Binary (non-self) queries only.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn contact_evidence_from_candidates(
     a: MeshColliderInstance<'_>,
     b: MeshColliderInstance<'_>,

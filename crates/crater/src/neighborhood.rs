@@ -624,7 +624,7 @@ fn try_filled<T: Clone>(
     Ok(output)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl VertexNeighborhoodIndex {
     /// Vertex positions as the f32 values they were built from.
     pub(crate) fn f32_positions(&self) -> Vec<glam::Vec3> {

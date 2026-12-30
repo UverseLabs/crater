@@ -558,7 +558,7 @@ impl PreparedMeshOffset {
 
     /// The offset and report without the embedding check (an `Unchecked`
     /// embedding), for a GPU check of the configured policy afterwards.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn apply_without_embedding(
         &self,
         operation: OffsetOperation,
@@ -566,12 +566,12 @@ impl PreparedMeshOffset {
         self.apply_checked(operation, false)
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn options(&self) -> MeshOffsetOptions {
         self.options
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn resident_surface_normals(&self) -> Option<&[DVec3]> {
         validate_surface_topology(&self.prepared.input, self.options.topology).ok()?;
         preflight_output(self.mesh.vertex_count(), self.mesh.triangle_count(), self.options.limits).ok()?;
@@ -2324,7 +2324,7 @@ pub(crate) fn diagnose_exact_embedding(
 /// the index-adjacent and box pairs (`a < b`, each once) that the screen
 /// could not certify. Every other candidate pair is certified to be an exact
 /// `None`, so the contacts, budgets and report equal the unscreened check's.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn diagnose_screened_exact_embedding(
     policy: OffsetIntersectionPolicy,
     limits: OffsetResourceLimits,
@@ -2394,7 +2394,7 @@ fn finish_exact_embedding(
 }
 
 /// Order-preserving u32 key of an f32 under `total_cmp`.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn total_order_key(value: f32) -> u32 {
     let bits = value.to_bits();
     if bits & 0x8000_0000 != 0 {
@@ -2405,7 +2405,7 @@ fn total_order_key(value: f32) -> u32 {
 }
 
 /// The f32 of a [`total_order_key`].
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 fn from_total_order_key(key: u32) -> f32 {
     f32::from_bits(if key & 0x8000_0000 != 0 {
         key & 0x7fff_ffff
@@ -2415,7 +2415,7 @@ fn from_total_order_key(key: u32) -> f32 {
 }
 
 /// Sweep positions per parallel block of the active-set sizes.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 const SWEEP_BLOCK: usize = 1 << 14;
 
 /// The x-sweep of [`diagnose_embedding`] summarized from sorted intervals:
@@ -2424,7 +2424,7 @@ const SWEEP_BLOCK: usize = 1 << 14;
 /// overlapping pairs without visiting every x-active pair. Only the
 /// endpoints are sorted (as 32-bit `total_cmp` keys); the sweep order of the
 /// triangles themselves is built only when a critical pair needs it.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) struct EmbeddingSweep {
     extents: Vec<(f32, f32)>,
     /// `total_cmp` keys of every min.x, ascending: the sweep positions'
@@ -2435,7 +2435,7 @@ pub(crate) struct EmbeddingSweep {
     total_tests: u64,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl EmbeddingSweep {
     pub(crate) fn new(mesh: &Mesh) -> Self {
         #[cfg(any(not(target_arch = "wasm32"), feature = "wasm-threads"))]
@@ -2730,7 +2730,7 @@ impl PhaseTrace {
 
     /// `CRATER_TRACE_OFFSET=2` (`screen` feature): the GPU phases also wait for the GPU,
     /// which serializes them (per-stage GPU times, not the overlapped call).
-    #[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
     pub(crate) fn gpu_waits() -> bool {
         static WAITS: OnceLock<bool> = OnceLock::new();
         *WAITS.get_or_init(|| {
@@ -2799,7 +2799,7 @@ mod unit_tests {
 
     /// The previous summary (sorted (min key, triangle) order and f32
     /// maxima), kept as the reference of [`EmbeddingSweep`].
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     fn reference_sweep(mesh: &Mesh) -> (Vec<u64>, Vec<(f32, f32)>, Vec<u64>) {
         use rayon::prelude::*;
         let extents: Vec<(f32, f32)> = mesh
@@ -2836,7 +2836,7 @@ mod unit_tests {
         (order, extents, active)
     }
 
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[test]
     fn embedding_sweep_matches_the_sorted_order_reference() {
         let sphere = crate::primitives::deformed_sphere(1.0, 192, 128).unwrap();
@@ -2873,7 +2873,7 @@ mod unit_tests {
     }
 
     /// Timing of the summary against the reference (manual: `--ignored`).
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[test]
     #[ignore]
     fn embedding_sweep_timing() {

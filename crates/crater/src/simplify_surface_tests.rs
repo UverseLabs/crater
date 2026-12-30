@@ -453,7 +453,7 @@ fn fitted_surface_keeps_a_narrow_recess_open_at_three_depths() {
     }
 }
 
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 #[test]
 fn fitted_prepared_source_can_change_targets_across_worker_contexts() {
     use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
@@ -482,7 +482,7 @@ fn fitted_prepared_source_can_change_targets_across_worker_contexts() {
     }
 }
 
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 #[test]
 fn fitted_gpu_links_match_the_cpu_and_invalidate_on_edit() {
     use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
@@ -588,7 +588,7 @@ fn fitted_gpu_links_match_the_cpu_and_invalidate_on_edit() {
     }
 }
 
-#[cfg(all(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 #[test]
 fn fitted_gpu_rejected_placements_keep_the_resolved_target() {
     use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};

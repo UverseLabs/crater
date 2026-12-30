@@ -1075,7 +1075,7 @@ pub(crate) fn slice_plane_active_subset(
     )
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn validate_slice_options(options: SliceOptions) -> Result<(), SliceError> {
     validate_options(options)
 }
@@ -1136,7 +1136,7 @@ const UNSET_POINT: SlicePoint = SlicePoint {
 /// touched point storage, one source-triangle vector per segment and the
 /// index storage of one closed polyline. [`slice_plane_from_topology_into`]
 /// reuses all of it; the emitted value does not depend on this call.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn reserve_topology_slice(out: &mut SliceResult, expected: usize) {
     if out.points.len() < expected {
         out.points.resize(expected, UNSET_POINT);
@@ -2007,9 +2007,9 @@ mod emit_helper;
 pub(crate) use emit_helper::EmitHelper;
 #[cfg(not(target_arch = "wasm32"))]
 mod cpu_split;
-#[cfg(any(feature = "gpu", not(target_arch = "wasm32")))]
+#[cfg(any(feature = "gpu-core", not(target_arch = "wasm32")))]
 mod gpu_split_finish;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) use gpu_split_finish::{SplitClassification, SplitSource, split_from_classification};
 
 /// Provenance of a triangle emitted by plane splitting.

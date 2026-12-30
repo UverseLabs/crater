@@ -38,7 +38,7 @@ const RANK_MASK: u32 = !NEGATIVE_SIDE;
 /// Flag of a passive rank whose vertex first occurs in an active triangle.
 const MOVED: u32 = 1 << 31;
 /// Triangles per GPU counting block.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) const BLOCK: usize = 1024;
 /// Vertices / ranks per parallel task.
 const CHUNK: usize = 16 * 1024;
@@ -67,7 +67,7 @@ pub(crate) struct SplitSource<'a> {
 }
 
 /// Preserve the GPU counting block size defined by the shader protocol.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn split_from_classification(
     source: SplitSource<'_>,
     plane: SlicePlane,

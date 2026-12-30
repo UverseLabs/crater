@@ -7,7 +7,7 @@
 
 /// The value of the screen override `name`, or `None` when it is unset, not
 /// valid Unicode, or screen overrides are compiled out.
-#[cfg_attr(any(not(feature = "gpu"), target_arch = "wasm32"), allow(dead_code))]
+#[cfg_attr(any(not(feature = "gpu-core"), target_arch = "wasm32"), allow(dead_code))]
 #[inline]
 pub(crate) fn var(name: &str) -> Option<String> {
     #[cfg(all(feature = "screen", not(target_arch = "wasm32")))]
@@ -23,7 +23,7 @@ pub(crate) fn var(name: &str) -> Option<String> {
 
 /// Whether the screen override `name` is set to anything (including a value
 /// that is not valid Unicode); `false` when screen overrides are compiled out.
-#[cfg_attr(any(not(feature = "gpu"), target_arch = "wasm32"), allow(dead_code))]
+#[cfg_attr(any(not(feature = "gpu-core"), target_arch = "wasm32"), allow(dead_code))]
 #[inline]
 pub(crate) fn is_set(name: &str) -> bool {
     #[cfg(all(feature = "screen", not(target_arch = "wasm32")))]

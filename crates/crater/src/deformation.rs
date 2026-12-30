@@ -1122,7 +1122,7 @@ fn solve_displacements_impl(
 /// The constrained harmonic system of one deformation, for the GPU solver
 /// (`gpu_deformation`): rows are the active free vertices in solve order.
 /// (`tests/mesh_deformation.rs` compiles this file standalone, without it.)
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) struct GpuDeformationSystem {
     selection: Selection,
@@ -1136,14 +1136,14 @@ pub(crate) struct GpuDeformationSystem {
     pub(crate) tolerance: f64,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl GpuDeformationSystem {
     pub(crate) fn active_vertices(&self) -> &[u32] {
         &self.selection.active_free
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[cfg_attr(test, allow(dead_code))]
 impl PreparedMeshDeformation {
     pub(crate) fn maximum_iterations(&self) -> u32 {

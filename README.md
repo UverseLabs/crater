@@ -111,6 +111,10 @@ The package is `crater-mesh`; in code the library is `crater`. It needs Rust
 cargo add crater-mesh --no-default-features
 ```
 
+With `gpu`, Crater uses DirectX 12, Vulkan, Metal or OpenGL. To build only some of
+them, turn off the default and name them: `--features vulkan`, `dx12`, `metal` or
+`gles`. OpenGL has no tests yet.
+
 For Python 3.10 and newer, on Windows, macOS and Linux:
 
 ```sh

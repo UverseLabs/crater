@@ -1592,7 +1592,7 @@ fn classify_edge_group(
 /// incidences on non-duplicate triangles `a` and `b`: whether
 /// [`classify_edge_group`] would mark it traversable. The GPU path resolves
 /// edges its f32 bounds cannot certify with this.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn exact_pair_traversable(
     vertices: &[[f32; 3]],
@@ -2369,7 +2369,7 @@ impl PreparedMeshSegmentation {
     /// The same preparation over `mesh`, which has the prepared mesh's
     /// triangles (the edge incidence depends on them alone) and new positions
     /// or attributes.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn replace_mesh(&mut self, mesh: Mesh) {
         debug_assert_eq!(mesh.triangles(), self.mesh.triangles());
         self.mesh = mesh;

@@ -594,14 +594,14 @@ pub(crate) fn materialize_preview_plan(
 
 /// Compact output fields retained beside the uploaded positions and indices.
 /// Source directions are transformed when a caller requests a host mesh.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) struct DeferredSurfaceChannels {
     attributes: MeshAttributes,
     source_counts: [usize; 2],
     transforms: [ChannelTransform; 2],
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl DeferredSurfaceChannels {
     fn new(
         a: MeshInstance<'_>,
@@ -709,7 +709,7 @@ impl DeferredSurfaceChannels {
     }
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn materialize_compact_draw(
     a: MeshInstance<'_>,
     b: MeshInstance<'_>,

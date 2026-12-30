@@ -132,7 +132,7 @@ fn closest_packed_triangle_budget_allows(triangle_count: usize) -> bool {
 /// The exact 32-byte representation consumed by both Rust and WGSL.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
-#[cfg_attr(feature = "gpu", derive(bytemuck::Pod, bytemuck::Zeroable))]
+#[cfg_attr(feature = "gpu-core", derive(bytemuck::Pod, bytemuck::Zeroable))]
 pub(crate) struct PackedBvhNode {
     pub min: [f32; 3],
     pub left_or_first: u32,
@@ -1202,7 +1202,7 @@ fn morton_code(point: Vec3, minimum: Vec3, inverse_extent: Vec3) -> u32 {
         | (MORTON_EXPANDED[quantized.z as usize] << 2)
 }
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "wasm-threads", feature = "gpu"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "wasm-threads", feature = "gpu-core"))]
 pub(crate) const fn morton_expand_10(mut value: u32) -> u32 {
     value &= 0x0000_03ff;
     value = (value | (value << 16)) & 0x0300_00ff;

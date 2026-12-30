@@ -845,7 +845,7 @@ fn remap_attributes(
 /// weld), under `policy`: the CPU's own remap, which for
 /// [`WeldAttributePolicy::Average`] still normalizes normals and tangent
 /// directions and replaces tangent handedness by its sign.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn single_source_attributes(
     attributes: &MeshAttributes,
     sources: &[u32],
@@ -862,7 +862,7 @@ pub(crate) fn single_source_attributes(
 
 /// [`WeldAttributePolicy::KeepRepresentative`] channels for output vertices
 /// given only their representative (lowest) source vertex.
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn representative_attributes(
     attributes: &MeshAttributes,
     representatives: &[u32],

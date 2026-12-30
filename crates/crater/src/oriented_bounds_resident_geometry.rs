@@ -1,4 +1,4 @@
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) struct ResidentSolidGeometry {
     pub words: Vec<u32>,
     pub points: u32,
@@ -7,7 +7,7 @@ pub(crate) struct ResidentSolidGeometry {
     pub screen_slack: Option<f32>,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl PreparedOrientedBounds {
     /// Serialize source geometry and the candidate directions. Extrema, support
     /// witnesses and the winning frame are determined by the device.

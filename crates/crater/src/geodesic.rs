@@ -559,13 +559,13 @@ impl SurfaceGeodesic {
     }
 
     /// Position of every graph node (source vertices first).
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn node_positions(&self) -> impl ExactSizeIterator<Item = DVec3> + '_ {
         self.data.nodes.iter().map(|node| node.position)
     }
 
     /// Sorted, deduplicated `(target, length)` neighbors of one graph node.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn node_neighbors(&self, node: usize) -> impl ExactSizeIterator<Item = (u32, f64)> + '_ {
         self.data.adjacency[node]
             .iter()
@@ -593,7 +593,7 @@ impl SurfaceGeodesic {
 
     /// A field assembled from per-node labels computed elsewhere (the GPU
     /// path), with the same meaning as the fields of [`Self::distances`].
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn field_from_parts(
         &self,
         sources: Vec<u32>,

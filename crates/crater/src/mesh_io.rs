@@ -1994,7 +1994,7 @@ fn check_ply_working_set(
     add_vec_bytes::<[usize; 3]>(&mut total, scratch.saturating_sub(2), limits)
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn position_binary_ply_layout(
     mesh: &Mesh, options: MeshExportOptions,
 ) -> MeshIoResult<Option<(Vec<u8>, usize)>> {

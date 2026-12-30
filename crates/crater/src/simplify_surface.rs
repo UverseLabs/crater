@@ -2289,7 +2289,7 @@ pub(crate) struct FirstPass<'a> {
     valid: bool,
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 impl<'a> FirstPass<'a> {
     pub(crate) fn new(
         order: &'a [u32],
@@ -2434,7 +2434,7 @@ fn parallel_setup(mesh: &Mesh) -> bool {
         && !sequential_setup_forced()
 }
 
-#[cfg(feature = "gpu")]
+#[cfg(feature = "gpu-core")]
 pub(crate) fn prepare(mesh: &Mesh) -> Option<(Vec<u32>, Vec<u32>, FixedSource)> {
     let count = mesh.vertex_count();
     if count == 0 || count >= EXTERIOR as usize {
@@ -4420,7 +4420,7 @@ fn a_contact_free_reduction_must_not_turn_a_closed_shell_inside_out() {
     }
 }
 
-#[cfg(all(test, feature = "gpu"))]
+#[cfg(all(test, feature = "gpu-core"))]
 mod prepared_edge_tests {
     use super::*;
 

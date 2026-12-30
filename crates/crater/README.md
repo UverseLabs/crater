@@ -80,7 +80,8 @@ More: [mesh Booleans](https://crater.uverse.dev/guides/mesh-boolean-rust/),
 and [running on the GPU](https://crater.uverse.dev/guides/gpu-mesh-processing-rust/).
 
 For a CPU-only build, turn off the default `gpu` feature:
-`cargo add crater-mesh --no-default-features`.
+`cargo add crater-mesh --no-default-features`. To build only some graphics systems,
+add `--features` with `dx12`, `vulkan`, `metal` or `gles`. OpenGL has no tests yet.
 
 ## Three modes, one API
 

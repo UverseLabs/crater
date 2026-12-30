@@ -184,14 +184,14 @@ impl LevelSetGrid {
     }
 
     /// The f64 world minimum and extent the CPU maps normalized vertices with.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn world_min_extent(self) -> ([f64; 3], [f64; 3]) {
         (self.min().to_array(), self.extent().to_array())
     }
 
     /// The normalized lattice coordinates of one axis, as
     /// `normalized_position` computes them.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn normalized_axis(self, axis: usize) -> Vec<f64> {
         let cells = f64::from(self.dimensions[axis] - 1);
         (0..self.dimensions[axis])
@@ -530,7 +530,7 @@ impl PreparedLevelSet {
     }
 
     /// The validation [`Self::extract`] performs before any extraction work.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     pub(crate) fn validate_extract(&self, options: LevelSetOptions) -> LevelSetResult<()> {
         validate_options(self.grid, options)
     }
@@ -589,7 +589,7 @@ impl PreparedLevelSet {
     /// counts the GPU measured (no Freudenthal extraction has non-manifold
     /// edges or unreferenced vertices) and `signed_volume`, the CPU's
     /// sequential sum of [`level_set_volume_term`] in triangle order.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "gpu-core")]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn assemble_gpu_result(
         &self,
