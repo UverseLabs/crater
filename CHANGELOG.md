@@ -2,40 +2,7 @@
 
 ## [Unreleased]
 
-### JavaScript package, next version 1.3.0
-
-No breaking changes: code written for 1.2.0 keeps working.
-
-#### Added
-
-- `simplify`: `branching` and `conflicting` say what happens to vertices where the surface branches or where triangles disagree about the outside. `minArea` leaves out steps that make a triangle too small, `blend: false` keeps original UVs and colours instead of mixing them, and `keepUnused` keeps vertices that no triangle uses.
-- `compare`: `oneWay` measures only from the first mesh to the second, on the CPU and the GPU.
-- `distance`: `exact` rounds only the result, and `limits` allows larger meshes.
-- `contains`: `onSurface` marks points that lie on the surface.
-- `align` on the GPU: a result that stays there also has `rms` and `converged`.
-- `orientedBox`: `limits` allows shapes with more faces when `tight` is set, on the CPU and the GPU.
-
-`keepUnused` also works with the GPU. The GPU refuses the other new settings of `simplify`, and `onSurface`, with an error.
-
-#### Changed
-
-- `components`, `sharpEdges`, `curvature`, `smooth` and `split` on the GPU start faster on every mesh after the first one.
-
-#### Fixed
-
-- The README of 1.2.0 said that the package has every setting of the Rust engine, but the ones above were missing. The test that compares the two now reads the whole engine, and it also runs on Windows.
-- `orientedBox` gives an error for a setting that does not exist, as the other operations do.
-- `maxTurn` and `maxBend` outside of their range give an error that names them. `maxBend` below 0 was accepted before.
-- `align` on the GPU uses the normals of the target when it has some, as the CPU does. It ignored them before, so results can change a little. `normals: 'smooth'` gave an error there.
-- A result of `closestPoints` that stays on the GPU no longer changes when the mesh moves on with `moveVertices` before you read it.
-- A `tolerance` or `relativeTolerance` below 0 gives an error everywhere. `collisions`, `distance`, `booleanChain`, `outerShell` and others accepted it before.
-
-#### Not in JavaScript yet
-
-- Python's `details` and `many`: where every triangle and vertex of a result comes from, the reports of the Rust library, and one call for many meshes.
-- `moveVertices` takes arrays only. The Rust engine can also move a mesh straight from a buffer on the GPU.
-
-## [1.1.1] - not published yet
+## [1.1.1] - 2026-12-29
 
 No breaking changes: code written for 1.1.0 compiles unchanged.
 
@@ -57,6 +24,39 @@ No breaking changes: code written for 1.1.0 compiles unchanged.
 ### Python package, the first version
 
 `crater-mesh` for Python 3.10 and newer: 96 operations with NumPy arrays on the CPU, 56 of them also on the GPU. Results can stay on the GPU, and twelve operations take them from there without a copy. `many` runs an operation on a list of meshes, and `details` tells where every triangle and vertex of a result comes from, with the reports of the Rust library. [Quick start, table and limits](packages/python/README.md).
+
+## JavaScript package 1.3.0 - 2026-12-29
+
+No breaking changes: code written for 1.2.0 keeps working.
+
+### Added
+
+- `simplify`: `branching` and `conflicting` say what happens to vertices where the surface branches or where triangles disagree about the outside. `minArea` leaves out steps that make a triangle too small, `blend: false` keeps original UVs and colours instead of mixing them, and `keepUnused` keeps vertices that no triangle uses.
+- `compare`: `oneWay` measures only from the first mesh to the second, on the CPU and the GPU.
+- `distance`: `exact` rounds only the result, and `limits` allows larger meshes.
+- `contains`: `onSurface` marks points that lie on the surface.
+- `align` on the GPU: a result that stays there also has `rms` and `converged`.
+- `orientedBox`: `limits` allows shapes with more faces when `tight` is set, on the CPU and the GPU.
+
+`keepUnused` also works with the GPU. The GPU refuses the other new settings of `simplify`, and `onSurface`, with an error.
+
+### Changed
+
+- `components`, `sharpEdges`, `curvature`, `smooth` and `split` on the GPU start faster on every mesh after the first one.
+
+### Fixed
+
+- The README of 1.2.0 said that the package has every setting of the Rust engine, but the ones above were missing. The test that compares the two now reads the whole engine, and it also runs on Windows.
+- `orientedBox` gives an error for a setting that does not exist, as the other operations do.
+- `maxTurn` and `maxBend` outside of their range give an error that names them. `maxBend` below 0 was accepted before.
+- `align` on the GPU uses the normals of the target when it has some, as the CPU does. It ignored them before, so results can change a little. `normals: 'smooth'` gave an error there.
+- A result of `closestPoints` that stays on the GPU no longer changes when the mesh moves on with `moveVertices` before you read it.
+- A `tolerance` or `relativeTolerance` below 0 gives an error everywhere. `collisions`, `distance`, `booleanChain`, `outerShell` and others accepted it before.
+
+### Not in JavaScript yet
+
+- Python's `details` and `many`: where every triangle and vertex of a result comes from, the reports of the Rust library, and one call for many meshes.
+- `moveVertices` takes arrays only. The Rust engine can also move a mesh straight from a buffer on the GPU.
 
 ## [1.1.0] - 2026-12-29
 
