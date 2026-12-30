@@ -156,6 +156,8 @@ for (int i = 0; i < 10; i++)
 using Mesh result = preview.ToMesh(); // a mesh of its own, to save or edit
 ```
 
+[A complete example](https://github.com/UverseLabs/crater/blob/main/packages/csharp/examples/LiveCut/Program.cs)
+
 ## Memory
 
 Meshes and results are `IDisposable`. `using` frees them at once, and the garbage
@@ -355,8 +357,8 @@ something that is neither in C# nor in the lists.
 surfaces without UVs, colours or materials. `Repair` keeps only the materials.
 
 **DirectX 12.** Crater uses Vulkan on Windows when the driver has it. Without Vulkan
-it uses DirectX 12, which gives the same results. But its compiler is slow, so the
-first call of an operation usually takes seconds, and for a few such as `LevelSet` and
+it uses DirectX 12, with the same results except for rounding. Its compiler is slow, so
+the first call of an operation usually takes seconds, and for a few such as `LevelSet` and
 `VertexNeighbors` several minutes. Later calls are fast.
 
 **Systems.** The package has libraries for Windows (x64), macOS 11 and newer, and
