@@ -511,7 +511,7 @@ sh scripts/libraries.sh
 dotnet pack src/Crater -c Release -o dist
 ```
 
-MIT licensed. [Source](https://github.com/UverseLabs/crater/tree/main/packages/csharp) ·
+MIT licensed, except `dxcompiler.dll`, which has [Microsoft's terms](https://github.com/UverseLabs/crater/blob/main/packages/csharp/LICENSE-DXC.txt). [Source](https://github.com/UverseLabs/crater/tree/main/packages/csharp) ·
 [Rust library](https://crates.io/crates/crater-mesh) ·
 [Python package](https://pypi.org/project/crater-mesh/) ·
 [JavaScript package](https://www.npmjs.com/package/@uverse.dev/crater)

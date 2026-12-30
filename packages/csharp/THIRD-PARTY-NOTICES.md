@@ -115,10 +115,12 @@ The adapters under `benchmarks/adapters/` build against separate checkouts of
 Manifold, MeshLib and Trueform. None of that code is in this repository; each
 library keeps its own license.
 
-## DirectX Shader Compiler 1.8.2502.8 (University of Illinois/NCSA, MIT)
+## DirectX Shader Compiler 1.8.2502.8 (Microsoft, University of Illinois/NCSA, MIT)
 
 `runtimes/win-x64/native/dxcompiler.dll` is the unchanged file of the package
 `Microsoft.Direct3D.DXC` from <https://www.nuget.org/packages/Microsoft.Direct3D.DXC>.
+Microsoft lists it as a file that programs may bring along. Its terms are in
+`LICENSE-DXC.txt`, and the licenses of its source code follow here.
 
 ```text
 ==============================================================================

@@ -23,5 +23,5 @@ body:
     id: system
     attributes:
       label: Crater version, OS and GPU
-      placeholder: crater-mesh 1.1.1, Windows 11, RTX 4070
+      placeholder: crater-mesh 1.2.0, Windows 11, RTX 4070
     validations: { required: true }

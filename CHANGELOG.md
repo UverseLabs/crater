@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
+The Rust library, the Python package and the C# package. No breaking changes: Rust code written for 1.1.1 compiles unchanged.
+
 ### Splitting a mesh, in every package
 
 #### Fixed
@@ -36,12 +40,26 @@
 
 ### C# package
 
+#### Changed
+
 - The package brings Microsoft's shader compiler for DirectX 12. With it `new Gpu()` takes about 3 seconds instead of 20.
+
+#### Fixed
+
 - `GpuPreview.HasMaterials` was always `false`, also when the result had materials.
+
+## JavaScript package 1.3.1 - 2026-12-30
+
+No breaking changes: code written for 1.3.0 keeps working.
+
+### Fixed
+
+- `split` through vertices, such as through the center of a sphere, no longer leaves triangles without area along the cut. A split of a mesh that is only on the GPU can still leave some.
+- `split` closes a cut with many outlines or with holes much faster. A cut near the top of a wavy torus with 496,000 triangles took 25 seconds in the Rust library and now takes a fraction of a second.
 
 ## C# package 1.1.1 - 2026-12-30
 
-The first version, with the engine of the Rust library 1.1.1 and the changes to it that are listed under Unreleased above.
+The first version, with the engine of the Rust library 1.1.1 and most of the changes that are listed under 1.2.0 above. The ones to splitting came later.
 
 ### Added
 
