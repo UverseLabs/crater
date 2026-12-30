@@ -18,6 +18,7 @@
 #### Added
 
 - `Crater.Mesh`, a package for .NET with all 96 operations on the CPU and 56 of them on the GPU. Results can stay on the GPU, and twelve operations take them from there. Every operation also has an `Async` version. The [README](packages/csharp/README.md) lists what the engine has and the package does not.
+- `GpuPlugin` lets your own GPU code override every operation, also the 40 that Crater has only on the CPU. Without a plugin these throw a `NoGpuVersionException`.
 
 ### C interface
 

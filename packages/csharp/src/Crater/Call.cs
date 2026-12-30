@@ -171,7 +171,8 @@ namespace Crater
         public CraterGpuMesh* Use(GpuMesh mesh, string name)
         {
             if (mesh is null) throw new ArgumentNullException(name);
-            return (CraterGpuMesh*)Hold(mesh.Handle, nameof(GpuMesh));
+            if (mesh.Plugin != null) throw new GpuChainException("This mesh is in the memory of a plugin, which Crater cannot read. Copy it with ToMesh() first.");
+            return (CraterGpuMesh*)Hold(mesh.Handle!, nameof(GpuMesh));
         }
 
         public CraterMesh** Use(in Meshes meshes, string name)

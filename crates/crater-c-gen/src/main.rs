@@ -126,6 +126,8 @@ fn main() -> ExitCode {
     }
     let tests = "packages/csharp/tests/Crater.Tests/Generated/Calls.g.cs";
     files.push((tests.into(), sharp::calls()));
+    let tests = "packages/csharp/tests/Crater.Tests/Generated/Plugins.g.cs";
+    files.push((tests.into(), sharp::plugins()));
     let mut old = 0;
     for (name, text) in files {
         let path = root.join(&name);

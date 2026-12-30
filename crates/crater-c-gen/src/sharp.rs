@@ -403,6 +403,20 @@ fn result(shape: &Shape, out: &mut String) {
         .expect("memory");
     }
     out.push_str("        }\n");
+    let declared: Vec<_> = own
+        .iter()
+        .map(|((field, _, _), (kind, _))| format!("{kind} {}", camel(field)))
+        .collect();
+    writeln!(
+        out,
+        "\n        /// <summary>Makes one, in a <see cref=\"GpuPlugin\"/> for example.</summary>\n        public {name}({})\n        {{",
+        declared.join(", ")
+    )
+    .expect("memory");
+    for ((field, _, _), _) in &own {
+        writeln!(out, "            {} = {};", sharp(field), camel(field)).expect("memory");
+    }
+    out.push_str("        }\n");
     for ((field, _, what), (kind, _)) in &own {
         let what = match text(what, &[]) {
             what if what.is_empty() => format!("{}.", capital(&field.replace('_', " "))),
@@ -428,6 +442,14 @@ fn result(shape: &Shape, out: &mut String) {
             writeln!(out, "            {}{maybe}.Dispose();", sharp(field)).expect("memory");
         }
         if has_memory {
+            // Values that are a part of a result leave this to its owner.
+            for ((field, _, _), (kind, _)) in &own {
+                if kind.starts_with("Values<") {
+                    let maybe = if kind.ends_with('?') { "?" } else { "" };
+                    writeln!(out, "            {}{maybe}.Dispose();", sharp(field))
+                        .expect("memory");
+                }
+            }
             out.push_str("            owner?.Dispose();\n");
         }
         out.push_str("        }\n");
@@ -476,8 +498,8 @@ fn returned(op: &Op, on_gpu: bool) -> (String, String) {
             "from.List(layer => layer.List(own => new Contour(own)))".into(),
         ),
         (_, "ImprintPair") => (
-            "(ImprintResult First, ImprintResult Second)".into(),
-            "from.Two(own => new ImprintResult(own))".into(),
+            format!("(ImprintResult<{mesh}> First, ImprintResult<{mesh}> Second)"),
+            format!("from.Two(own => new ImprintResult<{mesh}>(own))"),
         ),
         ("collisions" | "self_collisions", _) => array("Pair"),
         ("triangle_neighbors", _) => array("Int3"),
@@ -556,12 +578,7 @@ fn parameter(arg: &Entry, is_inline: bool) -> Parameter {
         doc: None,
         fixed: Some(format!("fixed ({of}* {own} = {data})")),
         copied: Some(format!(
-            "{of}* {own} = call.Copy{}({data});\nvar {count} = (nuint){length};",
-            if kind.starts_with("ReadOnlySpan") {
-                ""
-            } else {
-                ""
-            }
+            "{of}* {own} = call.Copy({data});\nvar {count} = (nuint){length};"
         )),
         passed: vec![
             if of == native {
@@ -720,8 +737,213 @@ fn parameters(op: &Op, chain: bool) -> Vec<Parameter> {
     list
 }
 
-fn method(op: &Op, site: Site, chain: bool, out: &mut String) {
+/// The method that people call on the GPU, and the one that a plugin overrides.
+/// `docs` is the finished text above both.
+fn front(
+    kind: &str,
+    name: &str,
+    declared: &[String],
+    keeps: bool,
+    docs: &str,
+    out: &mut String,
+    plugin: &mut String,
+) {
+    let args: Vec<_> = declared
+        .iter()
+        .map(|own| {
+            let left = own.split(" = ").next().unwrap_or(own);
+            left.rsplit_once(' ').expect("a type and a name")
+        })
+        .collect();
+    let names: Vec<_> = args.iter().map(|own| own.1).collect();
+    let (names, declared) = (names.join(", "), declared.join(", "));
+    // Its memory must not go while a plugin reads it.
+    let is_alive = [
+        "Mesh",
+        "GpuMesh",
+        "Placed",
+        "Meshes",
+        "Points",
+        "Indices",
+        "NewPositions",
+        "ReadOnlySpan<BooleanStep>",
+    ];
+    let alive: String = args
+        .iter()
+        .filter(|own| is_alive.contains(&own.0))
+        .map(|own| format!("            Alive.Keep({});\n", own.1))
+        .collect();
+    let (place, keep, kept) = match keeps {
+        true => ("gpu.", "Keep", "Kept."),
+        false => ("", "", ""),
+    };
+    writeln!(
+        out,
+        "{docs}        public {kind} {name}({declared})\n        {{\n            \
+         if ({place}Plugin is not GpuPlugin plugin) return Engine{name}({names});\n            \
+         var made = plugin.{keep}{name}({names});\n{alive}            return made;\n        }}\n"
+    )
+    .expect("memory");
+    writeln!(
+        plugin,
+        "{docs}        public virtual {kind} {keep}{name}({declared}) =>\n            \
+         next is null ? Gpu.{kept}Engine{name}({names}) : next.{keep}{name}({names});\n"
+    )
+    .expect("memory");
+}
+
+/// What stands in the place of an operation that the engine does not have.
+fn missing(kind: &str, name: &str, declared: &str, keeps: bool, chain: bool, out: &mut String) {
+    let gpu = if keeps { "gpu." } else { "" };
+    let error = format!("{gpu}Missing(\"{name}\", {chain})");
+    let comma = if declared.is_empty() { "" } else { ", " };
+    writeln!(
+        out,
+        "        internal {kind} Engine{name}({declared}) => throw {error};\n\n        \
+         internal Task<{kind}> Engine{name}Async({declared}{comma}CancellationToken cancel = default) => Task.FromException<{kind}>({error});\n"
+    )
+    .expect("memory");
+}
+
+const CANCEL: &str = "CancellationToken cancel = default";
+
+fn later_doc(name: &str) -> String {
+    format!("        /// <summary>The same as <c>{name}</c>, in the background.</summary>\n")
+}
+
+/// Methods whose work is written by hand, or that only a plugin can have:
+/// what they return on the GPU or as an ordinary result, the arguments, whether
+/// the engine has them on the CPU's and on the GPU's side, and an explanation.
+struct ByHand {
+    name: &'static str,
+    here: &'static str,
+    kept: &'static str,
+    args: &'static [&'static str],
+    /// With results here, and with results that stay.
+    has: [bool; 2],
+    doc: [&'static str; 2],
+}
+
+const MOVES: &str = "A copy of a mesh with other positions, for animated meshes. What the GPU holds for rays and nearest points moves over to the copy, so they go on without preparing it again. Pass the copy the next time.";
+
+const BY_HAND: &[ByHand] = &[
+    ByHand {
+        name: "MoveVertices",
+        here: "Mesh",
+        kept: "GpuMesh",
+        args: &["Mesh mesh", "Points positions"],
+        has: [true, true],
+        doc: [
+            MOVES,
+            "A copy of a mesh with other positions, which stays on the GPU. <c>Raycast</c> and <c>ClosestPoints</c> take it from there.",
+        ],
+    },
+    ByHand {
+        name: "MoveVertices",
+        here: "Mesh",
+        kept: "GpuMesh",
+        args: &["GpuMesh mesh", "Points positions"],
+        has: [false, true],
+        doc: [
+            MOVES,
+            "The same for a mesh that is only on the GPU. It has to come from <c>MoveVertices</c>, and it goes in only once.",
+        ],
+    },
+    ByHand {
+        name: "ToPly",
+        here: "Values<byte>",
+        kept: "GpuResult<Values<byte>>",
+        args: &["Mesh mesh"],
+        has: [true, true],
+        doc: [
+            "The bytes of a binary PLY file, written by the GPU. <see cref=\"Mesh.Write(MeshFormat)\"/> has the other formats.",
+            "The bytes of a binary PLY file, which stay on the GPU. The CPU writes a mesh with more than positions, and then <c>Uploaded</c> is true.",
+        ],
+    },
+    ByHand {
+        name: "ToPly",
+        here: "Values<byte>",
+        kept: "GpuResult<Values<byte>>",
+        args: &["GpuMesh mesh"],
+        has: [false, false],
+        doc: ["The bytes of a binary PLY file."; 2],
+    },
+    ByHand {
+        name: "Read",
+        here: "Mesh",
+        kept: "GpuMesh",
+        args: &["ReadOnlySpan<byte> file", "ReadSettings? settings = null"],
+        has: [false, false],
+        doc: ["Reads the bytes of an STL, OBJ, PLY or Crater file."; 2],
+    },
+    ByHand {
+        name: "Write",
+        here: "Values<byte>",
+        kept: "GpuResult<Values<byte>>",
+        args: &["Mesh mesh", "MeshFormat format"],
+        has: [false, false],
+        doc: ["The bytes of a file. <c>ToPly</c> writes PLY on the GPU."; 2],
+    },
+    ByHand {
+        name: "Write",
+        here: "Values<byte>",
+        kept: "GpuResult<Values<byte>>",
+        args: &["GpuMesh mesh", "MeshFormat format"],
+        has: [false, false],
+        doc: ["The bytes of a file."; 2],
+    },
+];
+
+/// What the text of a method says when only a plugin can do it.
+fn only_plugins(chain: bool) -> &'static str {
+    match chain {
+        true => {
+            " Crater cannot do this with a mesh that is only on the GPU, but a <see cref=\"GpuPlugin\"/> can."
+        }
+        false => {
+            " Crater has no GPU version of this, but a <see cref=\"GpuPlugin\"/> can bring one."
+        }
+    }
+}
+
+fn by_hand(keeps: bool, out: &mut String, plugin: &mut String) {
+    for own in BY_HAND {
+        let at = usize::from(keeps);
+        let kind = if keeps { own.kept } else { own.here };
+        let mut summary = own.doc[at].to_owned();
+        let chain = own.args[0] == "GpuMesh mesh" && own.name != "Write";
+        if !own.has[at] {
+            summary += only_plugins(chain);
+        }
+        let mut docs = String::new();
+        doc("summary", &summary, "        ", &mut docs);
+        let mut declared: Vec<String> = own.args.iter().map(|own| (*own).into()).collect();
+        if keeps && own.name == "MoveVertices" {
+            declared[1] = "NewPositions positions".into();
+        }
+        front(kind, own.name, &declared, keeps, &docs, out, plugin);
+        if !own.has[at] {
+            missing(kind, own.name, &declared.join(", "), keeps, chain, out);
+        }
+        declared.push(CANCEL.into());
+        let (kind, name) = (format!("Task<{kind}>"), format!("{}Async", own.name));
+        front(
+            &kind,
+            &name,
+            &declared,
+            keeps,
+            &later_doc(own.name),
+            out,
+            plugin,
+        );
+    }
+}
+
+/// `plugin` gets the methods for a plugin.
+fn method(op: &Op, site: Site, chain: bool, out: &mut String, plugin: &mut String) {
     let keeps = matches!(site, Site::Kept | Site::ManyKept);
+    let on_gpu = matches!(site, Site::Gpu | Site::Kept);
+    let has = !on_gpu || op.gpu && (op.chains || !chain);
     let name = sharp(op.name);
     let list = parameters(op, chain);
 
@@ -761,8 +983,8 @@ fn method(op: &Op, site: Site, chain: bool, out: &mut String) {
         _ => "gpu_batch_",
     };
     let function = format!("Native.crater_{prefix}{}", op.name);
-    let declared: Vec<_> = list.iter().map(|own| own.declared.as_str()).collect();
-    let declared = declared.join(", ");
+    let all: Vec<_> = list.iter().map(|own| own.declared.clone()).collect();
+    let declared = all.join(", ");
 
     // The text.
     let arguments: Vec<&str> = op
@@ -773,15 +995,37 @@ fn method(op: &Op, site: Site, chain: bool, out: &mut String) {
         .chain(["mesh", "others", "first", "second", "meshes", "steps"])
         .collect();
     let mut summary = text(op.doc, &arguments);
-    if chain {
+    if !has {
+        summary += only_plugins(chain && op.gpu);
+    } else if chain {
         summary += " This one takes a mesh that is only on the GPU.";
     }
-    doc("summary", &summary, "        ", out);
+    let mut docs = String::new();
+    doc("summary", &summary, "        ", &mut docs);
     for (name, what) in list.iter().filter_map(|own| own.doc.as_ref()) {
-        doc(&format!("param name=\"{name}\""), what, "        ", out);
+        doc(
+            &format!("param name=\"{name}\""),
+            what,
+            "        ",
+            &mut docs,
+        );
     }
     if op.out.ends_with('?') {
-        out.push_str("        /// <returns>The result, or null when there is none.</returns>\n");
+        docs.push_str("        /// <returns>The result, or null when there is none.</returns>\n");
+    }
+    if on_gpu {
+        front(&kind, &name, &all, keeps, &docs, out, plugin);
+        let mut all = all.clone();
+        all.push(CANCEL.into());
+        let (kind_later, later) = (format!("Task<{kind}>"), format!("{name}Async"));
+        let docs = later_doc(&name);
+        front(&kind_later, &later, &all, keeps, &docs, out, plugin);
+        if !has {
+            missing(&kind, &name, &declared, keeps, chain && op.gpu, out);
+            return;
+        }
+    } else {
+        out.push_str(&docs);
     }
 
     if matches!(site, Site::Many | Site::ManyKept) {
@@ -823,10 +1067,16 @@ fn method(op: &Op, site: Site, chain: bool, out: &mut String) {
         return;
     }
 
-    let modifier = if site == Site::Cpu {
-        "public static"
+    let modifier = if on_gpu { "internal" } else { "public static" };
+    let docs = if on_gpu {
+        String::new()
     } else {
-        "public"
+        later_doc(&name)
+    };
+    let name = if on_gpu {
+        format!("Engine{name}")
+    } else {
+        name
     };
     let gpu = match site {
         Site::Cpu => None,
@@ -858,7 +1108,7 @@ fn method(op: &Op, site: Site, chain: bool, out: &mut String) {
     let comma = if declared.is_empty() { "" } else { ", " };
     writeln!(
         out,
-        "        /// <summary>The same as <c>{name}</c>, in the background.</summary>\n        {modifier} Task<{kind}> {name}Async({declared}{comma}CancellationToken cancel = default)\n        {{\n            \
+        "{docs}        {modifier} Task<{kind}> {name}Async({declared}{comma}CancellationToken cancel = default)\n        {{\n            \
          var call = new Call(true);\n            try\n            {{"
     )
     .expect("memory");
@@ -917,19 +1167,24 @@ fn copy(own: &Parameter, names: &mut Vec<String>, indent: &str, out: &mut String
     }
 }
 
-fn methods(class: &str, site: Site) -> String {
+fn methods(class: &str, site: Site, plugin: &mut String) -> String {
     let mut out = HEAD.to_owned();
     writeln!(out, "    {class}\n    {{").expect("memory");
+    if matches!(site, Site::Gpu | Site::Kept) {
+        by_hand(site == Site::Kept, &mut out, plugin);
+    }
     for op in OPS {
         match site {
-            Site::Cpu => method(op, site, false, &mut out),
-            Site::Gpu | Site::Kept if op.gpu => {
-                method(op, site, false, &mut out);
-                if op.chains {
-                    method(op, site, true, &mut out);
+            Site::Cpu => method(op, site, false, &mut out, plugin),
+            Site::Gpu | Site::Kept if op.name != "move_vertices" => {
+                method(op, site, false, &mut out, plugin);
+                if matches!(op.meshes, Meshes::One(_)) {
+                    method(op, site, true, &mut out, plugin);
                 }
             }
-            Site::Many | Site::ManyKept if op.together => method(op, site, false, &mut out),
+            Site::Many | Site::ManyKept if op.together => {
+                method(op, site, false, &mut out, plugin);
+            }
             _ => {}
         }
     }
@@ -995,11 +1250,12 @@ pub fn calls() -> String {
         };
         for later in [false, true] {
             put("Cpu", "Cpu", false, later);
-            if op.gpu {
-                put("Gpu", "a.Gpu", false, later);
-                put("Kept", "a.Gpu.Kept", false, later);
+            if op.name == "move_vertices" {
+                continue;
             }
-            if op.chains && op.gpu {
+            put("Gpu", "a.Gpu", false, later);
+            put("Kept", "a.Gpu.Kept", false, later);
+            if matches!(op.meshes, Meshes::One(_)) {
                 put("GpuChain", "a.Gpu", true, later);
                 put("KeptChain", "a.Gpu.Kept", true, later);
             }
@@ -1009,7 +1265,106 @@ pub fn calls() -> String {
             put("ManyKept", "a.Many.Kept", false, false);
         }
     }
+    out.push_str("        };\n\n        /// <summary>The engine has them only on the CPU.</summary>\n        public static readonly string[] OnlyOnCpu =\n        {\n");
+    for op in OPS
+        .iter()
+        .filter(|op| !op.gpu && op.name != "move_vertices")
+    {
+        writeln!(out, "            \"{}\",", op.name).expect("memory");
+    }
     out + "        };\n    }\n}\n"
+}
+
+/// For the tests: a plugin that only passes everything on, and one that brings
+/// its own version of everything.
+pub fn plugins() -> String {
+    let mut out = HEAD.replace("namespace Crater\n", "namespace Crater.Tests\n");
+    let mut passing = String::new();
+    let mut own = String::new();
+    for op in OPS.iter().filter(|op| op.name != "move_vertices") {
+        let name = sharp(op.name);
+        for chain in [false, true] {
+            if chain && !matches!(op.meshes, Meshes::One(_)) {
+                continue;
+            }
+            let list = parameters(op, chain);
+            let declared: Vec<_> = list.iter().map(|own| own.declared.clone()).collect();
+            let declared = declared.join(", ");
+            let mut passed = Vec::new();
+            let mut here = Vec::new();
+            for own in &list {
+                let left = own.declared.split(" = ").next().unwrap_or("");
+                let (kind, name) = left.rsplit_once(' ').expect("a type and a name");
+                passed.push(name.to_owned());
+                here.push(match kind {
+                    "GpuMesh" | "Placed" | "Meshes" | "ReadOnlySpan<BooleanStep>" => {
+                        format!("Copies.Here({name})")
+                    }
+                    _ => name.to_owned(),
+                });
+            }
+            let (passed, here) = (passed.join(", "), here.join(", "));
+            for keeps in [false, true] {
+                let (inside, _) = returned(op, keeps);
+                let kind = match keeps && op.out != "Mesh" && !holds_mesh(op) {
+                    true if inside.ends_with('?') => {
+                        format!("GpuResult<{}>?", inside.trim_end_matches('?'))
+                    }
+                    true => format!("GpuResult<{inside}>"),
+                    false => inside,
+                };
+                let word = if keeps { "Keep" } else { "" };
+                let comma = if declared.is_empty() { "" } else { ", " };
+                writeln!(
+                    passing,
+                    "        public override {kind} {word}{name}({declared}) {{ Calls.Add(\"{word}{name}\"); return base.{word}{name}({passed}); }}\n        \
+                     public override Task<{kind}> {word}{name}Async({declared}{comma}CancellationToken cancel = default) {{ Calls.Add(\"{word}{name}Async\"); return base.{word}{name}Async({passed}{comma}cancel); }}"
+                )
+                .expect("memory");
+                let work = match keeps {
+                    true => format!("Copies.Keep(Cpu.{name}({here}))"),
+                    false => format!("Cpu.{name}({here})"),
+                };
+                let later = match keeps {
+                    true => format!("Task.FromResult({word}{name}({passed}))"),
+                    false => format!("Cpu.{name}Async({here}{comma}cancel)"),
+                };
+                writeln!(
+                    own,
+                    "        public override {kind} {word}{name}({declared}) => {work};\n        \
+                     public override Task<{kind}> {word}{name}Async({declared}{comma}CancellationToken cancel = default) => {later};"
+                )
+                .expect("memory");
+            }
+        }
+    }
+    writeln!(
+        out,
+        "    /// <summary>Overrides everything, notes it, and passes it on.</summary>\n    internal sealed partial class PassingPlugin : GpuPlugin\n    {{\n        \
+         public readonly System.Collections.Concurrent.ConcurrentBag<string> Calls = new();\n{passing}    }}\n\n    \
+         /// <summary>Has everything itself. A real one would use the GPU.</summary>\n    internal sealed partial class WholePlugin : GpuPlugin\n    {{\n{own}    }}\n\n    \
+         internal static partial class Copies\n    {{"
+    )
+    .expect("memory");
+    // Results with a mesh inside.
+    for shape in SHAPES.iter().filter(|shape| shape.generic) {
+        let name = shape.name;
+        let parts: Vec<_> = shape
+            .fields
+            .iter()
+            .map(|(field, kind, _)| match kind.starts_with("mesh") {
+                true => format!("Keep(own.{})", sharp(field)),
+                false => format!("own.{}", sharp(field)),
+            })
+            .collect();
+        writeln!(
+            out,
+            "        public static {name}<GpuMesh> Keep({name}<Mesh> own) => new {name}<GpuMesh>({});",
+            parts.join(", ")
+        )
+        .expect("memory");
+    }
+    out + "    }\n}\n"
 }
 
 pub fn write(root: &Path, generated: &str) -> Vec<(String, String)> {
@@ -1018,27 +1373,30 @@ pub fn write(root: &Path, generated: &str) -> Vec<(String, String)> {
     let native = native(root, &own);
     let _ = std::fs::remove_file(&own);
     let partial = |name: &str| format!("public sealed unsafe partial class {name}");
-    vec![
+    let mut plugin = format!("{HEAD}    public abstract partial class GpuPlugin\n    {{\n");
+    let mut classes = Vec::new();
+    for (name, class, site) in [
+        (
+            "Cpu",
+            "public static unsafe partial class Cpu".into(),
+            Site::Cpu,
+        ),
+        ("Gpu", partial("Gpu"), Site::Gpu),
+        ("GpuKept", partial("GpuKept"), Site::Kept),
+        ("GpuMany", partial("GpuMany"), Site::Many),
+        ("GpuManyKept", partial("GpuManyKept"), Site::ManyKept),
+    ] {
+        classes.push((format!("{name}.g.cs"), methods(&class, site, &mut plugin)));
+    }
+    plugin.truncate(plugin.trim_end().len());
+    plugin += "\n    }\n}\n";
+    let mut files = vec![
         ("Native.g.cs".into(), native),
         ("Enums.g.cs".into(), enums()),
         ("Settings.g.cs".into(), all_settings()),
         ("Results.g.cs".into(), results()),
-        (
-            "Cpu.g.cs".into(),
-            methods("public static unsafe partial class Cpu", Site::Cpu),
-        ),
-        ("Gpu.g.cs".into(), methods(&partial("Gpu"), Site::Gpu)),
-        (
-            "GpuKept.g.cs".into(),
-            methods(&partial("GpuKept"), Site::Kept),
-        ),
-        (
-            "GpuMany.g.cs".into(),
-            methods(&partial("GpuMany"), Site::Many),
-        ),
-        (
-            "GpuManyKept.g.cs".into(),
-            methods(&partial("GpuManyKept"), Site::ManyKept),
-        ),
-    ]
+        ("GpuPlugin.g.cs".into(), plugin),
+    ];
+    files.extend(classes);
+    files
 }

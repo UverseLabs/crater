@@ -9,7 +9,8 @@ namespace Crater
     /// <summary>One array of a result on the GPU.</summary>
     public sealed class GpuArray
     {
-        internal GpuArray(string name, Type type, int count, int columns, long bytes) =>
+        /// <summary>Describes one, for a <see cref="PluginResult{T}"/>.</summary>
+        public GpuArray(string name, Type type, int count, int columns, long bytes) =>
             (Name, Type, Count, Columns, Bytes) = (name, type, count, columns, bytes);
 
         /// <summary>Its name.</summary>
@@ -27,12 +28,20 @@ namespace Crater
     /// <summary>Arrays in the memory of the GPU.</summary>
     public abstract unsafe class GpuResult : IDisposable
     {
-        internal readonly GpuResultHandle Handle;
+        /// <summary>Null when it belongs to a plugin.</summary>
+        private readonly GpuResultHandle? handle;
         private readonly GpuArray[] arrays;
+        private int isGone;
+
+        private protected GpuResult(bool uploaded, IReadOnlyList<GpuArray> all)
+        {
+            Uploaded = uploaded;
+            arrays = System.Linq.Enumerable.ToArray(all);
+        }
 
         private protected GpuResult(CraterGpuResult* own)
         {
-            Handle = new GpuResultHandle(own);
+            handle = new GpuResultHandle(own);
             Uploaded = Native.crater_gpu_result_uploaded(own) != 0;
             arrays = new GpuArray[checked((int)Native.crater_gpu_result_count(own))];
             for (int i = 0; i < arrays.Length; i++)
@@ -56,7 +65,22 @@ namespace Crater
         /// <summary>What there is.</summary>
         public IReadOnlyList<GpuArray> Arrays => arrays;
 
-        internal CraterGpuResult* Use(Call call) => (CraterGpuResult*)call.Hold(Handle, nameof(GpuResult));
+        internal CraterGpuResult* Use(Call call)
+        {
+            ThrowIfGone();
+            if (handle is null) throw new GpuChainException("This result is in the memory of a plugin, which Crater cannot read. Copy it with Read() first.");
+            return (CraterGpuResult*)call.Hold(handle, nameof(GpuResult));
+        }
+
+        private protected bool IsGone => isGone != 0;
+
+        private protected void ThrowIfGone()
+        {
+            if (isGone != 0) throw new ObjectDisposedException(nameof(GpuResult));
+        }
+
+        private protected virtual void CopyFromPlugin(int index, Span<byte> memory) => throw new NotSupportedException();
+        private protected virtual void DisposePlugin() { }
 
         internal int IndexOf(string name)
         {
@@ -68,8 +92,16 @@ namespace Crater
         /// <summary>Copies one array from the GPU straight into your memory.</summary>
         public void CopyTo<T>(string array, Span<T> memory) where T : unmanaged
         {
-            using var call = new Call();
             Span<byte> bytes = MemoryMarshal.AsBytes(memory);
+            if (handle is null)
+            {
+                ThrowIfGone();
+                int index = IndexOf(array);
+                if (bytes.Length < arrays[index].Bytes) throw new InvalidInputException($"{array} needs {arrays[index].Bytes} bytes, but the memory has {bytes.Length}");
+                CopyFromPlugin(index, bytes.Slice(0, checked((int)arrays[index].Bytes)));
+                return;
+            }
+            using var call = new Call();
             fixed (byte* own = bytes)
             {
                 Call.Check(Native.crater_gpu_result_read_into(Use(call), (nuint)IndexOf(array), own, (nuint)bytes.Length));
@@ -77,15 +109,40 @@ namespace Crater
         }
 
         /// <summary>Frees its memory on the GPU.</summary>
-        public void Dispose() => Handle.Dispose();
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref isGone, 1) != 0) return;
+            handle?.Dispose();
+            DisposePlugin();
+        }
     }
 
     /// <summary>A result in the memory of the GPU.</summary>
     public sealed unsafe class GpuResult<T> : GpuResult
     {
-        private readonly Func<Reader, T> make;
+        private readonly Func<Reader, T>? make;
+        private readonly PluginResult<T>? plugin;
 
         internal GpuResult(CraterGpuResult* own, Func<Reader, T> make) : base(own) => this.make = make;
+
+        /// <summary>A result in the memory of a <see cref="GpuPlugin"/>.</summary>
+        public GpuResult(PluginResult<T> own) : base(
+            (own ?? throw new ArgumentNullException(nameof(own))).Uploaded, own.Arrays) => plugin = own;
+
+        /// <summary>What a plugin passed in, so that it finds its own results again. Null for one of Crater.</summary>
+        public PluginResult<T>? Plugin
+        {
+            get
+            {
+                ThrowIfGone();
+                return plugin;
+            }
+        }
+
+        private bool IsOpenPlugin => plugin != null && !IsGone;
+
+        private protected override void CopyFromPlugin(int index, Span<byte> memory) => plugin!.CopyTo(index, memory);
+        private protected override void DisposePlugin() => plugin?.Dispose();
 
         internal static GpuResult<T>? Maybe(CraterGpuResult* own, Func<Reader, T> make) =>
             own == null ? null : new GpuResult<T>(own, make);
@@ -93,15 +150,17 @@ namespace Crater
         /// <summary>Copies it into ordinary memory.</summary>
         public T Read()
         {
+            if (Plugin is PluginResult<T> other) return other.Read();
             using var call = new Call();
             CraterResult* found;
             Call.Check(Native.crater_gpu_result_read(Use(call), &found));
-            return Reader.Read(found, make);
+            return Reader.Read(found, make!);
         }
 
         /// <summary>The same in the background.</summary>
         public Task<T> ReadAsync(CancellationToken cancel = default)
         {
+            if (IsOpenPlugin) return plugin!.ReadAsync(cancel);
             var call = new Call(true);
             try
             {
@@ -110,7 +169,7 @@ namespace Crater
                 {
                     CraterResult* found;
                     Call.Check(Native.crater_gpu_result_read(own, &found));
-                    return Reader.Read(found, make);
+                    return Reader.Read(found, make!);
                 }, cancel);
             }
             catch (Exception error)

@@ -468,7 +468,7 @@ struct Place {
 /// everything else here.
 pub fn holds_mesh(op: &Op) -> bool {
     let shape = SHAPES.iter().find(|shape| shape.name == op.out);
-    op.out == "MeshList" || shape.is_some_and(|shape| shape.generic)
+    matches!(op.out, "MeshList" | "ImprintPair") || shape.is_some_and(|shape| shape.generic)
 }
 
 fn function(op: &Op, place: &Place, out: &mut String) {

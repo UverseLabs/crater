@@ -11,9 +11,179 @@ namespace Crater
 {
     public sealed unsafe partial class GpuKept
     {
+        /// <summary>A copy of a mesh with other positions, which stays on the GPU.
+        /// <c>Raycast</c> and <c>ClosestPoints</c> take it from there.</summary>
+        public GpuMesh MoveVertices(Mesh mesh, NewPositions positions)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMoveVertices(mesh, positions);
+            var made = plugin.KeepMoveVertices(mesh, positions);
+            Alive.Keep(mesh);
+            Alive.Keep(positions);
+            return made;
+        }
+
+        /// <summary>The same as <c>MoveVertices</c>, in the background.</summary>
+        public Task<GpuMesh> MoveVerticesAsync(Mesh mesh, NewPositions positions, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMoveVerticesAsync(mesh, positions, cancel);
+            var made = plugin.KeepMoveVerticesAsync(mesh, positions, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(positions);
+            return made;
+        }
+
+        /// <summary>The same for a mesh that is only on the GPU. It has to come from
+        /// <c>MoveVertices</c>, and it goes in only once.</summary>
+        public GpuMesh MoveVertices(GpuMesh mesh, NewPositions positions)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMoveVertices(mesh, positions);
+            var made = plugin.KeepMoveVertices(mesh, positions);
+            Alive.Keep(mesh);
+            Alive.Keep(positions);
+            return made;
+        }
+
+        /// <summary>The same as <c>MoveVertices</c>, in the background.</summary>
+        public Task<GpuMesh> MoveVerticesAsync(GpuMesh mesh, NewPositions positions, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMoveVerticesAsync(mesh, positions, cancel);
+            var made = plugin.KeepMoveVerticesAsync(mesh, positions, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(positions);
+            return made;
+        }
+
+        /// <summary>The bytes of a binary PLY file, which stay on the GPU. The CPU writes a mesh
+        /// with more than positions, and then <c>Uploaded</c> is true.</summary>
+        public GpuResult<Values<byte>> ToPly(Mesh mesh)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineToPly(mesh);
+            var made = plugin.KeepToPly(mesh);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>ToPly</c>, in the background.</summary>
+        public Task<GpuResult<Values<byte>>> ToPlyAsync(Mesh mesh, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineToPlyAsync(mesh, cancel);
+            var made = plugin.KeepToPlyAsync(mesh, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The bytes of a binary PLY file. Crater cannot do this with a mesh that is
+        /// only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Values<byte>> ToPly(GpuMesh mesh)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineToPly(mesh);
+            var made = plugin.KeepToPly(mesh);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<byte>> EngineToPly(GpuMesh mesh) => throw gpu.Missing("ToPly", true);
+
+        internal Task<GpuResult<Values<byte>>> EngineToPlyAsync(GpuMesh mesh, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<byte>>>(gpu.Missing("ToPly", true));
+
+        /// <summary>The same as <c>ToPly</c>, in the background.</summary>
+        public Task<GpuResult<Values<byte>>> ToPlyAsync(GpuMesh mesh, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineToPlyAsync(mesh, cancel);
+            var made = plugin.KeepToPlyAsync(mesh, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>Reads the bytes of an STL, OBJ, PLY or Crater file. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Read(ReadOnlySpan<byte> file, ReadSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRead(file, settings);
+            var made = plugin.KeepRead(file, settings);
+            return made;
+        }
+
+        internal GpuMesh EngineRead(ReadOnlySpan<byte> file, ReadSettings? settings = null) => throw gpu.Missing("Read", false);
+
+        internal Task<GpuMesh> EngineReadAsync(ReadOnlySpan<byte> file, ReadSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Read", false));
+
+        /// <summary>The same as <c>Read</c>, in the background.</summary>
+        public Task<GpuMesh> ReadAsync(ReadOnlySpan<byte> file, ReadSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineReadAsync(file, settings, cancel);
+            var made = plugin.KeepReadAsync(file, settings, cancel);
+            return made;
+        }
+
+        /// <summary>The bytes of a file. <c>ToPly</c> writes PLY on the GPU. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<byte>> Write(Mesh mesh, MeshFormat format)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWrite(mesh, format);
+            var made = plugin.KeepWrite(mesh, format);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<byte>> EngineWrite(Mesh mesh, MeshFormat format) => throw gpu.Missing("Write", false);
+
+        internal Task<GpuResult<Values<byte>>> EngineWriteAsync(Mesh mesh, MeshFormat format, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<byte>>>(gpu.Missing("Write", false));
+
+        /// <summary>The same as <c>Write</c>, in the background.</summary>
+        public Task<GpuResult<Values<byte>>> WriteAsync(Mesh mesh, MeshFormat format, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWriteAsync(mesh, format, cancel);
+            var made = plugin.KeepWriteAsync(mesh, format, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The bytes of a file. Crater has no GPU version of this, but a <see
+        /// cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<byte>> Write(GpuMesh mesh, MeshFormat format)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWrite(mesh, format);
+            var made = plugin.KeepWrite(mesh, format);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<byte>> EngineWrite(GpuMesh mesh, MeshFormat format) => throw gpu.Missing("Write", false);
+
+        internal Task<GpuResult<Values<byte>>> EngineWriteAsync(GpuMesh mesh, MeshFormat format, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<byte>>>(gpu.Missing("Write", false));
+
+        /// <summary>The same as <c>Write</c>, in the background.</summary>
+        public Task<GpuResult<Values<byte>>> WriteAsync(GpuMesh mesh, MeshFormat format, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWriteAsync(mesh, format, cancel);
+            var made = plugin.KeepWriteAsync(mesh, format, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
         /// <summary>The movement that lays points, or the vertices of a mesh, onto the surface
         /// of <c>Target</c> (ICP).</summary>
         public GpuResult<Alignment> Align(Mesh target, Points source, AlignSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineAlign(target, source, settings);
+            var made = plugin.KeepAlign(target, source, settings);
+            Alive.Keep(target);
+            Alive.Keep(source);
+            return made;
+        }
+
+        /// <summary>The same as <c>Align</c>, in the background.</summary>
+        public Task<GpuResult<Alignment>> AlignAsync(Mesh target, Points source, AlignSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineAlignAsync(target, source, settings, cancel);
+            var made = plugin.KeepAlignAsync(target, source, settings, cancel);
+            Alive.Keep(target);
+            Alive.Keep(source);
+            return made;
+        }
+
+        internal GpuResult<Alignment> EngineAlign(Mesh target, Points source, AlignSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -24,8 +194,7 @@ namespace Crater
             return new GpuResult<Alignment>(found, from => new Alignment(from));
         }
 
-        /// <summary>The same as <c>Align</c>, in the background.</summary>
-        public Task<GpuResult<Alignment>> AlignAsync(Mesh target, Points source, AlignSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Alignment>> EngineAlignAsync(Mesh target, Points source, AlignSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -48,11 +217,81 @@ namespace Crater
             }
         }
 
+        /// <summary>The movement that lays points, or the vertices of a mesh, onto the surface
+        /// of <c>Target</c> (ICP). Crater cannot do this with a mesh that is only on the GPU,
+        /// but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Alignment> Align(GpuMesh target, Points source, AlignSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineAlign(target, source, settings);
+            var made = plugin.KeepAlign(target, source, settings);
+            Alive.Keep(target);
+            Alive.Keep(source);
+            return made;
+        }
+
+        /// <summary>The same as <c>Align</c>, in the background.</summary>
+        public Task<GpuResult<Alignment>> AlignAsync(GpuMesh target, Points source, AlignSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineAlignAsync(target, source, settings, cancel);
+            var made = plugin.KeepAlignAsync(target, source, settings, cancel);
+            Alive.Keep(target);
+            Alive.Keep(source);
+            return made;
+        }
+
+        internal GpuResult<Alignment> EngineAlign(GpuMesh target, Points source, AlignSettings? settings = null) => throw gpu.Missing("Align", true);
+
+        internal Task<GpuResult<Alignment>> EngineAlignAsync(GpuMesh target, Points source, AlignSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Alignment>>(gpu.Missing("Align", true));
+
+        /// <summary>The movement that lays one point cloud onto another, without a mesh. Crater
+        /// has no GPU version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Alignment> AlignPoints(Points source, Points target, AlignPointsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineAlignPoints(source, target, settings);
+            var made = plugin.KeepAlignPoints(source, target, settings);
+            Alive.Keep(source);
+            Alive.Keep(target);
+            return made;
+        }
+
+        /// <summary>The same as <c>AlignPoints</c>, in the background.</summary>
+        public Task<GpuResult<Alignment>> AlignPointsAsync(Points source, Points target, AlignPointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineAlignPointsAsync(source, target, settings, cancel);
+            var made = plugin.KeepAlignPointsAsync(source, target, settings, cancel);
+            Alive.Keep(source);
+            Alive.Keep(target);
+            return made;
+        }
+
+        internal GpuResult<Alignment> EngineAlignPoints(Points source, Points target, AlignPointsSettings? settings = null) => throw gpu.Missing("AlignPoints", false);
+
+        internal Task<GpuResult<Alignment>> EngineAlignPointsAsync(Points source, Points target, AlignPointsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Alignment>>(gpu.Missing("AlignPoints", false));
+
         /// <summary>Several Booleans in a row: the first mesh, and what to do with each of the
         /// next ones. All surfaces are cut at once where that works, and one after the other
         /// where it does not. With <c>Tolerance</c>, <c>RelativeTolerance</c>, <c>Flat</c> or
         /// <c>Limits</c>, only all at once.</summary>
         public GpuMesh BooleanChain(Placed mesh, ReadOnlySpan<BooleanStep> steps, BooleanChainSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineBooleanChain(mesh, steps, settings);
+            var made = plugin.KeepBooleanChain(mesh, steps, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(steps);
+            return made;
+        }
+
+        /// <summary>The same as <c>BooleanChain</c>, in the background.</summary>
+        public Task<GpuMesh> BooleanChainAsync(Placed mesh, ReadOnlySpan<BooleanStep> steps, BooleanChainSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineBooleanChainAsync(mesh, steps, settings, cancel);
+            var made = plugin.KeepBooleanChainAsync(mesh, steps, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(steps);
+            return made;
+        }
+
+        internal GpuMesh EngineBooleanChain(Placed mesh, ReadOnlySpan<BooleanStep> steps, BooleanChainSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -60,8 +299,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>BooleanChain</c>, in the background.</summary>
-        public Task<GpuMesh> BooleanChainAsync(Placed mesh, ReadOnlySpan<BooleanStep> steps, BooleanChainSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineBooleanChainAsync(Placed mesh, ReadOnlySpan<BooleanStep> steps, BooleanChainSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -84,8 +322,70 @@ namespace Crater
             }
         }
 
+        /// <summary>A box around the origin, with normals and UVs, like all shapes here. Crater
+        /// has no GPU version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Box(double width = 1.0, double height = 1.0, double depth = 1.0)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineBox(width, height, depth);
+            var made = plugin.KeepBox(width, height, depth);
+            return made;
+        }
+
+        /// <summary>The same as <c>Box</c>, in the background.</summary>
+        public Task<GpuMesh> BoxAsync(double width = 1.0, double height = 1.0, double depth = 1.0, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineBoxAsync(width, height, depth, cancel);
+            var made = plugin.KeepBoxAsync(width, height, depth, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineBox(double width = 1.0, double height = 1.0, double depth = 1.0) => throw gpu.Missing("Box", false);
+
+        internal Task<GpuMesh> EngineBoxAsync(double width = 1.0, double height = 1.0, double depth = 1.0, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Box", false));
+
+        /// <summary>A cylinder with round ends. <c>height</c> is that of the straight part.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuMesh Capsule(double radius = 1.0, double height = 1.0, int segments = 32, int rings = 8, int heightSegments = 1)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCapsule(radius, height, segments, rings, heightSegments);
+            var made = plugin.KeepCapsule(radius, height, segments, rings, heightSegments);
+            return made;
+        }
+
+        /// <summary>The same as <c>Capsule</c>, in the background.</summary>
+        public Task<GpuMesh> CapsuleAsync(double radius = 1.0, double height = 1.0, int segments = 32, int rings = 8, int heightSegments = 1, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCapsuleAsync(radius, height, segments, rings, heightSegments, cancel);
+            var made = plugin.KeepCapsuleAsync(radius, height, segments, rings, heightSegments, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineCapsule(double radius = 1.0, double height = 1.0, int segments = 32, int rings = 8, int heightSegments = 1) => throw gpu.Missing("Capsule", false);
+
+        internal Task<GpuMesh> EngineCapsuleAsync(double radius = 1.0, double height = 1.0, int segments = 32, int rings = 8, int heightSegments = 1, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Capsule", false));
+
         /// <summary>The nearest place on the surface for each point.</summary>
         public GpuResult<NearestPoints> ClosestPoints(Mesh mesh, Points points, ClosestPointsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineClosestPoints(mesh, points, settings);
+            var made = plugin.KeepClosestPoints(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>ClosestPoints</c>, in the background.</summary>
+        public Task<GpuResult<NearestPoints>> ClosestPointsAsync(Mesh mesh, Points points, ClosestPointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineClosestPointsAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepClosestPointsAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<NearestPoints> EngineClosestPoints(Mesh mesh, Points points, ClosestPointsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -96,8 +396,7 @@ namespace Crater
             return new GpuResult<NearestPoints>(found, from => new NearestPoints(from));
         }
 
-        /// <summary>The same as <c>ClosestPoints</c>, in the background.</summary>
-        public Task<GpuResult<NearestPoints>> ClosestPointsAsync(Mesh mesh, Points points, ClosestPointsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<NearestPoints>> EngineClosestPointsAsync(Mesh mesh, Points points, ClosestPointsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -124,6 +423,25 @@ namespace Crater
         /// is only on the GPU.</summary>
         public GpuResult<NearestPoints> ClosestPoints(GpuMesh mesh, Points points, ClosestPointsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineClosestPoints(mesh, points, settings);
+            var made = plugin.KeepClosestPoints(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>ClosestPoints</c>, in the background.</summary>
+        public Task<GpuResult<NearestPoints>> ClosestPointsAsync(GpuMesh mesh, Points points, ClosestPointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineClosestPointsAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepClosestPointsAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<NearestPoints> EngineClosestPoints(GpuMesh mesh, Points points, ClosestPointsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (float* ownPoints = points.Use(call))
@@ -133,8 +451,7 @@ namespace Crater
             return new GpuResult<NearestPoints>(found, from => new NearestPoints(from));
         }
 
-        /// <summary>The same as <c>ClosestPoints</c>, in the background.</summary>
-        public Task<GpuResult<NearestPoints>> ClosestPointsAsync(GpuMesh mesh, Points points, ClosestPointsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<NearestPoints>> EngineClosestPointsAsync(GpuMesh mesh, Points points, ClosestPointsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -161,14 +478,32 @@ namespace Crater
         /// pairs.</summary>
         public GpuResult<Values<Pair>> Collisions(Placed first, Placed second, CollisionsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCollisions(first, second, settings);
+            var made = plugin.KeepCollisions(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>Collisions</c>, in the background.</summary>
+        public Task<GpuResult<Values<Pair>>> CollisionsAsync(Placed first, Placed second, CollisionsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCollisionsAsync(first, second, settings, cancel);
+            var made = plugin.KeepCollisionsAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuResult<Values<Pair>> EngineCollisions(Placed first, Placed second, CollisionsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_keep_collisions(call.Use(gpu), call.Use(first, nameof(first)), call.Use(second, nameof(second)), CollisionsSettings.Write(settings, call, call.Places(first, second), 2), &found));
             return new GpuResult<Values<Pair>>(found, from => from.Values<Pair>());
         }
 
-        /// <summary>The same as <c>Collisions</c>, in the background.</summary>
-        public Task<GpuResult<Values<Pair>>> CollisionsAsync(Placed first, Placed second, CollisionsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Pair>>> EngineCollisionsAsync(Placed first, Placed second, CollisionsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -194,14 +529,32 @@ namespace Crater
         /// <c>Simplify</c>.</summary>
         public GpuResult<MeshComparison> Compare(Placed first, Placed second, CompareSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCompare(first, second, settings);
+            var made = plugin.KeepCompare(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>Compare</c>, in the background.</summary>
+        public Task<GpuResult<MeshComparison>> CompareAsync(Placed first, Placed second, CompareSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCompareAsync(first, second, settings, cancel);
+            var made = plugin.KeepCompareAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuResult<MeshComparison> EngineCompare(Placed first, Placed second, CompareSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_keep_compare(call.Use(gpu), call.Use(first, nameof(first)), call.Use(second, nameof(second)), CompareSettings.Write(settings, call, call.Places(first, second), 2), &found));
             return new GpuResult<MeshComparison>(found, from => new MeshComparison(from));
         }
 
-        /// <summary>The same as <c>Compare</c>, in the background.</summary>
-        public Task<GpuResult<MeshComparison>> CompareAsync(Placed first, Placed second, CompareSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<MeshComparison>> EngineCompareAsync(Placed first, Placed second, CompareSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -223,9 +576,51 @@ namespace Crater
             }
         }
 
+        /// <summary>How far two clouds are from each other. Crater has no GPU version of this,
+        /// but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<PointComparison> ComparePoints(Points first, Points second, ComparePointsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineComparePoints(first, second, settings);
+            var made = plugin.KeepComparePoints(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>ComparePoints</c>, in the background.</summary>
+        public Task<GpuResult<PointComparison>> ComparePointsAsync(Points first, Points second, ComparePointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineComparePointsAsync(first, second, settings, cancel);
+            var made = plugin.KeepComparePointsAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuResult<PointComparison> EngineComparePoints(Points first, Points second, ComparePointsSettings? settings = null) => throw gpu.Missing("ComparePoints", false);
+
+        internal Task<GpuResult<PointComparison>> EngineComparePointsAsync(Points first, Points second, ComparePointsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<PointComparison>>(gpu.Missing("ComparePoints", false));
+
         /// <summary>The connected part that each triangle belongs to. For <c>ConnectedBy</c> see
         /// <c>Separate</c>.</summary>
         public GpuResult<TriangleLabels> Components(Mesh mesh, ComponentsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineComponents(mesh, settings);
+            var made = plugin.KeepComponents(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Components</c>, in the background.</summary>
+        public Task<GpuResult<TriangleLabels>> ComponentsAsync(Mesh mesh, ComponentsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineComponentsAsync(mesh, settings, cancel);
+            var made = plugin.KeepComponentsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<TriangleLabels> EngineComponents(Mesh mesh, ComponentsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -233,8 +628,7 @@ namespace Crater
             return new GpuResult<TriangleLabels>(found, from => new TriangleLabels(from));
         }
 
-        /// <summary>The same as <c>Components</c>, in the background.</summary>
-        public Task<GpuResult<TriangleLabels>> ComponentsAsync(Mesh mesh, ComponentsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<TriangleLabels>> EngineComponentsAsync(Mesh mesh, ComponentsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -259,14 +653,30 @@ namespace Crater
         /// <c>Separate</c>. This one takes a mesh that is only on the GPU.</summary>
         public GpuResult<TriangleLabels> Components(GpuMesh mesh, ComponentsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineComponents(mesh, settings);
+            var made = plugin.KeepComponents(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Components</c>, in the background.</summary>
+        public Task<GpuResult<TriangleLabels>> ComponentsAsync(GpuMesh mesh, ComponentsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineComponentsAsync(mesh, settings, cancel);
+            var made = plugin.KeepComponentsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<TriangleLabels> EngineComponents(GpuMesh mesh, ComponentsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_components(call.Use(gpu), call.Use(mesh, nameof(mesh)), ComponentsSettings.Write(settings, call), &found));
             return new GpuResult<TriangleLabels>(found, from => new TriangleLabels(from));
         }
 
-        /// <summary>The same as <c>Components</c>, in the background.</summary>
-        public Task<GpuResult<TriangleLabels>> ComponentsAsync(GpuMesh mesh, ComponentsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<TriangleLabels>> EngineComponentsAsync(GpuMesh mesh, ComponentsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -287,8 +697,73 @@ namespace Crater
             }
         }
 
+        /// <summary>A cone. A <c>topRadius</c> above 0 cuts the tip off. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Cone(double radius = 1.0, double topRadius = 0.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCone(radius, topRadius, height, segments, heightSegments, caps);
+            var made = plugin.KeepCone(radius, topRadius, height, segments, heightSegments, caps);
+            return made;
+        }
+
+        /// <summary>The same as <c>Cone</c>, in the background.</summary>
+        public Task<GpuMesh> ConeAsync(double radius = 1.0, double topRadius = 0.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineConeAsync(radius, topRadius, height, segments, heightSegments, caps, cancel);
+            var made = plugin.KeepConeAsync(radius, topRadius, height, segments, heightSegments, caps, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineCone(double radius = 1.0, double topRadius = 0.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both) => throw gpu.Missing("Cone", false);
+
+        internal Task<GpuMesh> EngineConeAsync(double radius = 1.0, double topRadius = 0.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Cone", false));
+
+        /// <summary>Like <c>Collisions</c>, with the points where each pair meets. Crater has no
+        /// GPU version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Contacts> Contacts(Placed first, Placed second, ContactsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineContacts(first, second, settings);
+            var made = plugin.KeepContacts(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>Contacts</c>, in the background.</summary>
+        public Task<GpuResult<Contacts>> ContactsAsync(Placed first, Placed second, ContactsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineContactsAsync(first, second, settings, cancel);
+            var made = plugin.KeepContactsAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuResult<Contacts> EngineContacts(Placed first, Placed second, ContactsSettings? settings = null) => throw gpu.Missing("Contacts", false);
+
+        internal Task<GpuResult<Contacts>> EngineContactsAsync(Placed first, Placed second, ContactsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contacts>>(gpu.Missing("Contacts", false));
+
         /// <summary>Which points are inside the closed mesh.</summary>
         public GpuResult<Values<bool>> Contains(Mesh mesh, Points points, ContainsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineContains(mesh, points, settings);
+            var made = plugin.KeepContains(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>Contains</c>, in the background.</summary>
+        public Task<GpuResult<Values<bool>>> ContainsAsync(Mesh mesh, Points points, ContainsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineContainsAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepContainsAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<bool>> EngineContains(Mesh mesh, Points points, ContainsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -299,8 +774,7 @@ namespace Crater
             return new GpuResult<Values<bool>>(found, from => from.Values<bool>());
         }
 
-        /// <summary>The same as <c>Contains</c>, in the background.</summary>
-        public Task<GpuResult<Values<bool>>> ContainsAsync(Mesh mesh, Points points, ContainsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<bool>>> EngineContainsAsync(Mesh mesh, Points points, ContainsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -323,8 +797,50 @@ namespace Crater
             }
         }
 
+        /// <summary>Which points are inside the closed mesh. Crater cannot do this with a mesh
+        /// that is only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Values<bool>> Contains(GpuMesh mesh, Points points, ContainsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineContains(mesh, points, settings);
+            var made = plugin.KeepContains(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>Contains</c>, in the background.</summary>
+        public Task<GpuResult<Values<bool>>> ContainsAsync(GpuMesh mesh, Points points, ContainsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineContainsAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepContainsAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<bool>> EngineContains(GpuMesh mesh, Points points, ContainsSettings? settings = null) => throw gpu.Missing("Contains", true);
+
+        internal Task<GpuResult<Values<bool>>> EngineContainsAsync(GpuMesh mesh, Points points, ContainsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<bool>>>(gpu.Missing("Contains", true));
+
         /// <summary>The smallest convex mesh around points or around a mesh.</summary>
         public GpuMesh ConvexHull(Points points, ConvexHullSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineConvexHull(points, settings);
+            var made = plugin.KeepConvexHull(points, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>ConvexHull</c>, in the background.</summary>
+        public Task<GpuMesh> ConvexHullAsync(Points points, ConvexHullSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineConvexHullAsync(points, settings, cancel);
+            var made = plugin.KeepConvexHullAsync(points, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuMesh EngineConvexHull(Points points, ConvexHullSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -335,8 +851,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>ConvexHull</c>, in the background.</summary>
-        public Task<GpuMesh> ConvexHullAsync(Points points, ConvexHullSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineConvexHullAsync(Points points, ConvexHullSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -358,8 +873,47 @@ namespace Crater
             }
         }
 
+        /// <summary>The corners of the convex outline around flat points, counterclockwise. They
+        /// are the numbers of the points. For the settings see <c>ConvexHull</c>. Crater has no
+        /// GPU version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<uint>> ConvexHull2D(ReadOnlySpan<Vector2> points, ConvexHull2DSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineConvexHull2D(points, settings);
+            var made = plugin.KeepConvexHull2D(points, settings);
+            return made;
+        }
+
+        /// <summary>The same as <c>ConvexHull2D</c>, in the background.</summary>
+        public Task<GpuResult<Values<uint>>> ConvexHull2DAsync(ReadOnlySpan<Vector2> points, ConvexHull2DSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineConvexHull2DAsync(points, settings, cancel);
+            var made = plugin.KeepConvexHull2DAsync(points, settings, cancel);
+            return made;
+        }
+
+        internal GpuResult<Values<uint>> EngineConvexHull2D(ReadOnlySpan<Vector2> points, ConvexHull2DSettings? settings = null) => throw gpu.Missing("ConvexHull2D", false);
+
+        internal Task<GpuResult<Values<uint>>> EngineConvexHull2DAsync(ReadOnlySpan<Vector2> points, ConvexHull2DSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<uint>>>(gpu.Missing("ConvexHull2D", false));
+
         /// <summary>How strongly the surface bends at each vertex.</summary>
         public GpuResult<Curvature> Curvature(Mesh mesh, CurvatureSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvature(mesh, settings);
+            var made = plugin.KeepCurvature(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Curvature</c>, in the background.</summary>
+        public Task<GpuResult<Curvature>> CurvatureAsync(Mesh mesh, CurvatureSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvatureAsync(mesh, settings, cancel);
+            var made = plugin.KeepCurvatureAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Curvature> EngineCurvature(Mesh mesh, CurvatureSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -367,8 +921,7 @@ namespace Crater
             return new GpuResult<Curvature>(found, from => new Curvature(from));
         }
 
-        /// <summary>The same as <c>Curvature</c>, in the background.</summary>
-        public Task<GpuResult<Curvature>> CurvatureAsync(Mesh mesh, CurvatureSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Curvature>> EngineCurvatureAsync(Mesh mesh, CurvatureSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -393,14 +946,30 @@ namespace Crater
         /// only on the GPU.</summary>
         public GpuResult<Curvature> Curvature(GpuMesh mesh, CurvatureSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvature(mesh, settings);
+            var made = plugin.KeepCurvature(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Curvature</c>, in the background.</summary>
+        public Task<GpuResult<Curvature>> CurvatureAsync(GpuMesh mesh, CurvatureSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvatureAsync(mesh, settings, cancel);
+            var made = plugin.KeepCurvatureAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Curvature> EngineCurvature(GpuMesh mesh, CurvatureSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_curvature(call.Use(gpu), call.Use(mesh, nameof(mesh)), CurvatureSettings.Write(settings, call), &found));
             return new GpuResult<Curvature>(found, from => new Curvature(from));
         }
 
-        /// <summary>The same as <c>Curvature</c>, in the background.</summary>
-        public Task<GpuResult<Curvature>> CurvatureAsync(GpuMesh mesh, CurvatureSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Curvature>> EngineCurvatureAsync(GpuMesh mesh, CurvatureSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -421,9 +990,100 @@ namespace Crater
             }
         }
 
+        /// <summary>The directions in which the surface bends least and most at each vertex.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<CurvatureDirections> CurvatureDirections(Mesh mesh, CurvatureDirectionsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvatureDirections(mesh, settings);
+            var made = plugin.KeepCurvatureDirections(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>CurvatureDirections</c>, in the background.</summary>
+        public Task<GpuResult<CurvatureDirections>> CurvatureDirectionsAsync(Mesh mesh, CurvatureDirectionsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvatureDirectionsAsync(mesh, settings, cancel);
+            var made = plugin.KeepCurvatureDirectionsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<CurvatureDirections> EngineCurvatureDirections(Mesh mesh, CurvatureDirectionsSettings? settings = null) => throw gpu.Missing("CurvatureDirections", false);
+
+        internal Task<GpuResult<CurvatureDirections>> EngineCurvatureDirectionsAsync(Mesh mesh, CurvatureDirectionsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<CurvatureDirections>>(gpu.Missing("CurvatureDirections", false));
+
+        /// <summary>The directions in which the surface bends least and most at each vertex.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<CurvatureDirections> CurvatureDirections(GpuMesh mesh, CurvatureDirectionsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvatureDirections(mesh, settings);
+            var made = plugin.KeepCurvatureDirections(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>CurvatureDirections</c>, in the background.</summary>
+        public Task<GpuResult<CurvatureDirections>> CurvatureDirectionsAsync(GpuMesh mesh, CurvatureDirectionsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCurvatureDirectionsAsync(mesh, settings, cancel);
+            var made = plugin.KeepCurvatureDirectionsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<CurvatureDirections> EngineCurvatureDirections(GpuMesh mesh, CurvatureDirectionsSettings? settings = null) => throw gpu.Missing("CurvatureDirections", false);
+
+        internal Task<GpuResult<CurvatureDirections>> EngineCurvatureDirectionsAsync(GpuMesh mesh, CurvatureDirectionsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<CurvatureDirections>>(gpu.Missing("CurvatureDirections", false));
+
+        /// <summary>A cylinder. <c>caps</c> closes both ends, none, or only the <c>Start</c>
+        /// (bottom) or <c>End</c>. Crater has no GPU version of this, but a <see
+        /// cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Cylinder(double radius = 1.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCylinder(radius, height, segments, heightSegments, caps);
+            var made = plugin.KeepCylinder(radius, height, segments, heightSegments, caps);
+            return made;
+        }
+
+        /// <summary>The same as <c>Cylinder</c>, in the background.</summary>
+        public Task<GpuMesh> CylinderAsync(double radius = 1.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineCylinderAsync(radius, height, segments, heightSegments, caps, cancel);
+            var made = plugin.KeepCylinderAsync(radius, height, segments, heightSegments, caps, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineCylinder(double radius = 1.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both) => throw gpu.Missing("Cylinder", false);
+
+        internal Task<GpuMesh> EngineCylinderAsync(double radius = 1.0, double height = 1.0, int segments = 32, int heightSegments = 1, Caps caps = Caps.Both, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Cylinder", false));
+
         /// <summary>Moves some vertices to <c>targets</c>; the surface follows smoothly.
         /// Vertices that should not move need a target, too.</summary>
         public DeformResult<GpuMesh> Deform(Mesh mesh, Indices vertices, Points targets, DeformSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDeform(mesh, vertices, targets, settings);
+            var made = plugin.KeepDeform(mesh, vertices, targets, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(vertices);
+            Alive.Keep(targets);
+            return made;
+        }
+
+        /// <summary>The same as <c>Deform</c>, in the background.</summary>
+        public Task<DeformResult<GpuMesh>> DeformAsync(Mesh mesh, Indices vertices, Points targets, DeformSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDeformAsync(mesh, vertices, targets, settings, cancel);
+            var made = plugin.KeepDeformAsync(mesh, vertices, targets, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(vertices);
+            Alive.Keep(targets);
+            return made;
+        }
+
+        internal DeformResult<GpuMesh> EngineDeform(Mesh mesh, Indices vertices, Points targets, DeformSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -435,8 +1095,7 @@ namespace Crater
             return Reader.Read(found, from => new DeformResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Deform</c>, in the background.</summary>
-        public Task<DeformResult<GpuMesh>> DeformAsync(Mesh mesh, Indices vertices, Points targets, DeformSettings? settings = null, CancellationToken cancel = default)
+        internal Task<DeformResult<GpuMesh>> EngineDeformAsync(Mesh mesh, Indices vertices, Points targets, DeformSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -461,8 +1120,78 @@ namespace Crater
             }
         }
 
+        /// <summary>Moves some vertices to <c>targets</c>; the surface follows smoothly.
+        /// Vertices that should not move need a target, too. Crater cannot do this with a mesh
+        /// that is only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public DeformResult<GpuMesh> Deform(GpuMesh mesh, Indices vertices, Points targets, DeformSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDeform(mesh, vertices, targets, settings);
+            var made = plugin.KeepDeform(mesh, vertices, targets, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(vertices);
+            Alive.Keep(targets);
+            return made;
+        }
+
+        /// <summary>The same as <c>Deform</c>, in the background.</summary>
+        public Task<DeformResult<GpuMesh>> DeformAsync(GpuMesh mesh, Indices vertices, Points targets, DeformSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDeformAsync(mesh, vertices, targets, settings, cancel);
+            var made = plugin.KeepDeformAsync(mesh, vertices, targets, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(vertices);
+            Alive.Keep(targets);
+            return made;
+        }
+
+        internal DeformResult<GpuMesh> EngineDeform(GpuMesh mesh, Indices vertices, Points targets, DeformSettings? settings = null) => throw gpu.Missing("Deform", true);
+
+        internal Task<DeformResult<GpuMesh>> EngineDeformAsync(GpuMesh mesh, Indices vertices, Points targets, DeformSettings? settings = null, CancellationToken cancel = default) => Task.FromException<DeformResult<GpuMesh>>(gpu.Missing("Deform", true));
+
+        /// <summary>The smallest distance between two meshes, and where it is. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<MeshDistance> Distance(Placed first, Placed second, DistanceSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDistance(first, second, settings);
+            var made = plugin.KeepDistance(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>Distance</c>, in the background.</summary>
+        public Task<GpuResult<MeshDistance>> DistanceAsync(Placed first, Placed second, DistanceSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDistanceAsync(first, second, settings, cancel);
+            var made = plugin.KeepDistanceAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuResult<MeshDistance> EngineDistance(Placed first, Placed second, DistanceSettings? settings = null) => throw gpu.Missing("Distance", false);
+
+        internal Task<GpuResult<MeshDistance>> EngineDistanceAsync(Placed first, Placed second, DistanceSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<MeshDistance>>(gpu.Missing("Distance", false));
+
         /// <summary>The distance to the mesh on a grid around it.</summary>
         public GpuResult<GridField> DistanceField(Mesh mesh, DistanceFieldSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDistanceField(mesh, settings);
+            var made = plugin.KeepDistanceField(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>DistanceField</c>, in the background.</summary>
+        public Task<GpuResult<GridField>> DistanceFieldAsync(Mesh mesh, DistanceFieldSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDistanceFieldAsync(mesh, settings, cancel);
+            var made = plugin.KeepDistanceFieldAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<GridField> EngineDistanceField(Mesh mesh, DistanceFieldSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -470,8 +1199,7 @@ namespace Crater
             return new GpuResult<GridField>(found, from => new GridField(from));
         }
 
-        /// <summary>The same as <c>DistanceField</c>, in the background.</summary>
-        public Task<GpuResult<GridField>> DistanceFieldAsync(Mesh mesh, DistanceFieldSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<GridField>> EngineDistanceFieldAsync(Mesh mesh, DistanceFieldSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -492,8 +1220,48 @@ namespace Crater
             }
         }
 
+        /// <summary>The distance to the mesh on a grid around it. Crater cannot do this with a
+        /// mesh that is only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<GridField> DistanceField(GpuMesh mesh, DistanceFieldSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDistanceField(mesh, settings);
+            var made = plugin.KeepDistanceField(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>DistanceField</c>, in the background.</summary>
+        public Task<GpuResult<GridField>> DistanceFieldAsync(GpuMesh mesh, DistanceFieldSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDistanceFieldAsync(mesh, settings, cancel);
+            var made = plugin.KeepDistanceFieldAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<GridField> EngineDistanceField(GpuMesh mesh, DistanceFieldSettings? settings = null) => throw gpu.Missing("DistanceField", true);
+
+        internal Task<GpuResult<GridField>> EngineDistanceFieldAsync(GpuMesh mesh, DistanceFieldSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<GridField>>(gpu.Missing("DistanceField", true));
+
         /// <summary>One point for every cube of this size.</summary>
         public GpuResult<ReducedPoints> Downsample(Points points, double size, DownsampleSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDownsample(points, size, settings);
+            var made = plugin.KeepDownsample(points, size, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>Downsample</c>, in the background.</summary>
+        public Task<GpuResult<ReducedPoints>> DownsampleAsync(Points points, double size, DownsampleSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineDownsampleAsync(points, size, settings, cancel);
+            var made = plugin.KeepDownsampleAsync(points, size, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<ReducedPoints> EngineDownsample(Points points, double size, DownsampleSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -504,8 +1272,7 @@ namespace Crater
             return new GpuResult<ReducedPoints>(found, from => new ReducedPoints(from));
         }
 
-        /// <summary>The same as <c>Downsample</c>, in the background.</summary>
-        public Task<GpuResult<ReducedPoints>> DownsampleAsync(Points points, double size, DownsampleSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<ReducedPoints>> EngineDownsampleAsync(Points points, double size, DownsampleSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -531,14 +1298,30 @@ namespace Crater
         /// end.</summary>
         public GpuResult<Values<Vector3>> Edges(Mesh mesh, EdgesSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineEdges(mesh, settings);
+            var made = plugin.KeepEdges(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Edges</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> EdgesAsync(Mesh mesh, EdgesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineEdgesAsync(mesh, settings, cancel);
+            var made = plugin.KeepEdgesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineEdges(Mesh mesh, EdgesSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_keep_edges(call.Use(gpu), call.Use(mesh, nameof(mesh)), EdgesSettings.Write(settings, call), &found));
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>Edges</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> EdgesAsync(Mesh mesh, EdgesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineEdgesAsync(Mesh mesh, EdgesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -563,14 +1346,30 @@ namespace Crater
         /// one takes a mesh that is only on the GPU.</summary>
         public GpuResult<Values<Vector3>> Edges(GpuMesh mesh, EdgesSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineEdges(mesh, settings);
+            var made = plugin.KeepEdges(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Edges</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> EdgesAsync(GpuMesh mesh, EdgesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineEdgesAsync(mesh, settings, cancel);
+            var made = plugin.KeepEdgesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineEdges(GpuMesh mesh, EdgesSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_edges(call.Use(gpu), call.Use(mesh, nameof(mesh)), EdgesSettings.Write(settings, call), &found));
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>Edges</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> EdgesAsync(GpuMesh mesh, EdgesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineEdgesAsync(GpuMesh mesh, EdgesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -594,6 +1393,23 @@ namespace Crater
         /// <summary>A normal for every point, from its neighbours.</summary>
         public GpuResult<Values<Vector3>> EstimateNormals(Points points, EstimateNormalsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineEstimateNormals(points, settings);
+            var made = plugin.KeepEstimateNormals(points, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>EstimateNormals</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> EstimateNormalsAsync(Points points, EstimateNormalsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineEstimateNormalsAsync(points, settings, cancel);
+            var made = plugin.KeepEstimateNormalsAsync(points, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineEstimateNormals(Points points, EstimateNormalsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (float* ownPoints = points.Use(call))
@@ -603,8 +1419,7 @@ namespace Crater
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>EstimateNormals</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> EstimateNormalsAsync(Points points, EstimateNormalsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineEstimateNormalsAsync(Points points, EstimateNormalsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -629,6 +1444,25 @@ namespace Crater
         /// <summary>Only the triangles with these numbers.</summary>
         public GpuMesh Extract(Mesh mesh, Indices triangles, ExtractSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineExtract(mesh, triangles, settings);
+            var made = plugin.KeepExtract(mesh, triangles, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        /// <summary>The same as <c>Extract</c>, in the background.</summary>
+        public Task<GpuMesh> ExtractAsync(Mesh mesh, Indices triangles, ExtractSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineExtractAsync(mesh, triangles, settings, cancel);
+            var made = plugin.KeepExtractAsync(mesh, triangles, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        internal GpuMesh EngineExtract(Mesh mesh, Indices triangles, ExtractSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             fixed (uint* ownTriangles = triangles.Use(call))
@@ -638,8 +1472,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Extract</c>, in the background.</summary>
-        public Task<GpuMesh> ExtractAsync(Mesh mesh, Indices triangles, ExtractSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineExtractAsync(Mesh mesh, Indices triangles, ExtractSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -662,8 +1495,71 @@ namespace Crater
             }
         }
 
+        /// <summary>Only the triangles with these numbers. Crater cannot do this with a mesh
+        /// that is only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuMesh Extract(GpuMesh mesh, Indices triangles, ExtractSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineExtract(mesh, triangles, settings);
+            var made = plugin.KeepExtract(mesh, triangles, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        /// <summary>The same as <c>Extract</c>, in the background.</summary>
+        public Task<GpuMesh> ExtractAsync(GpuMesh mesh, Indices triangles, ExtractSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineExtractAsync(mesh, triangles, settings, cancel);
+            var made = plugin.KeepExtractAsync(mesh, triangles, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        internal GpuMesh EngineExtract(GpuMesh mesh, Indices triangles, ExtractSettings? settings = null) => throw gpu.Missing("Extract", true);
+
+        internal Task<GpuMesh> EngineExtractAsync(GpuMesh mesh, Indices triangles, ExtractSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Extract", true));
+
+        /// <summary>A flat outline, x and z per corner, pulled up along y. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Extrude(ReadOnlySpan<Vector2> outline, double height = 1.0, Caps caps = Caps.Both)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineExtrude(outline, height, caps);
+            var made = plugin.KeepExtrude(outline, height, caps);
+            return made;
+        }
+
+        /// <summary>The same as <c>Extrude</c>, in the background.</summary>
+        public Task<GpuMesh> ExtrudeAsync(ReadOnlySpan<Vector2> outline, double height = 1.0, Caps caps = Caps.Both, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineExtrudeAsync(outline, height, caps, cancel);
+            var made = plugin.KeepExtrudeAsync(outline, height, caps, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineExtrude(ReadOnlySpan<Vector2> outline, double height = 1.0, Caps caps = Caps.Both) => throw gpu.Missing("Extrude", false);
+
+        internal Task<GpuMesh> EngineExtrudeAsync(ReadOnlySpan<Vector2> outline, double height = 1.0, Caps caps = Caps.Both, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Extrude", false));
+
         /// <summary>The flat normal of every triangle.</summary>
         public GpuResult<Values<Vector3>> FaceNormals(Mesh mesh, FaceNormalsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFaceNormals(mesh, settings);
+            var made = plugin.KeepFaceNormals(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>FaceNormals</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> FaceNormalsAsync(Mesh mesh, FaceNormalsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFaceNormalsAsync(mesh, settings, cancel);
+            var made = plugin.KeepFaceNormalsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineFaceNormals(Mesh mesh, FaceNormalsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -671,8 +1567,7 @@ namespace Crater
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>FaceNormals</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> FaceNormalsAsync(Mesh mesh, FaceNormalsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineFaceNormalsAsync(Mesh mesh, FaceNormalsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -697,14 +1592,30 @@ namespace Crater
         /// GPU.</summary>
         public GpuResult<Values<Vector3>> FaceNormals(GpuMesh mesh, FaceNormalsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFaceNormals(mesh, settings);
+            var made = plugin.KeepFaceNormals(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>FaceNormals</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> FaceNormalsAsync(GpuMesh mesh, FaceNormalsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFaceNormalsAsync(mesh, settings, cancel);
+            var made = plugin.KeepFaceNormalsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineFaceNormals(GpuMesh mesh, FaceNormalsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_face_normals(call.Use(gpu), call.Use(mesh, nameof(mesh)), FaceNormalsSettings.Write(settings, call), &found));
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>FaceNormals</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> FaceNormalsAsync(GpuMesh mesh, FaceNormalsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineFaceNormalsAsync(GpuMesh mesh, FaceNormalsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -725,10 +1636,79 @@ namespace Crater
             }
         }
 
+        /// <summary>Lines along <c>Sharp</c> and open edges, or along the borders of
+        /// <c>Materials</c>, <c>UVs</c> or <c>Normals</c>. With the corners where they meet and
+        /// the patches of surface between them. Crater has no GPU version of this, but a <see
+        /// cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<FeatureLines> FeatureLines(Mesh mesh, FeatureLinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFeatureLines(mesh, settings);
+            var made = plugin.KeepFeatureLines(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>FeatureLines</c>, in the background.</summary>
+        public Task<GpuResult<FeatureLines>> FeatureLinesAsync(Mesh mesh, FeatureLinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFeatureLinesAsync(mesh, settings, cancel);
+            var made = plugin.KeepFeatureLinesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<FeatureLines> EngineFeatureLines(Mesh mesh, FeatureLinesSettings? settings = null) => throw gpu.Missing("FeatureLines", false);
+
+        internal Task<GpuResult<FeatureLines>> EngineFeatureLinesAsync(Mesh mesh, FeatureLinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<FeatureLines>>(gpu.Missing("FeatureLines", false));
+
+        /// <summary>Lines along <c>Sharp</c> and open edges, or along the borders of
+        /// <c>Materials</c>, <c>UVs</c> or <c>Normals</c>. With the corners where they meet and
+        /// the patches of surface between them. Crater has no GPU version of this, but a <see
+        /// cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<FeatureLines> FeatureLines(GpuMesh mesh, FeatureLinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFeatureLines(mesh, settings);
+            var made = plugin.KeepFeatureLines(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>FeatureLines</c>, in the background.</summary>
+        public Task<GpuResult<FeatureLines>> FeatureLinesAsync(GpuMesh mesh, FeatureLinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFeatureLinesAsync(mesh, settings, cancel);
+            var made = plugin.KeepFeatureLinesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<FeatureLines> EngineFeatureLines(GpuMesh mesh, FeatureLinesSettings? settings = null) => throw gpu.Missing("FeatureLines", false);
+
+        internal Task<GpuResult<FeatureLines>> EngineFeatureLinesAsync(GpuMesh mesh, FeatureLinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<FeatureLines>>(gpu.Missing("FeatureLines", false));
+
         /// <summary>An approximate Boolean for shapes that need no sharp edges. Both meshes
         /// become distances on a grid, and the result gets a whole new surface, without UVs,
         /// colours or materials. Details below one grid step are lost.</summary>
         public GpuMesh FieldBoolean(BooleanOperation operation, Placed first, Placed second, FieldBooleanSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFieldBoolean(operation, first, second, settings);
+            var made = plugin.KeepFieldBoolean(operation, first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>FieldBoolean</c>, in the background.</summary>
+        public Task<GpuMesh> FieldBooleanAsync(BooleanOperation operation, Placed first, Placed second, FieldBooleanSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFieldBooleanAsync(operation, first, second, settings, cancel);
+            var made = plugin.KeepFieldBooleanAsync(operation, first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuMesh EngineFieldBoolean(BooleanOperation operation, Placed first, Placed second, FieldBooleanSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -736,8 +1716,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>FieldBoolean</c>, in the background.</summary>
-        public Task<GpuMesh> FieldBooleanAsync(BooleanOperation operation, Placed first, Placed second, FieldBooleanSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineFieldBooleanAsync(BooleanOperation operation, Placed first, Placed second, FieldBooleanSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -760,9 +1739,132 @@ namespace Crater
             }
         }
 
+        /// <summary>The movement that brings point 0 of one list to point 0 of the other, 1 to
+        /// 1, and so on. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can
+        /// bring one.</summary>
+        public GpuResult<PointFit> FitPoints(Points source, Points target, FitPointsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFitPoints(source, target, settings);
+            var made = plugin.KeepFitPoints(source, target, settings);
+            Alive.Keep(source);
+            Alive.Keep(target);
+            return made;
+        }
+
+        /// <summary>The same as <c>FitPoints</c>, in the background.</summary>
+        public Task<GpuResult<PointFit>> FitPointsAsync(Points source, Points target, FitPointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFitPointsAsync(source, target, settings, cancel);
+            var made = plugin.KeepFitPointsAsync(source, target, settings, cancel);
+            Alive.Keep(source);
+            Alive.Keep(target);
+            return made;
+        }
+
+        internal GpuResult<PointFit> EngineFitPoints(Points source, Points target, FitPointsSettings? settings = null) => throw gpu.Missing("FitPoints", false);
+
+        internal Task<GpuResult<PointFit>> EngineFitPointsAsync(Points source, Points target, FitPointsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<PointFit>>(gpu.Missing("FitPoints", false));
+
+        /// <summary>Turns every triangle around, so that inside and outside change places.
+        /// Normals turn, too. Crater has no GPU version of this, but a <see cref="GpuPlugin"/>
+        /// can bring one.</summary>
+        public GpuMesh Flip(Mesh mesh, FlipSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFlip(mesh, settings);
+            var made = plugin.KeepFlip(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Flip</c>, in the background.</summary>
+        public Task<GpuMesh> FlipAsync(Mesh mesh, FlipSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFlipAsync(mesh, settings, cancel);
+            var made = plugin.KeepFlipAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineFlip(Mesh mesh, FlipSettings? settings = null) => throw gpu.Missing("Flip", false);
+
+        internal Task<GpuMesh> EngineFlipAsync(Mesh mesh, FlipSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Flip", false));
+
+        /// <summary>Turns every triangle around, so that inside and outside change places.
+        /// Normals turn, too. Crater has no GPU version of this, but a <see cref="GpuPlugin"/>
+        /// can bring one.</summary>
+        public GpuMesh Flip(GpuMesh mesh, FlipSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFlip(mesh, settings);
+            var made = plugin.KeepFlip(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Flip</c>, in the background.</summary>
+        public Task<GpuMesh> FlipAsync(GpuMesh mesh, FlipSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFlipAsync(mesh, settings, cancel);
+            var made = plugin.KeepFlipAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineFlip(GpuMesh mesh, FlipSettings? settings = null) => throw gpu.Missing("Flip", false);
+
+        internal Task<GpuMesh> EngineFlipAsync(GpuMesh mesh, FlipSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Flip", false));
+
+        /// <summary>A mesh from flat faces with any number of corners, as other programs export
+        /// them. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        /// <param name="points">Also as 64-bit numbers.</param>
+        /// <param name="sizes">The number of corners of each face.</param>
+        /// <param name="corners">The vertices of all faces in a row, counterclockwise seen from
+        /// outside.</param>
+        public PolygonMesh<GpuMesh> FromPolygons(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFromPolygons(points, sizes, corners, settings);
+            var made = plugin.KeepFromPolygons(points, sizes, corners, settings);
+            Alive.Keep(sizes);
+            Alive.Keep(corners);
+            return made;
+        }
+
+        /// <summary>The same as <c>FromPolygons</c>, in the background.</summary>
+        public Task<PolygonMesh<GpuMesh>> FromPolygonsAsync(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineFromPolygonsAsync(points, sizes, corners, settings, cancel);
+            var made = plugin.KeepFromPolygonsAsync(points, sizes, corners, settings, cancel);
+            Alive.Keep(sizes);
+            Alive.Keep(corners);
+            return made;
+        }
+
+        internal PolygonMesh<GpuMesh> EngineFromPolygons(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null) => throw gpu.Missing("FromPolygons", false);
+
+        internal Task<PolygonMesh<GpuMesh>> EngineFromPolygonsAsync(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<PolygonMesh<GpuMesh>>(gpu.Missing("FromPolygons", false));
+
         /// <summary>The way along the surface from the nearest of the <c>sources</c> (vertices)
         /// to every vertex.</summary>
         public GpuResult<Values<float>> GeodesicDistances(Mesh mesh, Indices sources, GeodesicDistancesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicDistances(mesh, sources, settings);
+            var made = plugin.KeepGeodesicDistances(mesh, sources, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        /// <summary>The same as <c>GeodesicDistances</c>, in the background.</summary>
+        public Task<GpuResult<Values<float>>> GeodesicDistancesAsync(Mesh mesh, Indices sources, GeodesicDistancesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicDistancesAsync(mesh, sources, settings, cancel);
+            var made = plugin.KeepGeodesicDistancesAsync(mesh, sources, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        internal GpuResult<Values<float>> EngineGeodesicDistances(Mesh mesh, Indices sources, GeodesicDistancesSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -773,8 +1875,7 @@ namespace Crater
             return new GpuResult<Values<float>>(found, from => from.Values<float>());
         }
 
-        /// <summary>The same as <c>GeodesicDistances</c>, in the background.</summary>
-        public Task<GpuResult<Values<float>>> GeodesicDistancesAsync(Mesh mesh, Indices sources, GeodesicDistancesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<float>>> EngineGeodesicDistancesAsync(Mesh mesh, Indices sources, GeodesicDistancesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -797,10 +1898,53 @@ namespace Crater
             }
         }
 
+        /// <summary>The way along the surface from the nearest of the <c>sources</c> (vertices)
+        /// to every vertex. Crater cannot do this with a mesh that is only on the GPU, but a
+        /// <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Values<float>> GeodesicDistances(GpuMesh mesh, Indices sources, GeodesicDistancesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicDistances(mesh, sources, settings);
+            var made = plugin.KeepGeodesicDistances(mesh, sources, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        /// <summary>The same as <c>GeodesicDistances</c>, in the background.</summary>
+        public Task<GpuResult<Values<float>>> GeodesicDistancesAsync(GpuMesh mesh, Indices sources, GeodesicDistancesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicDistancesAsync(mesh, sources, settings, cancel);
+            var made = plugin.KeepGeodesicDistancesAsync(mesh, sources, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        internal GpuResult<Values<float>> EngineGeodesicDistances(GpuMesh mesh, Indices sources, GeodesicDistancesSettings? settings = null) => throw gpu.Missing("GeodesicDistances", true);
+
+        internal Task<GpuResult<Values<float>>> EngineGeodesicDistancesAsync(GpuMesh mesh, Indices sources, GeodesicDistancesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<float>>>(gpu.Missing("GeodesicDistances", true));
+
         /// <summary>The shortest way along the surface between two vertices. There is none when
         /// they are not connected. For the settings see <c>GeodesicDistances</c>.</summary>
         /// <returns>The result, or null when there is none.</returns>
         public GpuResult<SurfacePath>? GeodesicPath(Mesh mesh, int start, int end, GeodesicPathSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicPath(mesh, start, end, settings);
+            var made = plugin.KeepGeodesicPath(mesh, start, end, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>GeodesicPath</c>, in the background.</summary>
+        public Task<GpuResult<SurfacePath>?> GeodesicPathAsync(Mesh mesh, int start, int end, GeodesicPathSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicPathAsync(mesh, start, end, settings, cancel);
+            var made = plugin.KeepGeodesicPathAsync(mesh, start, end, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<SurfacePath>? EngineGeodesicPath(Mesh mesh, int start, int end, GeodesicPathSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -808,8 +1952,7 @@ namespace Crater
             return GpuResult<SurfacePath>.Maybe(found, from => new SurfacePath(from));
         }
 
-        /// <summary>The same as <c>GeodesicPath</c>, in the background.</summary>
-        public Task<GpuResult<SurfacePath>?> GeodesicPathAsync(Mesh mesh, int start, int end, GeodesicPathSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<SurfacePath>?> EngineGeodesicPathAsync(Mesh mesh, int start, int end, GeodesicPathSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -832,9 +1975,79 @@ namespace Crater
             }
         }
 
+        /// <summary>The shortest way along the surface between two vertices. There is none when
+        /// they are not connected. For the settings see <c>GeodesicDistances</c>. Crater cannot
+        /// do this with a mesh that is only on the GPU, but a <see cref="GpuPlugin"/>
+        /// can.</summary>
+        /// <returns>The result, or null when there is none.</returns>
+        public GpuResult<SurfacePath>? GeodesicPath(GpuMesh mesh, int start, int end, GeodesicPathSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicPath(mesh, start, end, settings);
+            var made = plugin.KeepGeodesicPath(mesh, start, end, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>GeodesicPath</c>, in the background.</summary>
+        public Task<GpuResult<SurfacePath>?> GeodesicPathAsync(GpuMesh mesh, int start, int end, GeodesicPathSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineGeodesicPathAsync(mesh, start, end, settings, cancel);
+            var made = plugin.KeepGeodesicPathAsync(mesh, start, end, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<SurfacePath>? EngineGeodesicPath(GpuMesh mesh, int start, int end, GeodesicPathSettings? settings = null) => throw gpu.Missing("GeodesicPath", true);
+
+        internal Task<GpuResult<SurfacePath>?> EngineGeodesicPathAsync(GpuMesh mesh, int start, int end, GeodesicPathSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<SurfacePath>?>(gpu.Missing("GeodesicPath", true));
+
+        /// <summary>Cuts the lines where two meshes cross into the triangles of both, and
+        /// removes nothing. Rounding can leave new triangles without area. Both results stand
+        /// where the meshes are placed. For the settings see <c>BooleanChain</c>. Crater has no
+        /// GPU version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public (ImprintResult<GpuMesh> First, ImprintResult<GpuMesh> Second) Imprint(Placed first, Placed second, ImprintSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineImprint(first, second, settings);
+            var made = plugin.KeepImprint(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>Imprint</c>, in the background.</summary>
+        public Task<(ImprintResult<GpuMesh> First, ImprintResult<GpuMesh> Second)> ImprintAsync(Placed first, Placed second, ImprintSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineImprintAsync(first, second, settings, cancel);
+            var made = plugin.KeepImprintAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal (ImprintResult<GpuMesh> First, ImprintResult<GpuMesh> Second) EngineImprint(Placed first, Placed second, ImprintSettings? settings = null) => throw gpu.Missing("Imprint", false);
+
+        internal Task<(ImprintResult<GpuMesh> First, ImprintResult<GpuMesh> Second)> EngineImprintAsync(Placed first, Placed second, ImprintSettings? settings = null, CancellationToken cancel = default) => Task.FromException<(ImprintResult<GpuMesh> First, ImprintResult<GpuMesh> Second)>(gpu.Missing("Imprint", false));
+
         /// <summary>Whether the mesh is closed, its faults, size, area and volume. Vertices at
         /// one position count as one.</summary>
         public GpuResult<MeshReport> Inspect(Mesh mesh)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineInspect(mesh);
+            var made = plugin.KeepInspect(mesh);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Inspect</c>, in the background.</summary>
+        public Task<GpuResult<MeshReport>> InspectAsync(Mesh mesh, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineInspectAsync(mesh, cancel);
+            var made = plugin.KeepInspectAsync(mesh, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<MeshReport> EngineInspect(Mesh mesh)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -842,8 +2055,7 @@ namespace Crater
             return new GpuResult<MeshReport>(found, from => new MeshReport(from));
         }
 
-        /// <summary>The same as <c>Inspect</c>, in the background.</summary>
-        public Task<GpuResult<MeshReport>> InspectAsync(Mesh mesh, CancellationToken cancel = default)
+        internal Task<GpuResult<MeshReport>> EngineInspectAsync(Mesh mesh, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -863,9 +2075,52 @@ namespace Crater
             }
         }
 
+        /// <summary>Whether the mesh is closed, its faults, size, area and volume. Vertices at
+        /// one position count as one. Crater cannot do this with a mesh that is only on the GPU,
+        /// but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<MeshReport> Inspect(GpuMesh mesh)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineInspect(mesh);
+            var made = plugin.KeepInspect(mesh);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Inspect</c>, in the background.</summary>
+        public Task<GpuResult<MeshReport>> InspectAsync(GpuMesh mesh, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineInspectAsync(mesh, cancel);
+            var made = plugin.KeepInspectAsync(mesh, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<MeshReport> EngineInspect(GpuMesh mesh) => throw gpu.Missing("Inspect", true);
+
+        internal Task<GpuResult<MeshReport>> EngineInspectAsync(GpuMesh mesh, CancellationToken cancel = default) => Task.FromException<GpuResult<MeshReport>>(gpu.Missing("Inspect", true));
+
         /// <summary>The volume that all meshes share. For the settings see
         /// <c>Subtract</c>.</summary>
         public GpuMesh Intersect(Placed mesh, Meshes others, IntersectSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIntersect(mesh, others, settings);
+            var made = plugin.KeepIntersect(mesh, others, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(others);
+            return made;
+        }
+
+        /// <summary>The same as <c>Intersect</c>, in the background.</summary>
+        public Task<GpuMesh> IntersectAsync(Placed mesh, Meshes others, IntersectSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIntersectAsync(mesh, others, settings, cancel);
+            var made = plugin.KeepIntersectAsync(mesh, others, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(others);
+            return made;
+        }
+
+        internal GpuMesh EngineIntersect(Placed mesh, Meshes others, IntersectSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -873,8 +2128,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Intersect</c>, in the background.</summary>
-        public Task<GpuMesh> IntersectAsync(Placed mesh, Meshes others, IntersectSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineIntersectAsync(Placed mesh, Meshes others, IntersectSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -897,6 +2151,151 @@ namespace Crater
             }
         }
 
+        /// <summary>The lines where two meshes cut each other. Crater has no GPU version of
+        /// this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Contour[]> IntersectionLines(Placed first, Placed second, IntersectionLinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIntersectionLines(first, second, settings);
+            var made = plugin.KeepIntersectionLines(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>IntersectionLines</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> IntersectionLinesAsync(Placed first, Placed second, IntersectionLinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIntersectionLinesAsync(first, second, settings, cancel);
+            var made = plugin.KeepIntersectionLinesAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineIntersectionLines(Placed first, Placed second, IntersectionLinesSettings? settings = null) => throw gpu.Missing("IntersectionLines", false);
+
+        internal Task<GpuResult<Contour[]>> EngineIntersectionLinesAsync(Placed first, Placed second, IntersectionLinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[]>>(gpu.Missing("IntersectionLines", false));
+
+        /// <summary>The lines where any two of several meshes cut each other, joined into one
+        /// net. For the settings see <c>BooleanChain</c>. Crater has no GPU version of this, but
+        /// a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<MeshNetwork> IntersectionNetwork(Meshes meshes, IntersectionNetworkSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIntersectionNetwork(meshes, settings);
+            var made = plugin.KeepIntersectionNetwork(meshes, settings);
+            Alive.Keep(meshes);
+            return made;
+        }
+
+        /// <summary>The same as <c>IntersectionNetwork</c>, in the background.</summary>
+        public Task<GpuResult<MeshNetwork>> IntersectionNetworkAsync(Meshes meshes, IntersectionNetworkSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIntersectionNetworkAsync(meshes, settings, cancel);
+            var made = plugin.KeepIntersectionNetworkAsync(meshes, settings, cancel);
+            Alive.Keep(meshes);
+            return made;
+        }
+
+        internal GpuResult<MeshNetwork> EngineIntersectionNetwork(Meshes meshes, IntersectionNetworkSettings? settings = null) => throw gpu.Missing("IntersectionNetwork", false);
+
+        internal Task<GpuResult<MeshNetwork>> EngineIntersectionNetworkAsync(Meshes meshes, IntersectionNetworkSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<MeshNetwork>>(gpu.Missing("IntersectionNetwork", false));
+
+        /// <summary>The parts of the surface between neighbouring levels of <c>values</c>, one
+        /// value per vertex. Crater has no GPU version of this, but a <see cref="GpuPlugin"/>
+        /// can bring one.</summary>
+        public GpuMesh?[] Isobands(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsobands(mesh, values, levels, settings);
+            var made = plugin.KeepIsobands(mesh, values, levels, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Isobands</c>, in the background.</summary>
+        public Task<GpuMesh?[]> IsobandsAsync(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsobandsAsync(mesh, values, levels, settings, cancel);
+            var made = plugin.KeepIsobandsAsync(mesh, values, levels, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh?[] EngineIsobands(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null) => throw gpu.Missing("Isobands", false);
+
+        internal Task<GpuMesh?[]> EngineIsobandsAsync(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh?[]>(gpu.Missing("Isobands", false));
+
+        /// <summary>The parts of the surface between neighbouring levels of <c>values</c>, one
+        /// value per vertex. Crater has no GPU version of this, but a <see cref="GpuPlugin"/>
+        /// can bring one.</summary>
+        public GpuMesh?[] Isobands(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsobands(mesh, values, levels, settings);
+            var made = plugin.KeepIsobands(mesh, values, levels, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Isobands</c>, in the background.</summary>
+        public Task<GpuMesh?[]> IsobandsAsync(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsobandsAsync(mesh, values, levels, settings, cancel);
+            var made = plugin.KeepIsobandsAsync(mesh, values, levels, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh?[] EngineIsobands(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null) => throw gpu.Missing("Isobands", false);
+
+        internal Task<GpuMesh?[]> EngineIsobandsAsync(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsobandsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh?[]>(gpu.Missing("Isobands", false));
+
+        /// <summary>The lines where <c>values</c>, one per vertex, reach each of the levels.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<Contour[][]> Isolines(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsolines(mesh, values, levels, settings);
+            var made = plugin.KeepIsolines(mesh, values, levels, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Isolines</c>, in the background.</summary>
+        public Task<GpuResult<Contour[][]>> IsolinesAsync(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsolinesAsync(mesh, values, levels, settings, cancel);
+            var made = plugin.KeepIsolinesAsync(mesh, values, levels, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[][]> EngineIsolines(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null) => throw gpu.Missing("Isolines", false);
+
+        internal Task<GpuResult<Contour[][]>> EngineIsolinesAsync(Mesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[][]>>(gpu.Missing("Isolines", false));
+
+        /// <summary>The lines where <c>values</c>, one per vertex, reach each of the levels.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<Contour[][]> Isolines(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsolines(mesh, values, levels, settings);
+            var made = plugin.KeepIsolines(mesh, values, levels, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Isolines</c>, in the background.</summary>
+        public Task<GpuResult<Contour[][]>> IsolinesAsync(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineIsolinesAsync(mesh, values, levels, settings, cancel);
+            var made = plugin.KeepIsolinesAsync(mesh, values, levels, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[][]> EngineIsolines(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null) => throw gpu.Missing("Isolines", false);
+
+        internal Task<GpuResult<Contour[][]>> EngineIsolinesAsync(GpuMesh mesh, ReadOnlySpan<double> values, ReadOnlySpan<double> levels, IsolinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[][]>>(gpu.Missing("Isolines", false));
+
         /// <summary>The surface where a field has the value <c>Level</c>. Smaller values are
         /// inside.</summary>
         /// <param name="values">The numbers of the grid, with x fastest: the one at (x, y, z) is
@@ -905,6 +2304,21 @@ namespace Crater
         /// <param name="min">Where the first number is.</param>
         /// <param name="max">Where the last number is.</param>
         public GpuMesh LevelSet(ReadOnlySpan<double> values, GridSize size, Double3 min, Double3 max, LevelSetSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineLevelSet(values, size, min, max, settings);
+            var made = plugin.KeepLevelSet(values, size, min, max, settings);
+            return made;
+        }
+
+        /// <summary>The same as <c>LevelSet</c>, in the background.</summary>
+        public Task<GpuMesh> LevelSetAsync(ReadOnlySpan<double> values, GridSize size, Double3 min, Double3 max, LevelSetSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineLevelSetAsync(values, size, min, max, settings, cancel);
+            var made = plugin.KeepLevelSetAsync(values, size, min, max, settings, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineLevelSet(ReadOnlySpan<double> values, GridSize size, Double3 min, Double3 max, LevelSetSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -915,8 +2329,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>LevelSet</c>, in the background.</summary>
-        public Task<GpuMesh> LevelSetAsync(ReadOnlySpan<double> values, GridSize size, Double3 min, Double3 max, LevelSetSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineLevelSetAsync(ReadOnlySpan<double> values, GridSize size, Double3 min, Double3 max, LevelSetSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -941,8 +2354,151 @@ namespace Crater
             }
         }
 
+        /// <summary>Where each point is: 0 outside the closed mesh, 1 inside, 2 on its surface.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        /// <param name="onSurface">Points this close to the surface count as on it.</param>
+        public GpuResult<Values<byte>> Locate(Mesh mesh, Points points, double onSurface, LocateSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineLocate(mesh, points, onSurface, settings);
+            var made = plugin.KeepLocate(mesh, points, onSurface, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>Locate</c>, in the background.</summary>
+        public Task<GpuResult<Values<byte>>> LocateAsync(Mesh mesh, Points points, double onSurface, LocateSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineLocateAsync(mesh, points, onSurface, settings, cancel);
+            var made = plugin.KeepLocateAsync(mesh, points, onSurface, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<byte>> EngineLocate(Mesh mesh, Points points, double onSurface, LocateSettings? settings = null) => throw gpu.Missing("Locate", false);
+
+        internal Task<GpuResult<Values<byte>>> EngineLocateAsync(Mesh mesh, Points points, double onSurface, LocateSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<byte>>>(gpu.Missing("Locate", false));
+
+        /// <summary>Where each point is: 0 outside the closed mesh, 1 inside, 2 on its surface.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        /// <param name="onSurface">Points this close to the surface count as on it.</param>
+        public GpuResult<Values<byte>> Locate(GpuMesh mesh, Points points, double onSurface, LocateSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineLocate(mesh, points, onSurface, settings);
+            var made = plugin.KeepLocate(mesh, points, onSurface, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>Locate</c>, in the background.</summary>
+        public Task<GpuResult<Values<byte>>> LocateAsync(GpuMesh mesh, Points points, double onSurface, LocateSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineLocateAsync(mesh, points, onSurface, settings, cancel);
+            var made = plugin.KeepLocateAsync(mesh, points, onSurface, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<byte>> EngineLocate(GpuMesh mesh, Points points, double onSurface, LocateSettings? settings = null) => throw gpu.Missing("Locate", false);
+
+        internal Task<GpuResult<Values<byte>>> EngineLocateAsync(GpuMesh mesh, Points points, double onSurface, LocateSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<byte>>>(gpu.Missing("Locate", false));
+
+        /// <summary>More numbers than <c>Inspect</c>: centre of mass, edge lengths, parts,
+        /// tunnels and faults. Crater has no GPU version of this, but a <see cref="GpuPlugin"/>
+        /// can bring one.</summary>
+        public GpuResult<MeshMeasures> Measure(Mesh mesh, MeasureSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMeasure(mesh, settings);
+            var made = plugin.KeepMeasure(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Measure</c>, in the background.</summary>
+        public Task<GpuResult<MeshMeasures>> MeasureAsync(Mesh mesh, MeasureSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMeasureAsync(mesh, settings, cancel);
+            var made = plugin.KeepMeasureAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<MeshMeasures> EngineMeasure(Mesh mesh, MeasureSettings? settings = null) => throw gpu.Missing("Measure", false);
+
+        internal Task<GpuResult<MeshMeasures>> EngineMeasureAsync(Mesh mesh, MeasureSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<MeshMeasures>>(gpu.Missing("Measure", false));
+
+        /// <summary>More numbers than <c>Inspect</c>: centre of mass, edge lengths, parts,
+        /// tunnels and faults. Crater has no GPU version of this, but a <see cref="GpuPlugin"/>
+        /// can bring one.</summary>
+        public GpuResult<MeshMeasures> Measure(GpuMesh mesh, MeasureSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMeasure(mesh, settings);
+            var made = plugin.KeepMeasure(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Measure</c>, in the background.</summary>
+        public Task<GpuResult<MeshMeasures>> MeasureAsync(GpuMesh mesh, MeasureSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMeasureAsync(mesh, settings, cancel);
+            var made = plugin.KeepMeasureAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<MeshMeasures> EngineMeasure(GpuMesh mesh, MeasureSettings? settings = null) => throw gpu.Missing("Measure", false);
+
+        internal Task<GpuResult<MeshMeasures>> EngineMeasureAsync(GpuMesh mesh, MeasureSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<MeshMeasures>>(gpu.Missing("Measure", false));
+
+        /// <summary>The centre, box and spread of a cloud, and how many places its points have.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<PointReport> MeasurePoints(Points points)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMeasurePoints(points);
+            var made = plugin.KeepMeasurePoints(points);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>MeasurePoints</c>, in the background.</summary>
+        public Task<GpuResult<PointReport>> MeasurePointsAsync(Points points, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMeasurePointsAsync(points, cancel);
+            var made = plugin.KeepMeasurePointsAsync(points, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<PointReport> EngineMeasurePoints(Points points) => throw gpu.Missing("MeasurePoints", false);
+
+        internal Task<GpuResult<PointReport>> EngineMeasurePointsAsync(Points points, CancellationToken cancel = default) => Task.FromException<GpuResult<PointReport>>(gpu.Missing("MeasurePoints", false));
+
         /// <summary>Puts several meshes into one, without cutting them.</summary>
         public MergeResult<GpuMesh> Merge(Meshes meshes, MergeSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMerge(meshes, settings);
+            var made = plugin.KeepMerge(meshes, settings);
+            Alive.Keep(meshes);
+            return made;
+        }
+
+        /// <summary>The same as <c>Merge</c>, in the background.</summary>
+        public Task<MergeResult<GpuMesh>> MergeAsync(Meshes meshes, MergeSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMergeAsync(meshes, settings, cancel);
+            var made = plugin.KeepMergeAsync(meshes, settings, cancel);
+            Alive.Keep(meshes);
+            return made;
+        }
+
+        internal MergeResult<GpuMesh> EngineMerge(Meshes meshes, MergeSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -950,8 +2506,7 @@ namespace Crater
             return Reader.Read(found, from => new MergeResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Merge</c>, in the background.</summary>
-        public Task<MergeResult<GpuMesh>> MergeAsync(Meshes meshes, MergeSettings? settings = null, CancellationToken cancel = default)
+        internal Task<MergeResult<GpuMesh>> EngineMergeAsync(Meshes meshes, MergeSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -977,6 +2532,25 @@ namespace Crater
         /// exactly when the shapes touch.</summary>
         public GpuMesh MinkowskiDifference(Points first, Points second, MinkowskiDifferenceSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMinkowskiDifference(first, second, settings);
+            var made = plugin.KeepMinkowskiDifference(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>MinkowskiDifference</c>, in the background.</summary>
+        public Task<GpuMesh> MinkowskiDifferenceAsync(Points first, Points second, MinkowskiDifferenceSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMinkowskiDifferenceAsync(first, second, settings, cancel);
+            var made = plugin.KeepMinkowskiDifferenceAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuMesh EngineMinkowskiDifference(Points first, Points second, MinkowskiDifferenceSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             fixed (float* ownFirst = first.Use(call))
@@ -987,8 +2561,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>MinkowskiDifference</c>, in the background.</summary>
-        public Task<GpuMesh> MinkowskiDifferenceAsync(Points first, Points second, MinkowskiDifferenceSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineMinkowskiDifferenceAsync(Points first, Points second, MinkowskiDifferenceSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1016,6 +2589,25 @@ namespace Crater
         /// that are not convex count as their hull.</summary>
         public GpuMesh MinkowskiSum(Points first, Points second, MinkowskiSumSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMinkowskiSum(first, second, settings);
+            var made = plugin.KeepMinkowskiSum(first, second, settings);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        /// <summary>The same as <c>MinkowskiSum</c>, in the background.</summary>
+        public Task<GpuMesh> MinkowskiSumAsync(Points first, Points second, MinkowskiSumSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineMinkowskiSumAsync(first, second, settings, cancel);
+            var made = plugin.KeepMinkowskiSumAsync(first, second, settings, cancel);
+            Alive.Keep(first);
+            Alive.Keep(second);
+            return made;
+        }
+
+        internal GpuMesh EngineMinkowskiSum(Points first, Points second, MinkowskiSumSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             fixed (float* ownFirst = first.Use(call))
@@ -1026,8 +2618,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>MinkowskiSum</c>, in the background.</summary>
-        public Task<GpuMesh> MinkowskiSumAsync(Points first, Points second, MinkowskiSumSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineMinkowskiSumAsync(Points first, Points second, MinkowskiSumSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1056,6 +2647,25 @@ namespace Crater
         /// settings see <c>GeodesicDistances</c>.</summary>
         public GpuResult<Values<int>> NearestSources(Mesh mesh, Indices sources, NearestSourcesSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineNearestSources(mesh, sources, settings);
+            var made = plugin.KeepNearestSources(mesh, sources, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        /// <summary>The same as <c>NearestSources</c>, in the background.</summary>
+        public Task<GpuResult<Values<int>>> NearestSourcesAsync(Mesh mesh, Indices sources, NearestSourcesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineNearestSourcesAsync(mesh, sources, settings, cancel);
+            var made = plugin.KeepNearestSourcesAsync(mesh, sources, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        internal GpuResult<Values<int>> EngineNearestSources(Mesh mesh, Indices sources, NearestSourcesSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (uint* ownSources = sources.Use(call))
@@ -1065,8 +2675,7 @@ namespace Crater
             return new GpuResult<Values<int>>(found, from => from.Values<int>());
         }
 
-        /// <summary>The same as <c>NearestSources</c>, in the background.</summary>
-        public Task<GpuResult<Values<int>>> NearestSourcesAsync(Mesh mesh, Indices sources, NearestSourcesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<int>>> EngineNearestSourcesAsync(Mesh mesh, Indices sources, NearestSourcesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1089,8 +2698,52 @@ namespace Crater
             }
         }
 
+        /// <summary>For every vertex the nearest of the <c>sources</c> (vertices) along the
+        /// surface. It is the place in the list, or -1 where none can be reached. For the
+        /// settings see <c>GeodesicDistances</c>. Crater cannot do this with a mesh that is only
+        /// on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Values<int>> NearestSources(GpuMesh mesh, Indices sources, NearestSourcesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineNearestSources(mesh, sources, settings);
+            var made = plugin.KeepNearestSources(mesh, sources, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        /// <summary>The same as <c>NearestSources</c>, in the background.</summary>
+        public Task<GpuResult<Values<int>>> NearestSourcesAsync(GpuMesh mesh, Indices sources, NearestSourcesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineNearestSourcesAsync(mesh, sources, settings, cancel);
+            var made = plugin.KeepNearestSourcesAsync(mesh, sources, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(sources);
+            return made;
+        }
+
+        internal GpuResult<Values<int>> EngineNearestSources(GpuMesh mesh, Indices sources, NearestSourcesSettings? settings = null) => throw gpu.Missing("NearestSources", true);
+
+        internal Task<GpuResult<Values<int>>> EngineNearestSourcesAsync(GpuMesh mesh, Indices sources, NearestSourcesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<int>>>(gpu.Missing("NearestSources", true));
+
         /// <summary>Moves the surface outwards, or inwards with a negative distance.</summary>
         public OffsetResult<GpuMesh> Offset(Mesh mesh, double distance, OffsetSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOffset(mesh, distance, settings);
+            var made = plugin.KeepOffset(mesh, distance, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Offset</c>, in the background.</summary>
+        public Task<OffsetResult<GpuMesh>> OffsetAsync(Mesh mesh, double distance, OffsetSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOffsetAsync(mesh, distance, settings, cancel);
+            var made = plugin.KeepOffsetAsync(mesh, distance, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal OffsetResult<GpuMesh> EngineOffset(Mesh mesh, double distance, OffsetSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -1098,8 +2751,7 @@ namespace Crater
             return Reader.Read(found, from => new OffsetResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Offset</c>, in the background.</summary>
-        public Task<OffsetResult<GpuMesh>> OffsetAsync(Mesh mesh, double distance, OffsetSettings? settings = null, CancellationToken cancel = default)
+        internal Task<OffsetResult<GpuMesh>> EngineOffsetAsync(Mesh mesh, double distance, OffsetSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1120,9 +2772,50 @@ namespace Crater
             }
         }
 
+        /// <summary>Moves the surface outwards, or inwards with a negative distance. Crater
+        /// cannot do this with a mesh that is only on the GPU, but a <see cref="GpuPlugin"/>
+        /// can.</summary>
+        public OffsetResult<GpuMesh> Offset(GpuMesh mesh, double distance, OffsetSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOffset(mesh, distance, settings);
+            var made = plugin.KeepOffset(mesh, distance, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Offset</c>, in the background.</summary>
+        public Task<OffsetResult<GpuMesh>> OffsetAsync(GpuMesh mesh, double distance, OffsetSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOffsetAsync(mesh, distance, settings, cancel);
+            var made = plugin.KeepOffsetAsync(mesh, distance, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal OffsetResult<GpuMesh> EngineOffset(GpuMesh mesh, double distance, OffsetSettings? settings = null) => throw gpu.Missing("Offset", true);
+
+        internal Task<OffsetResult<GpuMesh>> EngineOffsetAsync(GpuMesh mesh, double distance, OffsetSettings? settings = null, CancellationToken cancel = default) => Task.FromException<OffsetResult<GpuMesh>>(gpu.Missing("Offset", true));
+
         /// <summary>The rims of holes and of open surfaces, in the direction of the triangles
         /// along them.</summary>
         public GpuResult<Contour[]> OpenEdges(Mesh mesh, OpenEdgesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOpenEdges(mesh, settings);
+            var made = plugin.KeepOpenEdges(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>OpenEdges</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> OpenEdgesAsync(Mesh mesh, OpenEdgesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOpenEdgesAsync(mesh, settings, cancel);
+            var made = plugin.KeepOpenEdgesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineOpenEdges(Mesh mesh, OpenEdgesSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1130,8 +2823,7 @@ namespace Crater
             return new GpuResult<Contour[]>(found, from => from.List(own => new Contour(own)));
         }
 
-        /// <summary>The same as <c>OpenEdges</c>, in the background.</summary>
-        public Task<GpuResult<Contour[]>> OpenEdgesAsync(Mesh mesh, OpenEdgesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Contour[]>> EngineOpenEdgesAsync(Mesh mesh, OpenEdgesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1152,8 +2844,49 @@ namespace Crater
             }
         }
 
+        /// <summary>The rims of holes and of open surfaces, in the direction of the triangles
+        /// along them. Crater cannot do this with a mesh that is only on the GPU, but a <see
+        /// cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Contour[]> OpenEdges(GpuMesh mesh, OpenEdgesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOpenEdges(mesh, settings);
+            var made = plugin.KeepOpenEdges(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>OpenEdges</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> OpenEdgesAsync(GpuMesh mesh, OpenEdgesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOpenEdgesAsync(mesh, settings, cancel);
+            var made = plugin.KeepOpenEdgesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineOpenEdges(GpuMesh mesh, OpenEdgesSettings? settings = null) => throw gpu.Missing("OpenEdges", true);
+
+        internal Task<GpuResult<Contour[]>> EngineOpenEdgesAsync(GpuMesh mesh, OpenEdgesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[]>>(gpu.Missing("OpenEdges", true));
+
         /// <summary>Turns all faces outwards.</summary>
         public OrientResult<GpuMesh> Orient(Mesh mesh, OrientSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOrient(mesh, settings);
+            var made = plugin.KeepOrient(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Orient</c>, in the background.</summary>
+        public Task<OrientResult<GpuMesh>> OrientAsync(Mesh mesh, OrientSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOrientAsync(mesh, settings, cancel);
+            var made = plugin.KeepOrientAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal OrientResult<GpuMesh> EngineOrient(Mesh mesh, OrientSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -1161,8 +2894,7 @@ namespace Crater
             return Reader.Read(found, from => new OrientResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Orient</c>, in the background.</summary>
-        public Task<OrientResult<GpuMesh>> OrientAsync(Mesh mesh, OrientSettings? settings = null, CancellationToken cancel = default)
+        internal Task<OrientResult<GpuMesh>> EngineOrientAsync(Mesh mesh, OrientSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1183,8 +2915,48 @@ namespace Crater
             }
         }
 
+        /// <summary>Turns all faces outwards. Crater cannot do this with a mesh that is only on
+        /// the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public OrientResult<GpuMesh> Orient(GpuMesh mesh, OrientSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOrient(mesh, settings);
+            var made = plugin.KeepOrient(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Orient</c>, in the background.</summary>
+        public Task<OrientResult<GpuMesh>> OrientAsync(GpuMesh mesh, OrientSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOrientAsync(mesh, settings, cancel);
+            var made = plugin.KeepOrientAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal OrientResult<GpuMesh> EngineOrient(GpuMesh mesh, OrientSettings? settings = null) => throw gpu.Missing("Orient", true);
+
+        internal Task<OrientResult<GpuMesh>> EngineOrientAsync(GpuMesh mesh, OrientSettings? settings = null, CancellationToken cancel = default) => Task.FromException<OrientResult<GpuMesh>>(gpu.Missing("Orient", true));
+
         /// <summary>The box that fits points or a mesh best.</summary>
         public GpuResult<OrientedBox> OrientedBox(Points points, OrientedBoxSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOrientedBox(points, settings);
+            var made = plugin.KeepOrientedBox(points, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>OrientedBox</c>, in the background.</summary>
+        public Task<GpuResult<OrientedBox>> OrientedBoxAsync(Points points, OrientedBoxSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOrientedBoxAsync(points, settings, cancel);
+            var made = plugin.KeepOrientedBoxAsync(points, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<OrientedBox> EngineOrientedBox(Points points, OrientedBoxSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1195,8 +2967,7 @@ namespace Crater
             return new GpuResult<OrientedBox>(found, from => new OrientedBox(from));
         }
 
-        /// <summary>The same as <c>OrientedBox</c>, in the background.</summary>
-        public Task<GpuResult<OrientedBox>> OrientedBoxAsync(Points points, OrientedBoxSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<OrientedBox>> EngineOrientedBoxAsync(Points points, OrientedBoxSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1218,8 +2989,75 @@ namespace Crater
             }
         }
 
+        /// <summary>Only what can be seen from outside: joins parts that overlap and removes
+        /// everything within. The mesh must be closed, and no connected part may cut through
+        /// itself. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuMesh OuterShell(Mesh mesh, OuterShellSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOuterShell(mesh, settings);
+            var made = plugin.KeepOuterShell(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>OuterShell</c>, in the background.</summary>
+        public Task<GpuMesh> OuterShellAsync(Mesh mesh, OuterShellSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOuterShellAsync(mesh, settings, cancel);
+            var made = plugin.KeepOuterShellAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineOuterShell(Mesh mesh, OuterShellSettings? settings = null) => throw gpu.Missing("OuterShell", false);
+
+        internal Task<GpuMesh> EngineOuterShellAsync(Mesh mesh, OuterShellSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("OuterShell", false));
+
+        /// <summary>Only what can be seen from outside: joins parts that overlap and removes
+        /// everything within. The mesh must be closed, and no connected part may cut through
+        /// itself. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuMesh OuterShell(GpuMesh mesh, OuterShellSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOuterShell(mesh, settings);
+            var made = plugin.KeepOuterShell(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>OuterShell</c>, in the background.</summary>
+        public Task<GpuMesh> OuterShellAsync(GpuMesh mesh, OuterShellSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOuterShellAsync(mesh, settings, cancel);
+            var made = plugin.KeepOuterShellAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineOuterShell(GpuMesh mesh, OuterShellSettings? settings = null) => throw gpu.Missing("OuterShell", false);
+
+        internal Task<GpuMesh> EngineOuterShellAsync(GpuMesh mesh, OuterShellSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("OuterShell", false));
+
         /// <summary>The numbers of the points that are far away from the others.</summary>
         public GpuResult<Values<uint>> Outliers(Points points, OutliersSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOutliers(points, settings);
+            var made = plugin.KeepOutliers(points, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>Outliers</c>, in the background.</summary>
+        public Task<GpuResult<Values<uint>>> OutliersAsync(Points points, OutliersSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineOutliersAsync(points, settings, cancel);
+            var made = plugin.KeepOutliersAsync(points, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<uint>> EngineOutliers(Points points, OutliersSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1230,8 +3068,7 @@ namespace Crater
             return new GpuResult<Values<uint>>(found, from => from.Values<uint>());
         }
 
-        /// <summary>The same as <c>Outliers</c>, in the background.</summary>
-        public Task<GpuResult<Values<uint>>> OutliersAsync(Points points, OutliersSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<uint>>> EngineOutliersAsync(Points points, OutliersSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1253,8 +3090,50 @@ namespace Crater
             }
         }
 
+        /// <summary>A flat rectangle that faces up. Crater has no GPU version of this, but a
+        /// <see cref="GpuPlugin"/> can bring one.</summary>
+        /// <param name="segments">Parts along the width, and along the depth unless
+        /// <c>DepthSegments</c> says otherwise.</param>
+        /// <param name="depthSegments">Along the depth. 0 is the same as
+        /// <c>Segments</c>.</param>
+        public GpuMesh Plane(double width = 1.0, double depth = 1.0, int segments = 1, int depthSegments = 0)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EnginePlane(width, depth, segments, depthSegments);
+            var made = plugin.KeepPlane(width, depth, segments, depthSegments);
+            return made;
+        }
+
+        /// <summary>The same as <c>Plane</c>, in the background.</summary>
+        public Task<GpuMesh> PlaneAsync(double width = 1.0, double depth = 1.0, int segments = 1, int depthSegments = 0, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EnginePlaneAsync(width, depth, segments, depthSegments, cancel);
+            var made = plugin.KeepPlaneAsync(width, depth, segments, depthSegments, cancel);
+            return made;
+        }
+
+        internal GpuMesh EnginePlane(double width = 1.0, double depth = 1.0, int segments = 1, int depthSegments = 0) => throw gpu.Missing("Plane", false);
+
+        internal Task<GpuMesh> EnginePlaneAsync(double width = 1.0, double depth = 1.0, int segments = 1, int depthSegments = 0, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Plane", false));
+
         /// <summary>The nearest points of the cloud for each query.</summary>
         public GpuResult<PointNeighbors> PointNeighbors(Points points, PointNeighborsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EnginePointNeighbors(points, settings);
+            var made = plugin.KeepPointNeighbors(points, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>PointNeighbors</c>, in the background.</summary>
+        public Task<GpuResult<PointNeighbors>> PointNeighborsAsync(Points points, PointNeighborsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EnginePointNeighborsAsync(points, settings, cancel);
+            var made = plugin.KeepPointNeighborsAsync(points, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<PointNeighbors> EnginePointNeighbors(Points points, PointNeighborsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1265,8 +3144,7 @@ namespace Crater
             return new GpuResult<PointNeighbors>(found, from => new PointNeighbors(from));
         }
 
-        /// <summary>The same as <c>PointNeighbors</c>, in the background.</summary>
-        public Task<GpuResult<PointNeighbors>> PointNeighborsAsync(Points points, PointNeighborsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<PointNeighbors>> EnginePointNeighborsAsync(Points points, PointNeighborsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1291,6 +3169,27 @@ namespace Crater
         /// <summary>The first triangle on each ray.</summary>
         public GpuResult<RayHits> Raycast(Mesh mesh, Points origins, Points directions, RaycastSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycast(mesh, origins, directions, settings);
+            var made = plugin.KeepRaycast(mesh, origins, directions, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        /// <summary>The same as <c>Raycast</c>, in the background.</summary>
+        public Task<GpuResult<RayHits>> RaycastAsync(Mesh mesh, Points origins, Points directions, RaycastSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycastAsync(mesh, origins, directions, settings, cancel);
+            var made = plugin.KeepRaycastAsync(mesh, origins, directions, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        internal GpuResult<RayHits> EngineRaycast(Mesh mesh, Points origins, Points directions, RaycastSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (float* ownOrigins = origins.Use(call))
@@ -1301,8 +3200,7 @@ namespace Crater
             return new GpuResult<RayHits>(found, from => new RayHits(from));
         }
 
-        /// <summary>The same as <c>Raycast</c>, in the background.</summary>
-        public Task<GpuResult<RayHits>> RaycastAsync(Mesh mesh, Points origins, Points directions, RaycastSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<RayHits>> EngineRaycastAsync(Mesh mesh, Points origins, Points directions, RaycastSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1331,6 +3229,27 @@ namespace Crater
         /// GPU.</summary>
         public GpuResult<RayHits> Raycast(GpuMesh mesh, Points origins, Points directions, RaycastSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycast(mesh, origins, directions, settings);
+            var made = plugin.KeepRaycast(mesh, origins, directions, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        /// <summary>The same as <c>Raycast</c>, in the background.</summary>
+        public Task<GpuResult<RayHits>> RaycastAsync(GpuMesh mesh, Points origins, Points directions, RaycastSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycastAsync(mesh, origins, directions, settings, cancel);
+            var made = plugin.KeepRaycastAsync(mesh, origins, directions, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        internal GpuResult<RayHits> EngineRaycast(GpuMesh mesh, Points origins, Points directions, RaycastSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (float* ownOrigins = origins.Use(call))
@@ -1341,8 +3260,7 @@ namespace Crater
             return new GpuResult<RayHits>(found, from => new RayHits(from));
         }
 
-        /// <summary>The same as <c>Raycast</c>, in the background.</summary>
-        public Task<GpuResult<RayHits>> RaycastAsync(GpuMesh mesh, Points origins, Points directions, RaycastSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<RayHits>> EngineRaycastAsync(GpuMesh mesh, Points origins, Points directions, RaycastSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1367,9 +3285,159 @@ namespace Crater
             }
         }
 
+        /// <summary>Every triangle on each ray. A ray through an edge hits the triangles on both
+        /// sides. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<AllRayHits> RaycastAll(Mesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycastAll(mesh, origins, directions, settings);
+            var made = plugin.KeepRaycastAll(mesh, origins, directions, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        /// <summary>The same as <c>RaycastAll</c>, in the background.</summary>
+        public Task<GpuResult<AllRayHits>> RaycastAllAsync(Mesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycastAllAsync(mesh, origins, directions, settings, cancel);
+            var made = plugin.KeepRaycastAllAsync(mesh, origins, directions, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        internal GpuResult<AllRayHits> EngineRaycastAll(Mesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null) => throw gpu.Missing("RaycastAll", false);
+
+        internal Task<GpuResult<AllRayHits>> EngineRaycastAllAsync(Mesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<AllRayHits>>(gpu.Missing("RaycastAll", false));
+
+        /// <summary>Every triangle on each ray. A ray through an edge hits the triangles on both
+        /// sides. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<AllRayHits> RaycastAll(GpuMesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycastAll(mesh, origins, directions, settings);
+            var made = plugin.KeepRaycastAll(mesh, origins, directions, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        /// <summary>The same as <c>RaycastAll</c>, in the background.</summary>
+        public Task<GpuResult<AllRayHits>> RaycastAllAsync(GpuMesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRaycastAllAsync(mesh, origins, directions, settings, cancel);
+            var made = plugin.KeepRaycastAllAsync(mesh, origins, directions, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(origins);
+            Alive.Keep(directions);
+            return made;
+        }
+
+        internal GpuResult<AllRayHits> EngineRaycastAll(GpuMesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null) => throw gpu.Missing("RaycastAll", false);
+
+        internal Task<GpuResult<AllRayHits>> EngineRaycastAllAsync(GpuMesh mesh, Points origins, Points directions, RaycastAllSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<AllRayHits>>(gpu.Missing("RaycastAll", false));
+
+        /// <summary>A surface through scanned points. Crater has no GPU version of this, but a
+        /// <see cref="GpuPlugin"/> can bring one.</summary>
+        /// <param name="normals">One per point. They point outwards, as <c>EstimateNormals</c>
+        /// can return them.</param>
+        public ReconstructResult<GpuMesh> Reconstruct(Points points, Points normals, ReconstructSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineReconstruct(points, normals, settings);
+            var made = plugin.KeepReconstruct(points, normals, settings);
+            Alive.Keep(points);
+            Alive.Keep(normals);
+            return made;
+        }
+
+        /// <summary>The same as <c>Reconstruct</c>, in the background.</summary>
+        public Task<ReconstructResult<GpuMesh>> ReconstructAsync(Points points, Points normals, ReconstructSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineReconstructAsync(points, normals, settings, cancel);
+            var made = plugin.KeepReconstructAsync(points, normals, settings, cancel);
+            Alive.Keep(points);
+            Alive.Keep(normals);
+            return made;
+        }
+
+        internal ReconstructResult<GpuMesh> EngineReconstruct(Points points, Points normals, ReconstructSettings? settings = null) => throw gpu.Missing("Reconstruct", false);
+
+        internal Task<ReconstructResult<GpuMesh>> EngineReconstructAsync(Points points, Points normals, ReconstructSettings? settings = null, CancellationToken cancel = default) => Task.FromException<ReconstructResult<GpuMesh>>(gpu.Missing("Reconstruct", false));
+
+        /// <summary>Even triangles of one size. Sharp edges, holes, UVs, colours and materials
+        /// stay. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        /// <param name="edgeLength">The length every edge should have.</param>
+        public GpuMesh Remesh(Mesh mesh, double edgeLength, RemeshSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRemesh(mesh, edgeLength, settings);
+            var made = plugin.KeepRemesh(mesh, edgeLength, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Remesh</c>, in the background.</summary>
+        public Task<GpuMesh> RemeshAsync(Mesh mesh, double edgeLength, RemeshSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRemeshAsync(mesh, edgeLength, settings, cancel);
+            var made = plugin.KeepRemeshAsync(mesh, edgeLength, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineRemesh(Mesh mesh, double edgeLength, RemeshSettings? settings = null) => throw gpu.Missing("Remesh", false);
+
+        internal Task<GpuMesh> EngineRemeshAsync(Mesh mesh, double edgeLength, RemeshSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Remesh", false));
+
+        /// <summary>Even triangles of one size. Sharp edges, holes, UVs, colours and materials
+        /// stay. Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        /// <param name="edgeLength">The length every edge should have.</param>
+        public GpuMesh Remesh(GpuMesh mesh, double edgeLength, RemeshSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRemesh(mesh, edgeLength, settings);
+            var made = plugin.KeepRemesh(mesh, edgeLength, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Remesh</c>, in the background.</summary>
+        public Task<GpuMesh> RemeshAsync(GpuMesh mesh, double edgeLength, RemeshSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRemeshAsync(mesh, edgeLength, settings, cancel);
+            var made = plugin.KeepRemeshAsync(mesh, edgeLength, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineRemesh(GpuMesh mesh, double edgeLength, RemeshSettings? settings = null) => throw gpu.Missing("Remesh", false);
+
+        internal Task<GpuMesh> EngineRemeshAsync(GpuMesh mesh, double edgeLength, RemeshSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Remesh", false));
+
         /// <summary>Joins loose triangles, removes duplicates, fills holes and turns every face
         /// outwards.</summary>
         public RepairResult<GpuMesh> Repair(Mesh mesh, RepairSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRepair(mesh, settings);
+            var made = plugin.KeepRepair(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Repair</c>, in the background.</summary>
+        public Task<RepairResult<GpuMesh>> RepairAsync(Mesh mesh, RepairSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRepairAsync(mesh, settings, cancel);
+            var made = plugin.KeepRepairAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal RepairResult<GpuMesh> EngineRepair(Mesh mesh, RepairSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -1377,8 +3445,7 @@ namespace Crater
             return Reader.Read(found, from => new RepairResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Repair</c>, in the background.</summary>
-        public Task<RepairResult<GpuMesh>> RepairAsync(Mesh mesh, RepairSettings? settings = null, CancellationToken cancel = default)
+        internal Task<RepairResult<GpuMesh>> EngineRepairAsync(Mesh mesh, RepairSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1399,9 +3466,74 @@ namespace Crater
             }
         }
 
+        /// <summary>Joins loose triangles, removes duplicates, fills holes and turns every face
+        /// outwards. Crater cannot do this with a mesh that is only on the GPU, but a <see
+        /// cref="GpuPlugin"/> can.</summary>
+        public RepairResult<GpuMesh> Repair(GpuMesh mesh, RepairSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRepair(mesh, settings);
+            var made = plugin.KeepRepair(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Repair</c>, in the background.</summary>
+        public Task<RepairResult<GpuMesh>> RepairAsync(GpuMesh mesh, RepairSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRepairAsync(mesh, settings, cancel);
+            var made = plugin.KeepRepairAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal RepairResult<GpuMesh> EngineRepair(GpuMesh mesh, RepairSettings? settings = null) => throw gpu.Missing("Repair", true);
+
+        internal Task<RepairResult<GpuMesh>> EngineRepairAsync(GpuMesh mesh, RepairSettings? settings = null, CancellationToken cancel = default) => Task.FromException<RepairResult<GpuMesh>>(gpu.Missing("Repair", true));
+
+        /// <summary>A profile turned around the y axis. Crater has no GPU version of this, but a
+        /// <see cref="GpuPlugin"/> can bring one.</summary>
+        /// <param name="profile">The distance from the axis and y per corner. Each y has to be
+        /// above the one before.</param>
+        /// <param name="caps">Close the ends.</param>
+        public GpuMesh Revolve(ReadOnlySpan<Vector2> profile, int segments = 32, Caps caps = Caps.Both)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRevolve(profile, segments, caps);
+            var made = plugin.KeepRevolve(profile, segments, caps);
+            return made;
+        }
+
+        /// <summary>The same as <c>Revolve</c>, in the background.</summary>
+        public Task<GpuMesh> RevolveAsync(ReadOnlySpan<Vector2> profile, int segments = 32, Caps caps = Caps.Both, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineRevolveAsync(profile, segments, caps, cancel);
+            var made = plugin.KeepRevolveAsync(profile, segments, caps, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineRevolve(ReadOnlySpan<Vector2> profile, int segments = 32, Caps caps = Caps.Both) => throw gpu.Missing("Revolve", false);
+
+        internal Task<GpuMesh> EngineRevolveAsync(ReadOnlySpan<Vector2> profile, int segments = 32, Caps caps = Caps.Both, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Revolve", false));
+
         /// <summary>Points spread evenly over the surface. The same <c>Seed</c> gives the same
         /// points.</summary>
         public GpuResult<SurfaceSamples> SampleSurface(Mesh mesh, int count, SampleSurfaceSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSampleSurface(mesh, count, settings);
+            var made = plugin.KeepSampleSurface(mesh, count, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SampleSurface</c>, in the background.</summary>
+        public Task<GpuResult<SurfaceSamples>> SampleSurfaceAsync(Mesh mesh, int count, SampleSurfaceSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSampleSurfaceAsync(mesh, count, settings, cancel);
+            var made = plugin.KeepSampleSurfaceAsync(mesh, count, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<SurfaceSamples> EngineSampleSurface(Mesh mesh, int count, SampleSurfaceSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1409,8 +3541,7 @@ namespace Crater
             return new GpuResult<SurfaceSamples>(found, from => new SurfaceSamples(from));
         }
 
-        /// <summary>The same as <c>SampleSurface</c>, in the background.</summary>
-        public Task<GpuResult<SurfaceSamples>> SampleSurfaceAsync(Mesh mesh, int count, SampleSurfaceSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<SurfaceSamples>> EngineSampleSurfaceAsync(Mesh mesh, int count, SampleSurfaceSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1432,9 +3563,50 @@ namespace Crater
             }
         }
 
+        /// <summary>Points spread evenly over the surface. The same <c>Seed</c> gives the same
+        /// points. Crater cannot do this with a mesh that is only on the GPU, but a <see
+        /// cref="GpuPlugin"/> can.</summary>
+        public GpuResult<SurfaceSamples> SampleSurface(GpuMesh mesh, int count, SampleSurfaceSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSampleSurface(mesh, count, settings);
+            var made = plugin.KeepSampleSurface(mesh, count, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SampleSurface</c>, in the background.</summary>
+        public Task<GpuResult<SurfaceSamples>> SampleSurfaceAsync(GpuMesh mesh, int count, SampleSurfaceSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSampleSurfaceAsync(mesh, count, settings, cancel);
+            var made = plugin.KeepSampleSurfaceAsync(mesh, count, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<SurfaceSamples> EngineSampleSurface(GpuMesh mesh, int count, SampleSurfaceSettings? settings = null) => throw gpu.Missing("SampleSurface", true);
+
+        internal Task<GpuResult<SurfaceSamples>> EngineSampleSurfaceAsync(GpuMesh mesh, int count, SampleSurfaceSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<SurfaceSamples>>(gpu.Missing("SampleSurface", true));
+
         /// <summary>Divides the surface along edges that are sharper than an angle in degrees,
         /// and where the settings say.</summary>
         public GpuResult<TriangleLabels> Segment(Mesh mesh, SegmentSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegment(mesh, settings);
+            var made = plugin.KeepSegment(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Segment</c>, in the background.</summary>
+        public Task<GpuResult<TriangleLabels>> SegmentAsync(Mesh mesh, SegmentSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegmentAsync(mesh, settings, cancel);
+            var made = plugin.KeepSegmentAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<TriangleLabels> EngineSegment(Mesh mesh, SegmentSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1442,8 +3614,7 @@ namespace Crater
             return new GpuResult<TriangleLabels>(found, from => new TriangleLabels(from));
         }
 
-        /// <summary>The same as <c>Segment</c>, in the background.</summary>
-        public Task<GpuResult<TriangleLabels>> SegmentAsync(Mesh mesh, SegmentSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<TriangleLabels>> EngineSegmentAsync(Mesh mesh, SegmentSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1464,10 +3635,53 @@ namespace Crater
             }
         }
 
+        /// <summary>Divides the surface along edges that are sharper than an angle in degrees,
+        /// and where the settings say. Crater cannot do this with a mesh that is only on the
+        /// GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<TriangleLabels> Segment(GpuMesh mesh, SegmentSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegment(mesh, settings);
+            var made = plugin.KeepSegment(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Segment</c>, in the background.</summary>
+        public Task<GpuResult<TriangleLabels>> SegmentAsync(GpuMesh mesh, SegmentSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegmentAsync(mesh, settings, cancel);
+            var made = plugin.KeepSegmentAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<TriangleLabels> EngineSegment(GpuMesh mesh, SegmentSettings? settings = null) => throw gpu.Missing("Segment", true);
+
+        internal Task<GpuResult<TriangleLabels>> EngineSegmentAsync(GpuMesh mesh, SegmentSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<TriangleLabels>>(gpu.Missing("Segment", true));
+
         /// <summary>Regions that grow from start triangles, up to sharp edges and to each other.
         /// Triangles that no region reaches get -1. For the other settings see
         /// <c>Segment</c>.</summary>
         public GpuResult<TriangleLabels> SegmentFrom(Mesh mesh, Indices triangles, SegmentFromSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegmentFrom(mesh, triangles, settings);
+            var made = plugin.KeepSegmentFrom(mesh, triangles, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        /// <summary>The same as <c>SegmentFrom</c>, in the background.</summary>
+        public Task<GpuResult<TriangleLabels>> SegmentFromAsync(Mesh mesh, Indices triangles, SegmentFromSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegmentFromAsync(mesh, triangles, settings, cancel);
+            var made = plugin.KeepSegmentFromAsync(mesh, triangles, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        internal GpuResult<TriangleLabels> EngineSegmentFrom(Mesh mesh, Indices triangles, SegmentFromSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1478,8 +3692,7 @@ namespace Crater
             return new GpuResult<TriangleLabels>(found, from => new TriangleLabels(from));
         }
 
-        /// <summary>The same as <c>SegmentFrom</c>, in the background.</summary>
-        public Task<GpuResult<TriangleLabels>> SegmentFromAsync(Mesh mesh, Indices triangles, SegmentFromSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<TriangleLabels>> EngineSegmentFromAsync(Mesh mesh, Indices triangles, SegmentFromSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1502,8 +3715,192 @@ namespace Crater
             }
         }
 
+        /// <summary>Regions that grow from start triangles, up to sharp edges and to each other.
+        /// Triangles that no region reaches get -1. For the other settings see <c>Segment</c>.
+        /// Crater cannot do this with a mesh that is only on the GPU, but a <see
+        /// cref="GpuPlugin"/> can.</summary>
+        public GpuResult<TriangleLabels> SegmentFrom(GpuMesh mesh, Indices triangles, SegmentFromSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegmentFrom(mesh, triangles, settings);
+            var made = plugin.KeepSegmentFrom(mesh, triangles, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        /// <summary>The same as <c>SegmentFrom</c>, in the background.</summary>
+        public Task<GpuResult<TriangleLabels>> SegmentFromAsync(GpuMesh mesh, Indices triangles, SegmentFromSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSegmentFromAsync(mesh, triangles, settings, cancel);
+            var made = plugin.KeepSegmentFromAsync(mesh, triangles, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(triangles);
+            return made;
+        }
+
+        internal GpuResult<TriangleLabels> EngineSegmentFrom(GpuMesh mesh, Indices triangles, SegmentFromSettings? settings = null) => throw gpu.Missing("SegmentFrom", true);
+
+        internal Task<GpuResult<TriangleLabels>> EngineSegmentFromAsync(GpuMesh mesh, Indices triangles, SegmentFromSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<TriangleLabels>>(gpu.Missing("SegmentFrom", true));
+
+        /// <summary>The triangles of one mesh that cut each other, as pairs. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<Pair>> SelfCollisions(Mesh mesh, SelfCollisionsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfCollisions(mesh, settings);
+            var made = plugin.KeepSelfCollisions(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SelfCollisions</c>, in the background.</summary>
+        public Task<GpuResult<Values<Pair>>> SelfCollisionsAsync(Mesh mesh, SelfCollisionsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfCollisionsAsync(mesh, settings, cancel);
+            var made = plugin.KeepSelfCollisionsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Pair>> EngineSelfCollisions(Mesh mesh, SelfCollisionsSettings? settings = null) => throw gpu.Missing("SelfCollisions", false);
+
+        internal Task<GpuResult<Values<Pair>>> EngineSelfCollisionsAsync(Mesh mesh, SelfCollisionsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<Pair>>>(gpu.Missing("SelfCollisions", false));
+
+        /// <summary>The triangles of one mesh that cut each other, as pairs. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<Pair>> SelfCollisions(GpuMesh mesh, SelfCollisionsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfCollisions(mesh, settings);
+            var made = plugin.KeepSelfCollisions(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SelfCollisions</c>, in the background.</summary>
+        public Task<GpuResult<Values<Pair>>> SelfCollisionsAsync(GpuMesh mesh, SelfCollisionsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfCollisionsAsync(mesh, settings, cancel);
+            var made = plugin.KeepSelfCollisionsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Pair>> EngineSelfCollisions(GpuMesh mesh, SelfCollisionsSettings? settings = null) => throw gpu.Missing("SelfCollisions", false);
+
+        internal Task<GpuResult<Values<Pair>>> EngineSelfCollisionsAsync(GpuMesh mesh, SelfCollisionsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<Pair>>>(gpu.Missing("SelfCollisions", false));
+
+        /// <summary>The same as <c>Imprint</c> for a mesh that cuts itself. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public ImprintResult<GpuMesh> SelfImprint(Mesh mesh, SelfImprintSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfImprint(mesh, settings);
+            var made = plugin.KeepSelfImprint(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SelfImprint</c>, in the background.</summary>
+        public Task<ImprintResult<GpuMesh>> SelfImprintAsync(Mesh mesh, SelfImprintSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfImprintAsync(mesh, settings, cancel);
+            var made = plugin.KeepSelfImprintAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal ImprintResult<GpuMesh> EngineSelfImprint(Mesh mesh, SelfImprintSettings? settings = null) => throw gpu.Missing("SelfImprint", false);
+
+        internal Task<ImprintResult<GpuMesh>> EngineSelfImprintAsync(Mesh mesh, SelfImprintSettings? settings = null, CancellationToken cancel = default) => Task.FromException<ImprintResult<GpuMesh>>(gpu.Missing("SelfImprint", false));
+
+        /// <summary>The same as <c>Imprint</c> for a mesh that cuts itself. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public ImprintResult<GpuMesh> SelfImprint(GpuMesh mesh, SelfImprintSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfImprint(mesh, settings);
+            var made = plugin.KeepSelfImprint(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SelfImprint</c>, in the background.</summary>
+        public Task<ImprintResult<GpuMesh>> SelfImprintAsync(GpuMesh mesh, SelfImprintSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfImprintAsync(mesh, settings, cancel);
+            var made = plugin.KeepSelfImprintAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal ImprintResult<GpuMesh> EngineSelfImprint(GpuMesh mesh, SelfImprintSettings? settings = null) => throw gpu.Missing("SelfImprint", false);
+
+        internal Task<ImprintResult<GpuMesh>> EngineSelfImprintAsync(GpuMesh mesh, SelfImprintSettings? settings = null, CancellationToken cancel = default) => Task.FromException<ImprintResult<GpuMesh>>(gpu.Missing("SelfImprint", false));
+
+        /// <summary>The lines where a mesh cuts itself. For <c>Skip</c> see
+        /// <c>SelfCollisions</c>, and for the rest <c>IntersectionLines</c>. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Contour[]> SelfIntersectionLines(Mesh mesh, SelfIntersectionLinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfIntersectionLines(mesh, settings);
+            var made = plugin.KeepSelfIntersectionLines(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SelfIntersectionLines</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> SelfIntersectionLinesAsync(Mesh mesh, SelfIntersectionLinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfIntersectionLinesAsync(mesh, settings, cancel);
+            var made = plugin.KeepSelfIntersectionLinesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineSelfIntersectionLines(Mesh mesh, SelfIntersectionLinesSettings? settings = null) => throw gpu.Missing("SelfIntersectionLines", false);
+
+        internal Task<GpuResult<Contour[]>> EngineSelfIntersectionLinesAsync(Mesh mesh, SelfIntersectionLinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[]>>(gpu.Missing("SelfIntersectionLines", false));
+
+        /// <summary>The lines where a mesh cuts itself. For <c>Skip</c> see
+        /// <c>SelfCollisions</c>, and for the rest <c>IntersectionLines</c>. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Contour[]> SelfIntersectionLines(GpuMesh mesh, SelfIntersectionLinesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfIntersectionLines(mesh, settings);
+            var made = plugin.KeepSelfIntersectionLines(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SelfIntersectionLines</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> SelfIntersectionLinesAsync(GpuMesh mesh, SelfIntersectionLinesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSelfIntersectionLinesAsync(mesh, settings, cancel);
+            var made = plugin.KeepSelfIntersectionLinesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineSelfIntersectionLines(GpuMesh mesh, SelfIntersectionLinesSettings? settings = null) => throw gpu.Missing("SelfIntersectionLines", false);
+
+        internal Task<GpuResult<Contour[]>> EngineSelfIntersectionLinesAsync(GpuMesh mesh, SelfIntersectionLinesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[]>>(gpu.Missing("SelfIntersectionLines", false));
+
         /// <summary>One mesh for each connected part.</summary>
         public GpuMesh[] Separate(Mesh mesh, SeparateSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSeparate(mesh, settings);
+            var made = plugin.KeepSeparate(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Separate</c>, in the background.</summary>
+        public Task<GpuMesh[]> SeparateAsync(Mesh mesh, SeparateSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSeparateAsync(mesh, settings, cancel);
+            var made = plugin.KeepSeparateAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh[] EngineSeparate(Mesh mesh, SeparateSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -1511,8 +3908,7 @@ namespace Crater
             return Reader.Read(found, from => from.List(own => own.GpuMesh()));
         }
 
-        /// <summary>The same as <c>Separate</c>, in the background.</summary>
-        public Task<GpuMesh[]> SeparateAsync(Mesh mesh, SeparateSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh[]> EngineSeparateAsync(Mesh mesh, SeparateSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1533,9 +3929,49 @@ namespace Crater
             }
         }
 
+        /// <summary>One mesh for each connected part. Crater cannot do this with a mesh that is
+        /// only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuMesh[] Separate(GpuMesh mesh, SeparateSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSeparate(mesh, settings);
+            var made = plugin.KeepSeparate(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Separate</c>, in the background.</summary>
+        public Task<GpuMesh[]> SeparateAsync(GpuMesh mesh, SeparateSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSeparateAsync(mesh, settings, cancel);
+            var made = plugin.KeepSeparateAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh[] EngineSeparate(GpuMesh mesh, SeparateSettings? settings = null) => throw gpu.Missing("Separate", true);
+
+        internal Task<GpuMesh[]> EngineSeparateAsync(GpuMesh mesh, SeparateSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh[]>(gpu.Missing("Separate", true));
+
         /// <summary>Both ends of the edges that are sharper than <c>Angle</c> degrees, three
         /// numbers for each end.</summary>
         public GpuResult<Values<Vector3>> SharpEdges(Mesh mesh, SharpEdgesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSharpEdges(mesh, settings);
+            var made = plugin.KeepSharpEdges(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SharpEdges</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> SharpEdgesAsync(Mesh mesh, SharpEdgesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSharpEdgesAsync(mesh, settings, cancel);
+            var made = plugin.KeepSharpEdgesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineSharpEdges(Mesh mesh, SharpEdgesSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1543,8 +3979,7 @@ namespace Crater
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>SharpEdges</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> SharpEdgesAsync(Mesh mesh, SharpEdgesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineSharpEdgesAsync(Mesh mesh, SharpEdgesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1569,14 +4004,30 @@ namespace Crater
         /// numbers for each end. This one takes a mesh that is only on the GPU.</summary>
         public GpuResult<Values<Vector3>> SharpEdges(GpuMesh mesh, SharpEdgesSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSharpEdges(mesh, settings);
+            var made = plugin.KeepSharpEdges(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SharpEdges</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> SharpEdgesAsync(GpuMesh mesh, SharpEdgesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSharpEdgesAsync(mesh, settings, cancel);
+            var made = plugin.KeepSharpEdgesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineSharpEdges(GpuMesh mesh, SharpEdgesSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_sharp_edges(call.Use(gpu), call.Use(mesh, nameof(mesh)), SharpEdgesSettings.Write(settings, call), &found));
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>SharpEdges</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> SharpEdgesAsync(GpuMesh mesh, SharpEdgesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineSharpEdgesAsync(GpuMesh mesh, SharpEdgesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1601,6 +4052,25 @@ namespace Crater
         /// <c>Sheet</c> see <c>Contains</c>.</summary>
         public GpuResult<Values<float>> SignedDistances(Mesh mesh, Points points, SignedDistancesSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSignedDistances(mesh, points, settings);
+            var made = plugin.KeepSignedDistances(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>SignedDistances</c>, in the background.</summary>
+        public Task<GpuResult<Values<float>>> SignedDistancesAsync(Mesh mesh, Points points, SignedDistancesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSignedDistancesAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepSignedDistancesAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<float>> EngineSignedDistances(Mesh mesh, Points points, SignedDistancesSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (float* ownPoints = points.Use(call))
@@ -1610,8 +4080,7 @@ namespace Crater
             return new GpuResult<Values<float>>(found, from => from.Values<float>());
         }
 
-        /// <summary>The same as <c>SignedDistances</c>, in the background.</summary>
-        public Task<GpuResult<Values<float>>> SignedDistancesAsync(Mesh mesh, Points points, SignedDistancesSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<float>>> EngineSignedDistancesAsync(Mesh mesh, Points points, SignedDistancesSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1634,6 +4103,32 @@ namespace Crater
             }
         }
 
+        /// <summary>The distance from each point to the closed mesh, negative inside. For
+        /// <c>Sheet</c> see <c>Contains</c>. Crater cannot do this with a mesh that is only on
+        /// the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Values<float>> SignedDistances(GpuMesh mesh, Points points, SignedDistancesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSignedDistances(mesh, points, settings);
+            var made = plugin.KeepSignedDistances(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>SignedDistances</c>, in the background.</summary>
+        public Task<GpuResult<Values<float>>> SignedDistancesAsync(GpuMesh mesh, Points points, SignedDistancesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSignedDistancesAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepSignedDistancesAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<float>> EngineSignedDistances(GpuMesh mesh, Points points, SignedDistancesSettings? settings = null) => throw gpu.Missing("SignedDistances", true);
+
+        internal Task<GpuResult<Values<float>>> EngineSignedDistancesAsync(GpuMesh mesh, Points points, SignedDistancesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<float>>>(gpu.Missing("SignedDistances", true));
+
         /// <summary>Fewer triangles for nearly the same shape. Without <c>MaxError</c> and
         /// similar settings, a closed surface that would cut through itself is refused. The mesh
         /// can come back as it was then. That happens with surfaces that already cut through
@@ -1641,14 +4136,30 @@ namespace Crater
         /// materials, and looks up the normals again. Tangents are left out.</summary>
         public GpuMesh Simplify(Mesh mesh, SimplifySettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSimplify(mesh, settings);
+            var made = plugin.KeepSimplify(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Simplify</c>, in the background.</summary>
+        public Task<GpuMesh> SimplifyAsync(Mesh mesh, SimplifySettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSimplifyAsync(mesh, settings, cancel);
+            var made = plugin.KeepSimplifyAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineSimplify(Mesh mesh, SimplifySettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             Call.Check(Native.crater_gpu_keep_simplify(call.Use(gpu), call.Use(mesh, nameof(mesh)), SimplifySettings.Write(settings, call), &found));
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Simplify</c>, in the background.</summary>
-        public Task<GpuMesh> SimplifyAsync(Mesh mesh, SimplifySettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineSimplifyAsync(Mesh mesh, SimplifySettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1669,9 +4180,54 @@ namespace Crater
             }
         }
 
+        /// <summary>Fewer triangles for nearly the same shape. Without <c>MaxError</c> and
+        /// similar settings, a closed surface that would cut through itself is refused. The mesh
+        /// can come back as it was then. That happens with surfaces that already cut through
+        /// themselves, such as a cut whose thin triangles were smoothed. Keeps UVs, colours and
+        /// materials, and looks up the normals again. Tangents are left out. Crater cannot do
+        /// this with a mesh that is only on the GPU, but a <see cref="GpuPlugin"/>
+        /// can.</summary>
+        public GpuMesh Simplify(GpuMesh mesh, SimplifySettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSimplify(mesh, settings);
+            var made = plugin.KeepSimplify(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Simplify</c>, in the background.</summary>
+        public Task<GpuMesh> SimplifyAsync(GpuMesh mesh, SimplifySettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSimplifyAsync(mesh, settings, cancel);
+            var made = plugin.KeepSimplifyAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineSimplify(GpuMesh mesh, SimplifySettings? settings = null) => throw gpu.Missing("Simplify", true);
+
+        internal Task<GpuMesh> EngineSimplifyAsync(GpuMesh mesh, SimplifySettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Simplify", true));
+
         /// <summary>The outlines where a plane cuts the mesh. For many planes see
         /// <c>SliceLayers</c>.</summary>
         public GpuResult<Contour[]> Slice(Mesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSlice(mesh, point, normal, settings);
+            var made = plugin.KeepSlice(mesh, point, normal, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Slice</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> SliceAsync(Mesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSliceAsync(mesh, point, normal, settings, cancel);
+            var made = plugin.KeepSliceAsync(mesh, point, normal, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineSlice(Mesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1679,8 +4235,7 @@ namespace Crater
             return new GpuResult<Contour[]>(found, from => from.List(own => new Contour(own)));
         }
 
-        /// <summary>The same as <c>Slice</c>, in the background.</summary>
-        public Task<GpuResult<Contour[]>> SliceAsync(Mesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Contour[]>> EngineSliceAsync(Mesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1703,9 +4258,50 @@ namespace Crater
             }
         }
 
+        /// <summary>The outlines where a plane cuts the mesh. For many planes see
+        /// <c>SliceLayers</c>. Crater cannot do this with a mesh that is only on the GPU, but a
+        /// <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Contour[]> Slice(GpuMesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSlice(mesh, point, normal, settings);
+            var made = plugin.KeepSlice(mesh, point, normal, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Slice</c>, in the background.</summary>
+        public Task<GpuResult<Contour[]>> SliceAsync(GpuMesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSliceAsync(mesh, point, normal, settings, cancel);
+            var made = plugin.KeepSliceAsync(mesh, point, normal, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[]> EngineSlice(GpuMesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null) => throw gpu.Missing("Slice", true);
+
+        internal Task<GpuResult<Contour[]>> EngineSliceAsync(GpuMesh mesh, Double3 point, Double3 normal, SliceSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[]>>(gpu.Missing("Slice", true));
+
         /// <summary>The outlines for many planes with one normal, one list for each of the
         /// <c>points</c>.</summary>
         public GpuResult<Contour[][]> SliceLayers(Mesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSliceLayers(mesh, points, normal, settings);
+            var made = plugin.KeepSliceLayers(mesh, points, normal, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SliceLayers</c>, in the background.</summary>
+        public Task<GpuResult<Contour[][]>> SliceLayersAsync(Mesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSliceLayersAsync(mesh, points, normal, settings, cancel);
+            var made = plugin.KeepSliceLayersAsync(mesh, points, normal, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[][]> EngineSliceLayers(Mesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -1716,8 +4312,7 @@ namespace Crater
             return new GpuResult<Contour[][]>(found, from => from.List(layer => layer.List(own => new Contour(own))));
         }
 
-        /// <summary>The same as <c>SliceLayers</c>, in the background.</summary>
-        public Task<GpuResult<Contour[][]>> SliceLayersAsync(Mesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Contour[][]>> EngineSliceLayersAsync(Mesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1741,9 +4336,50 @@ namespace Crater
             }
         }
 
+        /// <summary>The outlines for many planes with one normal, one list for each of the
+        /// <c>points</c>. Crater cannot do this with a mesh that is only on the GPU, but a <see
+        /// cref="GpuPlugin"/> can.</summary>
+        public GpuResult<Contour[][]> SliceLayers(GpuMesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSliceLayers(mesh, points, normal, settings);
+            var made = plugin.KeepSliceLayers(mesh, points, normal, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>SliceLayers</c>, in the background.</summary>
+        public Task<GpuResult<Contour[][]>> SliceLayersAsync(GpuMesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSliceLayersAsync(mesh, points, normal, settings, cancel);
+            var made = plugin.KeepSliceLayersAsync(mesh, points, normal, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Contour[][]> EngineSliceLayers(GpuMesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null) => throw gpu.Missing("SliceLayers", true);
+
+        internal Task<GpuResult<Contour[][]>> EngineSliceLayersAsync(GpuMesh mesh, ReadOnlySpan<Double3> points, Double3 normal, SliceLayersSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Contour[][]>>(gpu.Missing("SliceLayers", true));
+
         /// <summary>Takes noise and steps out of the surface. Keeps UVs, colours and materials,
         /// and makes the normals again. Tangents are left out.</summary>
         public GpuMesh Smooth(Mesh mesh, SmoothSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSmooth(mesh, settings);
+            var made = plugin.KeepSmooth(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Smooth</c>, in the background.</summary>
+        public Task<GpuMesh> SmoothAsync(Mesh mesh, SmoothSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSmoothAsync(mesh, settings, cancel);
+            var made = plugin.KeepSmoothAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineSmooth(Mesh mesh, SmoothSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -1751,8 +4387,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Smooth</c>, in the background.</summary>
-        public Task<GpuMesh> SmoothAsync(Mesh mesh, SmoothSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineSmoothAsync(Mesh mesh, SmoothSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1778,14 +4413,30 @@ namespace Crater
         /// only on the GPU.</summary>
         public GpuMesh Smooth(GpuMesh mesh, SmoothSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSmooth(mesh, settings);
+            var made = plugin.KeepSmooth(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Smooth</c>, in the background.</summary>
+        public Task<GpuMesh> SmoothAsync(GpuMesh mesh, SmoothSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSmoothAsync(mesh, settings, cancel);
+            var made = plugin.KeepSmoothAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineSmooth(GpuMesh mesh, SmoothSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             Call.Check(Native.crater_gpu_chain_keep_smooth(call.Use(gpu), call.Use(mesh, nameof(mesh)), SmoothSettings.Write(settings, call), &found));
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Smooth</c>, in the background.</summary>
-        public Task<GpuMesh> SmoothAsync(GpuMesh mesh, SmoothSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineSmoothAsync(GpuMesh mesh, SmoothSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1809,14 +4460,28 @@ namespace Crater
         /// <summary>A sphere, with normals and without UVs.</summary>
         public GpuMesh Sphere(double radius = 1.0, int segments = 32, int rings = 16)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSphere(radius, segments, rings);
+            var made = plugin.KeepSphere(radius, segments, rings);
+            return made;
+        }
+
+        /// <summary>The same as <c>Sphere</c>, in the background.</summary>
+        public Task<GpuMesh> SphereAsync(double radius = 1.0, int segments = 32, int rings = 16, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSphereAsync(radius, segments, rings, cancel);
+            var made = plugin.KeepSphereAsync(radius, segments, rings, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineSphere(double radius = 1.0, int segments = 32, int rings = 16)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             Call.Check(Native.crater_gpu_keep_sphere(call.Use(gpu), radius, Call.Count(segments, nameof(segments)), Call.Count(rings, nameof(rings)), &found));
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Sphere</c>, in the background.</summary>
-        public Task<GpuMesh> SphereAsync(double radius = 1.0, int segments = 32, int rings = 16, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineSphereAsync(double radius = 1.0, int segments = 32, int rings = 16, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1840,14 +4505,30 @@ namespace Crater
         /// <summary>Cuts the mesh in two along a plane.</summary>
         public SplitResult<GpuMesh> Split(Mesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSplit(mesh, point, normal, settings);
+            var made = plugin.KeepSplit(mesh, point, normal, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Split</c>, in the background.</summary>
+        public Task<SplitResult<GpuMesh>> SplitAsync(Mesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSplitAsync(mesh, point, normal, settings, cancel);
+            var made = plugin.KeepSplitAsync(mesh, point, normal, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal SplitResult<GpuMesh> EngineSplit(Mesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null)
+        {
             using var call = new Call();
             CraterResult* found;
             Call.Check(Native.crater_gpu_keep_split(call.Use(gpu), call.Use(mesh, nameof(mesh)), (double*)call.Put(point), (double*)call.Put(normal), SplitSettings.Write(settings, call), &found));
             return Reader.Read(found, from => new SplitResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Split</c>, in the background.</summary>
-        public Task<SplitResult<GpuMesh>> SplitAsync(Mesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null, CancellationToken cancel = default)
+        internal Task<SplitResult<GpuMesh>> EngineSplitAsync(Mesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1874,14 +4555,30 @@ namespace Crater
         /// the GPU.</summary>
         public SplitResult<GpuMesh> Split(GpuMesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSplit(mesh, point, normal, settings);
+            var made = plugin.KeepSplit(mesh, point, normal, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Split</c>, in the background.</summary>
+        public Task<SplitResult<GpuMesh>> SplitAsync(GpuMesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSplitAsync(mesh, point, normal, settings, cancel);
+            var made = plugin.KeepSplitAsync(mesh, point, normal, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal SplitResult<GpuMesh> EngineSplit(GpuMesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null)
+        {
             using var call = new Call();
             CraterResult* found;
             Call.Check(Native.crater_gpu_chain_keep_split(call.Use(gpu), call.Use(mesh, nameof(mesh)), (double*)call.Put(point), (double*)call.Put(normal), SplitSettings.Write(settings, call), &found));
             return Reader.Read(found, from => new SplitResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Split</c>, in the background.</summary>
-        public Task<SplitResult<GpuMesh>> SplitAsync(GpuMesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null, CancellationToken cancel = default)
+        internal Task<SplitResult<GpuMesh>> EngineSplitAsync(GpuMesh mesh, Double3 point, Double3 normal, SplitSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1907,14 +4604,30 @@ namespace Crater
         /// <summary>More triangles, and a rounder shape.</summary>
         public GpuMesh Subdivide(Mesh mesh, SubdivideSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSubdivide(mesh, settings);
+            var made = plugin.KeepSubdivide(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Subdivide</c>, in the background.</summary>
+        public Task<GpuMesh> SubdivideAsync(Mesh mesh, SubdivideSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSubdivideAsync(mesh, settings, cancel);
+            var made = plugin.KeepSubdivideAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineSubdivide(Mesh mesh, SubdivideSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuMesh* found;
             Call.Check(Native.crater_gpu_keep_subdivide(call.Use(gpu), call.Use(mesh, nameof(mesh)), SubdivideSettings.Write(settings, call), &found));
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Subdivide</c>, in the background.</summary>
-        public Task<GpuMesh> SubdivideAsync(Mesh mesh, SubdivideSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineSubdivideAsync(Mesh mesh, SubdivideSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1935,8 +4648,50 @@ namespace Crater
             }
         }
 
+        /// <summary>More triangles, and a rounder shape. Crater cannot do this with a mesh that
+        /// is only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuMesh Subdivide(GpuMesh mesh, SubdivideSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSubdivide(mesh, settings);
+            var made = plugin.KeepSubdivide(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Subdivide</c>, in the background.</summary>
+        public Task<GpuMesh> SubdivideAsync(GpuMesh mesh, SubdivideSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSubdivideAsync(mesh, settings, cancel);
+            var made = plugin.KeepSubdivideAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineSubdivide(GpuMesh mesh, SubdivideSettings? settings = null) => throw gpu.Missing("Subdivide", true);
+
+        internal Task<GpuMesh> EngineSubdivideAsync(GpuMesh mesh, SubdivideSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Subdivide", true));
+
         /// <summary><c>mesh</c> without the volume of the others.</summary>
         public GpuMesh Subtract(Placed mesh, Meshes others, SubtractSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSubtract(mesh, others, settings);
+            var made = plugin.KeepSubtract(mesh, others, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(others);
+            return made;
+        }
+
+        /// <summary>The same as <c>Subtract</c>, in the background.</summary>
+        public Task<GpuMesh> SubtractAsync(Placed mesh, Meshes others, SubtractSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineSubtractAsync(mesh, others, settings, cancel);
+            var made = plugin.KeepSubtractAsync(mesh, others, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(others);
+            return made;
+        }
+
+        internal GpuMesh EngineSubtract(Placed mesh, Meshes others, SubtractSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -1944,8 +4699,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Subtract</c>, in the background.</summary>
-        public Task<GpuMesh> SubtractAsync(Placed mesh, Meshes others, SubtractSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineSubtractAsync(Placed mesh, Meshes others, SubtractSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1972,14 +4726,30 @@ namespace Crater
         /// <c>Offset</c>.</summary>
         public OffsetResult<GpuMesh> Thicken(Mesh mesh, double thickness, ThickenSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineThicken(mesh, thickness, settings);
+            var made = plugin.KeepThicken(mesh, thickness, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Thicken</c>, in the background.</summary>
+        public Task<OffsetResult<GpuMesh>> ThickenAsync(Mesh mesh, double thickness, ThickenSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineThickenAsync(mesh, thickness, settings, cancel);
+            var made = plugin.KeepThickenAsync(mesh, thickness, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal OffsetResult<GpuMesh> EngineThicken(Mesh mesh, double thickness, ThickenSettings? settings = null)
+        {
             using var call = new Call();
             CraterResult* found;
             Call.Check(Native.crater_gpu_keep_thicken(call.Use(gpu), call.Use(mesh, nameof(mesh)), thickness, ThickenSettings.Write(settings, call), &found));
             return Reader.Read(found, from => new OffsetResult<GpuMesh>(from));
         }
 
-        /// <summary>The same as <c>Thicken</c>, in the background.</summary>
-        public Task<OffsetResult<GpuMesh>> ThickenAsync(Mesh mesh, double thickness, ThickenSettings? settings = null, CancellationToken cancel = default)
+        internal Task<OffsetResult<GpuMesh>> EngineThickenAsync(Mesh mesh, double thickness, ThickenSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2000,9 +4770,71 @@ namespace Crater
             }
         }
 
+        /// <summary>Makes a closed plate out of an open surface. For the other settings see
+        /// <c>Offset</c>. Crater cannot do this with a mesh that is only on the GPU, but a <see
+        /// cref="GpuPlugin"/> can.</summary>
+        public OffsetResult<GpuMesh> Thicken(GpuMesh mesh, double thickness, ThickenSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineThicken(mesh, thickness, settings);
+            var made = plugin.KeepThicken(mesh, thickness, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Thicken</c>, in the background.</summary>
+        public Task<OffsetResult<GpuMesh>> ThickenAsync(GpuMesh mesh, double thickness, ThickenSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineThickenAsync(mesh, thickness, settings, cancel);
+            var made = plugin.KeepThickenAsync(mesh, thickness, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal OffsetResult<GpuMesh> EngineThicken(GpuMesh mesh, double thickness, ThickenSettings? settings = null) => throw gpu.Missing("Thicken", true);
+
+        internal Task<OffsetResult<GpuMesh>> EngineThickenAsync(GpuMesh mesh, double thickness, ThickenSettings? settings = null, CancellationToken cancel = default) => Task.FromException<OffsetResult<GpuMesh>>(gpu.Missing("Thicken", true));
+
+        /// <summary>A ring. <c>tube</c> is the radius of the pipe. Crater has no GPU version of
+        /// this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Torus(double radius = 1.0, double tube = 0.4, int segments = 48, int tubeSegments = 16)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTorus(radius, tube, segments, tubeSegments);
+            var made = plugin.KeepTorus(radius, tube, segments, tubeSegments);
+            return made;
+        }
+
+        /// <summary>The same as <c>Torus</c>, in the background.</summary>
+        public Task<GpuMesh> TorusAsync(double radius = 1.0, double tube = 0.4, int segments = 48, int tubeSegments = 16, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTorusAsync(radius, tube, segments, tubeSegments, cancel);
+            var made = plugin.KeepTorusAsync(radius, tube, segments, tubeSegments, cancel);
+            return made;
+        }
+
+        internal GpuMesh EngineTorus(double radius = 1.0, double tube = 0.4, int segments = 48, int tubeSegments = 16) => throw gpu.Missing("Torus", false);
+
+        internal Task<GpuMesh> EngineTorusAsync(double radius = 1.0, double tube = 0.4, int segments = 48, int tubeSegments = 16, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Torus", false));
+
         /// <summary>The neighbours of every triangle across its first, second and third edge. -1
         /// where there is none or more than one.</summary>
         public GpuResult<Values<Int3>> TriangleNeighbors(Mesh mesh, TriangleNeighborsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangleNeighbors(mesh, settings);
+            var made = plugin.KeepTriangleNeighbors(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>TriangleNeighbors</c>, in the background.</summary>
+        public Task<GpuResult<Values<Int3>>> TriangleNeighborsAsync(Mesh mesh, TriangleNeighborsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangleNeighborsAsync(mesh, settings, cancel);
+            var made = plugin.KeepTriangleNeighborsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Int3>> EngineTriangleNeighbors(Mesh mesh, TriangleNeighborsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -2010,8 +4842,7 @@ namespace Crater
             return new GpuResult<Values<Int3>>(found, from => from.Values<Int3>());
         }
 
-        /// <summary>The same as <c>TriangleNeighbors</c>, in the background.</summary>
-        public Task<GpuResult<Values<Int3>>> TriangleNeighborsAsync(Mesh mesh, TriangleNeighborsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Int3>>> EngineTriangleNeighborsAsync(Mesh mesh, TriangleNeighborsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2037,14 +4868,30 @@ namespace Crater
         /// GPU.</summary>
         public GpuResult<Values<Int3>> TriangleNeighbors(GpuMesh mesh, TriangleNeighborsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangleNeighbors(mesh, settings);
+            var made = plugin.KeepTriangleNeighbors(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>TriangleNeighbors</c>, in the background.</summary>
+        public Task<GpuResult<Values<Int3>>> TriangleNeighborsAsync(GpuMesh mesh, TriangleNeighborsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangleNeighborsAsync(mesh, settings, cancel);
+            var made = plugin.KeepTriangleNeighborsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Int3>> EngineTriangleNeighbors(GpuMesh mesh, TriangleNeighborsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_triangle_neighbors(call.Use(gpu), call.Use(mesh, nameof(mesh)), TriangleNeighborsSettings.Write(settings, call), &found));
             return new GpuResult<Values<Int3>>(found, from => from.Values<Int3>());
         }
 
-        /// <summary>The same as <c>TriangleNeighbors</c>, in the background.</summary>
-        public Task<GpuResult<Values<Int3>>> TriangleNeighborsAsync(GpuMesh mesh, TriangleNeighborsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Int3>>> EngineTriangleNeighborsAsync(GpuMesh mesh, TriangleNeighborsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2065,9 +4912,95 @@ namespace Crater
             }
         }
 
+        /// <summary>Triangles for a flat outline, with holes. Crater has no GPU version of this,
+        /// but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<FlatMesh> Triangulate(ReadOnlySpan<Double2> outline, TriangulateSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangulate(outline, settings);
+            var made = plugin.KeepTriangulate(outline, settings);
+            return made;
+        }
+
+        /// <summary>The same as <c>Triangulate</c>, in the background.</summary>
+        public Task<GpuResult<FlatMesh>> TriangulateAsync(ReadOnlySpan<Double2> outline, TriangulateSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangulateAsync(outline, settings, cancel);
+            var made = plugin.KeepTriangulateAsync(outline, settings, cancel);
+            return made;
+        }
+
+        internal GpuResult<FlatMesh> EngineTriangulate(ReadOnlySpan<Double2> outline, TriangulateSettings? settings = null) => throw gpu.Missing("Triangulate", false);
+
+        internal Task<GpuResult<FlatMesh>> EngineTriangulateAsync(ReadOnlySpan<Double2> outline, TriangulateSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<FlatMesh>>(gpu.Missing("Triangulate", false));
+
+        /// <summary>Triangles between loose flat points, as few narrow ones as possible
+        /// (Delaunay). Returns numbers of points. For <c>Duplicates</c> see <c>ConvexHull</c>.
+        /// Crater has no GPU version of this, but a <see cref="GpuPlugin"/> can bring
+        /// one.</summary>
+        public GpuResult<Values<uint>> TriangulatePoints(ReadOnlySpan<Double2> points, TriangulatePointsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangulatePoints(points, settings);
+            var made = plugin.KeepTriangulatePoints(points, settings);
+            return made;
+        }
+
+        /// <summary>The same as <c>TriangulatePoints</c>, in the background.</summary>
+        public Task<GpuResult<Values<uint>>> TriangulatePointsAsync(ReadOnlySpan<Double2> points, TriangulatePointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTriangulatePointsAsync(points, settings, cancel);
+            var made = plugin.KeepTriangulatePointsAsync(points, settings, cancel);
+            return made;
+        }
+
+        internal GpuResult<Values<uint>> EngineTriangulatePoints(ReadOnlySpan<Double2> points, TriangulatePointsSettings? settings = null) => throw gpu.Missing("TriangulatePoints", false);
+
+        internal Task<GpuResult<Values<uint>>> EngineTriangulatePointsAsync(ReadOnlySpan<Double2> points, TriangulatePointsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<uint>>>(gpu.Missing("TriangulatePoints", false));
+
+        /// <summary>A pipe along points. Crater has no GPU version of this, but a <see
+        /// cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh Tube(Points path, double radius = 1.0, int segments = 8, bool closed = false, Caps caps = Caps.Both)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTube(path, radius, segments, closed, caps);
+            var made = plugin.KeepTube(path, radius, segments, closed, caps);
+            Alive.Keep(path);
+            return made;
+        }
+
+        /// <summary>The same as <c>Tube</c>, in the background.</summary>
+        public Task<GpuMesh> TubeAsync(Points path, double radius = 1.0, int segments = 8, bool closed = false, Caps caps = Caps.Both, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineTubeAsync(path, radius, segments, closed, caps, cancel);
+            var made = plugin.KeepTubeAsync(path, radius, segments, closed, caps, cancel);
+            Alive.Keep(path);
+            return made;
+        }
+
+        internal GpuMesh EngineTube(Points path, double radius = 1.0, int segments = 8, bool closed = false, Caps caps = Caps.Both) => throw gpu.Missing("Tube", false);
+
+        internal Task<GpuMesh> EngineTubeAsync(Points path, double radius = 1.0, int segments = 8, bool closed = false, Caps caps = Caps.Both, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Tube", false));
+
         /// <summary>The volume of all meshes together. For the settings see
         /// <c>Subtract</c>.</summary>
         public GpuMesh Union(Placed mesh, Meshes others, UnionSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineUnion(mesh, others, settings);
+            var made = plugin.KeepUnion(mesh, others, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(others);
+            return made;
+        }
+
+        /// <summary>The same as <c>Union</c>, in the background.</summary>
+        public Task<GpuMesh> UnionAsync(Placed mesh, Meshes others, UnionSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineUnionAsync(mesh, others, settings, cancel);
+            var made = plugin.KeepUnionAsync(mesh, others, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(others);
+            return made;
+        }
+
+        internal GpuMesh EngineUnion(Placed mesh, Meshes others, UnionSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -2075,8 +5008,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Union</c>, in the background.</summary>
-        public Task<GpuMesh> UnionAsync(Placed mesh, Meshes others, UnionSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineUnionAsync(Placed mesh, Meshes others, UnionSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2102,6 +5034,23 @@ namespace Crater
         /// <summary>The cloud without repeated points.</summary>
         public GpuResult<ReducedPoints> UniquePoints(Points points, UniquePointsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineUniquePoints(points, settings);
+            var made = plugin.KeepUniquePoints(points, settings);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>UniquePoints</c>, in the background.</summary>
+        public Task<GpuResult<ReducedPoints>> UniquePointsAsync(Points points, UniquePointsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineUniquePointsAsync(points, settings, cancel);
+            var made = plugin.KeepUniquePointsAsync(points, settings, cancel);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<ReducedPoints> EngineUniquePoints(Points points, UniquePointsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             fixed (float* ownPoints = points.Use(call))
@@ -2111,8 +5060,7 @@ namespace Crater
             return new GpuResult<ReducedPoints>(found, from => new ReducedPoints(from));
         }
 
-        /// <summary>The same as <c>UniquePoints</c>, in the background.</summary>
-        public Task<GpuResult<ReducedPoints>> UniquePointsAsync(Points points, UniquePointsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<ReducedPoints>> EngineUniquePointsAsync(Points points, UniquePointsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2137,14 +5085,30 @@ namespace Crater
         /// <summary>The vertices near each vertex.</summary>
         public GpuResult<NeighborLists> VertexNeighbors(Mesh mesh, VertexNeighborsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNeighbors(mesh, settings);
+            var made = plugin.KeepVertexNeighbors(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>VertexNeighbors</c>, in the background.</summary>
+        public Task<GpuResult<NeighborLists>> VertexNeighborsAsync(Mesh mesh, VertexNeighborsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNeighborsAsync(mesh, settings, cancel);
+            var made = plugin.KeepVertexNeighborsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<NeighborLists> EngineVertexNeighbors(Mesh mesh, VertexNeighborsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_keep_vertex_neighbors(call.Use(gpu), call.Use(mesh, nameof(mesh)), VertexNeighborsSettings.Write(settings, call), &found));
             return new GpuResult<NeighborLists>(found, from => new NeighborLists(from));
         }
 
-        /// <summary>The same as <c>VertexNeighbors</c>, in the background.</summary>
-        public Task<GpuResult<NeighborLists>> VertexNeighborsAsync(Mesh mesh, VertexNeighborsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<NeighborLists>> EngineVertexNeighborsAsync(Mesh mesh, VertexNeighborsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2165,8 +5129,48 @@ namespace Crater
             }
         }
 
+        /// <summary>The vertices near each vertex. Crater cannot do this with a mesh that is
+        /// only on the GPU, but a <see cref="GpuPlugin"/> can.</summary>
+        public GpuResult<NeighborLists> VertexNeighbors(GpuMesh mesh, VertexNeighborsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNeighbors(mesh, settings);
+            var made = plugin.KeepVertexNeighbors(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>VertexNeighbors</c>, in the background.</summary>
+        public Task<GpuResult<NeighborLists>> VertexNeighborsAsync(GpuMesh mesh, VertexNeighborsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNeighborsAsync(mesh, settings, cancel);
+            var made = plugin.KeepVertexNeighborsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<NeighborLists> EngineVertexNeighbors(GpuMesh mesh, VertexNeighborsSettings? settings = null) => throw gpu.Missing("VertexNeighbors", true);
+
+        internal Task<GpuResult<NeighborLists>> EngineVertexNeighborsAsync(GpuMesh mesh, VertexNeighborsSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<NeighborLists>>(gpu.Missing("VertexNeighbors", true));
+
         /// <summary>A smooth normal for every vertex.</summary>
         public GpuResult<Values<Vector3>> VertexNormals(Mesh mesh, VertexNormalsSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNormals(mesh, settings);
+            var made = plugin.KeepVertexNormals(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>VertexNormals</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> VertexNormalsAsync(Mesh mesh, VertexNormalsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNormalsAsync(mesh, settings, cancel);
+            var made = plugin.KeepVertexNormalsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineVertexNormals(Mesh mesh, VertexNormalsSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -2174,8 +5178,7 @@ namespace Crater
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>VertexNormals</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> VertexNormalsAsync(Mesh mesh, VertexNormalsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineVertexNormalsAsync(Mesh mesh, VertexNormalsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2200,14 +5203,30 @@ namespace Crater
         /// GPU.</summary>
         public GpuResult<Values<Vector3>> VertexNormals(GpuMesh mesh, VertexNormalsSettings? settings = null)
         {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNormals(mesh, settings);
+            var made = plugin.KeepVertexNormals(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>VertexNormals</c>, in the background.</summary>
+        public Task<GpuResult<Values<Vector3>>> VertexNormalsAsync(GpuMesh mesh, VertexNormalsSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVertexNormalsAsync(mesh, settings, cancel);
+            var made = plugin.KeepVertexNormalsAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuResult<Values<Vector3>> EngineVertexNormals(GpuMesh mesh, VertexNormalsSettings? settings = null)
+        {
             using var call = new Call();
             CraterGpuResult* found;
             Call.Check(Native.crater_gpu_chain_keep_vertex_normals(call.Use(gpu), call.Use(mesh, nameof(mesh)), VertexNormalsSettings.Write(settings, call), &found));
             return new GpuResult<Values<Vector3>>(found, from => from.Values<Vector3>());
         }
 
-        /// <summary>The same as <c>VertexNormals</c>, in the background.</summary>
-        public Task<GpuResult<Values<Vector3>>> VertexNormalsAsync(GpuMesh mesh, VertexNormalsSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<Vector3>>> EngineVertexNormalsAsync(GpuMesh mesh, VertexNormalsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2228,8 +5247,71 @@ namespace Crater
             }
         }
 
+        /// <summary>One closed mesh for each space that the surface encloses. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh[] Volumes(Mesh mesh, VolumesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVolumes(mesh, settings);
+            var made = plugin.KeepVolumes(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Volumes</c>, in the background.</summary>
+        public Task<GpuMesh[]> VolumesAsync(Mesh mesh, VolumesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVolumesAsync(mesh, settings, cancel);
+            var made = plugin.KeepVolumesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh[] EngineVolumes(Mesh mesh, VolumesSettings? settings = null) => throw gpu.Missing("Volumes", false);
+
+        internal Task<GpuMesh[]> EngineVolumesAsync(Mesh mesh, VolumesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh[]>(gpu.Missing("Volumes", false));
+
+        /// <summary>One closed mesh for each space that the surface encloses. Crater has no GPU
+        /// version of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuMesh[] Volumes(GpuMesh mesh, VolumesSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVolumes(mesh, settings);
+            var made = plugin.KeepVolumes(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Volumes</c>, in the background.</summary>
+        public Task<GpuMesh[]> VolumesAsync(GpuMesh mesh, VolumesSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineVolumesAsync(mesh, settings, cancel);
+            var made = plugin.KeepVolumesAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh[] EngineVolumes(GpuMesh mesh, VolumesSettings? settings = null) => throw gpu.Missing("Volumes", false);
+
+        internal Task<GpuMesh[]> EngineVolumesAsync(GpuMesh mesh, VolumesSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh[]>(gpu.Missing("Volumes", false));
+
         /// <summary>Joins equal vertices, and removes flat and double triangles.</summary>
         public GpuMesh Weld(Mesh mesh, WeldSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWeld(mesh, settings);
+            var made = plugin.KeepWeld(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Weld</c>, in the background.</summary>
+        public Task<GpuMesh> WeldAsync(Mesh mesh, WeldSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWeldAsync(mesh, settings, cancel);
+            var made = plugin.KeepWeldAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineWeld(Mesh mesh, WeldSettings? settings = null)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -2237,8 +5319,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same as <c>Weld</c>, in the background.</summary>
-        public Task<GpuMesh> WeldAsync(Mesh mesh, WeldSettings? settings = null, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineWeldAsync(Mesh mesh, WeldSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2258,5 +5339,81 @@ namespace Crater
                 return call.Fail<GpuMesh>(error);
             }
         }
+
+        /// <summary>Joins equal vertices, and removes flat and double triangles. Crater cannot
+        /// do this with a mesh that is only on the GPU, but a <see cref="GpuPlugin"/>
+        /// can.</summary>
+        public GpuMesh Weld(GpuMesh mesh, WeldSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWeld(mesh, settings);
+            var made = plugin.KeepWeld(mesh, settings);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        /// <summary>The same as <c>Weld</c>, in the background.</summary>
+        public Task<GpuMesh> WeldAsync(GpuMesh mesh, WeldSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWeldAsync(mesh, settings, cancel);
+            var made = plugin.KeepWeldAsync(mesh, settings, cancel);
+            Alive.Keep(mesh);
+            return made;
+        }
+
+        internal GpuMesh EngineWeld(GpuMesh mesh, WeldSettings? settings = null) => throw gpu.Missing("Weld", true);
+
+        internal Task<GpuMesh> EngineWeldAsync(GpuMesh mesh, WeldSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuMesh>(gpu.Missing("Weld", true));
+
+        /// <summary>How often the closed surface goes around each point. 0 outside, 1 inside, 2
+        /// where two parts overlap, -1 where the faces point inwards. Crater has no GPU version
+        /// of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<int>> WindingNumbers(Mesh mesh, Points points, WindingNumbersSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWindingNumbers(mesh, points, settings);
+            var made = plugin.KeepWindingNumbers(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>WindingNumbers</c>, in the background.</summary>
+        public Task<GpuResult<Values<int>>> WindingNumbersAsync(Mesh mesh, Points points, WindingNumbersSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWindingNumbersAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepWindingNumbersAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<int>> EngineWindingNumbers(Mesh mesh, Points points, WindingNumbersSettings? settings = null) => throw gpu.Missing("WindingNumbers", false);
+
+        internal Task<GpuResult<Values<int>>> EngineWindingNumbersAsync(Mesh mesh, Points points, WindingNumbersSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<int>>>(gpu.Missing("WindingNumbers", false));
+
+        /// <summary>How often the closed surface goes around each point. 0 outside, 1 inside, 2
+        /// where two parts overlap, -1 where the faces point inwards. Crater has no GPU version
+        /// of this, but a <see cref="GpuPlugin"/> can bring one.</summary>
+        public GpuResult<Values<int>> WindingNumbers(GpuMesh mesh, Points points, WindingNumbersSettings? settings = null)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWindingNumbers(mesh, points, settings);
+            var made = plugin.KeepWindingNumbers(mesh, points, settings);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        /// <summary>The same as <c>WindingNumbers</c>, in the background.</summary>
+        public Task<GpuResult<Values<int>>> WindingNumbersAsync(GpuMesh mesh, Points points, WindingNumbersSettings? settings = null, CancellationToken cancel = default)
+        {
+            if (gpu.Plugin is not GpuPlugin plugin) return EngineWindingNumbersAsync(mesh, points, settings, cancel);
+            var made = plugin.KeepWindingNumbersAsync(mesh, points, settings, cancel);
+            Alive.Keep(mesh);
+            Alive.Keep(points);
+            return made;
+        }
+
+        internal GpuResult<Values<int>> EngineWindingNumbers(GpuMesh mesh, Points points, WindingNumbersSettings? settings = null) => throw gpu.Missing("WindingNumbers", false);
+
+        internal Task<GpuResult<Values<int>>> EngineWindingNumbersAsync(GpuMesh mesh, Points points, WindingNumbersSettings? settings = null, CancellationToken cancel = default) => Task.FromException<GpuResult<Values<int>>>(gpu.Missing("WindingNumbers", false));
     }
 }

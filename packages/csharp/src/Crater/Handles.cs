@@ -31,6 +31,28 @@ namespace Crater
         protected abstract void Free();
     }
 
+    /// <summary>An array of the caller that must not move.</summary>
+    internal sealed class PinnedHandle : SafeHandle
+    {
+        private GCHandle own;
+
+        public PinnedHandle(Array array) : base(IntPtr.Zero, true)
+        {
+            own = GCHandle.Alloc(array, GCHandleType.Pinned);
+            SetHandle(GCHandle.ToIntPtr(own));
+        }
+
+        public IntPtr Start => own.AddrOfPinnedObject();
+
+        public override bool IsInvalid => handle == IntPtr.Zero;
+
+        protected override bool ReleaseHandle()
+        {
+            own.Free();
+            return true;
+        }
+    }
+
     internal sealed unsafe class MeshHandle : Handle
     {
         public readonly CraterMeshArrays Arrays;

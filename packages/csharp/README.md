@@ -13,6 +13,8 @@ Max, C# adds about 2 ms to `Subtract` with a moving cutter, on the CPU and the G
   through Metal, Vulkan or DirectX 12. No CUDA.
 - **Results can stay on the GPU**, and twelve operations take them from there without
   a copy. [The full list](#all-operations) shows which.
+- **Your own GPU code fits in.** [A plugin](#plugins) can override every operation, also
+  the 40 that Crater has only on the CPU.
 - **netstandard2.1**, no dependencies, and no code that is generated at run time.
 
 ```sh
@@ -87,9 +89,12 @@ using Values<Vector3> normals = gpu.VertexNormals(smooth);
 
 These are `Smooth`, `VertexNormals`, `FaceNormals`, `Components`, `Curvature`,
 `Edges`, `SharpEdges`, `TriangleNeighbors`, `Split` and `MoveVertices`, and for a mesh
-that `MoveVertices` made also `Raycast` and `ClosestPoints`. The compiler refuses a
-`GpuMesh` everywhere else, and tells you to call `ToMesh()`. Crater never copies
-behind your back.
+that `MoveVertices` made also `Raycast` and `ClosestPoints`. Everything else throws a
+`GpuChainException` for a `GpuMesh`, unless [a plugin](#plugins) can do it. Crater never
+copies behind your back.
+
+A `Gpu` has the 40 operations without a GPU version, too. They throw a
+`NoGpuVersionException` until a plugin brings one, and never run on the CPU instead.
 
 Without a GPU that Crater can use, `new Gpu()` throws `GpuUnavailableException`. It
 never switches to the CPU by itself, and `Cpu` works anyway.
@@ -157,6 +162,49 @@ using Mesh result = preview.ToMesh(); // a mesh of its own, to save or edit
 ```
 
 [A complete example](https://github.com/UverseLabs/crater/blob/main/packages/csharp/examples/LiveCut/Program.cs)
+
+## Plugins
+
+A plugin brings your own GPU code, such as the compute shaders of a game engine. It
+overrides the operations that it has, and everybody calls them as before. This one adds
+`Locate`, which Crater has only on the CPU, with distances from the GPU:
+
+```csharp
+sealed class LocatePlugin : GpuPlugin
+{
+    public override Values<byte> Locate(Mesh mesh, Points points, double onSurface, LocateSettings? settings = null)
+    {
+        if (settings != null) throw new NotSupportedException("LocatePlugin has no settings");
+        using Values<float> distances = Gpu.SignedDistances(mesh, points);
+        var places = new byte[points.Count]; // 0 is outside
+        for (int i = 0; i < places.Length; i++)
+        {
+            if (Math.Abs(distances[i]) <= onSurface) places[i] = 2;
+            else if (distances[i] < 0) places[i] = 1;
+        }
+        return new Values<byte>(places);
+    }
+}
+```
+
+```csharp
+gpu.Use(new LocatePlugin());
+using Values<byte> located = gpu.Locate(ball, new[] { new Vector3(0, 0, 0), new Vector3(0, 3, 0) }, 0.001);
+Console.WriteLine($"{located[0]} {located[1]}"); // 1 0
+```
+
+- `GpuPlugin` has every method of `gpu`, and with `Keep` before the name every method of
+  `gpu.Kept`: `KeepRemesh` is `gpu.Kept.Remesh`.
+- The normal and the `Async` method are apart, and so are the ones for a `Mesh` and for a
+  `GpuMesh`. Override each one that you have. The others go on to the plugin before, and
+  then to Crater. `base.Locate(…)` does the same.
+- A result can stay in your own GPU memory. Derive from `PluginMesh` or `PluginResult<T>`,
+  and return `new GpuMesh(own)` or `new GpuResult<T>(own)`. `Plugin` gives you your object
+  back when it comes in again. The operations of Crater cannot read such a mesh, and
+  throw a `GpuChainException`.
+- Booleans and other operations on several meshes pass a `Placed`. Its `GpuMesh` is set
+  when the mesh is only on the GPU.
+- `Many`, `Preview` and `Details` do not use plugins.
 
 ## Memory
 
@@ -278,6 +326,7 @@ Your editor shows what each setting does.
 | `InvalidInputException` | An argument or a setting makes no sense, such as an index out of range. |
 | `OpenMeshException` | The mesh has holes, so it has no clear inside. Call `Repair` first, or set `AllowOpen`. |
 | `GpuUnavailableException` | There is no GPU that Crater can use. |
+| `NoGpuVersionException` | Crater has this only on the CPU. Call `Cpu` instead, or use a plugin. |
 | `GpuMemoryException` | It did not fit into the memory of the GPU. |
 | `GpuLostException` | The GPU stopped. Make a new `Gpu`. |
 | `GpuChainException` | This cannot go on with a mesh that is only on the GPU. Call `ToMesh()` first. |
@@ -302,8 +351,13 @@ of being worked around: `new SmoothSettings { Reject = Defects.Open | Defects.Cr
 
 ## Limits
 
-**No GPU version.** Operations without a mark under GPU run on the CPU in the Rust
-engine as well. It has no GPU code for them.
+**No GPU version.** 40 operations have no mark under GPU, because the Rust engine has no
+GPU code for them either. A `Gpu` has their methods, but they only throw a
+`NoGpuVersionException` until [a plugin](#plugins) overrides them.
+
+**Plugins.** Crater uses a GPU device of its own and cannot share its memory with your
+code yet. What goes from Crater to a plugin or back therefore passes through the CPU,
+with a copy that you make yourself. Points and other arrays always come from the CPU.
 
 **Settings that only the CPU has.** The GPU refuses them with an error and never
 ignores them:

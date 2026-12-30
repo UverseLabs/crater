@@ -105,6 +105,10 @@ namespace Crater.Tests
             Many = many!;
         }
 
+        /// <summary>Puts every mesh of a list or a pair onto the GPU.</summary>
+        public Func<Mesh, GpuMesh>? Hold { get; set; }
+        private Placed On(Placed own) => Hold is null ? own : own.Place.IsIdentity ? Hold(own.Mesh) : (Hold(own.Mesh), own.Place);
+
         private readonly Gpu? gpu;
         public Gpu Gpu => gpu!;
         public GpuMany Many { get; }
@@ -137,9 +141,10 @@ namespace Crater.Tests
         public GpuMesh GpuMesh(string name)
         {
             Mesh mesh = Mesh(name);
+            if (Hold != null) return Hold(mesh);
             return Gpu.Kept.MoveVertices(mesh, mesh.Positions);
         }
-        public Placed Placed(string name) => Get(name).Placed();
+        public Placed Placed(string name) => On(Get(name).Placed());
         public GridSize GridSize(string name) => (GridSize)Value(Get(name), typeof(GridSize))!;
         public Double3 Double3(string name) => (Double3)Value(Get(name), typeof(Double3))!;
         public T Choice<T>(string name) => (T)Value(Get(name), typeof(T))!;
@@ -158,11 +163,11 @@ namespace Crater.Tests
         {
             JsonElement own = Get(name);
             bool isOne = own.ValueKind == JsonValueKind.Object || own.GetArrayLength() == 2 && own[1].Is("array", out _);
-            return isOne ? own.Placed() : own.EnumerateArray().Select(Json.Placed).ToArray();
+            return isOne ? On(own.Placed()) : own.EnumerateArray().Select(one => On(one.Placed())).ToArray();
         }
 
         public BooleanStep[] BooleanSteps(string name) => Get(name).EnumerateArray()
-            .Select(step => new BooleanStep((BooleanOperation)Value(step[0], typeof(BooleanOperation))!, step[1].Placed()))
+            .Select(step => new BooleanStep((BooleanOperation)Value(step[0], typeof(BooleanOperation))!, On(step[1].Placed())))
             .ToArray();
 
         public T Settings<T>() where T : new()

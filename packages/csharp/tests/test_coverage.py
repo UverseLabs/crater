@@ -104,11 +104,15 @@ def test_every_operation_and_setting():
     text = "".join((PYTHON / name).read_text(encoding="utf-8") for name in ("_gpu.py", "_gpu_methods.py"))
     on_gpu = {name for name in operations if re.search(rf"^    def {name}\(", text, re.MULTILINE)}
     assert len(on_gpu) >= 55
+    engine = (GENERATED / "Gpu.g.cs").read_text(encoding="utf-8")
+    lacking = set(re.findall(r'Missing\("(\w+)", false\)', engine))
+    assert not lacking & {pascal(name) for name in on_gpu}
     missing = []
     for name, function in operations.items():
         if name in OWN["functions"]:
             continue
-        places = [("Cpu", cpu)] + ([("Gpu", gpu), ("GpuKept", kept)] if name in on_gpu else [])
+        # The GPU has the methods of every operation, so that a plugin can override them.
+        places = [("Cpu", cpu), ("Gpu", gpu), ("GpuKept", kept)]
         for place, known in places:
             if pascal(name) not in known:
                 missing.append(f"{place}.{pascal(name)}")
@@ -126,6 +130,23 @@ def test_every_operation_and_setting():
                 if other.get(own, pascal(own)) and other.get(own, pascal(own)) not in has:
                     missing.append(f"{place}.{pascal(name)}: {own}")
     assert missing == []
+
+
+def test_plugins_can_override_everything():
+    """Each method of the GPU, in all its forms, has one in GpuPlugin with the same arguments."""
+    own = (GENERATED / "GpuPlugin.g.cs").read_text(encoding="utf-8")
+    known = set(re.findall(r"public virtual (.*) =>$", own, re.MULTILINE))
+    wanted = set()
+    for file, word in (("Gpu", ""), ("GpuKept", "Keep")):
+        text = (GENERATED / f"{file}.g.cs").read_text(encoding="utf-8")
+        for line in re.findall(r"^        public (.*\))$", text, re.MULTILINE):
+            wanted.add(re.sub(r"(?<= )(\w+)\(", rf"{word}\1(", line, count=1))
+    assert len(known) > 550
+    assert known == wanted
+    names = {pascal(name) for name in signatures()} - {"Details", "ClearCache", "ReadMesh", "WriteMesh"}
+    for name in names | {"Read", "Write"}:
+        for form in (name, f"{name}Async", f"Keep{name}", f"Keep{name}Async"):
+            assert re.search(rf"\b{form}\(", own), form
 
 
 def test_every_field_of_a_result():

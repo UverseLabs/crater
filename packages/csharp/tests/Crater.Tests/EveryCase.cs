@@ -52,7 +52,7 @@ namespace Crater.Tests
             ["CraterError"] = new[] { typeof(CraterException) },
         };
 
-        private static object? Result(object? found)
+        internal static object? Result(object? found)
         {
             if (found is Task task)
             {
@@ -73,7 +73,7 @@ namespace Crater.Tests
                 return;
             }
             object? got = run();
-            if (got is ReconstructResult made && want.GetProperty("result").Is("mesh", out _)) got = made.Mesh;
+            if (got is ReconstructResult<Mesh> made && want.GetProperty("result").Is("mesh", out _)) got = made.Mesh;
             if (isUnordered)
             {
                 Mesh one = want.GetProperty("result").Mesh(), two = Assert.IsType<Mesh>(got);
@@ -90,7 +90,7 @@ namespace Crater.Tests
         }
 
         /// <summary>Reads what is on the GPU, also inside of other results.</summary>
-        private static object? Read(object? kept)
+        internal static object? Read(object? kept)
         {
             switch (kept)
             {
@@ -137,8 +137,12 @@ namespace Crater.Tests
         }
 
         /// <summary>A result with meshes on the GPU as one with ordinary meshes.</summary>
-        private static object? ReadInside(object? kept)
+        internal static object? ReadInside(object? kept)
         {
+            if (kept is ValueTuple<ImprintResult<GpuMesh>, ImprintResult<GpuMesh>> pair)
+            {
+                return ((ImprintResult<Mesh>)ReadInside(pair.Item1)!, (ImprintResult<Mesh>)ReadInside(pair.Item2)!);
+            }
             object? read = Read(kept);
             if (read is null || !read.GetType().IsGenericType) return read;
             Type type = read.GetType();

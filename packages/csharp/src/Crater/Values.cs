@@ -25,6 +25,20 @@ namespace Crater
             this.isOwn = isOwn;
         }
 
+        /// <summary>
+        /// From an array of your own, which is not copied. The results of a
+        /// <see cref="GpuPlugin"/> need these.
+        /// </summary>
+        public Values(T[] values)
+        {
+            if (values is null) throw new ArgumentNullException(nameof(values));
+            var pinned = new PinnedHandle(values);
+            owner = pinned;
+            start = (T*)pinned.Start;
+            length = values.Length;
+            isOwn = true;
+        }
+
         internal SafeHandle Owner => owner;
 
         /// <summary>How many there are.</summary>

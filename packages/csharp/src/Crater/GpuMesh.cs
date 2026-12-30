@@ -71,8 +71,32 @@ namespace Crater
         internal const string NoChain =
             "This operation does not take a mesh that is only on the GPU. Copy it with ToMesh() first.";
 
-        internal readonly GpuMeshHandle Handle;
+        /// <summary>Null when it belongs to a plugin.</summary>
+        internal readonly GpuMeshHandle? Handle;
         private readonly CraterGpuMeshInfo info;
+        private readonly PluginMesh? plugin;
+        private int isGone;
+
+        /// <summary>A mesh in the memory of a <see cref="GpuPlugin"/>.</summary>
+        public GpuMesh(PluginMesh own)
+        {
+            plugin = own ?? throw new ArgumentNullException(nameof(own));
+            static byte Bit(bool value) => value ? (byte)1 : (byte)0;
+            info = new CraterGpuMeshInfo
+            {
+                vertex_count = (nuint)own.VertexCount,
+                triangle_count = (nuint)own.TriangleCount,
+                uploaded = Bit(own.Uploaded),
+                has_normals = Bit(own.HasNormals),
+                has_uvs = Bit(own.HasUVs),
+                has_colors = Bit(own.HasColors),
+                has_tangents = Bit(own.HasTangents),
+                has_materials = Bit(own.HasMaterials),
+            };
+        }
+
+        /// <summary>What a plugin passed in, so that it finds its own meshes again. Null for one of Crater.</summary>
+        public PluginMesh? Plugin => isGone == 0 ? plugin : throw new ObjectDisposedException(nameof(GpuMesh));
 
         internal GpuMesh(CraterGpuMesh* own)
         {
@@ -102,6 +126,7 @@ namespace Crater
         /// <summary>Copies it into ordinary memory, without vertices that no triangle uses.</summary>
         public Mesh ToMesh()
         {
+            if (Plugin is PluginMesh other) return other.ToMesh();
             using var call = new Call();
             CraterMesh* found;
             Call.Check(Native.crater_gpu_mesh_read(call.Use(this, "mesh"), &found));
@@ -111,6 +136,7 @@ namespace Crater
         /// <summary>The same in the background.</summary>
         public Task<Mesh> ToMeshAsync(CancellationToken cancel = default)
         {
+            if (isGone == 0 && plugin != null) return plugin.ToMeshAsync(cancel);
             var call = new Call(true);
             try
             {
@@ -131,13 +157,23 @@ namespace Crater
         /// <summary>Copies arrays from the GPU straight into your memory.</summary>
         public void CopyTo(MeshMemory memory)
         {
+            if (Plugin is PluginMesh other)
+            {
+                other.CopyTo(memory);
+                return;
+            }
             using var call = new Call();
             IntPtr own = (IntPtr)call.Use(this, "mesh");
             memory.Fill(VertexCount, TriangleCount, to => Native.crater_gpu_mesh_read_into((CraterGpuMesh*)own, to));
         }
 
         /// <summary>Frees its memory on the GPU.</summary>
-        public void Dispose() => Handle.Dispose();
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref isGone, 1) != 0) return;
+            Handle?.Dispose();
+            plugin?.Dispose();
+        }
 
         /// <inheritdoc/>
         public override string ToString() => $"GpuMesh with {VertexCount} vertices and {TriangleCount} triangles";

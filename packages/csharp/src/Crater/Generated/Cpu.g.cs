@@ -1046,7 +1046,7 @@ namespace Crater
         /// <param name="sizes">The number of corners of each face.</param>
         /// <param name="corners">The vertices of all faces in a row, counterclockwise seen from
         /// outside.</param>
-        public static PolygonMesh FromPolygons(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null)
+        public static PolygonMesh<Mesh> FromPolygons(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -1056,11 +1056,11 @@ namespace Crater
             {
                 Call.Check(Native.crater_from_polygons((double*)ownPoints, (nuint)points.Length, ownSizes, (nuint)sizes.Count, ownCorners, (nuint)corners.Count, FromPolygonsSettings.Write(settings, call), &found));
             }
-            return Reader.Read(found, from => new PolygonMesh(from));
+            return Reader.Read(found, from => new PolygonMesh<Mesh>(from));
         }
 
         /// <summary>The same as <c>FromPolygons</c>, in the background.</summary>
-        public static Task<PolygonMesh> FromPolygonsAsync(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null, CancellationToken cancel = default)
+        public static Task<PolygonMesh<Mesh>> FromPolygonsAsync(ReadOnlySpan<Double3> points, Indices sizes, Indices corners, FromPolygonsSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1076,12 +1076,12 @@ namespace Crater
                 {
                     CraterResult* found;
                     Call.Check(Native.crater_from_polygons((double*)ownPoints, ownPointsCount, ownSizes, ownSizesCount, ownCorners, ownCornersCount, ownSettings, &found));
-                    return Reader.Read(found, from => new PolygonMesh(from));
+                    return Reader.Read(found, from => new PolygonMesh<Mesh>(from));
                 }, cancel);
             }
             catch (Exception error)
             {
-                return call.Fail<PolygonMesh>(error);
+                return call.Fail<PolygonMesh<Mesh>>(error);
             }
         }
 
@@ -1158,16 +1158,16 @@ namespace Crater
         /// <summary>Cuts the lines where two meshes cross into the triangles of both, and
         /// removes nothing. Rounding can leave new triangles without area. Both results stand
         /// where the meshes are placed. For the settings see <c>BooleanChain</c>.</summary>
-        public static (ImprintResult First, ImprintResult Second) Imprint(Placed first, Placed second, ImprintSettings? settings = null)
+        public static (ImprintResult<Mesh> First, ImprintResult<Mesh> Second) Imprint(Placed first, Placed second, ImprintSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
             Call.Check(Native.crater_imprint(call.Use(first, nameof(first)), call.Use(second, nameof(second)), ImprintSettings.Write(settings, call, call.Places(first, second), 2), &found));
-            return Reader.Read(found, from => from.Two(own => new ImprintResult(own)));
+            return Reader.Read(found, from => from.Two(own => new ImprintResult<Mesh>(own)));
         }
 
         /// <summary>The same as <c>Imprint</c>, in the background.</summary>
-        public static Task<(ImprintResult First, ImprintResult Second)> ImprintAsync(Placed first, Placed second, ImprintSettings? settings = null, CancellationToken cancel = default)
+        public static Task<(ImprintResult<Mesh> First, ImprintResult<Mesh> Second)> ImprintAsync(Placed first, Placed second, ImprintSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -1179,12 +1179,12 @@ namespace Crater
                 {
                     CraterResult* found;
                     Call.Check(Native.crater_imprint(ownFirst, ownSecond, ownSettings, &found));
-                    return Reader.Read(found, from => from.Two(own => new ImprintResult(own)));
+                    return Reader.Read(found, from => from.Two(own => new ImprintResult<Mesh>(own)));
                 }, cancel);
             }
             catch (Exception error)
             {
-                return call.Fail<(ImprintResult First, ImprintResult Second)>(error);
+                return call.Fail<(ImprintResult<Mesh> First, ImprintResult<Mesh> Second)>(error);
             }
         }
 
@@ -2055,7 +2055,7 @@ namespace Crater
         /// <summary>A surface through scanned points.</summary>
         /// <param name="normals">One per point. They point outwards, as <c>EstimateNormals</c>
         /// can return them.</param>
-        public static ReconstructResult Reconstruct(Points points, Points normals, ReconstructSettings? settings = null)
+        public static ReconstructResult<Mesh> Reconstruct(Points points, Points normals, ReconstructSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
@@ -2064,11 +2064,11 @@ namespace Crater
             {
                 Call.Check(Native.crater_reconstruct(ownPoints, (nuint)points.Count, ownNormals, (nuint)normals.Count, ReconstructSettings.Write(settings, call), &found));
             }
-            return Reader.Read(found, from => new ReconstructResult(from));
+            return Reader.Read(found, from => new ReconstructResult<Mesh>(from));
         }
 
         /// <summary>The same as <c>Reconstruct</c>, in the background.</summary>
-        public static Task<ReconstructResult> ReconstructAsync(Points points, Points normals, ReconstructSettings? settings = null, CancellationToken cancel = default)
+        public static Task<ReconstructResult<Mesh>> ReconstructAsync(Points points, Points normals, ReconstructSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2082,12 +2082,12 @@ namespace Crater
                 {
                     CraterResult* found;
                     Call.Check(Native.crater_reconstruct(ownPoints, ownPointsCount, ownNormals, ownNormalsCount, ownSettings, &found));
-                    return Reader.Read(found, from => new ReconstructResult(from));
+                    return Reader.Read(found, from => new ReconstructResult<Mesh>(from));
                 }, cancel);
             }
             catch (Exception error)
             {
-                return call.Fail<ReconstructResult>(error);
+                return call.Fail<ReconstructResult<Mesh>>(error);
             }
         }
 
@@ -2323,16 +2323,16 @@ namespace Crater
         }
 
         /// <summary>The same as <c>Imprint</c> for a mesh that cuts itself.</summary>
-        public static ImprintResult SelfImprint(Mesh mesh, SelfImprintSettings? settings = null)
+        public static ImprintResult<Mesh> SelfImprint(Mesh mesh, SelfImprintSettings? settings = null)
         {
             using var call = new Call();
             CraterResult* found;
             Call.Check(Native.crater_self_imprint(call.Use(mesh, nameof(mesh)), SelfImprintSettings.Write(settings, call), &found));
-            return Reader.Read(found, from => new ImprintResult(from));
+            return Reader.Read(found, from => new ImprintResult<Mesh>(from));
         }
 
         /// <summary>The same as <c>SelfImprint</c>, in the background.</summary>
-        public static Task<ImprintResult> SelfImprintAsync(Mesh mesh, SelfImprintSettings? settings = null, CancellationToken cancel = default)
+        public static Task<ImprintResult<Mesh>> SelfImprintAsync(Mesh mesh, SelfImprintSettings? settings = null, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -2343,12 +2343,12 @@ namespace Crater
                 {
                     CraterResult* found;
                     Call.Check(Native.crater_self_imprint(ownMesh, ownSettings, &found));
-                    return Reader.Read(found, from => new ImprintResult(from));
+                    return Reader.Read(found, from => new ImprintResult<Mesh>(from));
                 }, cancel);
             }
             catch (Exception error)
             {
-                return call.Fail<ImprintResult>(error);
+                return call.Fail<ImprintResult<Mesh>>(error);
             }
         }
 

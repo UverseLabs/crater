@@ -56,6 +56,37 @@ namespace Crater
         /// <summary>The same operations with results that stay on the GPU.</summary>
         public GpuKept Kept { get; }
 
+        private readonly object change = new object();
+        private volatile GpuPlugin? top;
+
+        /// <summary>The newest plugin. The engine says that a closed GPU is closed.</summary>
+        internal GpuPlugin? Plugin => Handle.IsClosed ? null : top;
+
+        /// <summary>
+        /// Lets a plugin do the operations that it overrides. The others go on
+        /// to the plugin before it, and then to Crater. <see cref="Many"/> and
+        /// <see cref="Preview"/> always use Crater.
+        /// </summary>
+        public void Use(GpuPlugin plugin)
+        {
+            if (plugin is null) throw new ArgumentNullException(nameof(plugin));
+            if (Handle.IsClosed) throw new ObjectDisposedException(nameof(Gpu));
+            lock (change)
+            {
+                plugin.Start(this, top);
+                top = plugin;
+            }
+        }
+
+        internal Exception Missing(string name, bool chain)
+        {
+            if (Handle.IsClosed) return new ObjectDisposedException(nameof(Gpu));
+            string other = name == "Read" || name == "Write" ? $"Mesh.{name}" : $"Cpu.{name}";
+            return chain
+                ? new GpuChainException($"{name} does not take a mesh that is only on the GPU. Copy it with ToMesh() first, or pass a plugin that can do it to Gpu.Use")
+                : (Exception)new NoGpuVersionException($"Crater has no GPU version of {name}. Call {other}, or pass a plugin that has one to Gpu.Use");
+        }
+
         /// <summary>
         /// Collects calls that the GPU works on at the same time. That is much
         /// faster for many small meshes.
@@ -97,12 +128,7 @@ namespace Crater
             }
         }
 
-        /// <summary>
-        /// A copy of a mesh with other positions, for animated meshes. What the
-        /// GPU holds for rays and nearest points moves over to the copy, so they
-        /// go on without preparing it again. Pass the copy the next time.
-        /// </summary>
-        public Mesh MoveVertices(Mesh mesh, Points positions)
+        internal Mesh EngineMoveVertices(Mesh mesh, Points positions)
         {
             using var call = new Call();
             CraterMesh* found;
@@ -113,8 +139,7 @@ namespace Crater
             return new Mesh(found);
         }
 
-        /// <summary>The same in the background.</summary>
-        public Task<Mesh> MoveVerticesAsync(Mesh mesh, Points positions, CancellationToken cancel = default)
+        internal Task<Mesh> EngineMoveVerticesAsync(Mesh mesh, Points positions, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -136,11 +161,7 @@ namespace Crater
             }
         }
 
-        /// <summary>
-        /// The bytes of a binary PLY file, written by the GPU.
-        /// <see cref="Mesh.Write(MeshFormat)"/> has the other formats.
-        /// </summary>
-        public Values<byte> ToPly(Mesh mesh)
+        internal Values<byte> EngineToPly(Mesh mesh)
         {
             using var call = new Call();
             CraterResult* found;
@@ -148,8 +169,7 @@ namespace Crater
             return Reader.Read(found, from => from.Values<byte>());
         }
 
-        /// <summary>The same in the background.</summary>
-        public Task<Values<byte>> ToPlyAsync(Mesh mesh, CancellationToken cancel = default)
+        internal Task<Values<byte>> EngineToPlyAsync(Mesh mesh, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -204,11 +224,7 @@ namespace Crater
 
         internal GpuKept(Gpu gpu) => this.gpu = gpu;
 
-        /// <summary>
-        /// A copy of a mesh with other positions, which stays on the GPU.
-        /// <c>Raycast</c> and <c>ClosestPoints</c> take it from there.
-        /// </summary>
-        public GpuMesh MoveVertices(Mesh mesh, NewPositions positions)
+        internal GpuMesh EngineMoveVertices(Mesh mesh, NewPositions positions)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -220,11 +236,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>
-        /// The same for a mesh that is only on the GPU. It has to come from
-        /// <c>MoveVertices</c>, and it goes in only once.
-        /// </summary>
-        public GpuMesh MoveVertices(GpuMesh mesh, NewPositions positions)
+        internal GpuMesh EngineMoveVertices(GpuMesh mesh, NewPositions positions)
         {
             using var call = new Call();
             CraterGpuMesh* found;
@@ -236,8 +248,7 @@ namespace Crater
             return new GpuMesh(found);
         }
 
-        /// <summary>The same in the background.</summary>
-        public Task<GpuMesh> MoveVerticesAsync(Mesh mesh, NewPositions positions, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineMoveVerticesAsync(Mesh mesh, NewPositions positions, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -258,8 +269,7 @@ namespace Crater
             }
         }
 
-        /// <summary>The same in the background.</summary>
-        public Task<GpuMesh> MoveVerticesAsync(GpuMesh mesh, NewPositions positions, CancellationToken cancel = default)
+        internal Task<GpuMesh> EngineMoveVerticesAsync(GpuMesh mesh, NewPositions positions, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -280,11 +290,7 @@ namespace Crater
             }
         }
 
-        /// <summary>
-        /// The bytes of a binary PLY file, which stay on the GPU. The CPU writes
-        /// a mesh with more than positions, and then <c>Uploaded</c> is true.
-        /// </summary>
-        public GpuResult<Values<byte>> ToPly(Mesh mesh)
+        internal GpuResult<Values<byte>> EngineToPly(Mesh mesh)
         {
             using var call = new Call();
             CraterGpuResult* found;
@@ -292,8 +298,7 @@ namespace Crater
             return new GpuResult<Values<byte>>(found, from => from.Values<byte>());
         }
 
-        /// <summary>The same in the background.</summary>
-        public Task<GpuResult<Values<byte>>> ToPlyAsync(Mesh mesh, CancellationToken cancel = default)
+        internal Task<GpuResult<Values<byte>>> EngineToPlyAsync(Mesh mesh, CancellationToken cancel = default)
         {
             var call = new Call(true);
             try
@@ -320,7 +325,15 @@ namespace Crater
     /// </summary>
     public readonly ref struct NewPositions
     {
-        internal readonly Points Points;
+        /// <summary>The positions in ordinary memory. Empty when they are on the GPU.</summary>
+        public Points Points { get; }
+        /// <summary>The mesh on the GPU that has them.</summary>
+        public GpuMesh? Mesh => mesh;
+        /// <summary>The result on the GPU that has them, in the array <see cref="Index"/>.</summary>
+        public GpuResult? Result => result;
+        /// <summary>The number of the array in <see cref="Result"/>.</summary>
+        public int Index => index;
+
         private readonly GpuMesh? mesh;
         private readonly GpuResult? result;
         private readonly int index;

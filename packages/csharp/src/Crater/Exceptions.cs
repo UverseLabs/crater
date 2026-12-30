@@ -30,6 +30,16 @@ namespace Crater
         public GpuUnavailableException(string message) : base(message) { }
     }
 
+    /// <summary>
+    /// Crater has no GPU version of this operation. Call the one of
+    /// <see cref="Cpu"/>, or pass a <see cref="GpuPlugin"/> to <see cref="Gpu.Use"/>.
+    /// </summary>
+    public sealed class NoGpuVersionException : CraterException
+    {
+        /// <summary>Makes one with a message.</summary>
+        public NoGpuVersionException(string message) : base(message) { }
+    }
+
     /// <summary>The GPU stopped, and everything on it is gone. Start a new <see cref="Gpu"/>.</summary>
     public sealed class GpuLostException : CraterException
     {

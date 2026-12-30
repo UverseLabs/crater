@@ -28,6 +28,9 @@ namespace Crater
         /// <summary>How many points there are.</summary>
         public int Count => Data.Length / 3;
 
+        /// <summary>All of them, without a copy.</summary>
+        public ReadOnlySpan<Vector3> Span => MemoryMarshal.Cast<float, Vector3>(Data);
+
         internal ReadOnlySpan<float> Use(Call call)
         {
             if (Owner != null) call.Hold(Owner, nameof(Mesh));
@@ -74,6 +77,9 @@ namespace Crater
             Owner = owner;
         }
 
+        /// <summary>All of them, without a copy.</summary>
+        public ReadOnlySpan<uint> Span => Data;
+
         internal ReadOnlySpan<uint> Use(Call call)
         {
             if (Owner != null) call.Hold(Owner, nameof(Mesh));
@@ -106,17 +112,37 @@ namespace Crater
     public readonly struct Placed
     {
         private readonly Matrix4x4 place;
+        private readonly Mesh mesh;
 
         /// <summary>A mesh in another place.</summary>
         public Placed(Mesh mesh, Matrix4x4 place)
         {
-            Mesh = mesh;
+            this.mesh = mesh;
             this.place = place;
+            GpuMesh = null;
             Moves = true;
         }
 
-        /// <summary>The mesh itself, which does not change.</summary>
-        public Mesh Mesh { get; }
+        /// <summary>
+        /// A mesh that is only on the GPU, in another place. Only a
+        /// <see cref="GpuPlugin"/> takes one.
+        /// </summary>
+        public Placed(GpuMesh mesh, Matrix4x4 place)
+        {
+            this.mesh = null!;
+            this.place = place;
+            GpuMesh = mesh ?? throw new ArgumentNullException(nameof(mesh));
+            Moves = true;
+        }
+
+        /// <summary>
+        /// The mesh itself, which does not change. Throws a
+        /// <see cref="GpuChainException"/> when it is only on the GPU.
+        /// </summary>
+        public Mesh Mesh => GpuMesh is null ? mesh : throw new GpuChainException(GpuMesh.NoChain);
+
+        /// <summary>The mesh when it is only on the GPU, or null.</summary>
+        public GpuMesh? GpuMesh { get; }
 
         /// <summary>Where it is.</summary>
         public Matrix4x4 Place => Moves ? place : Matrix4x4.Identity;
@@ -129,11 +155,19 @@ namespace Crater
         /// <summary>A mesh in another place.</summary>
         public static implicit operator Placed((Mesh Mesh, Matrix4x4 Place) from) => new Placed(from.Mesh, from.Place);
 
-        /// <summary>Not possible.</summary>
-        [Obsolete(GpuMesh.NoChain, true)]
-        public static implicit operator Placed(GpuMesh mesh) => throw new GpuChainException(GpuMesh.NoChain);
+        /// <summary>A mesh that is only on the GPU. Only a <see cref="GpuPlugin"/> takes one.</summary>
+        public static implicit operator Placed(GpuMesh mesh) => new Placed(mesh);
 
-        private Placed(Mesh mesh) : this() => Mesh = mesh;
+        /// <summary>The same in another place.</summary>
+        public static implicit operator Placed((GpuMesh Mesh, Matrix4x4 Place) from) => new Placed(from.Mesh, from.Place);
+
+        private Placed(Mesh mesh) : this() => this.mesh = mesh;
+
+        private Placed(GpuMesh mesh) : this()
+        {
+            this.mesh = null!;
+            GpuMesh = mesh ?? throw new ArgumentNullException(nameof(mesh));
+        }
     }
 
     /// <summary>One or more meshes, each with or without a matrix that places it.</summary>
@@ -168,7 +202,8 @@ namespace Crater
         /// <summary>How many there are.</summary>
         public int Count => isOne ? 1 : placed?.Count ?? all?.Count ?? 0;
 
-        internal Placed this[int index] => isOne ? one : placed != null ? placed[index] : all![index];
+        /// <summary>One of them.</summary>
+        public Placed this[int index] => isOne ? one : placed != null ? placed[index] : all![index];
 
         /// <summary>One mesh.</summary>
         public static implicit operator Meshes(Mesh mesh) => new Meshes((Placed)mesh);
@@ -185,9 +220,12 @@ namespace Crater
         /// <summary>From a list.</summary>
         public static implicit operator Meshes(List<Placed> meshes) => new Meshes(meshes);
 
-        /// <summary>Not possible.</summary>
-        [Obsolete(GpuMesh.NoChain, true)]
-        public static implicit operator Meshes(GpuMesh mesh) => throw new GpuChainException(GpuMesh.NoChain);
+        /// <summary>One that is only on the GPU. Only a <see cref="GpuPlugin"/> takes it.</summary>
+        public static implicit operator Meshes(GpuMesh mesh) => new Meshes((Placed)mesh);
+        /// <summary>The same in another place.</summary>
+        public static implicit operator Meshes((GpuMesh Mesh, Matrix4x4 Place) from) => new Meshes((Placed)from);
+        /// <summary>From an array.</summary>
+        public static implicit operator Meshes(GpuMesh[] meshes) => new Meshes(Array.ConvertAll(meshes, own => (Placed)own));
     }
 
     /// <summary>One step of a <c>BooleanChain</c>.</summary>

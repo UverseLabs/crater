@@ -18,8 +18,10 @@ dotnet add package Crater.Mesh | grep -E "error|PackageReference for" || true
 awk '/^```csharp$/ { on = 1; next } /^```$/ { on = 0 } on' "$root/README.md" > examples.txt
 {
   grep '^using [A-Za-z.]*;$' examples.txt
-  grep -v '^using [A-Za-z.]*;$' examples.txt
+  grep -v '^using [A-Za-z.]*;$' examples.txt | sed '/^sealed class/,/^}$/d'
   echo 'Console.WriteLine("All examples ran.");'
+  # C# wants classes at the end.
+  sed -n '/^sealed class/,/^}$/p' examples.txt
 } > Program.cs
 echo "== as usual"
 dotnet run

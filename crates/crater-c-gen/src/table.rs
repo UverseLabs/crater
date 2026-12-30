@@ -367,7 +367,7 @@ pub const SHAPES: &[Shape] = &[
     Shape {
         name: "ImprintResult",
         doc: "A mesh with new edges in it.",
-        generic: false,
+        generic: true,
         fields: &[
             ("mesh", "mesh", ""),
             (
@@ -385,7 +385,7 @@ pub const SHAPES: &[Shape] = &[
     Shape {
         name: "PolygonMesh",
         doc: "What `from_polygons` returns.",
-        generic: false,
+        generic: true,
         fields: &[
             ("mesh", "mesh", ""),
             ("faces", "uints", "The face of each triangle."),
@@ -410,7 +410,7 @@ pub const SHAPES: &[Shape] = &[
     Shape {
         name: "ReconstructResult",
         doc: "What `reconstruct` returns with `details`.",
-        generic: false,
+        generic: true,
         fields: &[
             ("mesh", "mesh", ""),
             ("sources", "of:PointWeights?", ""),

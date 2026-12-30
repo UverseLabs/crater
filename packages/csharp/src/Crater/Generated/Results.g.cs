@@ -27,6 +27,20 @@ namespace Crater
             Max = from.Field("max").One<Double3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public MeshReport(int triangles, bool closed, int openEdges, int nonManifoldEdges, int flippedEdges, double area, double volume, Double3 min, Double3 max)
+        {
+            Triangles = triangles;
+            Closed = closed;
+            OpenEdges = openEdges;
+            NonManifoldEdges = nonManifoldEdges;
+            FlippedEdges = flippedEdges;
+            Area = area;
+            Volume = volume;
+            Min = min;
+            Max = max;
+        }
+
         /// <summary>Triangles.</summary>
         public int Triangles { get; }
 
@@ -74,6 +88,18 @@ namespace Crater
             Vertices = from.Field("vertices").Values<int>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public RepairResult(TMesh mesh, bool closed, int holesFilled, int trianglesRemoved, int trianglesFlipped, Values<int> sources, Values<int> vertices)
+        {
+            Mesh = mesh;
+            Closed = closed;
+            HolesFilled = holesFilled;
+            TrianglesRemoved = trianglesRemoved;
+            TrianglesFlipped = trianglesFlipped;
+            Sources = sources;
+            Vertices = vertices;
+        }
+
         /// <summary>The repaired shape, one vertex per position. Normals, UVs and colours are
         /// not kept.</summary>
         public TMesh Mesh { get; }
@@ -102,6 +128,8 @@ namespace Crater
         public void Dispose()
         {
             Mesh.Dispose();
+            Sources.Dispose();
+            Vertices.Dispose();
             owner?.Dispose();
         }
     }
@@ -120,6 +148,14 @@ namespace Crater
             TriangleStarts = from.Field("triangle_starts").Values<uint>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public MergeResult(TMesh mesh, Values<uint> vertexStarts, Values<uint> triangleStarts)
+        {
+            Mesh = mesh;
+            VertexStarts = vertexStarts;
+            TriangleStarts = triangleStarts;
+        }
+
         /// <summary>Mesh.</summary>
         public TMesh Mesh { get; }
 
@@ -133,6 +169,8 @@ namespace Crater
         public void Dispose()
         {
             Mesh.Dispose();
+            VertexStarts.Dispose();
+            TriangleStarts.Dispose();
             owner?.Dispose();
         }
     }
@@ -151,6 +189,14 @@ namespace Crater
             CrossingKinds = from.Field("crossing_kinds").Values<byte>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public OffsetResult(TMesh mesh, Values<Pair> crossings, Values<byte> crossingKinds)
+        {
+            Mesh = mesh;
+            Crossings = crossings;
+            CrossingKinds = crossingKinds;
+        }
+
         /// <summary>Mesh.</summary>
         public TMesh Mesh { get; }
 
@@ -167,6 +213,8 @@ namespace Crater
         public void Dispose()
         {
             Mesh.Dispose();
+            Crossings.Dispose();
+            CrossingKinds.Dispose();
             owner?.Dispose();
         }
     }
@@ -179,6 +227,13 @@ namespace Crater
         {
             Mesh = from.Field("mesh").AnyMesh<TMesh>();
             Flipped = from.Field("flipped").Count();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public OrientResult(TMesh mesh, int flipped)
+        {
+            Mesh = mesh;
+            Flipped = flipped;
         }
 
         /// <summary>Mesh.</summary>
@@ -202,6 +257,13 @@ namespace Crater
         {
             Mesh = from.Field("mesh").AnyMesh<TMesh>();
             Converged = from.Field("converged").Flag();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public DeformResult(TMesh mesh, bool converged)
+        {
+            Mesh = mesh;
+            Converged = converged;
         }
 
         /// <summary>Mesh.</summary>
@@ -229,6 +291,13 @@ namespace Crater
             Back = ownBack.IsMissing ? null : ownBack.AnyMesh<TMesh>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public SplitResult(TMesh? front, TMesh? back)
+        {
+            Front = front;
+            Back = back;
+        }
+
         /// <summary>The part that the normal points to.</summary>
         public TMesh? Front { get; }
 
@@ -244,20 +313,29 @@ namespace Crater
     }
 
     /// <summary>A mesh with new edges in it.</summary>
-    public sealed class ImprintResult : IDisposable
+    /// <typeparam name="TMesh"><see cref="Mesh"/>, or <see cref="GpuMesh"/> when it stays on the GPU.</typeparam>
+    public sealed class ImprintResult<TMesh> : IDisposable where TMesh : class, IDisposable
     {
         private readonly IDisposable? owner;
 
         internal ImprintResult(Reader from)
         {
             owner = from.Owner;
-            Mesh = from.Field("mesh").Mesh();
+            Mesh = from.Field("mesh").AnyMesh<TMesh>();
             Sources = from.Field("sources").Values<uint>();
             Edges = from.Field("edges").Values<Double3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public ImprintResult(TMesh mesh, Values<uint> sources, Values<Double3> edges)
+        {
+            Mesh = mesh;
+            Sources = sources;
+            Edges = edges;
+        }
+
         /// <summary>Mesh.</summary>
-        public Mesh Mesh { get; }
+        public TMesh Mesh { get; }
 
         /// <summary>The triangle of the old mesh that each new one is a piece of.</summary>
         public Values<uint> Sources { get; }
@@ -269,26 +347,38 @@ namespace Crater
         public void Dispose()
         {
             Mesh.Dispose();
+            Sources.Dispose();
+            Edges.Dispose();
             owner?.Dispose();
         }
     }
 
     /// <summary>What <c>FromPolygons</c> returns.</summary>
-    public sealed class PolygonMesh : IDisposable
+    /// <typeparam name="TMesh"><see cref="Mesh"/>, or <see cref="GpuMesh"/> when it stays on the GPU.</typeparam>
+    public sealed class PolygonMesh<TMesh> : IDisposable where TMesh : class, IDisposable
     {
         private readonly IDisposable? owner;
 
         internal PolygonMesh(Reader from)
         {
             owner = from.Owner;
-            Mesh = from.Field("mesh").Mesh();
+            Mesh = from.Field("mesh").AnyMesh<TMesh>();
             Faces = from.Field("faces").Values<uint>();
             Origin = from.Field("origin").One<Double3>();
             Scale = from.Field("scale").Number();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PolygonMesh(TMesh mesh, Values<uint> faces, Double3 origin, double scale)
+        {
+            Mesh = mesh;
+            Faces = faces;
+            Origin = origin;
+            Scale = scale;
+        }
+
         /// <summary>Mesh.</summary>
-        public Mesh Mesh { get; }
+        public TMesh Mesh { get; }
 
         /// <summary>The face of each triangle.</summary>
         public Values<uint> Faces { get; }
@@ -303,6 +393,7 @@ namespace Crater
         public void Dispose()
         {
             Mesh.Dispose();
+            Faces.Dispose();
             owner?.Dispose();
         }
     }
@@ -318,6 +409,14 @@ namespace Crater
             Weights = from.Field("weights").Values<double>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PointWeights(Values<uint> offsets, Values<uint> points, Values<double> weights)
+        {
+            Offsets = offsets;
+            Points = points;
+            Weights = weights;
+        }
+
         /// <summary>Offsets.</summary>
         public Values<uint> Offsets { get; }
 
@@ -329,14 +428,15 @@ namespace Crater
     }
 
     /// <summary>What <c>Reconstruct</c> returns with <c>Details</c>.</summary>
-    public sealed class ReconstructResult : IDisposable
+    /// <typeparam name="TMesh"><see cref="Mesh"/>, or <see cref="GpuMesh"/> when it stays on the GPU.</typeparam>
+    public sealed class ReconstructResult<TMesh> : IDisposable where TMesh : class, IDisposable
     {
         private readonly IDisposable? owner;
 
         internal ReconstructResult(Reader from)
         {
             owner = from.Owner;
-            Mesh = from.Field("mesh").Mesh();
+            Mesh = from.Field("mesh").AnyMesh<TMesh>();
             Reader ownSources = from.Field("sources");
             Sources = ownSources.IsMissing ? null : ownSources.Own(from => new PointWeights(from));
             Reader ownRms = from.Field("rms");
@@ -345,8 +445,17 @@ namespace Crater
             Max = ownMax.IsMissing ? null : ownMax.Number();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public ReconstructResult(TMesh mesh, PointWeights? sources, double? rms, double? max)
+        {
+            Mesh = mesh;
+            Sources = sources;
+            Rms = rms;
+            Max = max;
+        }
+
         /// <summary>Mesh.</summary>
-        public Mesh Mesh { get; }
+        public TMesh Mesh { get; }
 
         /// <summary>Sources.</summary>
         public PointWeights? Sources { get; }
@@ -378,6 +487,14 @@ namespace Crater
             Edges = from.Field("edges").Values<Int3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public FlatMesh(Values<Double2> points, Values<uint> indices, Values<Int3> edges)
+        {
+            Points = points;
+            Indices = indices;
+            Edges = edges;
+        }
+
         /// <summary>Two numbers each.</summary>
         public Values<Double2> Points { get; }
 
@@ -392,6 +509,9 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Points.Dispose();
+            Indices.Dispose();
+            Edges.Dispose();
             owner?.Dispose();
         }
     }
@@ -407,6 +527,15 @@ namespace Crater
             Kinds = ownKinds.IsMissing ? null : ownKinds.Values<byte>();
             Reader ownTriangles = from.Field("triangles");
             Triangles = ownTriangles.IsMissing ? null : ownTriangles.Values<uint>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public Contour(Values<Double3> points, bool closed, Values<byte>? kinds, Values<uint>? triangles)
+        {
+            Points = points;
+            Closed = closed;
+            Kinds = kinds;
+            Triangles = triangles;
         }
 
         /// <summary>Three numbers each.</summary>
@@ -437,6 +566,15 @@ namespace Crater
             Meshes = from.Field("meshes").Values<uint>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public NetworkLine(Values<Double3> points, bool closed, Values<byte> kinds, Values<uint> meshes)
+        {
+            Points = points;
+            Closed = closed;
+            Kinds = kinds;
+            Meshes = meshes;
+        }
+
         /// <summary>Points.</summary>
         public Values<Double3> Points { get; }
 
@@ -458,6 +596,14 @@ namespace Crater
             Meshes = from.Field("meshes").Values<uint>();
             Triangles = from.Field("triangles").Values<uint>();
             Points = from.Field("points").Values<Double3>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public SharedArea(Values<uint> meshes, Values<uint> triangles, Values<Double3> points)
+        {
+            Meshes = meshes;
+            Triangles = triangles;
+            Points = points;
         }
 
         /// <summary>Meshes.</summary>
@@ -484,6 +630,15 @@ namespace Crater
             Touches = from.Field("touches").Values<Double3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public MeshNetwork(IReadOnlyList<NetworkLine> lines, Values<Double3> corners, IReadOnlyList<SharedArea> areas, Values<Double3> touches)
+        {
+            Lines = lines;
+            Corners = corners;
+            Areas = areas;
+            Touches = touches;
+        }
+
         /// <summary>Lines.</summary>
         public IReadOnlyList<NetworkLine> Lines { get; }
 
@@ -499,6 +654,8 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Corners.Dispose();
+            Touches.Dispose();
             owner?.Dispose();
         }
     }
@@ -515,6 +672,13 @@ namespace Crater
             Labels = from.Field("labels").Values<int>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public TriangleLabels(int count, Values<int> labels)
+        {
+            Count = count;
+            Labels = labels;
+        }
+
         /// <summary>Count.</summary>
         public int Count { get; }
 
@@ -524,6 +688,7 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Labels.Dispose();
             owner?.Dispose();
         }
     }
@@ -541,6 +706,14 @@ namespace Crater
             Patches = from.Field("patches").Own(from => new TriangleLabels(from));
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public FeatureLines(IReadOnlyList<Contour> lines, Values<Double3> corners, TriangleLabels patches)
+        {
+            Lines = lines;
+            Corners = corners;
+            Patches = patches;
+        }
+
         /// <summary>Lines.</summary>
         public IReadOnlyList<Contour> Lines { get; }
 
@@ -553,6 +726,7 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Corners.Dispose();
             owner?.Dispose();
         }
     }
@@ -571,6 +745,15 @@ namespace Crater
             Normals = from.Field("normals").Values<Vector3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public RayHits(Values<float> distances, Values<int> triangles, Values<Vector3> points, Values<Vector3> normals)
+        {
+            Distances = distances;
+            Triangles = triangles;
+            Points = points;
+            Normals = normals;
+        }
+
         /// <summary>Infinite for a miss.</summary>
         public Values<float> Distances { get; }
 
@@ -586,6 +769,10 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Distances.Dispose();
+            Triangles.Dispose();
+            Points.Dispose();
+            Normals.Dispose();
             owner?.Dispose();
         }
     }
@@ -606,6 +793,16 @@ namespace Crater
             Normals = from.Field("normals").Values<Vector3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public AllRayHits(Values<uint> offsets, Values<float> distances, Values<uint> triangles, Values<Vector3> points, Values<Vector3> normals)
+        {
+            Offsets = offsets;
+            Distances = distances;
+            Triangles = triangles;
+            Points = points;
+            Normals = normals;
+        }
+
         /// <summary>Offsets.</summary>
         public Values<uint> Offsets { get; }
 
@@ -624,6 +821,11 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Offsets.Dispose();
+            Distances.Dispose();
+            Triangles.Dispose();
+            Points.Dispose();
+            Normals.Dispose();
             owner?.Dispose();
         }
     }
@@ -641,6 +843,14 @@ namespace Crater
             Points = from.Field("points").Values<Vector3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public NearestPoints(Values<float> distances, Values<int> triangles, Values<Vector3> points)
+        {
+            Distances = distances;
+            Triangles = triangles;
+            Points = points;
+        }
+
         /// <summary>Distances.</summary>
         public Values<float> Distances { get; }
 
@@ -653,6 +863,9 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Distances.Dispose();
+            Triangles.Dispose();
+            Points.Dispose();
             owner?.Dispose();
         }
     }
@@ -676,6 +889,18 @@ namespace Crater
             ShapeIndex = ownShapeIndex.IsMissing ? null : ownShapeIndex.Values<float>();
             Reader ownCurvedness = from.Field("curvedness");
             Curvedness = ownCurvedness.IsMissing ? null : ownCurvedness.Values<float>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public Curvature(Values<float> mean, Values<float> gaussian, Values<float> min, Values<float> max, Values<byte>? kinds, Values<float>? shapeIndex, Values<float>? curvedness)
+        {
+            Mean = mean;
+            Gaussian = gaussian;
+            Min = min;
+            Max = max;
+            Kinds = kinds;
+            ShapeIndex = shapeIndex;
+            Curvedness = curvedness;
         }
 
         /// <summary>Positive where the surface bulges outwards.</summary>
@@ -703,6 +928,13 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Mean.Dispose();
+            Gaussian.Dispose();
+            Min.Dispose();
+            Max.Dispose();
+            Kinds?.Dispose();
+            ShapeIndex?.Dispose();
+            Curvedness?.Dispose();
             owner?.Dispose();
         }
     }
@@ -719,6 +951,13 @@ namespace Crater
             Max = from.Field("max").Values<Vector3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public CurvatureDirections(Values<Vector3> min, Values<Vector3> max)
+        {
+            Min = min;
+            Max = max;
+        }
+
         /// <summary>Along the smaller curvature.</summary>
         public Values<Vector3> Min { get; }
 
@@ -728,6 +967,8 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Min.Dispose();
+            Max.Dispose();
             owner?.Dispose();
         }
     }
@@ -745,6 +986,16 @@ namespace Crater
             Distance = from.Field("distance").Number();
             Kinds = from.Field("kinds").Values<byte>();
             Places = from.Field("places").Values<Pair>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public SurfacePath(Values<Double3> points, Values<double> along, double distance, Values<byte> kinds, Values<Pair> places)
+        {
+            Points = points;
+            Along = along;
+            Distance = distance;
+            Kinds = kinds;
+            Places = places;
         }
 
         /// <summary>Points.</summary>
@@ -766,6 +1017,10 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Points.Dispose();
+            Along.Dispose();
+            Kinds.Dispose();
+            Places.Dispose();
             owner?.Dispose();
         }
     }
@@ -784,6 +1039,15 @@ namespace Crater
             Flat = from.Field("flat").Values<bool>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public Contacts(Values<Pair> triangles, Values<uint> offsets, Values<Vector3> points, Values<bool> flat)
+        {
+            Triangles = triangles;
+            Offsets = offsets;
+            Points = points;
+            Flat = flat;
+        }
+
         /// <summary>Pairs of triangles, first mesh, second mesh.</summary>
         public Values<Pair> Triangles { get; }
 
@@ -800,6 +1064,10 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Triangles.Dispose();
+            Offsets.Dispose();
+            Points.Dispose();
+            Flat.Dispose();
             owner?.Dispose();
         }
     }
@@ -817,6 +1085,14 @@ namespace Crater
             Triangles = from.Field("triangles").Values<uint>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public SurfaceSamples(Values<Vector3> points, Values<Vector3> normals, Values<uint> triangles)
+        {
+            Points = points;
+            Normals = normals;
+            Triangles = triangles;
+        }
+
         /// <summary>Points.</summary>
         public Values<Vector3> Points { get; }
 
@@ -829,6 +1105,9 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Points.Dispose();
+            Normals.Dispose();
+            Triangles.Dispose();
             owner?.Dispose();
         }
     }
@@ -847,6 +1126,16 @@ namespace Crater
             Max = from.Field("max").One<Double3>();
             Reader ownTriangles = from.Field("triangles");
             Triangles = ownTriangles.IsMissing ? null : ownTriangles.Values<uint>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public GridField(Values<float> values, GridSize size, Double3 min, Double3 max, Values<uint>? triangles)
+        {
+            Values = values;
+            Size = size;
+            Min = min;
+            Max = max;
+            Triangles = triangles;
         }
 
         /// <summary><c>Values[x, y, z]</c>.</summary>
@@ -868,6 +1157,8 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Values.Dispose();
+            Triangles?.Dispose();
             owner?.Dispose();
         }
     }
@@ -884,6 +1175,18 @@ namespace Crater
             PointB = from.Field("point_b").One<Double3>();
             TriangleA = from.Field("triangle_a").Count();
             TriangleB = from.Field("triangle_b").Count();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public MeshDistance(double distance, bool touching, bool overlapping, Double3 pointA, Double3 pointB, int triangleA, int triangleB)
+        {
+            Distance = distance;
+            Touching = touching;
+            Overlapping = overlapping;
+            PointA = pointA;
+            PointB = pointB;
+            TriangleA = triangleA;
+            TriangleB = triangleB;
         }
 
         /// <summary>Between the two surfaces, 0 where they touch.</summary>
@@ -925,6 +1228,19 @@ namespace Crater
             MaxBToA = from.Field("max_b_to_a").Number();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public MeshComparison(double mean, double rms, double max, double maxAtMost, double rmsAToB, double rmsBToA, double maxAToB, double maxBToA)
+        {
+            Mean = mean;
+            Rms = rms;
+            Max = max;
+            MaxAtMost = maxAtMost;
+            RmsAToB = rmsAToB;
+            RmsBToA = rmsBToA;
+            MaxAToB = maxAToB;
+            MaxBToA = maxBToA;
+        }
+
         /// <summary>Mean.</summary>
         public double Mean { get; }
 
@@ -962,6 +1278,16 @@ namespace Crater
             Converged = from.Field("converged").Flag();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public Alignment(Matrix4x4 matrix, int iterations, double scale, double rms, bool converged)
+        {
+            Matrix = matrix;
+            Iterations = iterations;
+            Scale = scale;
+            Rms = rms;
+            Converged = converged;
+        }
+
         /// <summary>Matrix.</summary>
         public Matrix4x4 Matrix { get; }
 
@@ -990,6 +1316,15 @@ namespace Crater
             Max = from.Field("max").Number();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PointFit(Matrix4x4 matrix, double scale, double rms, double max)
+        {
+            Matrix = matrix;
+            Scale = scale;
+            Rms = rms;
+            Max = max;
+        }
+
         /// <summary>Moves the first points onto the second ones.</summary>
         public Matrix4x4 Matrix { get; }
 
@@ -1011,6 +1346,14 @@ namespace Crater
             Points = from.Field("points").Values<Pair>();
             Distances = from.Field("distances").Values<float>();
             Used = from.Field("used").Values<bool>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PointPairs(Values<Pair> points, Values<float> distances, Values<bool> used)
+        {
+            Points = points;
+            Distances = distances;
+            Used = used;
         }
 
         /// <summary>The point, and the nearest one in the other cloud.</summary>
@@ -1041,6 +1384,19 @@ namespace Crater
             PairsAToB = ownPairsAToB.IsMissing ? null : ownPairsAToB.Own(from => new PointPairs(from));
             Reader ownPairsBToA = from.Field("pairs_b_to_a");
             PairsBToA = ownPairsBToA.IsMissing ? null : ownPairsBToA.Own(from => new PointPairs(from));
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PointComparison(double rms, double max, double rmsAToB, double rmsBToA, int usedA, int usedB, PointPairs? pairsAToB, PointPairs? pairsBToA)
+        {
+            Rms = rms;
+            Max = max;
+            RmsAToB = rmsAToB;
+            RmsBToA = rmsBToA;
+            UsedA = usedA;
+            UsedB = usedB;
+            PairsAToB = pairsAToB;
+            PairsBToA = pairsBToA;
         }
 
         /// <summary>The root mean square distance in both directions.</summary>
@@ -1090,6 +1446,17 @@ namespace Crater
             Max = from.Field("max").One<Double3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PointReport(int points, int places, Double3 center, Values<Double3> covariance, Double3 min, Double3 max)
+        {
+            Points = points;
+            Places = places;
+            Center = center;
+            Covariance = covariance;
+            Min = min;
+            Max = max;
+        }
+
         /// <summary>Points.</summary>
         public int Points { get; }
 
@@ -1112,6 +1479,7 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Covariance.Dispose();
             owner?.Dispose();
         }
     }
@@ -1146,6 +1514,29 @@ namespace Crater
             Crossings = ownCrossings.IsMissing ? null : ownCrossings.Values<Pair>();
             Reader ownCrossingKinds = from.Field("crossing_kinds");
             CrossingKinds = ownCrossingKinds.IsMissing ? null : ownCrossingKinds.Values<byte>();
+        }
+
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public MeshMeasures(Double3? centerOfMass, Double3 vertexCenter, Values<Double3> vertexCovariance, int vertices, int edges, double shortestEdge, double longestEdge, double averageEdge, double edgeLength, double smallestTriangle, double largestTriangle, int parts, int rims, int? tunnels, int pinchedVertices, Values<Pair> doubleTriangles, Values<Pair>? crossings, Values<byte>? crossingKinds)
+        {
+            CenterOfMass = centerOfMass;
+            VertexCenter = vertexCenter;
+            VertexCovariance = vertexCovariance;
+            Vertices = vertices;
+            Edges = edges;
+            ShortestEdge = shortestEdge;
+            LongestEdge = longestEdge;
+            AverageEdge = averageEdge;
+            EdgeLength = edgeLength;
+            SmallestTriangle = smallestTriangle;
+            LargestTriangle = largestTriangle;
+            Parts = parts;
+            Rims = rims;
+            Tunnels = tunnels;
+            PinchedVertices = pinchedVertices;
+            DoubleTriangles = doubleTriangles;
+            Crossings = crossings;
+            CrossingKinds = crossingKinds;
         }
 
         /// <summary>Missing when the mesh is not closed.</summary>
@@ -1209,6 +1600,10 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            VertexCovariance.Dispose();
+            DoubleTriangles.Dispose();
+            Crossings?.Dispose();
+            CrossingKinds?.Dispose();
             owner?.Dispose();
         }
     }
@@ -1227,6 +1622,14 @@ namespace Crater
             Hops = ownHops.IsMissing ? null : ownHops.Values<uint>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public NeighborLists(Values<uint> offsets, Values<uint> vertices, Values<uint>? hops)
+        {
+            Offsets = offsets;
+            Vertices = vertices;
+            Hops = hops;
+        }
+
         /// <summary>Offsets.</summary>
         public Values<uint> Offsets { get; }
 
@@ -1240,6 +1643,9 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Offsets.Dispose();
+            Vertices.Dispose();
+            Hops?.Dispose();
             owner?.Dispose();
         }
     }
@@ -1258,6 +1664,14 @@ namespace Crater
             Distances = from.Field("distances").Values<float>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public PointNeighbors(Values<uint> offsets, Values<uint> points, Values<float> distances)
+        {
+            Offsets = offsets;
+            Points = points;
+            Distances = distances;
+        }
+
         /// <summary>Offsets.</summary>
         public Values<uint> Offsets { get; }
 
@@ -1270,6 +1684,9 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Offsets.Dispose();
+            Points.Dispose();
+            Distances.Dispose();
             owner?.Dispose();
         }
     }
@@ -1286,6 +1703,13 @@ namespace Crater
             Indices = from.Field("indices").Values<uint>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public ReducedPoints(Values<Vector3> points, Values<uint> indices)
+        {
+            Points = points;
+            Indices = indices;
+        }
+
         /// <summary>Points.</summary>
         public Values<Vector3> Points { get; }
 
@@ -1295,6 +1719,8 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Points.Dispose();
+            Indices.Dispose();
             owner?.Dispose();
         }
     }
@@ -1312,6 +1738,14 @@ namespace Crater
             Size = from.Field("size").One<Double3>();
         }
 
+        /// <summary>Makes one, in a <see cref="GpuPlugin"/> for example.</summary>
+        public OrientedBox(Double3 center, Values<Double3> axes, Double3 size)
+        {
+            Center = center;
+            Axes = axes;
+            Size = size;
+        }
+
         /// <summary>Center.</summary>
         public Double3 Center { get; }
 
@@ -1324,6 +1758,7 @@ namespace Crater
         /// <summary>Frees the memory.</summary>
         public void Dispose()
         {
+            Axes.Dispose();
             owner?.Dispose();
         }
     }
