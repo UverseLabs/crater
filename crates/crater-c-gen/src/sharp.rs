@@ -19,7 +19,7 @@ fn native(root: &Path, generated: &Path) -> String {
     let out = std::env::temp_dir().join(format!("crater-native-{}.cs", std::process::id()));
     builder
         .input_extern_file(generated)
-        .csharp_dll_name("crater")
+        .csharp_dll_name("crater_c")
         .csharp_namespace("Crater")
         .csharp_class_name("Native")
         .csharp_class_accessibility("internal")

@@ -9,8 +9,10 @@ repository.workspace = true
 homepage.workspace = true
 publish = false
 
+# Not `crater`: on Windows crater.dll would be the same file as the Crater.dll
+# of the C# package.
 [lib]
-name = "crater"
+name = "crater_c"
 crate-type = ["cdylib", "staticlib"]
 test = false
 doctest = false
@@ -26,7 +28,7 @@ vulkan = ["engine/vulkan"]
 
 [dependencies]
 bytemuck.workspace = true
-# This library is called `crater`, too.
+# `engine`, because the C names begin with `crater`, too.
 engine = { package = "crater-mesh", path = "../crater", default-features = false }
 crater-bind = { path = "../crater-bind", features = ["counters"] }
 

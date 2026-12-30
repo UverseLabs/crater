@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Crater/Crater.csproj" />
-    <None Include="$(CraterNative)/*crater.dylib;$(CraterNative)/*crater.so;$(CraterNative)/*crater.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(CraterNative)/*crater_c.dylib;$(CraterNative)/*crater_c.so;$(CraterNative)/*crater_c.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 </Project>

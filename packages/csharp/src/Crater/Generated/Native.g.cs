@@ -12,7 +12,7 @@ namespace Crater
 {
     internal static unsafe partial class Native
     {
-        const string __DllName = "crater";
+        const string __DllName = "crater_c";
 
         internal const ulong CRATER_ALIGN_REJECT = 1;
         internal const ulong CRATER_ALIGN_CREASE_ANGLE = 2;

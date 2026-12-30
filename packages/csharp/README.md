@@ -1,0 +1,377 @@
+# Crater for C#
+
+Fast mesh geometry for .NET: cut, join, repair, simplify, remesh, smooth, slice and
+measure 3D models, on the CPU and the GPU. Crater is one of the fastest mesh
+libraries. On an RTX 4090 its Rust engine cuts two meshes in 12.8 ms, where the next
+library in [our comparison](https://github.com/UverseLabs/crater#benchmarks) needs
+56.3 ms. This package runs the same engine. With a million triangles on an Apple M1
+Max, C# adds about 2 ms to `Subtract` with a moving cutter, on the CPU and the GPU.
+
+- **Solid results.** Booleans use exact decisions. Closed models that do not cross
+  themselves give a closed result, with no tolerance to tune.
+- **CPU or GPU.** All 96 operations run on the CPU. 56 of them also run on the GPU,
+  through Metal, Vulkan or DirectX 12. No CUDA.
+- **Results can stay on the GPU**, and twelve operations take them from there without
+  a copy. [The full list](#all-operations) shows which.
+- **netstandard2.1**, no dependencies, and no code that is generated at run time.
+
+```sh
+dotnet add package Crater.Mesh
+```
+
+## Quick start
+
+```csharp
+using System.Numerics;
+using Crater;
+
+using Mesh body = Cpu.Box(2, 2, 2);
+using Mesh drill = Cpu.Cylinder(radius: 0.5, height: 3);
+
+using Mesh part = Cpu.Subtract(body, drill);
+Console.WriteLine($"{part.TriangleCount} triangles, the first corner is {part.Positions[0]}");
+
+part.Write("part.stl");
+```
+
+A mesh from your own arrays, and a cutter in another place:
+
+```csharp
+Vector3[] positions = part.Positions.ToArray();
+uint[] indices = part.Indices.ToArray();
+using var mesh = new Mesh(positions, indices);
+
+var place = Matrix4x4.CreateTranslation(0.4f, 0.2f, 0);
+using Mesh smaller = Cpu.Subtract(mesh, (drill, place));
+```
+
+`new Mesh` takes arrays, spans or pointers, and makes one copy. A mesh can also have
+normals, UVs, colours, tangents and materials. They follow their triangles through
+every cut. A `Mesh` never changes, so Crater keeps what it prepared for it, and
+several threads can use it at the same time.
+
+Repair a file, with a setting:
+
+```csharp
+using Mesh loose = Mesh.Read("part.stl"); // STL, OBJ or PLY
+using var repaired = Cpu.Repair(loose, new RepairSettings { Holes = Holes.Flat });
+Console.WriteLine($"closed: {repaired.Closed}, holes filled: {repaired.HolesFilled}");
+repaired.Mesh.Write("fixed.ply");
+```
+
+A setting that you leave out keeps the default of the engine.
+
+## On the GPU
+
+A `Gpu` has the same methods. There are three ways to work:
+
+```csharp
+using var gpu = new Gpu(); // GpuUnavailableException without a GPU
+using Mesh ball = Cpu.Sphere(1, 256, 128);
+
+using Mesh onCpu = Cpu.Smooth(ball);         // CPU
+using Mesh back = gpu.Smooth(ball);          // GPU to CPU: computed there, copied back
+using GpuMesh stays = gpu.Kept.Smooth(ball); // GPU: the result stays there
+
+using Mesh copied = stays.ToMesh();          // copied only when you ask
+```
+
+Some operations take a result that is still on the GPU, so nothing is copied in
+between:
+
+```csharp
+using GpuMesh cut = gpu.Kept.Subtract(ball, (drill, place));
+using GpuMesh smooth = gpu.Kept.Smooth(cut);
+using Values<Vector3> normals = gpu.VertexNormals(smooth);
+```
+
+These are `Smooth`, `VertexNormals`, `FaceNormals`, `Components`, `Curvature`,
+`Edges`, `SharpEdges`, `TriangleNeighbors`, `Split` and `MoveVertices`, and for a mesh
+that `MoveVertices` made also `Raycast` and `ClosestPoints`. The compiler refuses a
+`GpuMesh` everywhere else, and tells you to call `ToMesh()`. Crater never copies
+behind your back.
+
+Without a GPU that Crater can use, `new Gpu()` throws `GpuUnavailableException`. It
+never switches to the CPU by itself, and `Cpu` works anyway.
+
+### Async
+
+Every operation has an `Async` version, also on the GPU. It runs in the background
+and takes a copy of your arrays first, so you can go on using them:
+
+```csharp
+using Mesh small = await Cpu.SimplifyAsync(ball, new SimplifySettings { Ratio = 0.5 });
+using GpuMesh later = await gpu.Kept.SubtractAsync(small, drill);
+```
+
+A `CancellationToken` stops a call that has not begun. One that runs goes on to its
+end.
+
+### Meshes that move
+
+`MoveVertices` takes positions that are already on the GPU. The result stays there
+and is ready for rays and nearest points. Pass the newest mesh in each step, because
+it takes over what the last one had prepared:
+
+```csharp
+Vector3[] points = { new(2, 0, 0), new(0, 3, 0) };
+using GpuMesh moved = gpu.Kept.MoveVertices(ball, stays);
+using NearestPoints nearest = gpu.ClosestPoints(moved, points);
+using GpuMesh next = gpu.Kept.MoveVertices(moved, ball.Positions);
+```
+
+### Many meshes
+
+`gpu.Many()` collects calls, and the GPU works on them at the same time. That helps
+with many small meshes:
+
+```csharp
+Mesh[] meshes = Enumerable.Range(1, 100).Select(i => Cpu.Sphere(i / 100.0)).ToArray();
+using GpuMany many = gpu.Many();
+Pending<Values<Vector3>>[] pending = meshes.Select(one => many.VertexNormals(one)).ToArray();
+many.Run();
+Console.WriteLine(pending[99].Result[0]);
+```
+
+It has the 13 operations for which the engine can do this: `Smooth`,
+`VertexNormals`, `FaceNormals`, `Components`, `Curvature`, `Segment`, `SharpEdges`,
+`GeodesicDistances`, `SampleSurface`, `SignedDistances`, `Raycast`, `ClosestPoints`
+and `Contains`. For the others, start several `Async` calls.
+
+### Live previews
+
+A preview holds both meshes on the GPU. Moving the cutter uploads neither of them
+again, and `CopyTo` fills memory that you already have:
+
+```csharp
+using GpuPreview preview = gpu.Preview(BooleanOperation.Subtract, ball, drill);
+var frame = new Vector3[200_000];
+var corners = new uint[600_000];
+for (int i = 0; i < 10; i++)
+{
+    preview.Move(Matrix4x4.CreateTranslation(i * 0.05f, 0, 0));
+    preview.CopyTo(new MeshMemory { Positions = frame, Indices = corners });
+    // Draw preview.VertexCount positions and 3 * preview.TriangleCount indices.
+}
+using Mesh result = preview.ToMesh(); // a mesh of its own, to save or edit
+```
+
+## Memory
+
+Meshes and results are `IDisposable`. `using` frees them at once, and the garbage
+collector frees the rest later. It does not know how large they are, so use `using`
+wherever you make many.
+
+`mesh.Positions` and the other `Values` look into the memory of Crater without a
+copy. `Span` gives you a view, `ToArray` a copy, and `CopyTo` writes into your own
+memory. After `Dispose` of the mesh they throw an `ObjectDisposedException`. A `Span`
+that you took before cannot notice that, so do not keep it longer than the mesh.
+
+What the GPU prepared for a mesh goes with the mesh, or with `gpu.Release(mesh)`.
+`Cpu.ClearCache()` frees what the CPU remembers from recent Booleans.
+
+## Where a result comes from
+
+`Details.Collect` tells what the engine knows about its work: the triangle and the
+vertex of yours that each new one comes from, and the reports of the Rust library
+with all their numbers.
+
+```csharp
+var calls = Details.Collect(() => Cpu.Simplify(ball, new SimplifySettings { Ratio = 0.5 }).Dispose());
+Console.WriteLine(calls[0].Source.Triangles[0]); // the triangle of `ball` it comes from
+var report = calls[0].Report<Crater.Reports.MeshSimplifyReport>();
+Console.WriteLine(report.AchievedTriangleCount);
+```
+
+## All operations
+
+**CPU** is `Cpu.Name(…)`, **GPU → CPU** is `gpu.Name(…)`, and **stays** is
+`gpu.Kept.Name(…)`. **Chains** means that it also takes a mesh that is still on the
+GPU.
+
+◐ marks operations where the CPU does a part of the work, always or for some meshes
+and settings. ↑ means that the CPU finishes the result and copies it to the GPU.
+`Uploaded` on every kept result says which it was.
+
+| Operation | What it does | CPU | GPU → CPU | Stays | Chains |
+| --- | --- | :-: | :-: | :-: | :-: |
+| `Subtract`, `Union`, `Intersect` | Booleans of two or more meshes | ✓ | ◐ | ✓ | |
+| `BooleanChain` | Several different Booleans, one after another | ✓ | ✓ | ✓ | |
+| `FieldBoolean` | A Boolean on a grid, for shapes that are not clean; rounds edges | ✓ | ◐ | ✓ | |
+| `Imprint`, `SelfImprint` | Draws the lines where surfaces cross into the mesh | ✓ | | | |
+| `Split` | Both halves, closed | ✓ | ◐ | ◐ | ✓ |
+| `Slice`, `SliceLayers` | The outlines on one plane or many | ✓ | ◐ | ↑ | |
+| `Repair` | Joins loose triangles, fills holes, turns faces outwards | ✓ | ◐ | ↑ | |
+| `Simplify` | Fewer triangles for nearly the same shape | ✓ | ◐ | ◐ | |
+| `Remesh` | Even triangles of one size | ✓ | | | |
+| `Subdivide` | More triangles, rounder or in the same shape | ✓ | ◐ | ✓ | |
+| `Smooth` | Takes noise and steps out of a surface | ✓ | ✓ | ✓ | ✓ |
+| `Offset` | Moves the surface outwards or inwards | ✓ | ◐ | ◐ | |
+| `Thicken` | A closed plate from an open surface | ✓ | ◐ | ↑ | |
+| `Weld` | Joins equal vertices; on the CPU also near ones | ✓ | ◐ | ✓ | |
+| `Orient` | Turns all faces outwards | ✓ | ◐ | ✓ | |
+| `Flip` | Turns all faces around | ✓ | | | |
+| `Deform` | Pulls some vertices, the surface follows | ✓ | ◐ | ◐ | |
+| `Merge` | Several meshes as one, without cutting | ✓ | ✓ | ✓ | |
+| `Extract` | Only some of the triangles | ✓ | ✓ | ✓ | |
+| `Separate` | One mesh for each connected part | ✓ | ◐ | ✓ | |
+| `OuterShell` | Only what can be seen from outside | ✓ | | | |
+| `Volumes` | One mesh for each enclosed space | ✓ | | | |
+| `MoveVertices` | New positions for an animated mesh, without preparing it again; it stays where the positions are | ✓ | ✓ | ✓ | ✓ |
+| `Inspect` | Open edges, area, volume and size | ✓ | ◐ | ◐ | |
+| `Measure` | Centre of mass, edges, tunnels and more | ✓ | | | |
+| `Raycast` | The first triangle on each ray; chains after `MoveVertices` | ✓ | ✓ | ✓ | ✓ |
+| `RaycastAll` | All triangles on each ray | ✓ | | | |
+| `ClosestPoints` | The nearest place on the surface; chains after `MoveVertices` | ✓ | ✓ | ✓ | ✓ |
+| `Contains` | Whether points are inside | ✓ | ✓ | ✓ | |
+| `Locate` | Whether points are inside, outside or on the surface | ✓ | | | |
+| `WindingNumbers` | How often the surface goes around each point | ✓ | | | |
+| `SignedDistances` | Distances to the surface, negative inside | ✓ | ✓ | ✓ | |
+| `DistanceField` | The same on a grid | ✓ | ✓ | ✓ | |
+| `LevelSet` | The surface of a field | ✓ | ✓ | ✓ | |
+| `Collisions` | Triangles of two meshes that touch | ✓ | ◐ | ◐ | |
+| `Contacts` | The same, with the points where they meet | ✓ | | | |
+| `SelfCollisions` | Triangles of one mesh that cut each other | ✓ | | | |
+| `IntersectionLines`, `SelfIntersectionLines` | The lines where surfaces cross | ✓ | | | |
+| `IntersectionNetwork` | The same lines for many meshes at once | ✓ | | | |
+| `Distance` | The smallest distance between two meshes | ✓ | | | |
+| `Compare` | How different two surfaces are | ✓ | ◐ | ✓ | |
+| `Align` | Lays a scan onto a mesh | ✓ | ◐ | ✓ | |
+| `Components` | Connected parts | ✓ | ✓ | ✓ | ✓ |
+| `Segment` | Parts between sharp edges | ✓ | ✓ | ✓ | |
+| `SegmentFrom` | Parts that grow from triangles you choose | ✓ | ◐ | ◐ | |
+| `SharpEdges` | The edges above an angle | ✓ | ✓ | ✓ | ✓ |
+| `OpenEdges` | The rims of holes | ✓ | ◐ | ↑ | |
+| `FeatureLines` | Sharp, open and material edges as lines, and the patches between them | ✓ | | | |
+| `Edges`, `TriangleNeighbors` | All edges, and the triangles next to each one | ✓ | ◐ | ✓ | ✓ |
+| `VertexNeighbors` | Vertices nearby | ✓ | ◐ | ◐ | |
+| `Curvature` | How strongly the surface bends | ✓ | ✓ | ✓ | ✓ |
+| `CurvatureDirections` | The directions of the strongest and weakest bend | ✓ | | | |
+| `GeodesicDistances` | The way along the surface | ✓ | ✓ | ✓ | |
+| `GeodesicPath` | The shortest way between two vertices; on the GPU up to a few percent longer | ✓ | ◐ | ↑ | |
+| `NearestSources` | Which of some vertices is nearest along the surface | ✓ | ◐ | ✓ | |
+| `Isolines`, `Isobands` | Lines and strips of equal values | ✓ | | | |
+| `VertexNormals`, `FaceNormals` | Normals | ✓ | ✓ | ✓ | ✓ |
+| `SampleSurface` | Evenly spread points | ✓ | ✓ | ✓ | |
+| `ConvexHull`, `MinkowskiSum`, `MinkowskiDifference` | Convex shapes | ✓ | ◐ | ◐ | |
+| `OrientedBox` | The box that fits best | ✓ | ◐ | ◐ | |
+| `ConvexHull2D`, `Triangulate`, `TriangulatePoints` | Flat outlines and points | ✓ | | | |
+| `FromPolygons` | A mesh from faces with any number of corners | ✓ | | | |
+| `PointNeighbors` | The nearest points of a cloud, or all within a distance | ✓ | ✓ | ✓ | |
+| `EstimateNormals` | Normals for a point cloud | ✓ | ✓ | ✓ | |
+| `Downsample`, `UniquePoints` | Fewer points | ✓ | ◐ | ✓ | |
+| `Outliers` | Points far away from the others | ✓ | ◐ | ◐ | |
+| `AlignPoints`, `FitPoints`, `ComparePoints`, `MeasurePoints` | Lays clouds onto each other, and compares and measures them | ✓ | | | |
+| `Reconstruct` | A surface through scanned points | ✓ | | | |
+| `Sphere` | A ball | ✓ | ✓ | ✓ | |
+| `Box`, `Plane`, `Cylinder`, `Cone`, `Capsule`, `Torus`, `Tube`, `Extrude`, `Revolve` | Other shapes | ✓ | | | |
+| `Mesh.Read`, `mesh.Write` | STL, OBJ and PLY files; `gpu.ToPly` writes PLY on the GPU | ✓ | | | |
+
+Your editor shows what each setting does.
+
+## Errors
+
+| Exception | Meaning |
+| --- | --- |
+| `InvalidInputException` | An argument or a setting makes no sense, such as an index out of range. |
+| `OpenMeshException` | The mesh has holes, so it has no clear inside. Call `Repair` first, or set `AllowOpen`. |
+| `GpuUnavailableException` | There is no GPU that Crater can use. |
+| `GpuMemoryException` | It did not fit into the memory of the GPU. |
+| `GpuLostException` | The GPU stopped. Make a new `Gpu`. |
+| `GpuChainException` | This cannot go on with a mesh that is only on the GPU. Call `ToMesh()` first. |
+
+They are all kinds of `CraterException`. A file that cannot be opened gives an
+`IOException`.
+
+```csharp
+using Mesh open = Cpu.Plane();
+try
+{
+    Cpu.Subtract(open, drill);
+}
+catch (OpenMeshException error)
+{
+    Console.WriteLine(error.Message);
+}
+```
+
+Every operation on a mesh takes `Reject`, the faults that should be an error instead
+of being worked around: `new SmoothSettings { Reject = Defects.Open | Defects.Crossing }`.
+
+## Limits
+
+**No GPU version.** Operations without a mark under GPU run on the CPU in the Rust
+engine as well. It has no GPU code for them.
+
+**Settings that only the CPU has.** The GPU refuses them with an error and never
+ignores them:
+
+- `Weld`: `Distance` and `Average`
+- `Simplify`: `KeepBorders`, `KeepSeams`, `MaxError`, `MaxTurn`, `MinArea`,
+  `Fast`, `OnEdges`, `Branching`, `Conflicting`, `Blend`
+- `SampleSurface`: `MinDistance`, `Attempts`, `ExactCount`
+- `Segment`, `SegmentFrom`, `UniquePoints`: `NormalAngle`
+- `VertexNeighbors`: `Only`, and more than two `Rings`
+- `GeodesicDistances`, `GeodesicPath`, `NearestSources`: `Exact`
+- `BooleanChain`: `Tolerance`, `RelativeTolerance`, `Flat`, `Limits`
+- `EstimateNormals`: `Unoriented`
+- `Compare`, `Outliers`: `Limits`
+
+On the GPU, `PointNeighbors` finds up to 32 neighbours, `EstimateNormals` uses up to
+31 and `Outliers` up to 30.
+
+**When a result comes from the CPU.** The GPU part of `Simplify` is small, and the
+CPU does most of the work. With `Kept`, it finishes on the CPU when the mesh has
+normals, UVs, colours or materials. `Split` stays on the GPU only with `Cap = false`
+and a mesh of positions and indices. `Offset`, `Deform` and `Collisions` finish on
+the CPU for small meshes and wherever the GPU is not sure. `Uploaded` is `true` then.
+
+**Chains.** An operation on a `GpuMesh` joins vertices only where they are at exactly
+the same place. With a `Mesh`, it can also close tiny gaps. `Split` needs
+`Cap = false`, a mesh with positions only and a plane that cuts it cleanly.
+`Curvature` gives no details. `VertexNormals` and `Curvature` have a row for unused
+vertices too, which `ToMesh()` leaves out of a mesh.
+
+**Details.** They need the mesh on the CPU, so inside `Details.Collect` a `GpuMesh`
+gives an error, and so does every `Async` method. A `GpuPreview` tells nothing. With
+`Kept` the result comes back to the CPU and is uploaded again. `Inspect`, `Raycast`,
+`ClosestPoints`, `DistanceField`, `NearestSources`, `Collisions` and `SelfCollisions`
+have no report, because everything the engine says is already in their result.
+
+**Not in C#.** You can reach every operation and setting of the Rust engine, except
+the ones that only choose how the engine works. Missing are:
+
+- how the engine worked: some of its steps, timings and memory
+- 3MF, glTF and the other files that the Crater website opens
+- access to the buffers on the GPU, for drawing without a copy. `CopyTo` brings them
+  into your memory
+
+[This list](https://github.com/UverseLabs/crater/blob/main/packages/js/test/engine.json)
+gives a reason for everything that is left out. A test fails when the engine gets
+something that is neither in C# nor in the lists.
+
+**Lost attributes.** `Smooth` and `Simplify` drop tangents. `FieldBoolean`,
+`LevelSet`, `Reconstruct`, `ConvexHull` and the Minkowski operations return new
+surfaces without UVs, colours or materials. `Repair` keeps only the materials.
+
+SYSTEMS
+
+## C and C++
+
+The package uses a [C interface](https://github.com/UverseLabs/crater/tree/main/crates/crater-c)
+that has the same operations, for every language that can call C.
+
+## From source
+
+In `packages/csharp`, on a Mac:
+
+```sh
+sh scripts/setup.sh
+sh scripts/libraries.sh
+dotnet pack src/Crater -c Release -o dist
+```
+
+MIT licensed. [Source](https://github.com/UverseLabs/crater/tree/main/packages/csharp) ·
+[Rust library](https://crates.io/crates/crater-mesh) ·
+[Python package](https://pypi.org/project/crater-mesh/) ·
+[JavaScript package](https://www.npmjs.com/package/@uverse.dev/crater)

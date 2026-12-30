@@ -14,6 +14,34 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackageId>Crater.Mesh</PackageId>
+    <Version>1.1.1</Version>
+    <Authors>Uverse</Authors>
+    <Description>Fast mesh geometry: Booleans, repair, simplify, remesh, smooth, slice and measure 3D models, on the CPU and the GPU.</Description>
+    <PackageTags>mesh;geometry;boolean;csg;3d;gpu;stl;repair;simplify;remesh</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://crater.uverse.dev</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/UverseLabs/crater</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Native>$(MSBuildThisFileDirectory)../../native/</Native>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md;../../LICENSE;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
+    <!-- From scripts/libraries.sh. NuGet copies the one that an app needs. -->
+    <None Include="$(Native)**/*crater_c.*" Pack="true" PackagePath="runtimes/%(RecursiveDir)native/" Visible="false" />
+  </ItemGroup>
+
+  <!-- A package without a system would only fail when somebody runs it there. -->
+  <Target Name="EverySystem" BeforeTargets="GenerateNuspec">
+    <ItemGroup>
+      <Needed Include="osx-arm64/libcrater_c.dylib;osx-x64/libcrater_c.dylib;linux-x64/libcrater_c.so;linux-arm64/libcrater_c.so;win-x64/crater_c.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(Native)%(Needed.Identity)')" Text="%(Needed.Identity) is missing. Run scripts/libraries.sh first." />
+  </Target>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Crater.Tests" />
   </ItemGroup>
