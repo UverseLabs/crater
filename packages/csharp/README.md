@@ -39,6 +39,10 @@ Console.WriteLine($"{part.TriangleCount} triangles, the first corner is {part.Po
 part.Write("part.stl");
 ```
 
+Unity, Godot and some other libraries have a `Mesh`, too. When the compiler reports an
+ambiguous reference (CS0104), write `Crater.Mesh`, or put `using Mesh = Crater.Mesh;` at
+the top of the file. The same works for `Cpu` and `Gpu`.
+
 A mesh from your own arrays, and a cutter in another place:
 
 ```csharp
@@ -262,8 +266,10 @@ Console.WriteLine($"{located[0]} {located[1]}"); // 1 0
 ## Memory
 
 Meshes and results are `IDisposable`. `using` frees them at once, and the garbage
-collector frees the rest later. It does not know how large they are, so use `using`
-wherever you make many.
+collector frees the rest later. Crater tells it the size of every `Mesh` and every result
+that is one array, from 64 KB on, so that it runs in time. It does not know the size of
+other results, or of anything on the GPU. So use `using` wherever you make many, above all
+for `GpuMesh`, `GpuResult` and `GpuPreview`.
 
 `mesh.Positions` and the other `Values` look into the memory of Crater without a
 copy. `Span` gives you a view, `ToArray` a copy, and `CopyTo` writes into your own
