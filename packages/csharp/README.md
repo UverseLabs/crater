@@ -358,8 +358,9 @@ surfaces without UVs, colours or materials. `Repair` keeps only the materials.
 
 **DirectX 12.** Crater uses Vulkan on Windows when the driver has it. Without Vulkan
 it uses DirectX 12, with the same results except for rounding. Its compiler is slow, so
-the first call of an operation usually takes seconds, and for a few such as `LevelSet` and
-`VertexNeighbors` several minutes. Later calls are fast.
+the first call of an operation usually takes seconds. `LevelSet`, `VertexNeighbors`,
+`Align` and `MinkowskiDifference` took between one and a half and four minutes with an
+RTX 4090. Later calls are fast.
 
 **Systems.** The package has libraries for Windows (x64), macOS 11 and newer, and
 Linux with glibc 2.17 or newer. Alpine, Windows on ARM, iOS, Android and WebAssembly
