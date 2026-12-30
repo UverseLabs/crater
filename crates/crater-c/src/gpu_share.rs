@@ -43,6 +43,8 @@ pub unsafe extern "C" fn crater_gpu_new_shared(
             2 => SharedDevice::Vulkan(device),
             other => return Err(wrong(format!("unknown graphics system {other}")).into()),
         };
+        #[cfg(all(windows, feature = "dx12"))]
+        crate::compiler::load();
         give(out, CraterGpu::new(Gpu::start_shared(device)?)?);
         Ok(())
     })

@@ -11,6 +11,8 @@
 compile_error!("a bug must not end the program: build with `--profile c`");
 
 mod ask;
+#[cfg(all(windows, feature = "dx12"))]
+mod compiler;
 mod details;
 mod generated;
 mod gpu;

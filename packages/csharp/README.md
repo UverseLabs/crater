@@ -469,13 +469,11 @@ surfaces without UVs, colours or materials. `Repair` keeps only the materials.
 
 **DirectX 12.** Crater uses Vulkan on Windows when the driver has it. Without Vulkan, or
 with an engine that uses DirectX 12, it gives the same results except for rounding. When
-several triangles are equally near, it can name another one of them. The shader compiler of Windows is slow: `new Gpu()` takes about 20 seconds with it, and the
-first call of an operation usually takes seconds. `LevelSet`, `VertexNeighbors`, `Align`
-and `MinkowskiDifference` took between one and a half and four minutes with an RTX 4090.
-Later calls are fast. With Microsoft's newer compiler, `new Gpu()` takes about 3 seconds.
-Put `dxcompiler.dll` from
-[its releases](https://github.com/microsoft/DirectXShaderCompiler/releases) (1.8.2502 or
-newer) next to your program, and Crater uses it by itself.
+several triangles are equally near, it can name another one of them. The package brings
+Microsoft's shader compiler, `dxcompiler.dll`, and `new Gpu()` takes about 3 seconds with
+it. Keep it next to `crater_c.dll` when you copy the files yourself. Without it Crater uses
+the compiler of Windows, where `new Gpu()` takes about 20 seconds and the first call of
+some operations takes minutes.
 
 **Systems.** The package has libraries for Windows (x64), macOS 11 and newer, and
 Linux with glibc 2.17 or newer. Alpine, Windows on ARM, iOS, Android and WebAssembly

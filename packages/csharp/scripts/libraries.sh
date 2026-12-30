@@ -28,5 +28,18 @@ for system in "$@"; do
   $build -p crater-c --lib --profile c --target "$target$glibc"
   mkdir -p "packages/csharp/native/$system"
   cp "target/$target/c/$file" "packages/csharp/native/$system/"
+  # Microsoft's shader compiler for DirectX 12. The one of Windows is slow.
+  if [ "$system" = win-x64 ]; then
+    dll=packages/csharp/native/win-x64/dxcompiler.dll
+    sum="f79943b02f73b621421b58a569fd6ee120d0023fb6bfa23844ecad6b00d6a295  $dll"
+    if ! echo "$sum" | shasum -a 256 -c - >/dev/null 2>&1; then
+      zip=$(mktemp)
+      curl --fail --silent --show-error --location --retry 3 --output "$zip" \
+        https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.dxc/1.8.2502.8/microsoft.direct3d.dxc.1.8.2502.8.nupkg
+      unzip -p "$zip" build/native/bin/x64/dxcompiler.dll > "$dll"
+      rm -f "$zip"
+      echo "$sum" | shasum -a 256 -c - >/dev/null
+    fi
+  fi
   echo "$system: $(du -h "packages/csharp/native/$system/$file" | cut -f1)"
 done

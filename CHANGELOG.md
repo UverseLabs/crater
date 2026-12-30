@@ -26,9 +26,13 @@
 
 - In `details`, two kinds of intersection sources lost the kind of the report itself, because one of their fields has the same name. That field is now `contact_kind`.
 
+### C# package
+
+- The package brings Microsoft's shader compiler for DirectX 12. With it `new Gpu()` takes about 3 seconds instead of 20.
+
 ## C# package 1.1.1 - 2026-12-30
 
-The first version, with the engine of the Rust library 1.1.1 and the changes listed under Unreleased above.
+The first version, with the engine of the Rust library 1.1.1 and the changes to it that are listed under Unreleased above.
 
 ### Added
 

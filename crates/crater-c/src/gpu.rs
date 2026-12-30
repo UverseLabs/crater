@@ -137,6 +137,8 @@ impl CraterGpuResult {
 pub unsafe extern "C" fn crater_gpu_new(out: *mut *mut CraterGpu) -> CraterStatus {
     call(|| {
         let out = unsafe { place(out) }?;
+        #[cfg(all(windows, feature = "dx12"))]
+        crate::compiler::load();
         give(out, CraterGpu::new(Gpu::start()?)?);
         Ok(())
     })

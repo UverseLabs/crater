@@ -109,6 +109,11 @@ The Cargo features `metal`, `vulkan`, `dx12` and `gles` are all on. Choose some 
 them for a smaller library: `--no-default-features --features vulkan`. Without any,
 everything runs on the CPU.
 
+With DirectX 12, put Microsoft's `dxcompiler.dll`
+([1.8.2502 or newer](https://www.nuget.org/packages/Microsoft.Direct3D.DXC)) next to
+`crater_c.dll`. Then `crater_gpu_new` takes about 3 seconds. With the compiler of
+Windows it takes about 20.
+
 ## Changing it
 
 `cargo run -p crater-c-gen` writes the functions, the header and most of the C#
