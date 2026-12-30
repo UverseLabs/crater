@@ -10,7 +10,6 @@
 
 use futures_channel::oneshot;
 use thiserror::Error;
-use wgpu::util::DeviceExt;
 
 use crate::{
     KRingNeighborhoods, KRingSelection, VertexNeighborhoodIndex,
@@ -306,11 +305,11 @@ impl GpuMeshDevice {
                 count: None,
             })
             .collect();
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let layout = device.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("BoolCompute neighborhood layout"),
             entries: &layout_entries,
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let pipeline_layout = device.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("BoolCompute neighborhood pipelines"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
@@ -324,13 +323,13 @@ impl GpuMeshDevice {
         } else {
             source.to_owned()
         };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute exact within-two-hop query"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
         let constants = [("use_local_heap", if options.local_heap { 1.0 } else { 0.0 })];
         let pipelines = ENTRIES.map(|entry| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: Some(&pipeline_layout),
                 module: &shader,

@@ -10,7 +10,6 @@
 
 use futures_channel::oneshot;
 use thiserror::Error;
-use wgpu::util::DeviceExt;
 
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 
@@ -338,21 +337,21 @@ impl GpuMeshDevice {
             },
             count: None,
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let layout = device.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("adjacency layout"),
             entries: &entries,
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let pipeline_layout = device.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("adjacency pipeline layout"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("experimental exact adjacency"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_adjacency.wgsl").into()),
         });
         let bucket_shader = bucketed.then(|| {
-            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("bucketed exact adjacency ordering"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("shaders/gpu_adjacency_bucket.wgsl").into(),
@@ -360,7 +359,7 @@ impl GpuMeshDevice {
             })
         });
         let pipeline = |module: &wgpu::ShaderModule, entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: Some(&pipeline_layout),
                 module,

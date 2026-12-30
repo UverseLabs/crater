@@ -5,7 +5,6 @@ use std::f32::consts::{PI, TAU};
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice};
 use crate::gpu_mesh_smoothing::encoded::map_after;
 use crate::Mesh;
-use wgpu::util::DeviceExt;
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuSphereError {
@@ -33,11 +32,11 @@ impl GpuMeshDevice {
         let device = self.raw_device();
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("UV sphere construction"),
             source: wgpu::ShaderSource::Wgsl(concat!(include_str!("shaders/gpu_softf64.wgsl"), "\n", include_str!("shaders/gpu_uv_sphere.wgsl")).into()),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("UV sphere construction"), layout: None, module: &shader,
             entry_point: Some("build_uv_sphere"), compilation_options: Default::default(), cache: None,
         });

@@ -192,7 +192,7 @@ enum Recorded {
 }
 
 struct Recorder<'a> {
-    device: &'a wgpu::Device,
+    device: &'a crate::gpu_kept::KeptDevice,
     module: wgpu::ShaderModule,
 }
 
@@ -200,7 +200,7 @@ impl Recorder<'_> {
     fn step(&self, entry_point: &str, bindings: &[Binding<'_>], dispatch: (u32, u32)) -> Step {
         let pipeline = self
             .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry_point),
                 layout: None,
                 module: &self.module,
@@ -295,7 +295,7 @@ impl Engine {
         }
         let recorder = Recorder {
             device: raw,
-            module: raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+            module: raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("BoolCompute GPU point filters shader"),
                 source: wgpu::ShaderSource::Wgsl(
                     concat!(

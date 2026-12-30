@@ -92,7 +92,7 @@ impl GpuPreparedStatisticalOutliers {
             STORAGE,
         );
         let raw = device.raw_device();
-        let module = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let module = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Statistical outlier classification"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
@@ -110,7 +110,7 @@ impl GpuPreparedStatisticalOutliers {
             "scatter_ids",
         ]
         .map(|entry| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: None,
                 module: &module,

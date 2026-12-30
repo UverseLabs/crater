@@ -211,7 +211,7 @@ impl GpuMeshDevice {
             "BoolCompute plane split readback",
             data_size(blocks, vertex_count, prefix),
         );
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU plane split shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_split_plane.wgsl").into()),
         });
@@ -267,7 +267,7 @@ impl GpuMeshDevice {
         let passes = specs
             .into_iter()
             .map(|(entry_point, buffers, dispatch)| {
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute GPU plane split pipeline"),
                     layout: None,
                     module: &shader,

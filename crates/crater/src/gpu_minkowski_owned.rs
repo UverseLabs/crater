@@ -42,14 +42,14 @@ impl<'solver> GpuResidentMinkowskiBuilder<'solver> {
             || {
                 self.kernels.as_ref().map(|_| {
                     let device = self.solver.device.raw_device();
-                    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some("Minkowski original source groups"),
                         source: wgpu::ShaderSource::Wgsl(
                             include_str!("shaders/gpu_minkowski_owned.wgsl").into(),
                         ),
                     });
                     ["offsets", "expand"].map(|entry| {
-                        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                        device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                             label: Some(entry),
                             layout: None,
                             module: &shader,

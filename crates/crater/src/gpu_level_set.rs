@@ -126,14 +126,14 @@ impl GpuMeshDevice {
     pub fn level_set_kernels(&self) -> GpuMeshAssetResult<GpuLevelSetKernels> {
         self.check_device()?;
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU level-set shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_level_set.wgsl").into()),
         });
         let pipelines = ENTRIES
             .iter()
             .map(|(_, entry_point, _)| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some(entry_point),
                     layout: None,
                     module: &shader,

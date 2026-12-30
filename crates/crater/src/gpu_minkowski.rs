@@ -225,7 +225,7 @@ impl GpuMinkowskiMesh {
             | wgpu::BufferUsages::VERTEX
             | wgpu::BufferUsages::COPY_SRC;
         let create = |label, contents: &[u8], usage| {
-            wgpu::util::DeviceExt::create_buffer_init(
+            crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some(label),
@@ -435,7 +435,7 @@ fn init_words<const CHECKED: bool>(
     if CHECKED {
         crate::gpu_convex::upload_words(device, desc.contents, desc.usage)
     } else {
-        wgpu::util::DeviceExt::create_buffer_init(device.raw_device(), desc)
+        crate::gpu_kept::KeptDevice::create_buffer_init(device.raw_device(), desc)
     }
 }
 
@@ -458,12 +458,12 @@ impl GpuConvexMinkowski {
     ) -> Result<Self, GpuMeshAssetError> {
         device.check_device()?;
         let raw = device.raw_device();
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU Minkowski shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_minkowski.wgsl").into()),
         });
         let pipeline = |entry_point, constants: &[(&str, f64)]| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU Minkowski pipeline"),
                 layout: None,
                 module: &shader,

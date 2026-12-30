@@ -5,7 +5,7 @@ use super::*;
 async fn scoped<T>(
     device: &GpuMeshDevice,
     resource: &'static str,
-    build: impl FnOnce(&wgpu::Device) -> T,
+    build: impl FnOnce(&crate::gpu_kept::KeptDevice) -> T,
 ) -> GpuMeshRepairResult<T> {
     device.check_device()?;
     let raw = device.raw_device();
@@ -15,6 +15,10 @@ async fn scoped<T>(
     let value = build(raw);
     let (internal, memory, validation) = (internal.pop(), memory.pop(), validation.pop());
     let (internal, memory, validation) = (internal.await, memory.await, validation.await);
+    if memory.is_some() || internal.is_some() || validation.is_some() {
+        // The next call shall not get what could not be built now.
+        raw.forget();
+    }
     if memory.is_some() {
         return Err(GpuMeshAssetError::Allocation { resource }.into());
     }
@@ -132,13 +136,13 @@ impl<'a> GpuLeanRepair<'a> {
         let device = repair.device.clone();
         if repair.lean_paths.is_none() {
             let created = scoped(&device, "lean repair boundary pipeline", |raw| {
-                let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+                let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("Crater directed boundary cycles"),
                     source: wgpu::ShaderSource::Wgsl(
                         include_str!("../shaders/gpu_lean_boundary_paths.wgsl").into(),
                     ),
                 });
-                raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("Crater directed boundary cycles"),
                     layout: None,
                     module: &shader,

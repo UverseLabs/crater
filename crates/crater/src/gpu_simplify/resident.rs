@@ -1,7 +1,6 @@
 //! A bounded exact device implementation for closed, attribute-free meshes.
 use super::*;
 
-use wgpu::util::DeviceExt;
 
 use crate::simplify::resident_report::MAX_SOURCE_FACES;
 const HEADER: usize = 16;
@@ -82,13 +81,13 @@ fn report_program() -> Vec<u32> {
 
 type Bindings<'a> = &'a [(u32, &'a wgpu::Buffer)];
 fn step(
-    raw: &wgpu::Device,
+    raw: &crate::gpu_kept::KeptDevice,
     module: &wgpu::ShaderModule,
     entry: &str,
     bindings: Bindings<'_>,
     work: u32,
 ) -> Step {
-    let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(entry),
         layout: None,
         module,
@@ -440,7 +439,7 @@ impl GpuMeshDevice {
             wgpu::BufferUsages::UNIFORM,
         );
         let shader = |label, code: &'static str| {
-            raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+            raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(label),
                 source: wgpu::ShaderSource::Wgsl(code.into()),
             })

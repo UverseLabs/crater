@@ -61,11 +61,11 @@ impl GpuPreparedSurfaceSimplifier {
         if self.assembler.is_none() {
             let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
             let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let module = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("Surface mesh assembly"),
                 source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_simplify_surface_output.wgsl").into()),
             });
-            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("Surface mesh assembly"),
                 layout: None,
                 module: &module,
@@ -124,6 +124,6 @@ impl GpuPreparedSurfaceSimplifier {
             return Err(GpuMeshAssetError::Execution(error.to_string()).into());
         }
         self.device.finish_submitted(submission).await?;
-        Ok((device.clone(), positions, indices))
+        Ok((wgpu::Device::clone(device), positions, indices))
     }
 }

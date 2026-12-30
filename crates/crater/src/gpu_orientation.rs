@@ -190,7 +190,7 @@ impl GpuMeshDevice {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU orientation shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_orientation.wgsl").into()),
         });
@@ -294,7 +294,7 @@ impl GpuMeshDevice {
         let passes = specs
             .into_iter()
             .map(|(entry_point, buffers, dispatch)| {
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute GPU orientation pipeline"),
                     layout: None,
                     module: &shader,

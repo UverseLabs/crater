@@ -4,7 +4,6 @@ use crate::oriented_bounds::{
     BoundsDimension, BoundsMethod, FrameProvenance, OrientedBox, PreparedOrientedBounds,
     SupportWitness,
 };
-use wgpu::util::DeviceExt;
 
 const WORDS: u64 = 80;
 const OUT_BYTES: u64 = WORDS * 4;
@@ -155,7 +154,7 @@ impl PreparedOrientedBounds {
         let pipelines: Vec<_> = match compiled {
             Some(pipelines) => pipelines.to_vec(),
             None => {
-                let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+                let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("solid oriented box"),
                     source: wgpu::ShaderSource::Wgsl(
                         concat!(
@@ -169,7 +168,7 @@ impl PreparedOrientedBounds {
                 ENTRIES
                     .iter()
                     .map(|entry| {
-                        raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                        raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                             label: Some(entry),
                             layout: None,
                             module: &shader,

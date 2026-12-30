@@ -8,7 +8,7 @@ use crate::convex::{
     InputPointDisposition, convex_hull_3d,
 };
 use crate::Mesh;
-use wgpu::{BufferUsages as Usage, util::DeviceExt};
+use wgpu::BufferUsages as Usage;
 
 /// Result placement of a complete exact convex hull operation.
 pub enum GpuHullOutput {
@@ -108,10 +108,10 @@ impl GpuResidentHullBuilder {
         let pipelines = kernels.map(|(entry, body)| {
             let source = [include_str!("../shaders/gpu_hull_surface_bindings.wgsl"), body].concat();
             let raw = device.raw_device();
-            let module = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let module = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(entry), source: wgpu::ShaderSource::Wgsl(source.into()),
             });
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry), layout: None, module: &module, entry_point: Some(entry),
                 compilation_options: Default::default(), cache: None,
             })

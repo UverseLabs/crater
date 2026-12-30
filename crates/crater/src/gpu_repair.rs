@@ -513,14 +513,14 @@ impl GpuMeshDevice {
     pub fn mesh_repair(&self) -> GpuMeshRepairResult<GpuMeshRepair> {
         self.check_device()?;
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU mesh repair shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_mesh_repair.wgsl").into()),
         });
         let pipelines = ENTRIES
             .iter()
             .map(|(entry, _)| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some(entry),
                     layout: None,
                     module: &shader,
@@ -530,13 +530,13 @@ impl GpuMeshDevice {
                 })
             })
             .collect();
-        let classify_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let classify_shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU repair degenerate classes"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_repair_diagnose.wgsl").into(),
             ),
         });
-        let classify = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let classify = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("degenerate_classify"),
             layout: None,
             module: &classify_shader,
@@ -544,11 +544,11 @@ impl GpuMeshDevice {
             compilation_options: Default::default(),
             cache: None,
         });
-        let remap_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let remap_shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU repair stitch remap"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_repair_remap.wgsl").into()),
         });
-        let remap = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let remap = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("remap_corners"),
             layout: None,
             module: &remap_shader,
@@ -556,7 +556,7 @@ impl GpuMeshDevice {
             compilation_options: Default::default(),
             cache: None,
         });
-        let unpack = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let unpack = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("unpack_triangles"),
             layout: None,
             module: &remap_shader,

@@ -5,6 +5,8 @@
 //! their output. A CPU-visible copy is made only by an explicit asynchronous
 //! download call.
 
+#[cfg(feature = "gpu-core")]
+use crate::gpu_kept::KeptDevice;
 use glam::Vec3;
 use thiserror::Error;
 
@@ -825,7 +827,7 @@ type KernelKey = (usize, usize, String, Vec<(String, u64)>);
 struct GpuMeshRuntime {
     #[cfg(not(target_arch = "wasm32"))]
     waiter: crate::gpu_wait::GpuWaiter,
-    device: wgpu::Device,
+    device: KeptDevice,
     queue: wgpu::Queue,
     /// Explicit layouts of the exact normal kernels (face: bindings 0, 1, 4;
     /// vertex: 0-4), so prepared meshes bind them before the pipelines exist.
@@ -943,7 +945,7 @@ impl GpuMeshRuntime {
         self.exact_normal_pipelines[kernel as usize].get_or_init(|| {
             let module = self.exact_normal_shader.get_or_init(|| {
                 self.device
-                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    .kept_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some("BoolCompute exact normal shader"),
                         source: wgpu::ShaderSource::Wgsl(
                             concat!(
@@ -1008,13 +1010,13 @@ impl GpuMeshRuntime {
             };
             let pipeline_layout =
                 self.device
-                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    .kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                         label: Some(label),
                         bind_group_layouts: &[Some(layout)],
                         immediate_size: 0,
                     });
             self.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some(label),
                     layout: Some(&pipeline_layout),
                     module,
@@ -1228,6 +1230,7 @@ impl GpuMeshDevice {
         adapter_name: String,
         adapter_backend: wgpu::Backend,
     ) -> GpuMeshAssetResult<Self> {
+        let device = KeptDevice::new(device);
         let device_error = ErrorShared::new(Mutex::new(None));
         let lost_state = device_error.clone();
         device.set_device_lost_callback(move |reason, message| {
@@ -1238,7 +1241,7 @@ impl GpuMeshDevice {
             record_device_error(&uncaptured_state, format!("uncaptured wgpu error: {error}"));
         }));
         let validation_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute reusable vertex-normal shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_asset_normals.wgsl").into()),
         });
@@ -1259,7 +1262,7 @@ impl GpuMeshDevice {
                     count: None,
                 })
                 .collect();
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            device.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some(label),
                 entries: &entries,
             })
@@ -1284,7 +1287,7 @@ impl GpuMeshDevice {
             ],
         );
         let angle_normals_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute reusable angle-weighted vertex-normal pipeline"),
                 layout: None,
                 module: &shader,
@@ -1292,14 +1295,14 @@ impl GpuMeshDevice {
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 cache: None,
             });
-        let pack_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let pack_shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute packed normal readback shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_asset_normal_pack.wgsl").into(),
             ),
         });
         let normal_pack_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute packed normal readback pipeline"),
                 layout: None,
                 module: &pack_shader,
@@ -1318,12 +1321,12 @@ impl GpuMeshDevice {
                 )
                 .into();
         }
-        let query_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let query_shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU-resident closest-query shader"),
             source: wgpu::ShaderSource::Wgsl(query_source),
         });
         let closest_query_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident closest-query pipeline"),
                 layout: None,
                 module: &query_shader,
@@ -1332,7 +1335,7 @@ impl GpuMeshDevice {
                 cache: None,
             });
         let closest_coop_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident cooperative closest-query pipeline"),
                 layout: None,
                 module: &query_shader,
@@ -1340,14 +1343,14 @@ impl GpuMeshDevice {
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 cache: None,
             });
-        let pointcloud_query_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let pointcloud_query_shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU-resident point-cloud query shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_pointcloud_query.wgsl").into(),
             ),
         });
         let pointcloud_pipeline = |label, lane_bits: f64| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(label),
                 layout: None,
                 module: &pointcloud_query_shader,
@@ -1366,7 +1369,7 @@ impl GpuMeshDevice {
             5.0,
         );
         let pointcloud_coop = |label, capacity: f64| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(label),
                 layout: None,
                 module: &pointcloud_query_shader,
@@ -1388,7 +1391,7 @@ impl GpuMeshDevice {
         );
         // Eight-lane exact re-run of only the queries the cooperative pass flagged.
         let pointcloud_fallback_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident point-cloud fallback pipeline"),
                 layout: None,
                 module: &pointcloud_query_shader,
@@ -1399,12 +1402,12 @@ impl GpuMeshDevice {
                 },
                 cache: None,
             });
-        let raycast_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let raycast_shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU-resident first-hit raycast shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_mesh_raycast.wgsl").into()),
         });
         let first_hit_raycast_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident first-hit raycast pipeline"),
                 layout: None,
                 module: &raycast_shader,
@@ -1414,7 +1417,7 @@ impl GpuMeshDevice {
             });
         // Eight threads per ray for single-batch dispatch; groups keep one.
         let first_hit_raycast_split_pipeline =
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident split first-hit raycast pipeline"),
                 layout: None,
                 module: &raycast_shader,
@@ -1600,7 +1603,7 @@ impl GpuMeshDevice {
     // The standalone gpu_asset integration test includes this source file as
     // its own module, where the companion gpu_mesh_ops module is absent.
     #[allow(dead_code)]
-    pub(crate) fn raw_device(&self) -> &wgpu::Device {
+    pub(crate) fn raw_device(&self) -> &KeptDevice {
         &self.runtime.device
     }
 
@@ -1716,14 +1719,14 @@ impl GpuMeshDevice {
     ) -> &'a wgpu::ComputePipeline {
         slot.get_or_init(|| {
             let device = &self.runtime.device;
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("BoolCompute GPU-resident exact containment shader"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("shaders/gpu_mesh_parity.wgsl").into(),
                 ),
             });
             let constants = [("WINDING", if winding { 1.0 } else { 0.0 })];
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident exact containment pipeline"),
                 layout: None,
                 module: &shader,
@@ -1742,13 +1745,13 @@ impl GpuMeshDevice {
     pub(crate) fn sign_fix_pipeline(&self) -> &wgpu::ComputePipeline {
         self.runtime.sign_fix_pipeline.get_or_init(|| {
             let device = &self.runtime.device;
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("BoolCompute GPU-resident exact sign fix shader"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("shaders/gpu_mesh_sign_fix.wgsl").into(),
                 ),
             });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU-resident exact sign fix pipeline"),
                 layout: None,
                 module: &shader,
@@ -1771,7 +1774,7 @@ impl GpuMeshDevice {
             let constants = [("SOURCE_TIES", if source_ties { 1.0 } else { 0.0 })];
             runtime
                 .device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute GPU-resident even-odd closest-point pipeline"),
                     layout: None,
                     module: &runtime.query_shader,
@@ -1791,7 +1794,7 @@ impl GpuMeshDevice {
         runtime.distance_pack_pipeline.get_or_init(|| {
             let shader = runtime
                 .device
-                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                .kept_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("BoolCompute closest-distance pack shader"),
                     source: wgpu::ShaderSource::Wgsl(
                         include_str!("shaders/gpu_mesh_query_pack.wgsl").into(),
@@ -1799,7 +1802,7 @@ impl GpuMeshDevice {
                 });
             runtime
                 .device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute closest-distance pack pipeline"),
                     layout: None,
                     module: &shader,
@@ -1816,7 +1819,7 @@ impl GpuMeshDevice {
     pub(crate) fn slice_pipelines(
         &self,
         slot: usize,
-        build: impl FnOnce(&wgpu::Device) -> Vec<wgpu::ComputePipeline>,
+        build: impl FnOnce(&KeptDevice) -> Vec<wgpu::ComputePipeline>,
     ) -> &[wgpu::ComputePipeline] {
         let runtime = &self.runtime;
         runtime.slice_pipelines[slot].get_or_init(|| build(&runtime.device))
@@ -1845,7 +1848,7 @@ impl GpuMeshDevice {
                 let source = wgpu::ShaderSource::Wgsl(shader.into());
                 runtime
                     .device
-                    .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    .kept_shader_module(wgpu::ShaderModuleDescriptor {
                         label: Some(entry),
                         source,
                     })
@@ -1863,7 +1866,7 @@ impl GpuMeshDevice {
             },
             cache: None,
         };
-        let pipeline = runtime.device.create_compute_pipeline(&descriptor);
+        let pipeline = runtime.device.kept_compute_pipeline(&descriptor);
         runtime.kernels.lock().insert(key, pipeline.clone());
         pipeline
     }
@@ -1872,7 +1875,7 @@ impl GpuMeshDevice {
     /// use and kept for the device's lifetime.
     pub(crate) fn oriented_bounds_pipelines(
         &self,
-        build: impl FnOnce(&wgpu::Device) -> Vec<wgpu::ComputePipeline>,
+        build: impl FnOnce(&KeptDevice) -> Vec<wgpu::ComputePipeline>,
     ) -> &[wgpu::ComputePipeline] {
         self.runtime
             .oriented_bounds_pipelines
@@ -1886,7 +1889,7 @@ impl GpuMeshDevice {
         runtime.expand_pipeline.get_or_init(|| {
             let shader = runtime
                 .device
-                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                .kept_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("BoolCompute position expansion shader"),
                     source: wgpu::ShaderSource::Wgsl(
                         include_str!("shaders/gpu_mesh_positions_expand.wgsl").into(),
@@ -1894,7 +1897,7 @@ impl GpuMeshDevice {
                 });
             runtime
                 .device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute position expansion pipeline"),
                     layout: None,
                     module: &shader,
@@ -1915,7 +1918,7 @@ impl GpuMeshDevice {
         let runtime = &self.runtime;
         runtime.refit_pipeline.get_or_init(|| {
             let device = &runtime.device;
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("BoolCompute GPU query BVH refit shader"),
                 source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_mesh_refit.wgsl").into()),
             });
@@ -1930,7 +1933,7 @@ impl GpuMeshDevice {
                 count: None,
             };
             let storage = |read_only| wgpu::BufferBindingType::Storage { read_only };
-            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            let layout = device.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("BoolCompute GPU query BVH refit layout"),
                 entries: &[
                     buffer(0, storage(true)),
@@ -1949,13 +1952,13 @@ impl GpuMeshDevice {
                     },
                 ],
             });
-            let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            let pipeline_layout = device.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
                 bind_group_layouts: &[Some(&layout)],
                 immediate_size: 0,
             });
             let pipeline = |entry_point| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute GPU query BVH refit pipeline"),
                     layout: Some(&pipeline_layout),
                     module: &shader,
@@ -1983,7 +1986,7 @@ impl GpuMeshDevice {
                 let constants: &[(&str, f64)] = &[("SIGNED", 1.0)];
                 runtime
                     .device
-                    .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                         label: Some("BoolCompute GPU-resident signed-distance pipeline"),
                         layout: None,
                         module: &runtime.query_shader,
@@ -2021,7 +2024,7 @@ impl GpuMeshDevice {
                     let constants = [("SIGNED", sign), ("SOURCE_TIES", 1.0)];
                     runtime
                         .device
-                        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                        .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                             label: Some("BoolCompute GPU-resident closest-triangle pipeline"),
                             layout: None,
                             module: &runtime.query_shader,
@@ -2055,7 +2058,7 @@ impl GpuMeshDevice {
                     let constants = [("SOURCE_TIES", ties), ("WARM_START", 1.0)];
                     runtime
                         .device
-                        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                        .kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                             label: Some("BoolCompute GPU-resident warm closest-point pipeline"),
                             layout: None,
                             module: &runtime.query_shader,
@@ -2121,11 +2124,11 @@ impl GpuMeshDevice {
                 &format!("        output_triangles[ray_index] = triangle;\n{DECIDED}"),
             ) + "\n@group(0) @binding(5) var<storage, read_write> output_triangles: array<u32>;\n";
             let device = &self.runtime.device;
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let module = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("Crater first-hit rays with triangles"),
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             });
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("Crater first-hit rays with triangles"),
                 layout: None,
                 module: &module,

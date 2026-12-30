@@ -1,5 +1,4 @@
 use super::*;
-use wgpu::util::DeviceExt;
 
 /// An owned GPU buffer containing the complete exact result of a certified, closed plane contour.
 /// It stays valid when the prepared slicer is reused. Every segment crosses one source face.
@@ -121,7 +120,7 @@ impl GpuPreparedPlaneSlicer {
             .into());
         }
         let pipelines = self.device.slice_pipelines(2, |device| {
-            let geometry = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let geometry = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("exact plane contour coordinates"),
                 source: wgpu::ShaderSource::Wgsl(
                     concat!(
@@ -132,7 +131,7 @@ impl GpuPreparedPlaneSlicer {
                     .into(),
                 ),
             });
-            let link = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let link = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("ordered plane contour cycles"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("../shaders/gpu_slice_link_cycles.wgsl").into(),

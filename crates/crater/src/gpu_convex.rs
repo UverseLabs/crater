@@ -205,12 +205,12 @@ impl GpuConvexHull {
         let direction_count = direction_count.clamp(256, 8192).next_multiple_of(256);
         device.check_device()?;
         let raw = device.raw_device();
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU convex hull shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_convex_hull.wgsl").into()),
         });
         let pipeline = |entry_point, constants: &[(&str, f64)]| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU convex hull pipeline"),
                 layout: None,
                 module: &shader,
@@ -223,7 +223,7 @@ impl GpuConvexHull {
             })
         };
         let directions = |label, count| {
-            wgpu::util::DeviceExt::create_buffer_init(
+            crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some(label),

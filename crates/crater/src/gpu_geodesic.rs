@@ -592,12 +592,12 @@ impl GpuMeshDevice {
         }
         queue.write_buffer(&params, 0, &param_bytes);
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU geodesic shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_geodesic.wgsl").into()),
         });
         let auto = |entry_point| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU geodesic pipeline"),
                 layout: None,
                 module: &shader,
@@ -621,7 +621,7 @@ impl GpuMeshDevice {
             count: None,
         };
         let read_only = |read_only| wgpu::BufferBindingType::Storage { read_only };
-        let relax_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let relax_layout = device.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("BoolCompute GPU geodesic relax layout"),
             entries: &[
                 layout_entry(0, read_only(true), false),
@@ -635,12 +635,12 @@ impl GpuMeshDevice {
                 layout_entry(12, read_only(false), false),
             ],
         });
-        let relax_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let relax_pipeline_layout = device.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("BoolCompute GPU geodesic relax pipeline layout"),
             bind_group_layouts: &[Some(&relax_layout)],
             immediate_size: 0,
         });
-        let relax = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let relax = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU geodesic relax pipeline"),
             layout: Some(&relax_pipeline_layout),
             module: &shader,

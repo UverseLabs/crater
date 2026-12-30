@@ -2981,7 +2981,8 @@ fn isoband_intersection_key(
     let mut support = [u32::MAX; 2];
     let mut count = 0;
     for (local, &weight) in weights.iter().enumerate() {
-        if weight != 0.0 {
+        // A triangle can name a vertex twice. Then two weights belong to it.
+        if weight != 0.0 && !support.contains(&triangle[local]) {
             if count < 2 {
                 support[count] = triangle[local];
             }

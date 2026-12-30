@@ -90,8 +90,8 @@ fn zeros(n: usize) -> GpuResidentSimplifyResult<Vec<u32>> {
     v.resize(n, 0);
     Ok(v)
 }
-fn pipeline(raw: &wgpu::Device, module: &wgpu::ShaderModule, name: &str) -> wgpu::ComputePipeline {
-    raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+fn pipeline(raw: &crate::gpu_kept::KeptDevice, module: &wgpu::ShaderModule, name: &str) -> wgpu::ComputePipeline {
+    raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(name),
         layout: None,
         module,
@@ -690,7 +690,7 @@ impl GpuMeshDevice {
             ),
         )?;
         let shader = |label, code: &'static str| {
-            raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+            raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(label),
                 source: wgpu::ShaderSource::Wgsl(code.into()),
             })

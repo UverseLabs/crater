@@ -69,11 +69,11 @@ fn staging(device: &GpuMeshDevice, bytes: u64) -> wgpu::Buffer {
 }
 
 fn make_pipeline(
-    device: &wgpu::Device,
+    device: &crate::gpu_kept::KeptDevice,
     shader: &wgpu::ShaderModule,
     name: &str,
 ) -> wgpu::ComputePipeline {
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(name),
         layout: None,
         module: shader,
@@ -91,8 +91,8 @@ pub(super) struct Pipelines {
 }
 
 impl Pipelines {
-    fn new(device: &wgpu::Device) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    fn new(device: &crate::gpu_kept::KeptDevice) -> Self {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ordered collision pairs"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
@@ -108,7 +108,7 @@ impl Pipelines {
             && limits.max_uniform_buffers_per_shader_stage >= 2
             && limits.max_uniform_buffer_binding_size >= 128;
         let narrow = supports_narrow.then(|| {
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let module = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("interval collision narrow phase"),
                 source: wgpu::ShaderSource::Wgsl(
                     concat!(
@@ -220,7 +220,7 @@ impl GpuPreparedCollision {
             mapped_at_creation: false,
         });
         let uniform = |k, j| {
-            wgpu::util::DeviceExt::create_buffer_init(
+            crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("collision pair sort parameters"),
@@ -244,7 +244,7 @@ impl GpuPreparedCollision {
             .as_ref()
             .filter(|_| self.shifts == (DVec3::ZERO, DVec3::ZERO));
         let pack = if let Some(narrow) = narrow {
-            matrix = wgpu::util::DeviceExt::create_buffer_init(
+            matrix = crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("collision A-local binary64 transform"),

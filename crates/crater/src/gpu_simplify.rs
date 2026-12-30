@@ -445,7 +445,7 @@ impl GpuMeshDevice {
                 .into());
             }
         }
-        let module = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let module = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU simplification seeding"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
@@ -545,7 +545,7 @@ impl GpuMeshDevice {
         let step = |entry: &str,
                     bindings: &[(u32, &wgpu::Buffer)],
                     (x, y, _): (u32, u32, u32)| {
-            let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: None,
                 module: &module,

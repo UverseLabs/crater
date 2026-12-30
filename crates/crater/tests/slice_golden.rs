@@ -110,6 +110,18 @@ fn grid_soup(seed: u64, vertices: usize, triangles: usize) -> Mesh {
     Mesh::new(positions, faces).unwrap()
 }
 
+/// Debug builds stopped at a triangle that names a vertex twice.
+#[test]
+fn isobands_take_a_triangle_with_a_repeated_vertex() {
+    let corners = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    let mesh = Mesh::new(corners, vec![[0, 1, 2], [1, 1, 0], [1, 0, 1], [0, 1, 1]]).unwrap();
+    let options = SliceOptions::default();
+    let levels = [0.25, 0.75];
+    let found =
+        scalar_isobands(&mesh, &[0.0, 1.0, 0.0], &levels, options, MultiContourLimits::default());
+    assert_eq!(found.unwrap().bands[0].triangle_provenance, [0, 0]);
+}
+
 #[test]
 fn slice_outputs_match_the_pinned_digest() {
     let meshes = [

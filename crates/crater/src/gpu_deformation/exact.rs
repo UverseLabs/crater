@@ -5,7 +5,6 @@ use crate::deformation::{
 };
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice};
 use std::sync::Arc;
-use wgpu::util::DeviceExt;
 
 const MAX_ROWS: usize = 2047;
 const STATE_BYTES: u64 = 48;
@@ -96,7 +95,7 @@ impl GpuMeshDevice {
         let device = self.raw_device();
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("exact small harmonic solve"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
@@ -114,11 +113,11 @@ impl GpuMeshDevice {
             },
             count: None,
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let layout = device.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("small harmonic buffers"),
             entries: &entries,
         });
-        let pipelines_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let pipelines_layout = device.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("small harmonic pipelines"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
@@ -126,7 +125,7 @@ impl GpuMeshDevice {
         let pipelines = kernels
             .into_iter()
             .map(|entry| {
-                device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some(entry),
                     layout: Some(&pipelines_layout),
                     module: &shader,

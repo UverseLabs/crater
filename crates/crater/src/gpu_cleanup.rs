@@ -338,7 +338,7 @@ impl GpuMeshDevice {
                 wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             ),
         };
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU mesh cleanup shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_mesh_cleanup.wgsl").into()),
         });
@@ -348,7 +348,7 @@ impl GpuMeshDevice {
         let both_block_groups = dispatch(limits, vertex_blocks + triangle_blocks)?;
         let decision_groups = dispatch(limits, ambiguous_capacity.div_ceil(WORKGROUP))?;
         let pass = |entry_point: &str, bindings: &[u32], dispatch: (u32, u32)| {
-            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry_point),
                 layout: None,
                 module: &shader,

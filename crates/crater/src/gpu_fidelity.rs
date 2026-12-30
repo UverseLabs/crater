@@ -183,7 +183,7 @@ impl GpuPreparedMeshQuery {
         }
         let raw = device.raw_device();
         let init = |label, contents: &[u8], usage| {
-            wgpu::util::DeviceExt::create_buffer_init(
+            crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some(label),
@@ -233,12 +233,12 @@ impl GpuPreparedMeshQuery {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU fidelity shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_fidelity.wgsl").into()),
         });
         let pipeline = |entry_point| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU fidelity pipeline"),
                 layout: None,
                 module: &shader,

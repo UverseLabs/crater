@@ -3,7 +3,6 @@ use crate::mesh_io::{position_binary_ply_layout, MeshExport, MeshExportOptions, 
 use crate::Mesh;
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice};
 use crate::gpu_mesh_smoothing::encoded::map_after;
-use wgpu::util::DeviceExt;
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuPlyError {
@@ -31,11 +30,11 @@ impl GpuMeshDevice {
         let device = self.raw_device();
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("binary PLY export"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_ply_export.wgsl").into()),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("binary PLY export"), layout: None, module: &shader,
             entry_point: Some("encode_ply"), compilation_options: Default::default(), cache: None,
         });

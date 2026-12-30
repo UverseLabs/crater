@@ -221,7 +221,7 @@ impl GpuMeshDevice {
     pub fn prepare_deformation_solver(&self) -> Result<GpuDeformationSolver, GpuMeshAssetError> {
         self.check_device()?;
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU deformation shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_deformation.wgsl").into()),
         });
@@ -235,7 +235,7 @@ impl GpuMeshDevice {
             "direction_fused",
         ]
         .map(|entry| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU deformation pipeline"),
                 layout: None,
                 module: &shader,

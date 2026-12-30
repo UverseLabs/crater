@@ -533,7 +533,7 @@ impl GpuPreparedCreases {
             label: Some("BoolCompute GPU crease host round"),
         });
         let fixups = (!creases.is_empty()).then(|| {
-            let buffer = wgpu::util::DeviceExt::create_buffer_init(
+            let buffer = crate::gpu_kept::KeptDevice::create_buffer_init(
                 device,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("BoolCompute crease host decisions"),

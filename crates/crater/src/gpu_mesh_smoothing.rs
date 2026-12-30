@@ -11,7 +11,6 @@
 //! bit), so a convergence step within rounding of the threshold may stop
 //! one iteration apart.
 use futures_channel::oneshot;
-use wgpu::util::DeviceExt;
 
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 use encoded::{ENCODE_MIN_VERTICES, EncodedPositions, Unmap, dispatch_dimensions, map_after};

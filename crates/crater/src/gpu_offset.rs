@@ -441,7 +441,6 @@ impl GpuMeshDevice {
         }
         let (query, bvh) = self.prepare_refittable_mesh_query_and_bvh(output)?;
         let node_ends = {
-            use wgpu::util::DeviceExt;
             self.raw_device().create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("BoolCompute offset embedding node ends"),
                 contents: bytemuck::cast_slice(&node_slot_ends(&bvh.nodes)),
@@ -451,7 +450,7 @@ impl GpuMeshDevice {
         drop(bvh);
         let adjacency = Arc::new(TriangleAdjacency::new(output));
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU offset embedding shader"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
@@ -462,7 +461,7 @@ impl GpuMeshDevice {
                 .into(),
             ),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU offset embedding pipeline"),
             layout: None,
             module: &shader,
@@ -536,10 +535,9 @@ impl ScreenStorage {
         params: &wgpu::Buffer,
         pair_limit: u32,
     ) -> Result<Self, GpuOffsetError> {
-        use wgpu::util::DeviceExt;
         let gpu = query.query().device();
         let device = gpu.raw_device();
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU offset adjacent pair screen"),
             layout: None,
             module: shader,

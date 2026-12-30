@@ -14,7 +14,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_channel::oneshot;
-use wgpu::util::DeviceExt;
 
 use crate::Mesh;
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshAssetResult, GpuMeshDevice};
@@ -90,13 +89,13 @@ pub struct GpuRepairDiagnoseScreen {
 impl GpuMeshDevice {
     pub fn repair_diagnose_screen(&self) -> GpuMeshAssetResult<GpuRepairDiagnoseScreen> {
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("gpu_repair_diagnose"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_repair_diagnose.wgsl").into(),
             ),
         });
-        let classify = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let classify = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("degenerate_classify"),
             layout: None,
             module: &shader,

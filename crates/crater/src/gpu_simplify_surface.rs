@@ -104,11 +104,11 @@ impl Partition {
         let header = [count as u32, pitch, 0, 0];
         device.raw_queue().write_buffer(&params, 0, bytemuck::cast_slice(&header));
         device.raw_queue().write_buffer(&owners, 0, bytemuck::cast_slice(&ranks));
-        let module = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let module = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Surface simplification links"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_simplify_surface.wgsl").into()),
         });
-        let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Surface simplification links"),
             layout: None,
             module: &module,

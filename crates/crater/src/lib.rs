@@ -116,6 +116,10 @@ pub mod geometry64;
 mod gpu;
 pub mod gpu_asset;
 #[cfg(feature = "gpu-core")]
+mod gpu_kept;
+#[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
+mod gpu_kept_tests;
+#[cfg(feature = "gpu-core")]
 mod gpu_pending_map;
 #[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
 mod gpu_wait;

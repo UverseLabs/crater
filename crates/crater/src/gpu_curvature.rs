@@ -59,11 +59,11 @@ impl GpuMeshDevice {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU angle-defect shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_angle_defects.wgsl").into()),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU angle-defect pipeline"),
             layout: None,
             module: &shader,

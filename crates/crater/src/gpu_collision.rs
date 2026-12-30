@@ -204,7 +204,7 @@ impl GpuMeshDevice {
         };
         let device = self.raw_device();
         let init = |label, contents: &[u8]| {
-            wgpu::util::DeviceExt::create_buffer_init(
+            crate::gpu_kept::KeptDevice::create_buffer_init(
                 device,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some(label),
@@ -261,11 +261,11 @@ impl GpuMeshDevice {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU collision shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_collision.wgsl").into()),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU collision pipeline"),
             layout: None,
             module: &shader,

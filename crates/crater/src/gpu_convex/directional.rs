@@ -34,13 +34,13 @@ impl Pipelines {
     pub(super) fn new(device: &GpuMeshDevice) -> Self {
         let raw = device.raw_device();
         let module = |name: &str, src: String| {
-            raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+            raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some(name),
                 source: wgpu::ShaderSource::Wgsl(src.into()),
             })
         };
         let pipeline = |shader: &wgpu::ShaderModule, entry: &str| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 module: shader,
                 entry_point: Some(entry),

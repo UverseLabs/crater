@@ -9,7 +9,7 @@ use crate::minkowski::{
     ConvexMinkowskiError, ConvexMinkowskiResult, MinkowskiSourcePair, MinkowskiVertexProvenance,
 };
 use std::sync::atomic::Ordering;
-use wgpu::{Buffer, BufferUsages as Usage, ComputePipeline, util::DeviceExt};
+use wgpu::{Buffer, BufferUsages as Usage, ComputePipeline};
 
 #[path = "gpu_minkowski_owned.rs"]
 mod owned;
@@ -70,7 +70,7 @@ impl GpuConvexMinkowski {
             && limits.max_uniform_buffer_binding_size >= 32
         {
             let raw = self.device.raw_device();
-            let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("ordered Minkowski candidate mesh"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("shaders/gpu_minkowski_device_hull.wgsl").into(),
@@ -85,7 +85,7 @@ impl GpuConvexMinkowski {
                     "support_pairs",
                 ]
                 .map(|entry| {
-                    raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                         label: Some(entry),
                         layout: None,
                         module: &shader,

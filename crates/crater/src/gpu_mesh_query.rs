@@ -4543,7 +4543,7 @@ impl GpuPreparedPointCloudQuery {
             4,
             wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         );
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU kNN shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_pointcloud_knn.wgsl")
@@ -4556,7 +4556,7 @@ impl GpuPreparedPointCloudQuery {
                 ("LANE_BITS", f64::from(lane_bits)),
                 ("FALLBACK_ONLY", if fallback { 1.0 } else { 0.0 }),
             ];
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU kNN pipeline"),
                 layout: None,
                 module: &shader,
@@ -4989,7 +4989,7 @@ impl GpuPreparedPointCloudQuery {
             8,
             wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         );
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU radius count shader"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
@@ -4999,7 +4999,7 @@ impl GpuPreparedPointCloudQuery {
                 .into(),
             ),
         });
-        let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU radius count pipeline"),
             layout: None,
             module: &shader,
@@ -5370,7 +5370,7 @@ impl GpuPreparedPointCloudQuery {
             bytes::<[u32; 2]>(blocks)?,
             storage,
         );
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU radius candidate shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_pointcloud_radius_lists.wgsl").into(),
@@ -5380,7 +5380,7 @@ impl GpuPreparedPointCloudQuery {
         // chunk.
         let scan_chunks = blocks.div_ceil(RADIUS_SCAN_BLOCK).max(1) as f64;
         let pipeline = |entry, constants: &[(&str, f64)]| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU radius candidate pipeline"),
                 layout: None,
                 module: &shader,
@@ -6975,7 +6975,7 @@ impl GpuPreparedPointCloudQuery {
             bytemuck::cast_slice(&[effective as u32, row as u32, count as u32, 0]),
             wgpu::BufferUsages::UNIFORM,
         );
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU statistical outlier shader"),
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
@@ -7021,7 +7021,7 @@ impl GpuPreparedPointCloudQuery {
         let passes = specs
             .into_iter()
             .map(|(entry_point, buffers, dispatch)| {
-                let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute GPU statistical outlier pipeline"),
                     layout: None,
                     module: &shader,
@@ -7505,13 +7505,13 @@ impl GpuPreparedPointCloudQuery {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU normal estimation shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_pointcloud_normals.wgsl").into(),
             ),
         });
-        let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU normal estimation pipeline"),
             layout: None,
             module: &shader,

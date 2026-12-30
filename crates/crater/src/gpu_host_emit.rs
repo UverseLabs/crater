@@ -1077,7 +1077,6 @@ pub(crate) fn pack_passes(
     params: [u32; 8],
     passes: &[(&str, u64, &[(u32, &wgpu::Buffer)])],
 ) -> Option<Vec<PackPass>> {
-    use wgpu::util::DeviceExt;
     let limits = device.raw_limits();
     if limits.max_compute_invocations_per_workgroup < 256 || limits.max_compute_workgroup_size_x < 256
     {
@@ -1100,7 +1099,7 @@ pub(crate) fn pack_passes(
         contents: bytemuck::cast_slice(&params),
         usage: wgpu::BufferUsages::UNIFORM,
     });
-    let module = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+    let module = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("GPU host emit pack"),
         source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_host_pack.wgsl").into()),
     });
@@ -1108,7 +1107,7 @@ pub(crate) fn pack_passes(
         .iter()
         .zip(dispatches)
         .map(|(&(entry, _, bindings), groups)| {
-            let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: None,
                 module: &module,

@@ -71,7 +71,7 @@ impl GroupFinals {
     /// Pipeline and bind group combining `chunk`'s (partials, totals).
     fn get(
         &mut self,
-        device: &wgpu::Device,
+        device: &crate::gpu_kept::KeptDevice,
         chunk: &[(wgpu::Buffer, wgpu::Buffer)],
         zero: &wgpu::Buffer,
     ) -> (wgpu::ComputePipeline, wgpu::BindGroup) {
@@ -79,11 +79,11 @@ impl GroupFinals {
         let pipeline = match self.pipelines.iter().find(|(k, _)| *k == count) {
             Some((_, pipeline)) => pipeline.clone(),
             None => {
-                let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("BoolCompute GPU measurement group shader"),
                     source: wgpu::ShaderSource::Wgsl(group_final_source(count).into()),
                 });
-                let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some("BoolCompute GPU measurement group pipeline"),
                     layout: None,
                     module: &shader,
@@ -265,12 +265,12 @@ impl GpuMeshDevice {
             });
         }
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU measurement shader"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_measure.wgsl").into()),
         });
         let pipeline = |entry_point| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU measurement pipeline"),
                 layout: None,
                 module: &shader,
@@ -309,7 +309,7 @@ impl GpuMeshDevice {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let zero = wgpu::util::DeviceExt::create_buffer_init(
+        let zero = crate::gpu_kept::KeptDevice::create_buffer_init(
             device,
             &wgpu::util::BufferInitDescriptor {
                 label: Some("BoolCompute measurement zero"),
@@ -333,7 +333,7 @@ impl GpuMeshDevice {
         };
         let partial_bind_group = match &compact {
             Some(compact) => {
-                let compact = wgpu::util::DeviceExt::create_buffer_init(
+                let compact = crate::gpu_kept::KeptDevice::create_buffer_init(
                     device,
                     &wgpu::util::BufferInitDescriptor {
                         label: Some("BoolCompute measurement compact topology"),

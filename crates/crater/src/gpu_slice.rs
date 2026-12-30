@@ -103,11 +103,11 @@ fn build_pass(
 }
 
 fn compute_pipeline(
-    device: &wgpu::Device,
+    device: &crate::gpu_kept::KeptDevice,
     module: &wgpu::ShaderModule,
     entry_point: &str,
 ) -> wgpu::ComputePipeline {
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some("BoolCompute GPU plane slice pipeline"),
         layout: None,
         module,
@@ -399,7 +399,7 @@ impl GpuMeshDevice {
             .min(triangle_count);
         let readback = readback_buffer(device, prefix);
         let pipelines = self.slice_pipelines(0, |device| {
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("BoolCompute GPU plane slice shader"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("shaders/gpu_slice_plane.wgsl").into(),
@@ -884,7 +884,7 @@ impl GpuPreparedPlaneSlicer {
             });
         }
         let pipelines = self.device.slice_pipelines(1, |device| {
-            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("BoolCompute GPU plane slice topology shader"),
                 source: wgpu::ShaderSource::Wgsl(
                     include_str!("shaders/gpu_slice_topology.wgsl").into(),

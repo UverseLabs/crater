@@ -32,15 +32,15 @@ pub(super) struct Pipelines {
     assemble: [ComputePipeline; 9],
 }
 
-fn shader(device: &Device, source: &str) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+fn shader(device: &crate::gpu_kept::KeptDevice, source: &str) -> wgpu::ShaderModule {
+    device.kept_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("whole-cloud hull"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     })
 }
 
-fn pipeline(device: &Device, shader: &wgpu::ShaderModule, entry: &str) -> ComputePipeline {
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+fn pipeline(device: &crate::gpu_kept::KeptDevice, shader: &wgpu::ShaderModule, entry: &str) -> ComputePipeline {
+    device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(entry),
         layout: None,
         module: shader,

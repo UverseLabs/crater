@@ -650,7 +650,7 @@ impl GpuPreparedMeshQuery {
             })
         };
         let packed: Vec<[f32; 4]> = samples.iter().map(|p| [p.x, p.y, p.z, 0.0]).collect();
-        let source = wgpu::util::DeviceExt::create_buffer_init(
+        let source = crate::gpu_kept::KeptDevice::create_buffer_init(
             raw,
             &wgpu::util::BufferInitDescriptor {
                 label: Some("BoolCompute registration source samples"),
@@ -692,7 +692,7 @@ impl GpuPreparedMeshQuery {
             if let Some(normals) = normals {
                 has_vertex_normals = true;
                 let data = self.plane_normal_data(normals)?;
-                plane_buffers.push(wgpu::util::DeviceExt::create_buffer_init(
+                plane_buffers.push(crate::gpu_kept::KeptDevice::create_buffer_init(
                     raw,
                     &wgpu::util::BufferInitDescriptor {
                         label: Some("BoolCompute registration plane vertex normals"),
@@ -721,7 +721,7 @@ impl GpuPreparedMeshQuery {
                 }
                 .into());
             }
-            plane_buffers.push(wgpu::util::DeviceExt::create_buffer_init(
+            plane_buffers.push(crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("BoolCompute registration plane triangle adjacency"),
@@ -836,7 +836,7 @@ impl GpuPreparedMeshQuery {
             ]
         };
         let uniform = |label, values: [u32; 32]| {
-            wgpu::util::DeviceExt::create_buffer_init(
+            crate::gpu_kept::KeptDevice::create_buffer_init(
                 raw,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some(label),
@@ -877,7 +877,7 @@ impl GpuPreparedMeshQuery {
             ]
             .join("\n")
         };
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU registration shader"),
             source: wgpu::ShaderSource::Wgsl(source_text.into()),
         });
@@ -888,7 +888,7 @@ impl GpuPreparedMeshQuery {
             constants.push(("SIMILARITY", similarity_constant));
             constants.push(("PLANE", plane_constant));
             let constants = constants.as_slice();
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU registration pipeline"),
                 layout: None,
                 module: &shader,

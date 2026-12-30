@@ -29,7 +29,6 @@
 //! mean and Gaussian curvature (8 bytes per vertex, packed on the GPU by
 //! `gpu_curvature_scalars.wgsl`), the same f32 values bit for bit.
 use futures_channel::oneshot;
-use wgpu::util::DeviceExt;
 
 use crate::Mesh;
 use crate::curvature::{
@@ -478,13 +477,13 @@ impl GpuPreparedCurvature {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU curvature scalar pack shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_curvature_scalars.wgsl").into(),
             ),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU curvature scalar pack pipeline"),
             layout: None,
             module: &shader,

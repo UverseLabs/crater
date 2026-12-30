@@ -51,7 +51,7 @@ fn layout(gpu: &GpuMeshDevice, readonly: &[bool]) -> wgpu::BindGroupLayout {
         })
         .collect();
     gpu.raw_device()
-        .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        .kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("contact offset"),
             entries: &entries,
         })
@@ -64,17 +64,17 @@ fn pipelines<const N: usize>(
     names: [&str; N],
 ) -> [wgpu::ComputePipeline; N] {
     let d = gpu.raw_device();
-    let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+    let module = d.kept_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("exact contact offset"),
         source: wgpu::ShaderSource::Wgsl(code.into()),
     });
-    let layout = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+    let layout = d.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: None,
         bind_group_layouts: &[Some(layout)],
         immediate_size: 0,
     });
     names.map(|name| {
-        d.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        d.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some(name),
             layout: Some(&layout),
             module: &module,

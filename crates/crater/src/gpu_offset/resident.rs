@@ -3,7 +3,7 @@
 use super::{GpuMeshAssetError, GpuMeshDevice, GpuOffsetError, read};
 use crate::offset::{MeshOffsetOptions, OffsetError, OffsetIntersectionPolicy, PreparedMeshOffset};
 use crate::{Bounds, Mesh, Vec3};
-use wgpu::{BufferUsages as Usage, util::DeviceExt};
+use wgpu::BufferUsages as Usage;
 
 mod contacts;
 pub use contacts::{GpuContactSurfaceOffset, GpuPreparedContactSurfaceOffset};
@@ -271,13 +271,13 @@ impl PreparedMeshOffset {
                 has_dynamic_offset: false, min_binding_size: None,
             },
         }).collect();
-        let layout = native.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let layout = native.kept_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("resident offset"), entries: &entries,
         });
-        let pl = native.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let pl = native.kept_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("resident offset"), bind_group_layouts: &[Some(&layout)], immediate_size: 0,
         });
-        let shader = native.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = native.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("certified resident surface offset"),
             source: wgpu::ShaderSource::Wgsl(concat!(
                 include_str!("../shaders/gpu_softf64.wgsl"), "\n",
@@ -308,7 +308,7 @@ impl PreparedMeshOffset {
             steps.push(("volume", 1));
         }
         let dispatches = steps.into_iter().map(|(entry, groups)| {
-            let pipeline = native.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            let pipeline = native.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry), layout: Some(&pl), module: &shader, entry_point: Some(entry),
                 compilation_options: Default::default(), cache: None,
             });

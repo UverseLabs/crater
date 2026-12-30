@@ -19,7 +19,6 @@
 //! GPU buffers stay with the prepared set (native targets), so repeated
 //! calls upload nothing.
 use futures_channel::oneshot;
-use wgpu::util::DeviceExt;
 
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 use crate::oriented_bounds::{
@@ -97,7 +96,7 @@ fn take_screen(slot: &GpuFrameSlot, device: &GpuMeshDevice) -> Option<PrunedScre
         cached
             .take()
             .and_then(|screen| screen.downcast::<PrunedScreen>().ok())
-            .filter(|screen| screen.device == *device.raw_device())
+            .filter(|screen| screen.device == **device.raw_device())
             .map(|screen| *screen)
     }
     #[cfg(target_arch = "wasm32")]
@@ -512,7 +511,7 @@ fn build_pruned(
         ),
     ];
     Ok(PrunedScreen {
-        device: raw.clone(),
+        device: wgpu::Device::clone(raw),
         counters,
         selected,
         readback,
@@ -616,15 +615,15 @@ async fn run_pruned(
 }
 
 /// The `gpu_oriented_bounds.wgsl` pipelines, in [`ENTRY_POINTS`] order.
-fn build_pipelines(raw: &wgpu::Device) -> Vec<wgpu::ComputePipeline> {
-    let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+fn build_pipelines(raw: &crate::gpu_kept::KeptDevice) -> Vec<wgpu::ComputePipeline> {
+    let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("BoolCompute GPU oriented-bounds shader"),
         source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_oriented_bounds.wgsl").into()),
     });
     ENTRY_POINTS
         .into_iter()
         .map(|entry_point| {
-            raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some("BoolCompute GPU oriented-bounds pipeline"),
                 layout: None,
                 module: &shader,

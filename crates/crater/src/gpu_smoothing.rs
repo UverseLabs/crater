@@ -6,7 +6,6 @@ use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 use crate::gpu_mesh_smoothing::encoded::{ENCODE_MIN_VERTICES, EncodedPositions};
 use crate::{Mesh, NeighborhoodLimits, VertexNeighborhoodIndex};
 use futures_channel::oneshot;
-use wgpu::util::DeviceExt;
 
 type Result<T> = std::result::Result<T, GpuMeshAssetError>;
 /// `@workgroup_size` of `gpu_smoothing.wgsl`; the WebGPU default limit.
@@ -88,11 +87,11 @@ impl GpuMeshDevice {
         let device = self.raw_device();
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("PhotonMesh uniform smoothing"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/gpu_smoothing.wgsl").into()),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: None,
             layout: None,
             module: &shader,

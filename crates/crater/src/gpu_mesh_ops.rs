@@ -319,7 +319,7 @@ struct CachedBuffers {
 /// gets a chunk of its size, reused by later selections that fit).
 #[cfg(not(target_arch = "wasm32"))]
 fn selection_upload_belt(device: &GpuMeshDevice) -> wgpu::util::StagingBelt {
-    wgpu::util::StagingBelt::new(device.raw_device().clone(), 1 << 20)
+    wgpu::util::StagingBelt::new(wgpu::Device::clone(device.raw_device()), 1 << 20)
 }
 
 /// The device memory the output buffer cache of one engine may hold.
@@ -3058,16 +3058,16 @@ fn validate_cpu_subdivision_provenance(
 }
 
 fn create_pipeline(
-    device: &wgpu::Device,
+    device: &crate::gpu_kept::KeptDevice,
     label: &str,
     source: &str,
     entry_point: &str,
 ) -> wgpu::ComputePipeline {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+    let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
-    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+    device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
         layout: None,
         module: &shader,

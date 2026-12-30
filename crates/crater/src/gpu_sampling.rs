@@ -105,13 +105,13 @@ impl GpuMeshDevice {
             .into());
         }
         let device = self.raw_device();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = device.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU surface sampling shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_surface_sampling.wgsl").into(),
             ),
         });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = device.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU surface sampling pipeline"),
             layout: None,
             module: &shader,

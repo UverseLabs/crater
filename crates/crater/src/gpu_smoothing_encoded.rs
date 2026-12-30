@@ -7,7 +7,6 @@
 //! words cross the bus: in pieces through a ring of readback buffers, each
 //! decoded in parallel while later pieces transfer.
 use futures_channel::oneshot;
-use wgpu::util::DeviceExt;
 
 use crate::gpu_asset::{GpuMeshAssetError, GpuMeshDevice};
 
@@ -90,13 +89,13 @@ impl EncodedPositions {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let shader = raw.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let shader = raw.kept_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("BoolCompute GPU smoothing encode shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("shaders/gpu_smoothing_encode.wgsl").into(),
             ),
         });
-        let pipeline = raw.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = raw.kept_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("BoolCompute GPU smoothing encode pipeline"),
             layout: None,
             module: &shader,
