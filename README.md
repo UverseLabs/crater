@@ -39,9 +39,10 @@ engines, CAD, 3D printing and simulation.
 - **Free to ship.** MIT, commercial use included.
 
 <table>
-<tr><th align="left">JavaScript and three.js</th><th align="left">Python</th><th align="left">C# and .NET</th><th align="left">Rust</th></tr>
 <tr>
-<td valign="top">
+<td width="50%" valign="top">
+
+**JavaScript and three.js**
 
 ```sh
 npm install @uverse.dev/crater
@@ -50,7 +51,9 @@ npm install @uverse.dev/crater
 [Documentation](packages/js/README.md) · [three.js guide](docs/guides/mesh-boolean-threejs.md)
 
 </td>
-<td valign="top">
+<td width="50%" valign="top">
+
+**Python**
 
 ```sh
 pip install crater-mesh
@@ -59,7 +62,11 @@ pip install crater-mesh
 [Documentation](packages/python/README.md)
 
 </td>
-<td valign="top">
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**C# and .NET**
 
 ```sh
 dotnet add package Crater.Mesh
@@ -68,7 +75,9 @@ dotnet add package Crater.Mesh
 [Documentation](packages/csharp/README.md)
 
 </td>
-<td valign="top">
+<td width="50%" valign="top">
+
+**Rust**
 
 ```sh
 cargo add crater-mesh
