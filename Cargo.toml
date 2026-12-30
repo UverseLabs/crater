@@ -46,10 +46,12 @@ panic = "abort"
 inherits = "release"
 panic = "unwind"
 
-# The C library, for the same reason.
+# The C library, for the same reason. Without the names of its inner functions
+# it is an eighth smaller. The machine code is the same.
 [profile.c]
 inherits = "release"
 panic = "unwind"
+strip = true
 
 [profile.bench]
 inherits = "release"
