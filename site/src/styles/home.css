@@ -95,10 +95,12 @@
   display: grid;
   flex-basis: 100%;
   gap: 12px;
+  max-width: 460px;
 }
 
 @media (min-width: 1400px) {
   .installs {
+    max-width: none;
     grid-template-columns: 1fr 1fr;
   }
 }
