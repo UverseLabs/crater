@@ -4,7 +4,7 @@
 
 ## [1.2.0] - 2026-12-30
 
-The Rust library, the Python package and the C# package. No breaking changes: Rust code written for 1.1.1 compiles unchanged.
+The Rust library, the Python package and the C# package. Code written for 1.1.1 keeps working, apart from one renamed field in Python's `details`, which is described below.
 
 ### Splitting a mesh, in every package
 
