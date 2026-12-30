@@ -22,7 +22,7 @@ use crate::gpu_ops::{Kept, Tools};
 use crate::ops::cells;
 use crate::{
     Contours, MeshHandle, RepairedMesh, Result, SplitParts, err, finish_repair, flat_normal,
-    normal_lookups, plane, points_of, rays_of, repair_options, simplify_target, split_options,
+    normal_lookups, plane, points_of, rays_of, repair_options, simplify_target,
     with_nearest_normals,
 };
 
@@ -244,7 +244,7 @@ impl GpuMeshEngine {
         cap_material: u32,
         settings: Value,
     ) -> Result<SplitParts> {
-        let options = split_options(cap, &Settings(&settings))?;
+        let options = mesh.split_options(cap, &settings)?;
         let asset = cache.asset(&self.device, &mesh.shape()?.mesh)?;
         let splitter = made(&cache.splitter, || {
             self.device.prepare_plane_splitter(asset).map(RefCell::new)

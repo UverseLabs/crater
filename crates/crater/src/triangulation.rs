@@ -288,6 +288,17 @@ pub fn triangulate_planar_polygon_with_options(
     assemble_output(prepared, raw, options)
 }
 
+/// [`triangulate_planar_polygon_with_options`] for rings that may also have
+/// corners on a straight line between their neighbours.
+pub(crate) fn triangulate_with_straight_corners(
+    polygon: &PlanarPolygon,
+    options: &PlanarTriangulationOptions,
+) -> Result<PlanarTriangulation, PlanarTriangulationError> {
+    let prepared = PreparedPolygon::with_corners(polygon, options, true)?;
+    let raw = build_cdt(&prepared)?;
+    assemble_output(prepared, raw, options)
+}
+
 /// Largest ring handled by [`triangulate_simple_ring_canonical`]; larger
 /// rings take the general path.
 pub(crate) const SIMPLE_RING_FAST_MAX: usize = 48;
@@ -2343,6 +2354,14 @@ impl<'a> PreparedPolygon<'a> {
         input: &'a PlanarPolygon,
         options: &PlanarTriangulationOptions,
     ) -> Result<Self, PlanarTriangulationError> {
+        Self::with_corners(input, options, false)
+    }
+
+    fn with_corners(
+        input: &'a PlanarPolygon,
+        options: &PlanarTriangulationOptions,
+        straight: bool,
+    ) -> Result<Self, PlanarTriangulationError> {
         let input_sizes = validate_input_sizes(input, options)?;
         validate_coordinates(input)?;
         let work = ValidationWorkBudget::new(options);
@@ -2493,7 +2512,7 @@ impl<'a> PreparedPolygon<'a> {
             try_vec_with_capacity(input_sizes.segments, "segments for validation")?;
         all_segments.extend_from_slice(&boundary_segments);
         all_segments.extend_from_slice(&constraint_segments);
-        validate_segment_intersections(input, &all_segments, &work)?;
+        validate_segment_intersections(input, &all_segments, straight, &work)?;
 
         // Reuse finished intersection-validation storage only when many repeated
         // walks of a large outer boundary justify building the index.
@@ -3352,6 +3371,7 @@ fn ring_is_ccw(input: &PlanarPolygon, ring: &[u32]) -> Option<bool> {
 fn validate_segment_intersections(
     input: &PlanarPolygon,
     segments: &[Segment],
+    straight: bool,
     work: &ValidationWorkBudget,
 ) -> Result<(), PlanarTriangulationError> {
     let mut order = (0..segments.len()).collect::<Vec<_>>();
@@ -3380,7 +3400,8 @@ fn validate_segment_intersections(
             match relation {
                 SegmentRelation::Disjoint => {}
                 SegmentRelation::SharedEndpoint
-                    if !segments_collinear_at_shared(input, left, right)
+                    if straight
+                        || !segments_collinear_at_shared(input, left, right)
                         || !matches!(
                             (left.provenance, right.provenance),
                             (

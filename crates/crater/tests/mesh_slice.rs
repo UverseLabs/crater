@@ -559,3 +559,175 @@ fn concatenate(first: &Mesh, second: &Mesh) -> Mesh {
     );
     Mesh::new(vertices, triangles).unwrap()
 }
+
+/// A sphere as most programs make it: the cosine of a quarter turn is not
+/// exactly zero, so a row of vertices lies a hair beside the plane.
+fn latitude_sphere(around: u32, down: u32) -> Mesh {
+    let mut vertices = vec![[0.0, 1.0, 0.0]];
+    for y in 1..down {
+        for x in 0..around {
+            let a = f64::from(y) / f64::from(down) * std::f64::consts::PI;
+            let b = f64::from(x) / f64::from(around) * std::f64::consts::TAU;
+            vertices.push([-b.cos() * a.sin(), a.cos(), b.sin() * a.sin()].map(|v| v as f32));
+        }
+    }
+    vertices.push([0.0, -1.0, 0.0]);
+    let last = vertices.len() as u32 - 1;
+    let at = |y: u32, x: u32| 1 + (y - 1) * around + x % around;
+    let mut triangles = Vec::new();
+    for x in 0..around {
+        triangles.push([0, at(1, x), at(1, x + 1)]);
+        triangles.push([last, at(down - 1, x + 1), at(down - 1, x)]);
+        for y in 1..down - 1 {
+            triangles.push([at(y, x), at(y + 1, x), at(y + 1, x + 1)]);
+            triangles.push([at(y, x), at(y + 1, x + 1), at(y, x + 1)]);
+        }
+    }
+    Mesh::new(vertices, triangles).unwrap()
+}
+
+/// A torus with waves. Near the top, a plane cuts it into many small islands
+/// and one face with a hole.
+fn wavy_torus(around: u32, across: u32) -> Mesh {
+    let mut vertices = Vec::new();
+    let mut triangles = Vec::new();
+    for y in 0..across {
+        for x in 0..around {
+            let a = f64::from(x) / f64::from(around) * std::f64::consts::TAU;
+            let b = f64::from(y) / f64::from(across) * std::f64::consts::TAU;
+            let r = 0.35 + 0.05 * (40.0 * a).sin() * (12.0 * b).sin();
+            let far = 1.0 + r * b.cos();
+            vertices.push([far * a.cos(), far * a.sin(), r * b.sin()].map(|v| v as f32));
+            let at = |y: u32, x: u32| y % across * around + x % around;
+            let [i, j, k, l] = [at(y, x), at(y, x + 1), at(y + 1, x), at(y + 1, x + 1)];
+            triangles.extend([[i, j, l], [i, l, k]]);
+        }
+    }
+    Mesh::new(vertices, triangles).unwrap()
+}
+
+/// Both halves are closed, and together they are as large as the mesh.
+/// Returns them, and how many of their triangles have no area.
+fn closed_halves(mesh: &Mesh, plane: SlicePlane) -> (Vec<Mesh>, usize) {
+    let options = PlaneSplitOptions {
+        cap: true,
+        slice: SliceOptions {
+            tolerance: crater::plane_split_tolerance(mesh),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let split = crater::split_mesh_by_plane_keeping_flat(mesh, plane, options).unwrap();
+    let halves = [split.negative.mesh, split.positive.mesh];
+    let halves = halves.into_iter().flatten().collect::<Vec<_>>();
+    let mut volume = 0.0;
+    let mut flat = 0;
+    for half in &halves {
+        let topology = half.topology_report();
+        assert_eq!(
+            (
+                topology.boundary_edges,
+                topology.non_manifold_edges,
+                topology.orientation_conflicts
+            ),
+            (0, 0, 0),
+        );
+        volume += topology.signed_volume;
+        let corner = |i: u32| half.vertices()[i as usize].map(f64::from);
+        for triangle in half.triangles() {
+            let [a, b, c] = triangle.map(corner);
+            let u: [f64; 3] = std::array::from_fn(|i| b[i] - a[i]);
+            let v: [f64; 3] = std::array::from_fn(|i| c[i] - a[i]);
+            let area = (0..3)
+                .map(|i| {
+                    (u[(i + 1) % 3] * v[(i + 2) % 3] - u[(i + 2) % 3] * v[(i + 1) % 3]).powi(2)
+                })
+                .sum::<f64>()
+                .sqrt();
+            flat += usize::from(area < 1.0e-12);
+        }
+    }
+    let whole = mesh.topology_report().signed_volume;
+    assert!(
+        (volume - whole).abs() < 1.0e-5 * whole.abs(),
+        "{volume} instead of {whole}"
+    );
+    (halves, flat)
+}
+
+#[test]
+fn planes_through_vertices_leave_no_flat_triangles() {
+    for mesh in [
+        latitude_sphere(64, 32),
+        latitude_sphere(176, 89),
+        wavy_torus(176, 88),
+    ] {
+        for normal in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
+            let plane = SlicePlane::from_point_normal([0.0; 3], normal).unwrap();
+            let (halves, flat) = closed_halves(&mesh, plane);
+            assert_eq!((halves.len(), flat), (2, 0), "{normal:?}");
+        }
+    }
+}
+
+#[test]
+fn outlines_of_a_cut_can_meet_in_points() {
+    let plane = SlicePlane::from_point_normal([0.0, 0.0, 0.35], [0.0, 0.0, 1.0]).unwrap();
+    for mesh in [wavy_torus(176, 88), wavy_torus(704, 352)] {
+        let (halves, flat) = closed_halves(&mesh, plane);
+        assert_eq!((halves.len(), flat), (2, 0));
+    }
+}
+
+#[test]
+fn halves_can_be_cut_again_through_the_same_point() {
+    let mut parts = vec![latitude_sphere(64, 32)];
+    let normals = [
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 1.0, 0.0],
+        [1.0, 0.0, 1.0],
+        [0.0, 1.0, 1.0],
+    ];
+    for normal in normals {
+        let plane = SlicePlane::from_point_normal([0.0; 3], normal).unwrap();
+        let (next, flat): (Vec<_>, Vec<_>) =
+            parts.iter().map(|part| closed_halves(part, plane)).unzip();
+        parts = next.into_iter().flatten().collect();
+        println!(
+            "{normal:?}: {} parts, {} flat",
+            parts.len(),
+            flat.iter().sum::<usize>()
+        );
+    }
+}
+
+#[test]
+fn a_cut_face_can_have_holes_and_many_islands() {
+    let mesh = wavy_torus(704, 352);
+    let plane = SlicePlane::from_point_normal([0.0, 0.0, 0.345], [0.0, 0.0, 1.0]).unwrap();
+    let start = std::time::Instant::now();
+    split_mesh_by_plane(&mesh, plane, PlaneSplitOptions::default()).unwrap();
+    let open = start.elapsed();
+    let start = std::time::Instant::now();
+    let (halves, flat) = closed_halves(&mesh, plane);
+    println!("open {open:?}, closed {:?}, {flat} flat", start.elapsed());
+    assert_eq!(halves.len(), 2);
+}
+
+#[test]
+fn a_long_outline_gets_its_cap_quickly() {
+    let mesh = latitude_sphere(4096, 33);
+    let plane = SlicePlane::from_point_normal([0.0, 0.01, 0.0], [0.0, 1.0, 0.0]).unwrap();
+    let options = PlaneSplitOptions {
+        cap: true,
+        ..Default::default()
+    };
+    let start = std::time::Instant::now();
+    let split = split_mesh_by_plane(&mesh, plane, options).unwrap();
+    println!("strict {:?}", start.elapsed());
+    for side in [split.negative, split.positive] {
+        assert!(side.mesh.unwrap().topology_report().is_closed_manifold());
+    }
+}

@@ -124,9 +124,9 @@ pub(super) fn split_classified_blocks<const WIDTH: usize>(
     let contour = contour()?;
     let has_cut = !contour.segments.is_empty();
     let cap_loops = if has_cut {
-        if options.slice.tolerance != 0.0 {
+        if options.slice.tolerance > super::split_tolerance_of(source.vertices) {
             return Err(SliceError::CannotCap {
-                reason: "a non-zero classification band cannot prove planar cap vertices",
+                reason: "a classification band above the precision of the mesh cannot prove planar cap vertices",
             });
         }
         let mesh = Mesh::from_boolean_output(

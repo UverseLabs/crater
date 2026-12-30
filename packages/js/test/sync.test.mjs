@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BoxGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, TorusKnotGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, TorusKnotGeometry, Vector3 } from 'three';
 import { load, CraterError } from '@uverse.dev/crater/sync';
 import { toMeshData } from '@uverse.dev/crater/three';
 import { shapes, worstNormal } from './shapes.mjs';
@@ -234,6 +234,25 @@ test('every plane can cut: through dense meshes, along faces and rows of vertice
       const { front, back } = crater.split(mesh, plane);
       const sum = [front, back].reduce((sum, part) => sum + (part ? solid(part).volume : 0), 0);
       near(sum, volume, 1e-5);
+    }
+  }
+});
+
+test('a plane through vertices leaves no triangles without area', () => {
+  const mesh = toMeshData(new SphereGeometry(1, 176, 89), false);
+  const flat = ({ positions, indices }) => {
+    const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+    let count = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      [a, b, c].forEach((corner, j) => corner.fromArray(positions, 3 * indices[i + j]));
+      if (b.sub(a).cross(c.sub(a)).length() < 1e-12) count++;
+    }
+    return count;
+  };
+  for (const normal of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    for (const cap of [true, false]) {
+      const { front, back } = crater.split(mesh, { point: [0, 0, 0], normal }, { cap });
+      for (const part of [front, back]) assert.equal(flat(part), 0, `${normal} ${cap}`);
     }
   }
 });

@@ -2001,6 +2001,7 @@ fn walk_trail_into<I: AsRef<[u32]>>(
     polyline.closed = points.len() > 2 && points.first() == points.last();
 }
 
+mod caps;
 #[cfg(not(target_arch = "wasm32"))]
 mod emit_helper;
 #[cfg(not(target_arch = "wasm32"))]
@@ -2063,13 +2064,33 @@ pub fn split_mesh_by_plane(
     split_mesh_by_plane_general(mesh, plane, options)
 }
 
-/// [`split_mesh_by_plane`] that keeps new triangles without area.
+/// The distance from the plane that rounding hides in this mesh: one step of
+/// `f32` at its largest coordinate.
 ///
-/// On a dense mesh the cut leaves triangles that rounding to mesh precision
+/// As [`SliceOptions::tolerance`] of a plane split, vertices so close to the
+/// plane count as lying on it. Otherwise each of them gets cut points right
+/// next to it, with a row of triangles that have next to no area. It is the
+/// largest tolerance with which a split can make caps.
+pub fn plane_split_tolerance(mesh: &Mesh) -> f64 {
+    split_tolerance_of(mesh.vertices())
+}
+
+fn split_tolerance_of(vertices: &[[f32; 3]]) -> f64 {
+    let largest = vertices.as_flattened().iter().fold(0.0_f32, |all, v| all.max(v.abs()));
+    f64::from(largest) * f64::from(f32::EPSILON)
+}
+
+/// [`split_mesh_by_plane`] that also closes cuts which that one refuses.
+///
+/// The cut faces can have holes, and the plane can run through vertices and
+/// along edges. It still refuses to cap when a triangle lies on the plane, or
+/// when outlines of the cut cross each other.
+///
+/// On a dense mesh the cut can leave triangles that rounding to mesh precision
 /// flattens to a line. Without them the surface has gaps, so the strict split
 /// refuses to cap it. Here they stay: both sides are closed, and
 /// [`TopologyReport::degenerate_triangles`](crate::TopologyReport) can be
-/// above zero.
+/// above zero. [`plane_split_tolerance`] avoids most of them.
 pub fn split_mesh_by_plane_keeping_flat(
     mesh: &Mesh,
     plane: SlicePlane,
@@ -2108,9 +2129,9 @@ fn split_mesh_by_plane_serial(
     )?;
     let has_cut = !contour.segments.is_empty();
     let cap_loops = if options.cap && has_cut {
-        if options.slice.tolerance != 0.0 {
+        if options.slice.tolerance > plane_split_tolerance(mesh) {
             return Err(SliceError::CannotCap {
-                reason: "a non-zero classification band cannot prove planar cap vertices",
+                reason: "a classification band above the precision of the mesh cannot prove planar cap vertices",
             });
         }
         if !mesh.topology_report().is_closed_manifold() {
@@ -2118,12 +2139,20 @@ fn split_mesh_by_plane_serial(
                 reason: "the source mesh is not a closed oriented manifold",
             });
         }
-        if !contour.has_proven_cap_topology() {
+        if keep_flat {
+            if !contour.coplanar_triangles.is_empty() {
+                return Err(SliceError::CannotCap {
+                    reason: "a triangle lies on the plane",
+                });
+            }
+            Vec::new()
+        } else if !contour.has_proven_cap_topology() {
             return Err(SliceError::CannotCap {
                 reason: "the contour has branches, tangencies, open trails, or coplanar facets",
             });
+        } else {
+            validate_and_triangulate_caps(&contour, plane)?
         }
-        validate_and_triangulate_caps(&contour, plane)?
     } else {
         Vec::new()
     };
@@ -2137,9 +2166,13 @@ fn split_mesh_by_plane_serial(
         .iter()
         .map(|&value| classify(value, options.slice.tolerance))
         .collect::<Vec<_>>();
+    let mut cut_edges = caps::CutEdges::default();
     for (triangle_index, &triangle) in mesh.triangles().iter().enumerate() {
         let triangle_index = checked_u32_index(triangle_index, "source triangles")?;
         let negative_polygon = clip_triangle(mesh, &values, &signs, triangle, HalfSpace::Negative);
+        if keep_flat && options.cap {
+            cut_edges.add(&negative_polygon, |vertex| signs[vertex as usize]);
+        }
         negative.add_polygon(negative_polygon, triangle_index)?;
         let positive_polygon = clip_triangle(mesh, &values, &signs, triangle, HalfSpace::Positive);
         positive.add_polygon(positive_polygon, triangle_index)?;
@@ -2163,6 +2196,33 @@ fn split_mesh_by_plane_serial(
                 options.cap_material.unwrap_or(0),
             )?;
         }
+    }
+
+    let has_cut = if keep_flat { !cut_edges.is_empty() } else { has_cut };
+    if has_cut && keep_flat && options.cap {
+        // The outlines of the contour, by a point of each.
+        let mut outlines = BTreeMap::new();
+        for (index, polyline) in contour.polylines.iter().enumerate() {
+            let index = checked_u32_index(index, "cap contours")?;
+            for &point in &polyline.points {
+                outlines.entry(point_key(contour.points[point as usize].source)).or_insert(index);
+            }
+        }
+        for (first, corners) in cut_edges.triangulate(plane)? {
+            let source = SplitTriangleSource::Cap {
+                contour: outlines.get(&first).copied().unwrap_or(0),
+            };
+            let material = options.cap_material.unwrap_or(0);
+            let push = |side: &mut SideBuilder<'_>, corners: [PointHit; 3]| {
+                let [a, b, c] = corners.map(|hit| side.intern(hit));
+                side.push_triangle([a?, b?, c?], source, material);
+                Ok::<_, SliceError>(())
+            };
+            push(&mut negative, corners)?;
+            push(&mut positive, [corners[0], corners[2], corners[1]])?;
+        }
+        negative.part_touching_edges(plane.normal)?;
+        positive.part_touching_edges(plane.normal)?;
     }
 
     let negative = negative.finish()?;
@@ -2315,6 +2375,10 @@ impl<'a> SideBuilder<'a> {
             .into_iter()
             .map(|hit| self.intern(hit))
             .collect::<Result<Vec<_>, _>>()?;
+        let mut indices = indices;
+        if self.keep_flat && indices.len() == 4 {
+            self.turn_quad(&mut indices);
+        }
         for index in 1..indices.len() - 1 {
             self.push_triangle(
                 [indices[0], indices[index], indices[index + 1]],
@@ -2327,6 +2391,19 @@ impl<'a> SideBuilder<'a> {
             );
         }
         Ok(())
+    }
+
+    /// Starts at the diagonal whose smaller triangle is the larger one, so that
+    /// a short side does not leave a triangle without area.
+    fn turn_quad(&self, quad: &mut [u32]) {
+        let corner = |i: usize| to_f64(self.vertices[quad[i % 4] as usize]);
+        let area = |a: usize, b: usize, c: usize| {
+            squared_length(cross(subtract(corner(b), corner(a)), subtract(corner(c), corner(a))))
+        };
+        let smaller = |i: usize| area(i, i + 1, i + 2).min(area(i, i + 2, i + 3));
+        if smaller(1) > smaller(0) {
+            quad.rotate_left(1);
+        }
     }
 
     fn add_cap_triangle(
@@ -2425,6 +2502,133 @@ impl<'a> SideBuilder<'a> {
         if let (Some(output), Some(source)) = (&mut self.colors_0, &attributes.colors_0) {
             output.push(weights.interpolate(source));
         }
+        Ok(index)
+    }
+
+    /// Parts of the mesh can touch along an edge that lies on the plane. Then
+    /// two triangles of the cap and two others share it. Gives each part its
+    /// own vertices there.
+    fn part_touching_edges(&mut self, normal: [f64; 3]) -> Result<(), SliceError> {
+        let key = |a: u32, b: u32| (a.min(b), a.max(b));
+        let edges = |[a, b, c]: [u32; 3]| [(a, b, c), (b, c, a), (c, a, b)];
+        let is_cap = |source: &SplitTriangleSource| matches!(source, SplitTriangleSource::Cap { .. });
+        let start = self.provenance.iter().position(is_cap).unwrap_or(self.triangles.len());
+        let (own, caps) = self.triangles.split_at(start);
+
+        // The edges inside the cap, and the other triangles along them.
+        let mut uses = BTreeMap::<(u32, u32), Vec<(usize, u32)>>::new();
+        for (i, &triangle) in caps.iter().enumerate() {
+            for (a, b, other) in edges(triangle) {
+                uses.entry(key(a, b)).or_default().push((start + i, other));
+            }
+        }
+        uses.retain(|_, all| all.len() == 2);
+        let mut on_cap = vec![false; self.vertices.len()];
+        for &(a, b) in uses.keys() {
+            on_cap[a as usize] = true;
+            on_cap[b as usize] = true;
+        }
+        for (i, &triangle) in own.iter().enumerate() {
+            for (a, b, other) in edges(triangle) {
+                if on_cap[a as usize]
+                    && on_cap[b as usize]
+                    && let Some(all) = uses.get_mut(&key(a, b))
+                {
+                    all.push((i, other));
+                }
+            }
+        }
+        uses.retain(|_, all| all.len() == 4);
+        if uses.is_empty() {
+            return Ok(());
+        }
+
+        // Which triangles belong together at such an edge: a cap triangle, and
+        // the one that leans to its side.
+        let at = |vertex: u32| to_f64(self.vertices[vertex as usize]);
+        for (&(a, b), all) in &mut uses {
+            let aside = cross(normal, subtract(at(b), at(a)));
+            let lean = |&(_, other): &(usize, u32)| {
+                let to = subtract(at(other), at(a));
+                let (along, up) = (dot(to, aside), dot(to, normal).abs());
+                up.atan2(along / squared_length(aside).sqrt())
+            };
+            all.sort_by(|x, y| lean(x).total_cmp(&lean(y)));
+        }
+
+        let mut around = BTreeMap::<u32, Vec<usize>>::new();
+        for &(a, b) in uses.keys() {
+            around.entry(a).or_default();
+            around.entry(b).or_default();
+        }
+        let mut touches = vec![false; self.vertices.len()];
+        around.keys().for_each(|&vertex| touches[vertex as usize] = true);
+        for (i, triangle) in self.triangles.iter().enumerate() {
+            for vertex in triangle {
+                if touches[*vertex as usize] {
+                    around.get_mut(vertex).unwrap().push(i);
+                }
+            }
+        }
+        let mut moved = Vec::new();
+        for (vertex, triangles) in around {
+            // Walks from triangle to triangle around the vertex.
+            let mut left = triangles;
+            let mut first = true;
+            while let Some(seed) = left.pop() {
+                let mut part = vec![seed];
+                let mut next = 0;
+                while next < part.len() {
+                    let current = part[next];
+                    next += 1;
+                    let corners = self.triangles[current];
+                    for end in corners.into_iter().filter(|&end| end != vertex) {
+                        let pair = uses.get(&key(vertex, end)).map(|all| {
+                            let place = all.iter().position(|(i, _)| *i == current).unwrap_or(0);
+                            all[place ^ 1].0
+                        });
+                        left.retain(|&i| {
+                            let same = match pair {
+                                Some(pair) => i == pair,
+                                None => self.triangles[i].contains(&end),
+                            };
+                            if same {
+                                part.push(i);
+                            }
+                            !same
+                        });
+                    }
+                }
+                if !std::mem::take(&mut first) {
+                    let copy = self.copy_vertex(vertex)?;
+                    for i in part {
+                        moved.push((i, vertex, copy));
+                    }
+                }
+            }
+        }
+        for (i, vertex, copy) in moved {
+            for corner in &mut self.triangles[i] {
+                if *corner == vertex {
+                    *corner = copy;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn copy_vertex(&mut self, vertex: u32) -> Result<u32, SliceError> {
+        fn copy<T: Copy>(channel: &mut Option<Vec<T>>, vertex: u32) {
+            if let Some(channel) = channel {
+                channel.push(channel[vertex as usize]);
+            }
+        }
+        let index = checked_u32_index(self.vertices.len(), "split vertices")?;
+        self.vertices.push(self.vertices[vertex as usize]);
+        copy(&mut self.normals, vertex);
+        copy(&mut self.tangents, vertex);
+        copy(&mut self.tex_coords_0, vertex);
+        copy(&mut self.colors_0, vertex);
         Ok(index)
     }
 
@@ -2813,6 +3017,9 @@ struct CapLoop {
     triangles: Vec<[u32; 3]>,
 }
 
+/// Ear clipping takes too long for outlines with more points.
+const EAR_CLIP_POINTS: usize = 128;
+
 fn validate_and_triangulate_caps(
     contour: &SliceResult,
     plane: SlicePlane,
@@ -2837,18 +3044,26 @@ fn validate_and_triangulate_caps(
                 [dot(position, axis_u), dot(position, axis_v)]
             })
             .collect::<Vec<_>>();
-        if polygon_area(&projected) == 0.0 || polygon_self_intersects(&projected) {
+        // Long outlines are checked while they are triangulated.
+        if polygon_area(&projected) == 0.0
+            || (projected.len() <= EAR_CLIP_POINTS && polygon_self_intersects(&projected))
+        {
             return Err(SliceError::CannotCap {
                 reason: "a contour loop is degenerate or self-intersecting",
             });
         }
         loops.push((points, projected));
     }
+    let bounds = loops.iter().map(|own| caps::bounds(&own.1)).collect::<Vec<_>>();
     for first in 0..loops.len() {
         for second in first + 1..loops.len() {
-            if polygons_intersect(&loops[first].1, &loops[second].1)
-                || point_in_polygon(loops[first].1[0], &loops[second].1)
+            let ([low_a, high_a], [low_b, high_b]) = (bounds[first], bounds[second]);
+            if (0..2).any(|i| high_a[i] < low_b[i] || high_b[i] < low_a[i]) {
+                continue;
+            }
+            if point_in_polygon(loops[first].1[0], &loops[second].1)
                 || point_in_polygon(loops[second].1[0], &loops[first].1)
+                || polygons_intersect(&loops[first].1, &loops[second].1)
             {
                 return Err(SliceError::CannotCap {
                     reason: "nested or intersecting contours require a cap with holes",
@@ -2864,7 +3079,12 @@ fn validate_and_triangulate_caps(
                 points.reverse();
                 projected.reverse();
             }
-            ear_clip(&points, &projected).map(|triangles| CapLoop { triangles })
+            let triangles = if points.len() <= EAR_CLIP_POINTS {
+                ear_clip(&points, &projected)
+            } else {
+                caps::triangulate_outline(&points, projected)
+            };
+            triangles.map(|triangles| CapLoop { triangles })
         })
         .collect()
 }

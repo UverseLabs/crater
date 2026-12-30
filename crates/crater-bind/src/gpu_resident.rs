@@ -10,7 +10,7 @@ use crater::minkowski::{MinkowskiOperand, PreparedMinkowskiOperand};
 use crater::registration::IcpTermination;
 
 use crate::gpu::FieldSurface;
-use crate::{simplify_target, split_options};
+use crate::simplify_target;
 
 /// A side, or nothing when the plane misses the mesh.
 type Side = Option<GpuArrays>;
@@ -237,7 +237,7 @@ impl GpuMeshEngine {
         normal: Vec<f64>,
         settings: Value,
     ) -> Result<Option<Sides>> {
-        let options = split_options(false, &Settings(&settings))?;
+        let options = mesh.split_options(false, &settings)?;
         let bare = mesh.mesh.attributes().normals.is_none();
         let Some(shape) = mesh.plain_shape()?.filter(|_| bare) else {
             return Ok(None);

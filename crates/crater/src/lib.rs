@@ -411,7 +411,7 @@ pub use slice::{
     SlicePoint, SlicePointSource, SlicePolyline, SliceResult, SliceSegment, SliceSegmentKind,
     SliceTangent, SplitMeshSide,
     SplitTriangleSource, scalar_isobands, scalar_isocontours, scalar_multilevel_isocontours,
-    slice_plane, split_mesh_by_plane, split_mesh_by_plane_keeping_flat,
+    plane_split_tolerance, slice_plane, split_mesh_by_plane, split_mesh_by_plane_keeping_flat,
 };
 pub use smoothing::{
     MeshSmoothingOptions, MeshSmoothingReport, MeshSmoothingResult, PreparedMeshSmoothing,

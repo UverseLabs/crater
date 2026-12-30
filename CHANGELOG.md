@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Splitting a mesh, in every package
+
+#### Fixed
+
+- A plane through vertices, such as one through the center of a sphere, no longer leaves triangles without area along the cut. In Rust, set `SliceOptions::tolerance` to the new `plane_split_tolerance(&mesh)`. The other packages do this on their own. The exception is a split of a `GpuMesh`, which can still leave such triangles.
+- Closing a cut with many outlines or with holes is much faster. A cut near the top of a wavy torus with 496,000 triangles took 25 seconds and now takes a fraction of a second.
+- `split_mesh_by_plane_keeping_flat` closes cut faces with holes, and cuts along vertices and edges. Before, only an exact Boolean could do that.
+
 ### Rust library
 
 #### Added

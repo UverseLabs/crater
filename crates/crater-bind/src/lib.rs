@@ -67,7 +67,7 @@ use crater::{
     PointLocation, PreparedPlaneSlicer, Ray, RefittableMeshQuery, SimplifyTarget, SliceError,
     SliceOptions, SlicePlane, SliceResult, SliceSegmentKind, SplitTriangleSource, Vec3, VertexWeld,
     cleanup_mesh, measure_mesh, orient_mesh, simplify_mesh, split_mesh_by_plane,
-    split_mesh_by_plane_keeping_flat,
+    plane_split_tolerance, split_mesh_by_plane_keeping_flat,
 };
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -183,18 +183,31 @@ impl MeshHandle {
         })
     }
 
+    /// The options for a split of this mesh. Vertices that rounding could have
+    /// put onto the plane count as lying on it.
+    pub(crate) fn split_options(&self, cap: bool, settings: &Value) -> Result<PlaneSplitOptions> {
+        let mut options = split_options(cap, &settings::Settings(settings))?;
+        if options.slice.tolerance == 0.0 {
+            options.slice.tolerance = plane_split_tolerance(&self.shape()?.mesh);
+        }
+        Ok(options)
+    }
+
     /// Cuts where the plain split could not make caps.
     fn split_again(
         &self,
         plane: SlicePlane,
         cap_material: u32,
-        options: PlaneSplitOptions,
+        mut options: PlaneSplitOptions,
     ) -> Result<SplitParts> {
         let shape = &self.shape()?.mesh;
-        match split_mesh_by_plane_keeping_flat(shape, plane, options) {
-            Ok(split) => self.split_parts(split, plane, cap_material),
-            Err(_) => self.split_by_solid(plane, cap_material),
+        for tolerance in [options.slice.tolerance, 0.0] {
+            options.slice.tolerance = tolerance;
+            if let Ok(split) = split_mesh_by_plane_keeping_flat(shape, plane, options) {
+                return self.split_parts(split, plane, cap_material);
+            }
         }
+        self.split_by_solid(plane, cap_material)
     }
 
     /// Cuts with a box that fills the space in front of the plane. This is
@@ -724,7 +737,7 @@ impl MeshHandle {
         cap_material: u32,
         settings: &Value,
     ) -> Result<SplitParts> {
-        let options = split_options(cap, &settings::Settings(settings))?;
+        let options = self.split_options(cap, settings)?;
         let shape = &self.shape()?.mesh;
         let plane = plane(point, normal)?;
         match split_mesh_by_plane(shape, plane, options) {
