@@ -10,9 +10,7 @@
 #[cfg(panic = "abort")]
 compile_error!("build with `--profile python`, or with maturin and without `--release`");
 
-use std::cell::Cell;
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
+use crater_bind::calls::{guarded, quiet_bugs};
 use crater_bind::host::{Error, ErrorKind};
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyValueError};
@@ -22,7 +20,6 @@ mod arrays;
 mod cpu;
 mod details;
 mod gpu;
-mod gpu_ops;
 mod kept;
 mod mesh;
 mod ops;
@@ -59,12 +56,15 @@ create_exception!(
     "The GPU stopped. Make a new `Gpu`."
 );
 
-/// Names of settings are written the way of Python.
+/// Names of settings are written the way of Python, and names of types stay.
 fn snake(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
-    let mut before = ' ';
+    let (mut before, mut small) = (' ', false);
     for c in text.chars() {
-        if c.is_ascii_uppercase() && before.is_ascii_lowercase() {
+        if !before.is_ascii_alphanumeric() {
+            small = c.is_ascii_lowercase();
+        }
+        if small && c.is_ascii_uppercase() && before.is_ascii_lowercase() {
             out.push('_');
             out.push(c.to_ascii_lowercase());
         } else {
@@ -79,24 +79,35 @@ fn raise(error: &Error) -> PyErr {
     let message = snake(&error.to_string());
     match error.kind {
         ErrorKind::Input => PyValueError::new_err(message),
+        ErrorKind::GpuChain => {
+            let how = "opy it to the CPU first";
+            PyValueError::new_err(message.replace(how, "opy it first with .numpy()"))
+        }
         ErrorKind::OpenMesh => OpenMeshError::new_err(message),
-        ErrorKind::Failed => CraterError::new_err(message),
+        ErrorKind::GpuUnavailable => GpuUnavailableError::new_err(message),
+        ErrorKind::GpuLost => GpuLostError::new_err(message),
+        ErrorKind::GpuMemory => GpuMemoryError::new_err(message),
+        ErrorKind::Failed | ErrorKind::Closed | ErrorKind::Bug => CraterError::new_err(message),
     }
 }
 
-fn panicked(reason: &(dyn std::any::Any + Send)) -> PyErr {
-    let text = reason.downcast_ref::<String>().map(String::as_str);
-    let text = text.or_else(|| reason.downcast_ref::<&str>().copied());
-    let place = PLACE.take().unwrap_or_default();
-    let text = text.unwrap_or("it stopped without a reason");
-    CraterError::new_err(format!(
-        "Crater has a bug here, please report it: {text} ({place})"
-    ))
-}
+/// An error on its way to Python, from the engine or from an argument.
+pub struct Fail(PyErr);
 
-thread_local! {
-    /// Where the last bug of this thread is, for the exception.
-    static PLACE: Cell<Option<String>> = const { Cell::new(None) };
+impl From<Error> for Fail {
+    fn from(error: Error) -> Self {
+        Self(raise(&error))
+    }
+}
+impl From<PyErr> for Fail {
+    fn from(error: PyErr) -> Self {
+        Self(error)
+    }
+}
+impl From<Fail> for PyErr {
+    fn from(error: Fail) -> Self {
+        error.0
+    }
 }
 
 /// Runs long work while other Python threads go on.
@@ -104,10 +115,7 @@ fn unlocked<T: Send>(
     py: Python<'_>,
     work: impl FnOnce() -> crater_bind::Result<T> + Send,
 ) -> PyResult<T> {
-    match py.detach(|| catch_unwind(AssertUnwindSafe(work))) {
-        Ok(result) => result.map_err(|error| raise(&error)),
-        Err(reason) => Err(panicked(&*reason)),
-    }
+    py.detach(|| guarded(work)).map_err(|error| raise(&error))
 }
 
 #[pymodule]
@@ -115,9 +123,7 @@ fn _crater(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = m.py();
     // The exception tells everything. This library has a hook of its own, so
     // this does not touch others.
-    std::panic::set_hook(Box::new(|info| {
-        PLACE.set(info.location().map(ToString::to_string));
-    }));
+    quiet_bugs();
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("CraterError", py.get_type::<CraterError>())?;
     m.add("OpenMeshError", py.get_type::<OpenMeshError>())?;

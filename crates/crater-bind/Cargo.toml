@@ -10,7 +10,9 @@ homepage.workspace = true
 publish = false
 
 [features]
-gpu = ["crater/gpu", "dep:wasm-bindgen-futures", "dep:wgpu", "dep:futures-channel", "dep:bytemuck"]
+gpu = ["crater/gpu", "dep:wasm-bindgen-futures", "dep:wgpu", "dep:futures-channel", "dep:bytemuck", "dep:pollster"]
+# Counts buffers, for tests that look for leaks.
+counters = ["gpu", "wgpu/counters"]
 
 [dependencies]
 # Without the default `gpu` feature: no wgpu in the first download of the npm package.
@@ -28,6 +30,7 @@ crater-bind-macros = { path = "../crater-bind-macros" }
 futures-channel = { workspace = true, optional = true }
 glam.workspace = true
 parking_lot.workspace = true
+pollster = { workspace = true, optional = true }
 rayon.workspace = true
 
 [dev-dependencies]

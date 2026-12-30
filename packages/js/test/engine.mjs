@@ -39,7 +39,7 @@ export function uses() {
   // Not what only Python uses.
   const native = /^( *)#\[cfg\(not\(target_arch = "wasm32"\)\)\]\n(?=\1(?:pub |impl |async |fn ))(?:.*\n)*?\1\}\n/gm;
   const told = /\b(?:listening!\((?:[^\n]*\);$|[\s\S]*?^ *\);$)|listening! \{\n[\s\S]*?^( *)\}$|note!\([^;]*;)/gm;
-  const others = /\/(native|finish|placing|gpu_live|kept|gpu_chain)\.rs$|\/reports\//;
+  const others = /\/(native|finish|placing|gpu_live|kept|gpu_chain)\.rs$|\/(reports|calls)\//;
   const all = files(join(crates, 'crater-bind/src')).filter((file) => !others.test(file)).map((file) => code(read(file).replace(native, '').replace(told, '')));
   const text = all.join('\n');
   const words = new Set(text.match(/\w+/g));

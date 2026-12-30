@@ -6,6 +6,8 @@
 //!
 //! The names of settings and results are those of JavaScript. A binding turns
 //! them into its own style.
+// The settings of the engine are nested deeply.
+#![recursion_limit = "512"]
 /// Only for callers that listen, and never in the web.
 macro_rules! note {
     ($report:expr $(, $input:expr)*) => {
@@ -26,6 +28,8 @@ macro_rules! listening {
 }
 
 pub mod attributes;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod calls;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod finish;
 #[cfg(feature = "gpu")]

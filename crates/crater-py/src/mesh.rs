@@ -1,37 +1,17 @@
 //! `crater.Mesh`.
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use crater::{Mat4, MeshAttributes};
 use crater_bind::MeshHandle;
+use crater_bind::calls::{Checks, Placed, Shared};
 use crater_bind::placing::transformed;
 use numpy::{PyArray1, PyArray2};
-use parking_lot::Mutex;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PyTuple};
 
 use crate::arrays::{float_rows, index_rows, list, matrix, view, view_list};
-use crate::gpu::Inner;
-use crate::unlocked;
-
-/// What a `Mesh` and everything that works with it share.
-pub struct Shared {
-    pub handle: Arc<MeshHandle>,
-    pub number: u64,
-    /// Where the GPU holds something for this mesh, which goes with it.
-    pub gpus: Mutex<Vec<Weak<Inner>>>,
-}
-
-impl Drop for Shared {
-    fn drop(&mut self) {
-        for gpu in self.gpus.get_mut().drain(..) {
-            if let Some(gpu) = gpu.upgrade() {
-                gpu.forget(self.number);
-            }
-        }
-    }
-}
+use crate::{raise, unlocked};
 
 /// A triangle mesh. It never changes, so Crater can keep what it prepared for
 /// it, and several threads can use it at the same time.
@@ -44,12 +24,7 @@ impl Mesh {
     }
 
     pub fn shared(handle: Arc<MeshHandle>) -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        Self(Arc::new(Shared {
-            handle,
-            number: NEXT.fetch_add(1, Ordering::Relaxed),
-            gpus: Mutex::default(),
-        }))
+        Self(Shared::new(handle))
     }
 
     pub fn mesh(&self) -> &crater::Mesh {
@@ -58,10 +33,7 @@ impl Mesh {
 
     /// For operations that need something to work on.
     pub fn full(&self) -> PyResult<Arc<Shared>> {
-        if self.mesh().triangle_count() == 0 {
-            return Err(PyValueError::new_err("the mesh has no triangles"));
-        }
-        Ok(self.0.clone())
+        self.0.full().map_err(|error| raise(&error))
     }
 }
 
@@ -220,13 +192,6 @@ impl BooleanResult {
     }
 }
 
-/// A mesh in its place.
-#[derive(Clone)]
-pub struct Placed {
-    pub mesh: Arc<Shared>,
-    pub matrix: Mat4,
-}
-
 /// A `Mesh`, or a pair of a mesh and a matrix.
 pub fn placed(from: &Bound<'_, PyAny>) -> PyResult<Placed> {
     if let Ok(mesh) = from.cast::<Mesh>() {
@@ -299,16 +264,9 @@ impl<'py> FromPyObject<'_, 'py> for Angle {
 }
 
 /// What `reject` asks for.
-pub struct Checks {
-    pub defects: Vec<String>,
-    pub angle: Angle,
-}
-
-impl Checks {
-    pub fn run(&self, mesh: &MeshHandle) -> crater_bind::Result<()> {
-        if self.defects.is_empty() {
-            return Ok(());
-        }
-        mesh.refuse(self.defects.clone(), self.angle.0)
+pub fn checks(defects: Vec<String>, angle: Angle) -> Checks {
+    Checks {
+        defects,
+        angle: angle.0,
     }
 }

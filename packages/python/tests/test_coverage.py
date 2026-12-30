@@ -37,7 +37,8 @@ def test_everything_in_the_shared_layer():
         for path in shared
         for name in re.findall(r"^(?: {4})?pub (?:async )?fn (\w+)", for_js.sub("", code(path)), re.MULTILINE)
     }
-    calls = "\n".join(code(path) for path in (CRATES / "crater-py/src").glob("*.rs"))
+    folders = "crater-py/src", "crater-bind/src/calls"
+    calls = "\n".join(code(path) for folder in folders for path in (CRATES / folder).glob("*.rs"))
     assert len(names) > 100
     left = {name for name in names if not re.search(rf"\b{name}\b", calls)}
     assert left == LEFT

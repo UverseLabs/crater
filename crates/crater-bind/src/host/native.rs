@@ -18,6 +18,18 @@ pub enum ErrorKind {
     Input,
     /// A mesh had to be closed.
     OpenMesh,
+    /// There is no GPU that Crater can use.
+    GpuUnavailable,
+    /// The GPU stopped, and everything on it is gone.
+    GpuLost,
+    /// It did not fit into the memory of the GPU.
+    GpuMemory,
+    /// The engine cannot do this with something that is only on the GPU.
+    GpuChain,
+    /// Something was closed before.
+    Closed,
+    /// The engine stopped where it never should.
+    Bug,
 }
 
 /// What went wrong, in words for the caller.

@@ -72,8 +72,12 @@ class Uses:
         paths = [path for path in sorted(paths) if path.name not in only_js and "reports" not in path.parts]
         files = [code(path) for path in paths]
         self.text = "\n".join(files)
-        # Python's own functions have names of the engine, too.
-        shared = [file for path, file in zip(paths, files, strict=True) if "crater-bind" in path.parts]
+        # The functions of the bindings have names of the engine, too.
+        shared = [
+            file
+            for path, file in zip(paths, files, strict=True)
+            if "crater-bind" in path.parts and "calls" not in path.parts
+        ]
         self.calls = "\n".join(shared)
         # These set the arrays of a mesh, which have the names of settings.
         others = "finish.rs", "placing.rs"

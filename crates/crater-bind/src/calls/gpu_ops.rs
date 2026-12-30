@@ -5,18 +5,18 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::Poll;
 
-use crater_bind::gpu_mesh::{GpuMeshCache, Hits, Nearest};
-use crater_bind::gpu_ops::GpuArrays;
-use crater_bind::host::{Error, Value};
-use crater_bind::ops::Merger;
-use crater_bind::{self as bind, Result};
 use pollster::block_on;
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
-use crate::gpu::{Engines, Inner, Tree};
-use crate::mesh::{Checks, Shared};
-use crate::ops::{Args, Meshes, Out, openings, padding, sheets_of, sides};
+use super::gpu::{Engines, Gpu, Tree};
+use super::ops::{Out, openings, padding, pair, ready, sheets_of, sides};
+use super::{Call, Checks, Shared};
+use crate::gpu_mesh::{GpuMeshCache, Hits, Nearest};
+use crate::gpu_ops::GpuArrays;
+use crate::host::{Error, ErrorKind, Value};
+use crate::ops::Merger;
+use crate::{self as bind, Result};
+
+type Prepared<T, C> = std::result::Result<T, <C as Call>::Fail>;
 
 /// What an operation returns.
 pub enum Got {
@@ -50,8 +50,13 @@ impl From<[Option<GpuArrays>; 2]> for Got {
 /// `true` when the result should stay on the GPU.
 pub type Work = Box<dyn FnOnce(&Engines, &Checks, bool) -> Result<Got> + Send>;
 
-fn cpu_only(what: &str) -> PyErr {
-    PyValueError::new_err(format!("{what} exists on the CPU only"))
+fn cpu_only(what: &str) -> Error {
+    crate::bad(format!("{what} exists on the CPU only"))
+}
+
+/// The engine cannot go on with a mesh that is only on the GPU.
+pub(super) fn no_chain(text: &str) -> Error {
+    Error::of(ErrorKind::GpuChain, text)
 }
 
 fn is_empty(settings: &Value) -> bool {
@@ -60,26 +65,27 @@ fn is_empty(settings: &Value) -> bool {
 
 /// The same for a mesh that is only on the GPU. `None` where the engine cannot
 /// do that yet.
-pub fn prepare_kept(
+pub fn prepare_kept<C: Call>(
     name: &str,
     mesh: Arc<GpuArrays>,
     tree: &Tree,
-    a: Args,
+    a: &C,
     s: Value,
-) -> PyResult<Option<Work>> {
+) -> Prepared<Option<Work>, C> {
     /// Work with the search tree that `move_vertices` gave the mesh.
     macro_rules! find {
         (|$e:ident, $m:ident, $tree:ident| $work:expr) => {{
             if tree.lock().is_none() {
-                return Err(PyValueError::new_err(format!(
-                    "{name} takes a GpuMesh only when it is the newest one from move_vertices. \
-                     Copy it first with .numpy()"
-                )));
+                return Err(no_chain(&format!(
+                    "{name} takes a mesh on the GPU only when it is the newest one from \
+                     move_vertices. Copy it to the CPU first"
+                ))
+                .into());
             }
             let tree = tree.clone();
             Box::new(move |engines: &Engines, _: &Checks, _: bool| {
                 let ($e, $m, own) = (&engines.mesh, &*mesh, tree.lock());
-                let gone = || Error::new("another thread moved this GpuMesh meanwhile");
+                let gone = || Error::new("another thread moved this mesh meanwhile");
                 let $tree = own.as_ref().ok_or_else(gone)?;
                 let _ = $m;
                 Ok($work)
@@ -113,9 +119,11 @@ pub fn prepare_kept(
         "split" => {
             let (point, normal) = (a.place("point")?, a.place("normal")?);
             if a.flag("cap")? {
-                return Err(PyValueError::new_err(
-                    "a cap needs the mesh on the CPU. Pass cap=False, or copy it first with .numpy()",
-                ));
+                return Err(no_chain(&format!(
+                    "a cap needs the mesh on the CPU. Pass {}, or copy it to the CPU first",
+                    a.set("cap", false)
+                ))
+                .into());
             }
             with!(|e, m| e.split_kept(m, &point, &normal, &s))
         }
@@ -137,14 +145,14 @@ pub type Start = Box<dyn for<'a> FnOnce(&'a Engines) -> Later<'a> + Send>;
 
 /// An operation that can wait together with others, or `None`. It must not
 /// hold a lock that the same operation on another mesh needs.
-pub fn prepare_together(
-    gpu: &Arc<Inner>,
+pub fn prepare_together<C: Call>(
+    gpu: &Arc<Gpu>,
     name: &str,
     own: Arc<Shared>,
     checks: Checks,
-    a: Args,
+    a: &C,
     s: Value,
-) -> PyResult<Option<Start>> {
+) -> Prepared<Option<Start>, C> {
     let cache = gpu.prepared(&own);
     macro_rules! with {
         (|$e:ident, $m:ident, $c:ident| $work:expr) => {
@@ -224,13 +232,13 @@ pub async fn together<T>(mut waiting: Vec<Pin<Box<dyn Future<Output = T> + '_>>>
     done.into_iter().flatten().collect()
 }
 
-/// Prepares an operation: everything that needs Python happens here, and the
-/// rest in the function that it returns.
-pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) -> PyResult<Work> {
+/// Prepares an operation: everything that needs the caller happens here, and
+/// the rest in the function that it returns.
+pub fn prepare<C: Call>(gpu: &Arc<Gpu>, name: &str, a: &C, s: Value) -> Prepared<Work, C> {
     /// Work on one mesh, with what the GPU holds for it.
     macro_rules! with {
         (|$e:ident, $m:ident, $c:ident, $keep:ident| $work:expr) => {{
-            let own = meshes.one()?;
+            let own = a.one()?;
             let cache: Arc<GpuMeshCache> = gpu.prepared(&own);
             Box::new(move |engines: &Engines, checks: &Checks, $keep: bool| {
                 checks.run(&own.handle)?;
@@ -305,7 +313,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
         }
         "weld" => {
             if a.number("distance")? != 0.0 {
-                return Err(cpu_only("joining vertices within a distance"));
+                return Err(cpu_only("joining vertices within a distance").into());
             }
             with!(|e, m, c, keep| either!(keep, e.weld_on_gpu(m, s), e.weld(m, s)))
         }
@@ -332,9 +340,10 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
         "split" => {
             let (point, normal) = (a.place("point")?, a.place("normal")?);
             let (cap, material) = (a.flag("cap")?, a.count("cap_material")?);
+            let open = a.set("cap", false);
             with!(|e, m, c, keep| {
                 if cap {
-                    bind::check_closed_or(m, "The mesh", "cap=False")?;
+                    bind::check_closed_or(m, "The mesh", &open)?;
                 }
                 let kept = if keep && !cap {
                     let own = (point.clone(), normal.clone(), s.clone());
@@ -354,7 +363,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
 
         // Several meshes.
         "merge" => {
-            let ready = meshes.placed(false)?;
+            let ready = ready(a.placed()?, false)?;
             Box::new(move |engines, checks, _keep| {
                 let mut merger = Merger::new();
                 for (mesh, place) in ready(checks)? {
@@ -364,9 +373,9 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
             })
         }
         "field_boolean" => {
-            let (operation, sheets) = (a.text("operation")?, sheets_of(&a)?);
+            let (operation, sheets) = (a.text("operation")?, sheets_of(a)?);
             let (steps, open) = (a.count("resolution")?, a.flag("allow_open")?);
-            let ready = meshes.pair(false)?;
+            let ready = pair(a.placed()?, false)?;
             Box::new(move |engines, checks, keep| {
                 let pair = ready(checks)?;
                 let sheets = openings(&pair, sheets.as_deref(), open)?.to_vec();
@@ -385,7 +394,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
             })
         }
         "collisions" => {
-            let ready = meshes.pair(false)?;
+            let ready = pair(a.placed()?, false)?;
             Box::new(move |engines, checks, keep| {
                 let [(a, at), (b, bt)] = ready(checks)?;
                 let (at, bt, e) = (at.to_vec(), bt.to_vec(), &engines.mesh);
@@ -398,7 +407,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
         }
         "compare" => {
             let detail = a.count("detail")?;
-            let ready = meshes.pair(false)?;
+            let ready = pair(a.placed()?, false)?;
             Box::new(move |engines, checks, _keep| {
                 let [(a, at), (b, bt)] = ready(checks)?;
                 let (at, bt) = (at.to_vec(), bt.to_vec());
@@ -430,14 +439,14 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
         "curvature" => with!(|e, m, c, _keep| wait!(e.curvature(m, c, s))),
         "geodesic_distances" => {
             if a.flag("exact")? {
-                return Err(cpu_only("exact=True"));
+                return Err(cpu_only(&a.set("exact", true)).into());
             }
             let sources = a.uints("sources")?;
             with!(|e, m, c, _keep| wait!(e.geodesics(m, c, sources, s)))
         }
         "geodesic_path" => {
             if a.flag("exact")? {
-                return Err(cpu_only("exact=True"));
+                return Err(cpu_only(&a.set("exact", true)).into());
             }
             let (from, to) = (a.count("start")?, a.count("end")?);
             with!(|e, m, c, _keep| wait!(e.geodesic_path(m, c, from, to, s)))
@@ -450,7 +459,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
             let mut s = s;
             if let Value::Object(fields) = &mut s {
                 if fields.iter().any(exact) {
-                    return Err(cpu_only("exact=True"));
+                    return Err(cpu_only(&a.set("exact", true)).into());
                 }
                 fields.retain(|(name, _)| name != "exact");
             }
@@ -472,7 +481,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
         )),
         "vertex_neighbors" => {
             if a.flag("only")? {
-                return Err(cpu_only("only=True"));
+                return Err(cpu_only(&a.set("only", true)).into());
             }
             let (rings, distance) = (a.count("rings")?, a.maybe_number("distance")?);
             let two = rings == 2 && distance.is_none() && is_empty(&s);
@@ -522,9 +531,10 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
         "distance_field" => {
             let (size, sign) = (a.uints("size")?, a.text("sign")?);
             let own = a.maybe_number("padding")?;
+            let open = a.set("signed", false);
             with!(|e, m, c, _keep| {
                 if !matches!(sign.as_str(), "none" | "sheet") {
-                    bind::check_closed_or(m, "The mesh", "signed=False")?;
+                    bind::check_closed_or(m, "The mesh", &open)?;
                 }
                 wait!(e.distance_field(m, c, size, padding(m, own), sign, s))
             })
@@ -580,9 +590,9 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
             let (points, queries) = (a.points("points")?, a.points("queries")?);
             let (count, distance) = (a.count("count")?, a.maybe_number("distance")?);
             if distance.is_some() && points != queries {
-                return Err(cpu_only(
-                    "distance with queries that are not the points themselves",
-                ));
+                return Err(
+                    cpu_only("distance with queries that are not the points themselves").into(),
+                );
             }
             free!(|e, _keep| match distance {
                 Some(distance) => wait!(e.points_within(points, distance)),
@@ -619,7 +629,7 @@ pub fn prepare(gpu: &Arc<Inner>, name: &str, meshes: Meshes, a: Args, s: Value) 
                 wait!(e.outliers(points, count, distance, deviations, s))
             })
         }
-        _ => return Err(cpu_only(name)),
+        _ => return Err(cpu_only(name).into()),
     })
 }
 
