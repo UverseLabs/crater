@@ -74,7 +74,7 @@ class Editor {
   private transformer: Transformer;
   /** The arrows that move the origin. */
   private zero: OriginHandle;
-  private tool: Tool = 'select';
+  private tool: Tool = 'move';
   private shading: Shading = 'solid';
   private edit?: MeshEdit;
   private element: Element = 'face';
@@ -273,7 +273,7 @@ class Editor {
     shapes.setAttribute('aria-haspopup', 'menu');
     shapes.addEventListener('click', () => showMenu(shapes, this.addMenu()));
     column.append(shapes);
-    this.setTool('select');
+    this.setTool('move');
   }
 
   private buildStage() {
@@ -1956,7 +1956,7 @@ class Editor {
         '+': () => (this.edit!.grow(), this.refresh(false)),
         Escape: () => this.leaveEdit(true),
       });
-    } else actions.Escape = () => (this.tool === 'box' ? this.setTool('select') : this.selectNone());
+    } else actions.Escape = () => (this.tool === 'box' ? this.setTool('move') : this.selectNone());
     // Tab only where the view has the focus, so the keyboard still reaches every button.
     if (k === 'Tab' && (on === this.view.canvas || on === document.body)) return run(() => this.toggleEdit());
     if (actions[k]) run(actions[k]);
