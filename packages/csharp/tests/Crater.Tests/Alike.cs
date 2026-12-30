@@ -147,8 +147,14 @@ namespace Crater.Tests
             _ => throw new NotSupportedException(own.GetType().ToString()),
         };
 
+        // The last digits depend on the processor and the system, because sine and others do.
+        // With results from another computer, CRATER_ROUNDING says how much may differ.
+        private static readonly double Rounding = double.Parse(
+            Environment.GetEnvironmentVariable("CRATER_ROUNDING") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+
         private static void Numbers(double[] want, double[] got, string where, double tolerance)
         {
+            tolerance = Math.Max(tolerance, Rounding);
             Assert.True(want.Length == got.Length, $"{where} has {got.Length} numbers instead of {want.Length}");
             for (int i = 0; i < want.Length; i++)
             {

@@ -221,6 +221,16 @@ NEVER = {
 SHAPES = {("Known", "known"), ("Known", "values"), ("Rows", "offsets"), ("Rows", "values")}
 
 
+def test_many_matrices_are_one_array():
+    with crater.details() as calls:
+        crater.align_points(GEAR, LUMP)
+    (own, *_) = calls[0].reports
+    turns = own.candidates.transform
+    assert isinstance(turns, np.ndarray)
+    assert turns.shape == (len(own.candidates.candidate_index), 4, 4)
+    assert np.array_equal(turns[:, 3], np.tile([0, 0, 0, 1], (len(turns), 1)))
+
+
 def test_every_field_arrives(gpu):
     seen = seen_fields(crater) | seen_fields(gpu)
     assert seen - SHAPES - engine.told() == set(), "scripts/reports.py does not know these"

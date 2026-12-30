@@ -108,6 +108,10 @@ fn told<'py>(
         }
         // With the movement in the last column.
         Told::Matrix(matrix) => shaped(py, matrix.transpose().to_cols_array().to_vec(), &[4])?,
+        Told::Matrices(all) => {
+            let all = all.iter().flat_map(|one| one.transpose().to_cols_array());
+            shaped(py, all.collect(), &[rows, &[4, 4]].concat())?
+        }
         Told::Flags(all) => shaped(py, all, rows)?,
         Told::Bytes(all) => shaped(py, all, rows)?,
         Told::Uints(all) => shaped(py, all, rows)?,

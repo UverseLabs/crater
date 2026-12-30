@@ -35,6 +35,7 @@ pub enum Told {
     Names(Vec<u8>, &'static [&'static str]),
     Texts(Vec<String>),
     Matrix(Mat4),
+    Matrices(Vec<Mat4>),
     /// An array with these sizes after the first one.
     Shaped(Box<Told>, Vec<usize>),
     List(Vec<Told>),
@@ -217,7 +218,7 @@ impl Tell for Mat4 {
         Told::Matrix(*self)
     }
     fn rows(items: &[&Self]) -> Told {
-        Told::List(items.iter().map(|item| item.tell()).collect())
+        Told::Matrices(items.iter().map(|item| **item).collect())
     }
 }
 

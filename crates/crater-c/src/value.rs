@@ -244,6 +244,9 @@ impl Node {
                 Self::Array(numbers, _) => Self::Array(numbers, sizes.iter().product()),
                 other => other,
             },
+            Told::Matrices(all) => {
+                Self::list(all.into_iter().map(|one| Self::told(Told::Matrix(one))))
+            }
             Told::List(all) => Self::list(all.into_iter().map(Self::told)),
             Told::Report(name, fields) => Self::report(fields, name),
             Told::Reports(name, fields) => Self::report(fields, &format!("{name}Rows")),

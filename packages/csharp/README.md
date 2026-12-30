@@ -354,7 +354,11 @@ something that is neither in C# nor in the lists.
 `LevelSet`, `Reconstruct`, `ConvexHull` and the Minkowski operations return new
 surfaces without UVs, colours or materials. `Repair` keeps only the materials.
 
-SYSTEMS
+**Systems.** The package has libraries for Windows (x64), macOS 11 and newer (Apple
+silicon and Intel) and Linux with glibc 2.17 or newer (x64 and ARM). Alpine, Windows
+on ARM, iOS, Android and WebAssembly are missing. It needs .NET Core 3.0 or newer, and
+.NET Framework does not work. The tests run every operation on the GPU on macOS and
+Windows. On Linux we tested the CPU only.
 
 ## C and C++
 

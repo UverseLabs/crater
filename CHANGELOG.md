@@ -8,6 +8,18 @@
 
 - The Cargo features `dx12`, `vulkan`, `metal` and `gles` choose which graphics systems are built in. `gpu` still turns on all of them, and nothing changes if you keep the defaults.
 
+### C# package
+
+#### Added
+
+- `Crater.Mesh`, a package for .NET with all 96 operations on the CPU and 56 of them on the GPU. Results can stay on the GPU, and twelve operations take them from there. Every operation also has an `Async` version. The [README](packages/csharp/README.md) lists what the engine has and the package does not.
+
+### C interface
+
+#### Added
+
+- `crates/crater-c`, a C library and a header with the same operations. The header works in C++, too.
+
 ### Python package
 
 #### Fixed
