@@ -38,56 +38,29 @@ engines, CAD, 3D printing and simulation.
   your three.js meshes.
 - **Free to ship.** MIT, commercial use included.
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-**JavaScript and three.js**
+**JavaScript and three.js** · [Documentation](packages/js/README.md) · [three.js guide](docs/guides/mesh-boolean-threejs.md)
 
 ```sh
 npm install @uverse.dev/crater
 ```
 
-[Documentation](packages/js/README.md) · [three.js guide](docs/guides/mesh-boolean-threejs.md)
-
-</td>
-<td width="50%" valign="top">
-
-**Python**
+**Python** · [Documentation](packages/python/README.md)
 
 ```sh
 pip install crater-mesh
 ```
 
-[Documentation](packages/python/README.md)
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-**C# and .NET**
+**C# and .NET** · [Documentation](packages/csharp/README.md)
 
 ```sh
 dotnet add package Crater.Mesh
 ```
 
-[Documentation](packages/csharp/README.md)
-
-</td>
-<td width="50%" valign="top">
-
-**Rust**
+**Rust** · [API reference](https://docs.rs/crater-mesh) · [First program](#install)
 
 ```sh
 cargo add crater-mesh
 ```
-
-[API reference](https://docs.rs/crater-mesh) · [First program](#install)
-
-</td>
-</tr>
-</table>
 
 https://github.com/user-attachments/assets/3ac6070c-0942-4b66-b8f2-a328c8382d4c
 
