@@ -166,7 +166,7 @@ fn advance() {
   let a=has(f,low);let b=has(f,high);if(!a && !b){continue;}
   let flag=select(0u,1u,a)|select(0u,2u,b);
   for(var h=0u;h<3u;h++){let v=f[h];let acquired_both=tag_vertex(v,flag,epoch);if acquired_both&&v!=low&&v!=high{sharedNeighbors++;}}
-  if(a && b){if(cf<2u){for(var h=0u;h<3u;h++){if(f[h]!=low && f[h]!=high){opp[cf]=f[h];}}} cf++;}
+  if(a && b){if(cf<2u){for(var h=0u;h<3u;h++){if(f[h]!=low && f[h]!=high){opp=select(opp,vec2<u32>(f[h]),vec2<u32>(0u,1u)==vec2<u32>(cf));}}} cf++;}
  }
  if(cf!=2u || opp.x==opp.y){state[0]=2u;return;}
 
