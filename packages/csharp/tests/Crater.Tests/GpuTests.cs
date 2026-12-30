@@ -191,6 +191,7 @@ namespace Crater.Tests
                     foreach (Matrix4x4 place in new[] { At(0.6f), Matrix4x4.CreateRotationY(1) * At(0.7f, 0.1f), Matrix4x4.CreateScale(-1, 1, 1) * At(0.5f) })
                     {
                         preview.Move(place);
+                        Assert.Equal(dressed, preview.HasMaterials);
                         using Mesh want = operation switch
                         {
                             BooleanOperation.Subtract => Cpu.Subtract(a, (b, place)),

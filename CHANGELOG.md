@@ -29,6 +29,7 @@
 ### C# package
 
 - The package brings Microsoft's shader compiler for DirectX 12. With it `new Gpu()` takes about 3 seconds instead of 20.
+- `GpuPreview.HasMaterials` was always `false`, also when the result had materials.
 
 ## C# package 1.1.1 - 2026-12-30
 

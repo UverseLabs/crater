@@ -174,6 +174,11 @@ impl LiveBoolean {
 
     /// Whether the result has this channel.
     pub fn has(&self, channel: &str) -> bool {
+        if channel == "materials" {
+            let second = self.second.as_ref().map(|own| own.mesh.mesh());
+            let mut both = [Some(self.first.mesh()), second].into_iter().flatten();
+            return both.any(|mesh| mesh.triangle_materials().is_some());
+        }
         let found = CHANNELS.iter().find(|(name, ..)| *name == channel);
         found.is_some_and(|(_, _, get)| get(self.first.mesh()).is_some())
     }
