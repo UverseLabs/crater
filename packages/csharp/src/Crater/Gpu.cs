@@ -38,8 +38,25 @@ namespace Crater
             return (IntPtr)found;
         }
 
+        /// <summary>
+        /// Opens the graphics device of another program in this process, such as a
+        /// game engine, so that both can share buffers. Throws a
+        /// <see cref="GpuUnavailableException"/> when that is not possible.
+        /// </summary>
+        public Gpu(GpuDevice device) : this(Start(device)) { }
+
+        private static IntPtr Start(GpuDevice device)
+        {
+            CraterGpu* found;
+            Call.Check(Native.crater_gpu_new_shared((int)device.System, (void*)device.Handle, &found));
+            return (IntPtr)found;
+        }
+
         /// <summary>Connects in the background.</summary>
         public static Task<Gpu> StartAsync() => Task.Run(() => new Gpu());
+
+        /// <summary>Opens the graphics device of another program in the background.</summary>
+        public static Task<Gpu> StartAsync(GpuDevice device) => Task.Run(() => new Gpu(device));
 
         /// <summary>The name of the GPU.</summary>
         public string Name { get; }
@@ -220,6 +237,27 @@ namespace Crater
     /// </summary>
     public sealed unsafe partial class GpuKept
     {
+        /// <summary>
+        /// A mesh from buffers of another program on the same GPU, such as a game
+        /// engine. It is a copy on the GPU, and nothing goes through ordinary memory.
+        /// The operations that take a <see cref="GpuMesh"/> can go on with it.
+        /// </summary>
+        /// <param name="buffers">Where the arrays are. Positions and indices are needed.</param>
+        /// <param name="vertexCount">How many vertices there are. Every index has to be smaller, and Crater does not check that.</param>
+        /// <param name="triangleCount">How many triangles there are.</param>
+        /// <param name="wait">When the other program has written the buffers. Null when that is already so. They have to live until then.</param>
+        public GpuMesh FromBuffers(in GpuBuffers buffers, int vertexCount, int triangleCount, GpuEvent? wait = null)
+        {
+            if (vertexCount < 0) throw new ArgumentOutOfRangeException(nameof(vertexCount));
+            if (triangleCount < 0) throw new ArgumentOutOfRangeException(nameof(triangleCount));
+            using var call = new Call();
+            CraterGpuMeshBuffers from = buffers.Native;
+            CraterGpuEvent before = GpuEvent.From(wait);
+            CraterGpuMesh* found;
+            Call.Check(Native.crater_gpu_mesh_from_buffers(call.Use(gpu), &from, (nuint)vertexCount, (nuint)triangleCount, wait is null ? null : &before, &found));
+            return new GpuMesh(found);
+        }
+
         private readonly Gpu gpu;
 
         internal GpuKept(Gpu gpu) => this.gpu = gpu;

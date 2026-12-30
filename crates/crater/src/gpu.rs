@@ -1027,6 +1027,8 @@ struct GpuResidentAllocation {
 }
 
 pub struct GpuEngineBuilder {
+    #[cfg(not(target_arch = "wasm32"))]
+    shared_device: Option<crate::gpu_share::SharedDevice>,
     cpu_builder: EngineBuilder,
     gpu_crossover_work: u64,
     gpu_cache_capacity_bytes: usize,
@@ -1052,6 +1054,8 @@ pub struct GpuEngineBuilder {
 impl Default for GpuEngineBuilder {
     fn default() -> Self {
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            shared_device: None,
             cpu_builder: EngineBuilder::default(),
             gpu_crossover_work: DEFAULT_GPU_CROSSOVER_WORK,
             gpu_cache_capacity_bytes: DEFAULT_GPU_CACHE_CAPACITY_BYTES,
@@ -1166,6 +1170,18 @@ impl GpuEngineBuilder {
     /// Explicit readback welds the stream by its exact lattice-edge IDs.
     pub fn gpu_preview_triangle_soup(mut self, enabled: bool) -> Self {
         self.gpu_preview_triangle_soup = enabled;
+        self
+    }
+
+    /// Opens the graphics card of another program in this process, such as a
+    /// game engine, so that both can share buffers. See [`crate::gpu_share`].
+    ///
+    /// # Safety
+    ///
+    /// The device is alive until the engine is built.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub unsafe fn shared_device(mut self, device: crate::gpu_share::SharedDevice) -> Self {
+        self.shared_device = Some(device);
         self
     }
 
@@ -1285,6 +1301,8 @@ impl GpuEngineBuilder {
         Ok(GpuEngine {
             cpu: self.cpu_builder.build(),
             gpu: GpuContext::new(GpuContextOptions {
+                #[cfg(not(target_arch = "wasm32"))]
+                shared_device: self.shared_device,
                 cache_capacity_bytes: self.gpu_cache_capacity_bytes,
                 field_cache_capacity_bytes: self.gpu_field_cache_capacity_bytes,
                 scratch_capacity_bytes: self.gpu_scratch_capacity_bytes,
@@ -3929,6 +3947,8 @@ type ReadbackConsumer<'a> = dyn FnMut(&[f32], Option<&[u32]>) -> Result<()> + 'a
 type OwnedReadback = (Option<Vec<f32>>, Option<Vec<u32>>);
 
 struct GpuContextOptions {
+    #[cfg(not(target_arch = "wasm32"))]
+    shared_device: Option<crate::gpu_share::SharedDevice>,
     cache_capacity_bytes: usize,
     field_cache_capacity_bytes: usize,
     scratch_capacity_bytes: usize,
@@ -4161,6 +4181,8 @@ struct GpuContext {
 impl GpuContext {
     async fn new(options: GpuContextOptions) -> Result<Self> {
         let GpuContextOptions {
+            #[cfg(not(target_arch = "wasm32"))]
+            shared_device,
             cache_capacity_bytes,
             field_cache_capacity_bytes,
             scratch_capacity_bytes,
@@ -4181,9 +4203,24 @@ impl GpuContext {
         } = options;
         // Vulkan first, as `GpuMeshDevice::request`: an all-backends request
         // made while other devices are being created can land on D3D12.
-        let (instance, adapter) = crate::gpu_asset::request_instance_adapter(wgpu::Backends::all())
-            .await
-            .ok_or_else(|| Error::GpuInitialization(crate::gpu_asset::no_adapter().into()))?;
+        #[cfg(target_arch = "wasm32")]
+        let shared = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        let shared = match shared_device {
+            // SAFETY: `GpuEngineBuilder::shared_device` asks for the same.
+            Some(device) => Some(
+                unsafe { crate::gpu_share::adapter_of(device) }
+                    .await
+                    .map_err(|error| Error::GpuInitialization(error.to_string()))?,
+            ),
+            None => None,
+        };
+        let (instance, adapter) = match shared {
+            Some(found) => found,
+            None => crate::gpu_asset::request_instance_adapter(wgpu::Backends::all())
+                .await
+                .ok_or_else(|| Error::GpuInitialization(crate::gpu_asset::no_adapter().into()))?,
+        };
         let raw_info = adapter.get_info();
         let preview_triangle_soup_max_samples = preview_triangle_soup_max_samples(raw_info.backend);
         let timestamp_queries = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
@@ -4212,15 +4249,31 @@ impl GpuContext {
         }
         let adapter_limits = adapter.limits();
         let stable_render_supported = adapter_limits.max_storage_buffers_per_shader_stage >= 12;
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("BoolCompute device"),
-                required_features,
-                required_limits: adapter_limits,
-                ..Default::default()
-            })
-            .await
-            .map_err(|error| Error::GpuInitialization(error.to_string()))?;
+        let descriptor = wgpu::DeviceDescriptor {
+            label: Some("BoolCompute device"),
+            required_features,
+            required_limits: adapter_limits,
+            ..Default::default()
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let shared = match shared_device {
+            // SAFETY: As above.
+            Some(other) => Some(
+                unsafe { crate::gpu_share::device_of(other, &adapter, &descriptor) }
+                    .await
+                    .map_err(|error| Error::GpuInitialization(error.to_string()))?,
+            ),
+            None => None,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let shared = None;
+        let (device, queue) = match shared {
+            Some(made) => made,
+            None => adapter
+                .request_device(&descriptor)
+                .await
+                .map_err(|error| Error::GpuInitialization(error.to_string()))?,
+        };
 
         let validation_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {

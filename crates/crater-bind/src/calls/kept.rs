@@ -1,6 +1,7 @@
 //! Results other than meshes in the memory of the GPU.
 use std::sync::Arc;
 
+use crater::gpu_share::{SharedBuffer, SharedEvent};
 use parking_lot::Mutex;
 use pollster::block_on;
 
@@ -9,6 +10,7 @@ use super::gpu_ops::hops;
 use super::ops::{nearest_points, ray_hits};
 use crate::gpu_mesh::{Hits, Nearest};
 use crate::gpu_ops::GpuArrays;
+use crate::gpu_ops::share::{Format, Rows};
 use crate::host::{Error, Value};
 use crate::{Contours, Result};
 
@@ -102,6 +104,36 @@ impl Kept {
             engines.download(&[(&part.buffer, part.bytes())], |_, bytes| {
                 out.copy_from_slice(bytes);
             })
+        })
+    }
+
+    /// Copies one of its lists into a buffer of another program.
+    ///
+    /// # Safety
+    ///
+    /// As for [`super::gpu::GpuMesh::share`].
+    pub unsafe fn share_part(
+        &self,
+        index: usize,
+        to: SharedBuffer,
+        wait: Option<SharedEvent>,
+        signal: Option<SharedEvent>,
+    ) -> Result<()> {
+        let contents = self.open()?;
+        let part = &contents.parts[index];
+        if part.bytes() == 0 {
+            return Err(crate::bad("the array is empty"));
+        }
+        let rows = Rows {
+            buffer: to,
+            stride: 0,
+            format: Format::Words,
+        };
+        let find = |_: &str| Some((part.buffer.clone(), part.bytes().div_ceil(4)));
+        // SAFETY: The caller promises the same.
+        self.gpu.run(|engines| unsafe {
+            let engine = &engines.mesh;
+            engine.share_out(find, &[(&part.name, 1, rows)], wait, signal)
         })
     }
 

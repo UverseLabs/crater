@@ -167,6 +167,28 @@ namespace Crater
             memory.Fill(VertexCount, TriangleCount, to => Native.crater_gpu_mesh_read_into((CraterGpuMesh*)own, to));
         }
 
+        /// <summary>
+        /// Copies the arrays into buffers of another program on the same GPU,
+        /// such as the vertex buffer of a game engine. Nothing goes through
+        /// ordinary memory.
+        /// </summary>
+        /// <param name="buffers">Where they go. Arrays without a buffer are not copied.</param>
+        /// <param name="wait">When the other program no longer needs what is in the buffers. Null when that is already so.</param>
+        /// <param name="signal">Happens when the copy is there, and this method returns before. Null to wait for the copy.</param>
+        public void CopyTo(in GpuBuffers buffers, GpuEvent? wait = null, GpuEvent? signal = null)
+        {
+            if (Plugin is PluginMesh other)
+            {
+                other.CopyTo(buffers, wait, signal);
+                return;
+            }
+            using var call = new Call();
+            CraterGpuMesh* own = call.Use(this, "mesh");
+            CraterGpuMeshBuffers to = buffers.Native;
+            CraterGpuEvent before = GpuEvent.From(wait), after = GpuEvent.From(signal);
+            Call.Check(Native.crater_gpu_mesh_copy_to_buffers(own, &to, wait is null ? null : &before, signal is null ? null : &after));
+        }
+
         /// <summary>Frees its memory on the GPU.</summary>
         public void Dispose()
         {

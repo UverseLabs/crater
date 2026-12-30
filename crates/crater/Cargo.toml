@@ -47,10 +47,10 @@ default = ["gpu"]
 gpu = ["dx12", "gles", "metal", "vulkan"]
 # Only some of them: `default-features = false, features = ["vulkan"]`. OpenGL
 # (`gles`) has no tests yet. In browsers, all of these use WebGPU.
-dx12 = ["gpu-core", "wgpu?/dx12"]
+dx12 = ["gpu-core", "dep:windows", "wgpu?/dx12"]
 gles = ["gpu-core", "wgpu?/gles"]
-metal = ["gpu-core", "wgpu?/metal"]
-vulkan = ["gpu-core", "wgpu?/vulkan"]
+metal = ["gpu-core", "dep:objc2", "dep:objc2-metal", "wgpu?/metal"]
+vulkan = ["gpu-core", "dep:ash", "wgpu?/vulkan"]
 # What they share. Without one of them it finds no GPU, except in browsers.
 gpu-core = ["dep:futures-channel", "dep:pollster", "dep:wgpu"]
 wasm-threads = []
@@ -77,6 +77,38 @@ xxhash-rust.workspace = true
 
 [target.'cfg(target_arch = "x86_64")'.dependencies]
 xxhash-rust = { workspace = true, features = ["const_xxh3"] }
+
+# What `gpu_share` needs to copy from and to the buffers of other programs. wgpu
+# uses the same versions.
+[target.'cfg(windows)'.dependencies]
+# The versions that wgpu has.
+windows = { version = "0.62", optional = true, default-features = false, features = [
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Security",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(any(windows, target_os = "linux", target_os = "android"))'.dependencies]
+ash = { version = "0.38", optional = true, default-features = false, features = ["std"] }
+
+[target.'cfg(any(windows, target_os = "linux"))'.dev-dependencies]
+libloading = "0.8"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2 = { version = "0.6.3", optional = true }
+objc2-metal = { version = "0.3.2", optional = true, default-features = false, features = [
+    "std",
+    "MTLAllocation",
+    "MTLBlitCommandEncoder",
+    "MTLBuffer",
+    "MTLCommandBuffer",
+    "MTLCommandEncoder",
+    "MTLCommandQueue",
+    "MTLDevice",
+    "MTLEvent",
+    "MTLResource",
+] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-time.workspace = true

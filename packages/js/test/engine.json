@@ -1119,5 +1119,13 @@
   "fn GpuResidentMesh.prepare_smoothing",
   "fn GpuResidentMesh.triangle_origins",
   "fn GpuResidentMesh.triangle_places"
+ ],
+ "For the C and C# packages only: a Vulkan device that Crater shares with a game engine. A web page has no such device": [
+  "setting VulkanRequest.allocator",
+  "setting VulkanRequest.api_version",
+  "setting VulkanRequest.create_info",
+  "setting VulkanRequest.get_instance_proc_addr",
+  "setting VulkanRequest.instance",
+  "setting VulkanRequest.physical_device"
  ]
 }

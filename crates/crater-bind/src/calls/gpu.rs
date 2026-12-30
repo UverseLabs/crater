@@ -7,6 +7,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use crater::gpu_mesh_query::GpuRefittableMeshQuery;
+use crater::gpu_share::{SharedDevice, SharedEvent};
 use crater::{Mat4, Mesh as EngineMesh, MeshAttributes, wgpu};
 use parking_lot::{Mutex, RwLock};
 use pollster::block_on;
@@ -21,6 +22,7 @@ use crate::gpu::GpuBooleanEngine;
 use crate::gpu_mesh::{GpuMeshCache, GpuMeshEngine};
 use crate::gpu_ops::GpuArrays;
 use crate::gpu_ops::live::LiveBoolean;
+use crate::gpu_ops::share::{Format, Place};
 use crate::host::{Error, ErrorKind, Fields, Value};
 use crate::reports;
 use crate::{MeshHandle, Result};
@@ -555,6 +557,69 @@ impl GpuMesh {
     }
 }
 
+/// Meshes and arrays in the GPU buffers of another program.
+///
+/// # Safety
+///
+/// For all of them: the pointers are alive and of the kind that the graphics
+/// system of the `Gpu` has. What one of them does not wait for is finished.
+impl GpuMesh {
+    /// Copies arrays of the mesh into buffers of another program.
+    pub unsafe fn share(
+        &self,
+        places: &[Place],
+        wait: Option<SharedEvent>,
+        signal: Option<SharedEvent>,
+    ) -> Result<()> {
+        let arrays = self.open()?;
+        // SAFETY: The caller promises the same.
+        self.gpu
+            .run(|engines| unsafe { engines.share(&arrays, places, wait, signal) })
+    }
+
+    /// A mesh from buffers of another program, with so many vertices and
+    /// triangles.
+    pub unsafe fn from_shared(
+        gpu: &Arc<Gpu>,
+        size: (usize, usize),
+        places: &[Place],
+        wait: Option<SharedEvent>,
+    ) -> Result<Self> {
+        let has = |name: &str| places.iter().any(|place| place.0 == name);
+        if !has("positions") || !has("indices") {
+            return Err(crate::bad("a mesh needs positions and indices"));
+        }
+        if size.0.max(size.1.saturating_mul(3)) > u32::MAX as usize {
+            return Err(crate::bad("the mesh is too large"));
+        }
+        // SAFETY: The caller promises the same.
+        let arrays = gpu.run(|engines| unsafe { engines.mesh.share_in(size, places, wait) })?;
+        Ok(gpu.own(arrays, Tidy::None, None, false))
+    }
+}
+
+impl Preview {
+    /// As [`GpuMesh::share`], with the result of the last move.
+    ///
+    /// # Safety
+    ///
+    /// The same.
+    pub unsafe fn share(
+        &self,
+        places: &[Place],
+        wait: Option<SharedEvent>,
+        signal: Option<SharedEvent>,
+    ) -> Result<()> {
+        self.gpu.run(|engines| {
+            let mut live = self.live.lock();
+            let live = live.as_mut().ok_or_else(|| closed("Preview"))?;
+            let arrays = live.keep(&engines.mesh)?;
+            // SAFETY: The caller promises the same.
+            unsafe { engines.share(&arrays, places, wait, signal) }
+        })
+    }
+}
+
 /// New positions for a mesh.
 pub enum Moved {
     Here(Vec<f32>),
@@ -587,9 +652,24 @@ fn on_cpu(what: &str) -> Error {
 
 impl Gpu {
     pub fn start() -> Result<Arc<Self>> {
+        Self::started(GpuBooleanEngine::create())
+    }
+
+    /// On the graphics device of another program, so that both can share
+    /// buffers.
+    ///
+    /// # Safety
+    ///
+    /// As in [`crater::GpuEngineBuilder::shared_device`].
+    pub unsafe fn start_shared(device: SharedDevice) -> Result<Arc<Self>> {
+        // SAFETY: The caller promises the same.
+        Self::started(unsafe { GpuBooleanEngine::create_shared(device) })
+    }
+
+    fn started(boolean: impl Future<Output = Result<GpuBooleanEngine>>) -> Result<Arc<Self>> {
         let started = guarded(|| {
             block_on(async {
-                let boolean = GpuBooleanEngine::create().await?;
+                let boolean = boolean.await?;
                 let mesh = boolean.mesh_engine().await?;
                 Ok(Engines { boolean, mesh })
             })
@@ -991,6 +1071,28 @@ impl Gpu {
 }
 
 impl Engines {
+    unsafe fn share(
+        &self,
+        arrays: &GpuArrays,
+        places: &[Place],
+        wait: Option<SharedEvent>,
+        signal: Option<SharedEvent>,
+    ) -> Result<()> {
+        let shorts = |place: &&Place| place.2.format == Format::Shorts;
+        let find = |name: &str| {
+            let part = arrays.parts().iter().find(|part| part.0 == name)?;
+            Some((part.2.clone(), part.3))
+        };
+        let vertices = find("positions").map_or(0, |part| part.1 / 3);
+        if vertices > 1 << 16 && places.iter().any(|place| shorts(&place)) {
+            return Err(crate::bad(format!(
+                "16 bits are not enough for the indices of {vertices} vertices"
+            )));
+        }
+        // SAFETY: The caller promises the same.
+        unsafe { self.mesh.share_out(find, places, wait, signal) }
+    }
+
     fn moved(
         &self,
         arrays: &GpuArrays,

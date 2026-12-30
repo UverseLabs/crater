@@ -7,6 +7,7 @@
 #### Added
 
 - The Cargo features `dx12`, `vulkan`, `metal` and `gles` choose which graphics systems are built in. `gpu` still turns on all of them, and nothing changes if you keep the defaults.
+- `gpu_share` copies between Crater and the GPU buffers of another program in the same process, such as a game engine, without the CPU. It works with Metal, DirectX 12 and Vulkan. `GpuEngineBuilder::shared_device` and `GpuMeshDevice::request_shared` open the device of that program.
 
 #### Fixed
 
@@ -19,12 +20,13 @@
 
 - `Crater.Mesh`, a package for .NET with all 96 operations on the CPU and 56 of them on the GPU. Results can stay on the GPU, and twelve operations take them from there. Every operation also has an `Async` version. The [README](packages/csharp/README.md) lists what the engine has and the package does not.
 - `GpuPlugin` lets your own GPU code override every operation, also the 40 that Crater has only on the CPU. Without a plugin these throw a `NoGpuVersionException`.
+- `new Gpu(device)` opens the graphics device of a game engine with Metal, DirectX 12 or Vulkan. `CopyTo` then writes results into its vertex and index buffers, and `FromBuffers` reads meshes from there, all on the GPU.
 
 ### C interface
 
 #### Added
 
-- `crates/crater-c`, a C library and a header with the same operations. The header works in C++, too.
+- `crates/crater-c`, a C library and a header with the same operations. The header works in C++, too. It can also share GPU buffers with a game engine.
 
 ### Python package
 

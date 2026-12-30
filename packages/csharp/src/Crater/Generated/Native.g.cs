@@ -899,6 +899,61 @@ namespace Crater
         internal static extern CraterStatus crater_test_panic();
 
         /// <summary>
+        ///  Opens the graphics device of another program in this process, such as a game
+        ///  engine, so that both can share buffers. `system` is a `CraterGpuSystem`. An
+        ///  error says when that is not possible: DirectX 11 and OpenGL cannot.
+        ///
+        ///  With Vulkan, only one `CraterGpu` can use a device at a time, and everything
+        ///  of it has to be freed before the device is destroyed.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "crater_gpu_new_shared", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern CraterStatus crater_gpu_new_shared(int system, void* device, CraterGpu** @out);
+
+        /// <summary>
+        ///  Creates a `VkDevice` in the place of `vkCreateDevice`, so that Crater can
+        ///  share buffers with it. It has all that `create_info` asks for. Crater adds a
+        ///  queue for itself, and the extensions and features that it needs.
+        ///
+        ///  `out` gets the `VkDevice`, which is yours. `queue_family` gets the family of
+        ///  Crater's queue, and can be NULL. When you draw in another family, shared
+        ///  buffers need `VK_SHARING_MODE_CONCURRENT` for both.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "crater_vulkan_create_device", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern CraterStatus crater_vulkan_create_device(CraterVulkanRequest* request, void** @out, uint* queue_family);
+
+        /// <summary>
+        ///  Copies arrays of the mesh into buffers of another program on the same GPU.
+        ///  Nothing goes through ordinary memory.
+        ///
+        ///  Crater has a queue of its own. `wait` says when the other program no longer
+        ///  needs what is in the buffers. NULL when that is already so. `signal` happens
+        ///  when the copy is there. With NULL, this function waits for the copy.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "crater_gpu_mesh_copy_to_buffers", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern CraterStatus crater_gpu_mesh_copy_to_buffers(CraterGpuMesh* mesh, CraterGpuMeshBuffers* buffers, CraterGpuEvent* wait, CraterGpuEvent* signal);
+
+        /// <summary>
+        ///  A mesh from buffers of another program on the same GPU. It is a copy, made
+        ///  after `wait`, or at once when that is NULL. The buffers have to live until
+        ///  then. Every index has to be below `vertex_count`: Crater does not check it.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "crater_gpu_mesh_from_buffers", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern CraterStatus crater_gpu_mesh_from_buffers(CraterGpu* gpu, CraterGpuMeshBuffers* buffers, nuint vertex_count, nuint triangle_count, CraterGpuEvent* wait, CraterGpuMesh** @out);
+
+        /// <summary>
+        ///  As `crater_gpu_mesh_copy_to_buffers`, with the result of the last move.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "crater_gpu_preview_copy_to_buffers", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern CraterStatus crater_gpu_preview_copy_to_buffers(CraterGpuPreview* preview, CraterGpuMeshBuffers* buffers, CraterGpuEvent* wait, CraterGpuEvent* signal);
+
+        /// <summary>
+        ///  Copies one array of a result into a buffer of another program, from this
+        ///  offset on. `wait` and `signal` as in `crater_gpu_mesh_copy_to_buffers`.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "crater_gpu_result_copy_to_buffer", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern CraterStatus crater_gpu_result_copy_to_buffer(CraterGpuResult* result, nuint index, void* buffer, ulong offset, CraterGpuEvent* wait, CraterGpuEvent* signal);
+
+        /// <summary>
         ///  The movement that lays points, or the vertices of a mesh, onto the surface of `target` (ICP).
         ///
         ///  `source`: 3 numbers each.
@@ -3692,6 +3747,114 @@ namespace Crater
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe partial struct CraterGpuBatch
     {
+    }
+
+    /// <summary>
+    ///  What a program is about to give to `vkCreateDevice`. The types are those of
+    ///  Vulkan, but without its header.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe partial struct CraterVulkanRequest
+    {
+        /// <summary>
+        ///  `vkGetInstanceProcAddr`.
+        /// </summary>
+        public void* get_instance_proc_addr;
+        /// <summary>
+        ///  The `VkInstance`.
+        /// </summary>
+        public void* instance;
+        /// <summary>
+        ///  The `VkPhysicalDevice`.
+        /// </summary>
+        public void* physical_device;
+        /// <summary>
+        ///  The `const VkDeviceCreateInfo*`. Its memory changes during the call, and
+        ///  is then as before.
+        /// </summary>
+        public void* create_info;
+        /// <summary>
+        ///  The `const VkAllocationCallbacks*`, or NULL.
+        /// </summary>
+        public void* allocator;
+        /// <summary>
+        ///  The `apiVersion` of the instance. Crater needs 1.2 or later.
+        /// </summary>
+        public uint api_version;
+    }
+
+    /// <summary>
+    ///  Where another program in this process has an array on the GPU, such as the
+    ///  vertex buffer of a game engine.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe partial struct CraterGpuRows
+    {
+        /// <summary>
+        ///  An `id&lt;MTLBuffer&gt;`, an `ID3D12Resource*` or a `VkBuffer`. NULL when
+        ///  there is no such array. Vulkan needs the usage `TRANSFER_SRC` for
+        ///  reading and also `TRANSFER_DST` for writing.
+        /// </summary>
+        public void* buffer;
+        /// <summary>
+        ///  Where the first number is, in bytes. A multiple of 4.
+        /// </summary>
+        public ulong offset;
+        /// <summary>
+        ///  Bytes from one vertex to the next, or 0 when there is nothing between
+        ///  them. What is between them stays as it is.
+        /// </summary>
+        public uint stride;
+        /// <summary>
+        ///  A `CraterGpuFormat`.
+        /// </summary>
+        public int format;
+    }
+
+    /// <summary>
+    ///  Where another program has the arrays of a mesh. They can share a buffer.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe partial struct CraterGpuMeshBuffers
+    {
+        /// <summary>
+        ///  Three numbers for each vertex.
+        /// </summary>
+        public CraterGpuRows positions;
+        /// <summary>
+        ///  Three corners for each triangle, without gaps.
+        /// </summary>
+        public CraterGpuRows indices;
+        public CraterGpuRows normals;
+        /// <summary>
+        ///  Two numbers for each vertex.
+        /// </summary>
+        public CraterGpuRows uvs;
+        /// <summary>
+        ///  Four numbers for each vertex.
+        /// </summary>
+        public CraterGpuRows colors;
+        /// <summary>
+        ///  Four numbers for each vertex.
+        /// </summary>
+        public CraterGpuRows tangents;
+        /// <summary>
+        ///  A number for each triangle.
+        /// </summary>
+        public CraterGpuRows materials;
+    }
+
+    /// <summary>
+    ///  A moment in the work of the GPU: when an event reaches a value.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe partial struct CraterGpuEvent
+    {
+        /// <summary>
+        ///  An `id&lt;MTLSharedEvent&gt;`, an `ID3D12Fence*` or a timeline `VkSemaphore`.
+        /// </summary>
+        public void* @event;
+        public ulong value;
     }
 
     /// <summary>

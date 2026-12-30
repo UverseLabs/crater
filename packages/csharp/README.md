@@ -163,6 +163,54 @@ using Mesh result = preview.ToMesh(); // a mesh of its own, to save or edit
 
 [A complete example](https://github.com/UverseLabs/crater/blob/main/packages/csharp/examples/LiveCut/Program.cs)
 
+### In the buffers of a game engine
+
+Crater can open the graphics device of a game engine or renderer in the same process.
+It then writes results straight into the engine's vertex and index buffers, and reads
+meshes from there:
+
+```csharp
+static ulong Show(IntPtr device, IntPtr vertices, IntPtr indices, IntPtr fence, Mesh ball, Mesh drill)
+{
+    using var gpu = new Gpu(new GpuDevice(GpuSystem.DirectX12, device)); // keep it in a real program
+    using GpuMesh cut = gpu.Kept.Subtract(ball, drill);
+    cut.CopyTo(new GpuBuffers
+    {
+        Positions = new GpuRows(vertices, offset: 0, stride: 32), // a vertex has 32 bytes
+        Normals = new GpuRows(vertices, offset: 12, stride: 32),
+        Indices = new GpuRows(indices),
+    }, signal: new GpuEvent(fence, 1));
+    return 1; // draw when the fence has this value
+}
+```
+
+| | Metal | DirectX 12 | Vulkan |
+|---|---|---|---|
+| Device | `id<MTLDevice>` | `ID3D12Device*` | `VkDevice` from `GpuDevice.CreateVulkan` |
+| Buffer | `id<MTLBuffer>` | `ID3D12Resource*` | `VkBuffer` |
+| Event | `id<MTLSharedEvent>` | `ID3D12Fence*` | timeline `VkSemaphore` |
+
+- `GpuMesh`, `GpuPreview` and `GpuResult` have `CopyTo` for buffers, and
+  `gpu.Kept.FromBuffers` makes a `GpuMesh` from yours. Nothing goes through the CPU. The
+  GPU copies the arrays once, so the buffers stay yours and Crater never holds on to them.
+- `cut.VertexCount` and `cut.TriangleCount` say how large the buffers have to be. Indices
+  can have 16 or 32 bits, and colours 8 or 32. What is between the rows stays as it was.
+- With `signal`, `CopyTo` returns at once, and your queue waits for the event. Without
+  it, `CopyTo` waits until the copy is there. `wait` is for the other direction: Crater's
+  queue waits until your GPU work is done.
+- Everything that Crater does after a `wait` waits, too. Submit the work that reaches the
+  event first, and only then call something in Crater that brings a result back to the
+  CPU. Otherwise both wait forever.
+- The buffers and events have to live until the copy is done.
+- With Vulkan, Crater needs a queue of its own. Call `GpuDevice.CreateVulkan` where the
+  engine calls `vkCreateDevice`, with the same arguments. One `Gpu` can use such a device
+  at a time.
+
+On an RTX 4090, 4 million triangles are in the engine's buffers after 1.5 ms with Vulkan
+and 4.2 ms with DirectX 12. Only reading them into the CPU takes about 55 ms, and an
+upload would follow. A call costs about 0.1 ms with Vulkan and 1 ms with DirectX 12, so a
+mesh with a few thousand triangles gains nothing.
+
 ## Plugins
 
 A plugin brings your own GPU code, such as the compute shaders of a game engine. It
@@ -198,6 +246,8 @@ Console.WriteLine($"{located[0]} {located[1]}"); // 1 0
 - The normal and the `Async` method are apart, and so are the ones for a `Mesh` and for a
   `GpuMesh`. Override each one that you have. The others go on to the plugin before, and
   then to Crater. `base.Locate(…)` does the same.
+- When your code runs on the graphics device that you gave to `new Gpu(device)`, `CopyTo`
+  and `FromBuffers` bring meshes from Crater and back without the CPU.
 - A result can stay in your own GPU memory. Derive from `PluginMesh` or `PluginResult<T>`,
   and return `new GpuMesh(own)` or `new GpuResult<T>(own)`. `Plugin` gives you your object
   back when it comes in again. The operations of Crater cannot read such a mesh, and
@@ -355,9 +405,14 @@ of being worked around: `new SmoothSettings { Reject = Defects.Open | Defects.Cr
 GPU code for them either. A `Gpu` has their methods, but they only throw a
 `NoGpuVersionException` until [a plugin](#plugins) overrides them.
 
-**Plugins.** Crater uses a GPU device of its own and cannot share its memory with your
-code yet. What goes from Crater to a plugin or back therefore passes through the CPU,
-with a copy that you make yourself. Points and other arrays always come from the CPU.
+**Sharing with a game engine.** DirectX 11 and OpenGL cannot do it, and `new Gpu(device)`
+throws a `GpuUnavailableException`. An engine that has already created its Vulkan device
+without `CreateVulkan` cannot share it either, and some integrated and mobile GPUs have
+no second Vulkan queue for Crater. `CreateVulkan` then throws an error. Operations take meshes from your buffers,
+but points and other arrays come from the CPU. Vulkan does not tell Crater what a
+buffer may be used for, so a missing `TRANSFER_SRC` or `TRANSFER_DST` is not an error
+there. An engine with DirectX 12 should also bring the faster
+compiler that is described below.
 
 **Settings that only the CPU has.** The GPU refuses them with an error and never
 ignores them:
@@ -399,8 +454,7 @@ the ones that only choose how the engine works. Missing are:
 
 - how the engine worked: some of its steps, timings and memory
 - 3MF, glTF and the other files that the Crater website opens
-- access to the buffers on the GPU, for drawing without a copy. `CopyTo` brings them
-  into your memory
+- Crater's own buffers on the GPU. `CopyTo` copies them into yours
 
 [This list](https://github.com/UverseLabs/crater/blob/main/packages/js/test/engine.json)
 gives a reason for everything that is left out. A test fails when the engine gets
@@ -410,11 +464,15 @@ something that is neither in C# nor in the lists.
 `LevelSet`, `Reconstruct`, `ConvexHull` and the Minkowski operations return new
 surfaces without UVs, colours or materials. `Repair` keeps only the materials.
 
-**DirectX 12.** Crater uses Vulkan on Windows when the driver has it. Without Vulkan
-it uses DirectX 12, with the same results except for rounding. Its compiler is slow, so
-the first call of an operation usually takes seconds. `LevelSet`, `VertexNeighbors`,
-`Align` and `MinkowskiDifference` took between one and a half and four minutes with an
-RTX 4090. Later calls are fast.
+**DirectX 12.** Crater uses Vulkan on Windows when the driver has it. Without Vulkan, or
+with an engine that uses DirectX 12, it gives the same results except for rounding. When
+several triangles are equally near, it can name another one of them. The shader compiler of Windows is slow: `new Gpu()` takes about 20 seconds with it, and the
+first call of an operation usually takes seconds. `LevelSet`, `VertexNeighbors`, `Align`
+and `MinkowskiDifference` took between one and a half and four minutes with an RTX 4090.
+Later calls are fast. With Microsoft's newer compiler, `new Gpu()` takes about 3 seconds.
+Put `dxcompiler.dll` from
+[its releases](https://github.com/microsoft/DirectXShaderCompiler/releases) (1.8.2502 or
+newer) next to your program, and Crater uses it by itself.
 
 **Systems.** The package has libraries for Windows (x64), macOS 11 and newer, and
 Linux with glibc 2.17 or newer. Alpine, Windows on ARM, iOS, Android and WebAssembly

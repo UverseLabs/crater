@@ -70,6 +70,9 @@ namespace Crater
         public abstract Task<Mesh> ToMeshAsync(CancellationToken cancel);
         /// <summary>Copies the arrays that are not empty into the memory of the caller.</summary>
         public abstract void CopyTo(MeshMemory memory);
+        /// <summary>Copies the arrays that have a buffer into buffers on the GPU, as <see cref="GpuMesh.CopyTo(in GpuBuffers, GpuEvent?, GpuEvent?)"/> says.</summary>
+        public virtual void CopyTo(in GpuBuffers buffers, GpuEvent? wait, GpuEvent? signal) =>
+            throw new NotSupportedException("This plugin cannot copy its meshes to other buffers");
         /// <summary>Frees its memory on the GPU. The <see cref="GpuMesh"/> calls it once.</summary>
         public abstract void Dispose();
     }

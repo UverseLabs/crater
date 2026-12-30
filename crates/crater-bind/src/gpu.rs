@@ -32,16 +32,36 @@ pub struct GpuBooleanEngine {
     engine: GpuEngine,
 }
 
+impl GpuBooleanEngine {
+    fn builder() -> crater::GpuEngineBuilder {
+        GpuEngine::builder()
+            .cpu_threads(crate::host::threads())
+            .cache_capacity_bytes(256 << 20)
+    }
+
+    async fn build(builder: crater::GpuEngineBuilder) -> Result<GpuBooleanEngine> {
+        let engine = builder.build().await.map_err(err)?;
+        Ok(Self { engine })
+    }
+
+    /// On the graphics device of another program.
+    ///
+    /// # Safety
+    ///
+    /// As in [`crater::GpuEngineBuilder::shared_device`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub async unsafe fn create_shared(
+        device: crater::gpu_share::SharedDevice,
+    ) -> Result<GpuBooleanEngine> {
+        // SAFETY: The caller promises the same.
+        Self::build(unsafe { Self::builder().shared_device(device) }).await
+    }
+}
+
 #[wasm_bindgen]
 impl GpuBooleanEngine {
     pub async fn create() -> Result<GpuBooleanEngine> {
-        let engine = GpuEngine::builder()
-            .cpu_threads(crate::host::threads())
-            .cache_capacity_bytes(256 << 20)
-            .build()
-            .await
-            .map_err(err)?;
-        Ok(Self { engine })
+        Self::build(Self::builder()).await
     }
 
     /// The other operations, on the same device.

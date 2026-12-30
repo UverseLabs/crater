@@ -109,6 +109,21 @@ static void bad_input(const CraterMesh *wall) {
   crater_mesh_free(result);
 }
 
+// What a game engine can do wrong. The C# tests share real buffers.
+static void sharing() {
+  CraterGpu *gpu = nullptr;
+  fails(crater_gpu_new_shared(CRATER_GPU_SYSTEM_METAL, nullptr, &gpu),
+        CRATER_ERROR_GPU_UNAVAILABLE, "null");
+  fails(crater_gpu_new_shared(7, &gpu, &gpu), CRATER_ERROR_INVALID_INPUT, "graphics system");
+  check(gpu == nullptr, "no GPU after an error");
+  void *device = nullptr;
+  fails(crater_vulkan_create_device(nullptr, &device, nullptr), CRATER_ERROR_INVALID_INPUT,
+        "request");
+  CraterVulkanRequest request = {};
+  fails(crater_vulkan_create_device(&request, &device, nullptr), CRATER_ERROR_INVALID_INPUT, "");
+  check(device == nullptr, "no device after an error");
+}
+
 static void on_gpu(const CraterMesh *wall, const CraterMesh *door) {
   CraterGpu *gpu = nullptr;
   CraterStatus started = crater_gpu_new(&gpu);
@@ -171,6 +186,7 @@ int main() {
   }
   for (std::thread &thread : threads) thread.join();
 
+  sharing();
   on_gpu(wall, door);
   crater_mesh_free(wall);
   crater_mesh_free(door);

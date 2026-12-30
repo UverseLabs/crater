@@ -1153,6 +1153,20 @@ impl GpuMeshDevice {
     }
 
     async fn from_adapter(adapter: wgpu::Adapter) -> GpuMeshAssetResult<Self> {
+        let descriptor = Self::descriptor(&adapter)?;
+        let (device, queue) = adapter
+            .request_device(&descriptor)
+            .await
+            .map_err(|error| GpuMeshAssetError::DeviceRequest(error.to_string()))?;
+        let info = adapter.get_info();
+        let limits = descriptor.required_limits;
+        Self::from_device(device, queue, limits, info.name, info.backend).await
+    }
+
+    /// What the device needs, or an error when the adapter does not have it.
+    pub(crate) fn descriptor(
+        adapter: &wgpu::Adapter,
+    ) -> GpuMeshAssetResult<wgpu::DeviceDescriptor<'static>> {
         // Native devices use every adapter limit. Setting
         // `CRATER_GPU_LIMITS=webgpu-default` (or the pre-rename
         // `BOOLCOMPUTE_GPU_LIMITS`) caps them at the WebGPU defaults that
@@ -1184,8 +1198,6 @@ impl GpuMeshDevice {
                 ),
             });
         }
-        let adapter_name = adapter.get_info().name;
-        let adapter_backend = adapter.get_info().backend;
         // Native only, when offered: storage buffers the host can map, so a
         // small kernel output can be written straight into host-visible
         // memory instead of being copied after the kernel. It only relaxes
@@ -1193,23 +1205,19 @@ impl GpuMeshDevice {
         #[cfg(not(target_arch = "wasm32"))]
         let optional_features = {
             let mut supported = wgpu::Features::MAPPABLE_PRIMARY_BUFFERS;
-            if adapter_backend == wgpu::Backend::Vulkan {
+            if adapter.get_info().backend == wgpu::Backend::Vulkan {
                 supported |= wgpu::Features::SHADER_F64;
             }
             adapter.features() & supported
         };
         #[cfg(target_arch = "wasm32")]
         let optional_features = wgpu::Features::empty();
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("BoolCompute reusable mesh device"),
-                required_features: optional_features,
-                required_limits: limits.clone(),
-                ..Default::default()
-            })
-            .await
-            .map_err(|error| GpuMeshAssetError::DeviceRequest(error.to_string()))?;
-        Self::from_device(device, queue, limits, adapter_name, adapter_backend).await
+        Ok(wgpu::DeviceDescriptor {
+            label: Some("BoolCompute reusable mesh device"),
+            required_features: optional_features,
+            required_limits: limits,
+            ..Default::default()
+        })
     }
 
     /// Builds the shared pipelines on a device that already exists.

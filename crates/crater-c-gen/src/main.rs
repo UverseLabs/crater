@@ -61,13 +61,18 @@ fn header(root: &Path, generated: &str) -> String {
         .iter()
         .map(|own| format!("Crater{}", own.0))
         .collect();
-    let more = ["CraterDefect", "CraterGpuText"];
+    let more = [
+        "CraterDefect",
+        "CraterGpuText",
+        "CraterGpuFormat",
+        "CraterGpuSystem",
+    ];
     config.export.include.extend(more.map(String::from));
     config.export.exclude = vec!["Settings".into()];
     config.function.sort_by = Some(cbindgen::SortKey::None);
     let mut builder = cbindgen::Builder::new().with_config(config);
     let source = root.join("crates/crater-c/src");
-    for file in ["status", "mesh", "value", "details", "gpu"] {
+    for file in ["status", "mesh", "value", "details", "gpu", "gpu_share"] {
         builder = builder.with_src(source.join(format!("{file}.rs")));
     }
     let own = std::env::temp_dir().join(format!("crater-c-generated-{}.rs", std::process::id()));

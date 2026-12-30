@@ -32,7 +32,14 @@ pub struct CraterGpuResult {
 
 /// A Boolean of two meshes that runs again whenever the second one moves.
 /// Free it with `crater_gpu_preview_free`.
-pub struct CraterGpuPreview(shared::Preview);
+pub struct CraterGpuPreview(pub(crate) shared::Preview);
+
+impl CraterGpu {
+    pub(crate) fn new(gpu: Arc<Gpu>) -> Result<Self> {
+        let about = gpu.adapter()?.map(|text| c_text(&text));
+        Ok(Self(gpu, about))
+    }
+}
 
 impl CraterGpuMesh {
     pub(crate) fn new(mesh: shared::GpuMesh) -> Self {
@@ -104,6 +111,13 @@ fn other() -> crater_bind::host::Error {
 }
 
 impl CraterGpuResult {
+    pub(crate) fn array(&self, index: usize) -> Result<&Kept> {
+        if index >= self.kept.open()?.parts.len() {
+            return Err(no_array(index));
+        }
+        Ok(&self.kept)
+    }
+
     fn new(operation: &'static str, kept: Kept) -> Self {
         let parts = kept.open().map(|contents| {
             let names = contents.parts.iter().map(|part| c_text(&snake(&part.name)));
@@ -123,9 +137,7 @@ impl CraterGpuResult {
 pub unsafe extern "C" fn crater_gpu_new(out: *mut *mut CraterGpu) -> CraterStatus {
     call(|| {
         let out = unsafe { place(out) }?;
-        let gpu = Gpu::start()?;
-        let about = gpu.adapter()?.map(|text| c_text(&text));
-        give(out, CraterGpu(gpu, about));
+        give(out, CraterGpu::new(Gpu::start()?)?);
         Ok(())
     })
 }

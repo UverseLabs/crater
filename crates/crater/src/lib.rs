@@ -180,6 +180,8 @@ pub mod gpu_repair_diagnose;
 #[cfg(feature = "gpu-core")]
 #[doc(hidden)]
 pub mod gpu_resident_mesh;
+#[cfg(all(feature = "gpu-core", not(target_arch = "wasm32")))]
+pub mod gpu_share;
 #[cfg(feature = "gpu-core")]
 pub mod gpu_sampling;
 #[cfg(feature = "gpu-core")]

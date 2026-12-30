@@ -368,7 +368,7 @@ namespace Crater.Tests
             Near(Cpu.Smooth(ball).Positions, gpu.Smooth(ball).Positions, 1e-5f);
         }
 
-        private static unsafe long Buffers(Gpu own)
+        internal static unsafe long Buffers(Gpu own)
         {
             for (int i = 0; i < 2; i++)
             {

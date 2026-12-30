@@ -24,10 +24,19 @@ namespace Crater.Tests
     {
         private static readonly Lazy<Gpu?> own = new(() =>
         {
+            // Everything on the graphics device of another program.
+            if (Environment.GetEnvironmentVariable("CRATER_SHARED") == "1") return Neighbour.Gpu.Value;
             if (Environment.GetEnvironmentVariable("CRATER_NEEDS_GPU") == "1") return new Gpu();
             try { return new Gpu(); }
             catch (GpuUnavailableException) { return null; }
         });
+        private static readonly Lazy<bool> can = new(() =>
+        {
+            try { using var gpu = new Gpu(); return true; }
+            catch (GpuUnavailableException) { return false; }
+        });
+        /// <summary>Whether there is a GPU at all, without <see cref="Gpu"/>.</summary>
+        public static bool CanStart => can.Value;
         public static bool IsThere => own.Value != null;
         public static Gpu Gpu => own.Value!;
     }

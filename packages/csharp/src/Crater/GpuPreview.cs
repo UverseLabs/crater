@@ -80,6 +80,19 @@ namespace Crater
                 to => Native.crater_gpu_preview_read_into((CraterGpuPreview*)own, to));
         }
 
+        /// <summary>
+        /// Copies the result of the last move into buffers of another program on
+        /// the same GPU, as <see cref="GpuMesh.CopyTo(in GpuBuffers, GpuEvent?, GpuEvent?)"/> does.
+        /// </summary>
+        public void CopyTo(in GpuBuffers buffers, GpuEvent? wait = null, GpuEvent? signal = null)
+        {
+            using var call = new Call();
+            CraterGpuPreview* own = Use(call);
+            CraterGpuMeshBuffers to = buffers.Native;
+            CraterGpuEvent before = GpuEvent.From(wait), after = GpuEvent.From(signal);
+            Call.Check(Native.crater_gpu_preview_copy_to_buffers(own, &to, wait is null ? null : &before, signal is null ? null : &after));
+        }
+
         /// <summary>The result as a mesh of its own, without vertices that no triangle uses.</summary>
         public Mesh ToMesh()
         {

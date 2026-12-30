@@ -13,6 +13,9 @@ pub mod live;
 #[path = "gpu_resident.rs"]
 mod resident;
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "gpu_share.rs"]
+pub mod share;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use resident::read_words;
 
 use crate::host::*;
@@ -70,7 +73,7 @@ const ROW: u32 = 65_535;
 
 #[derive(Default)]
 pub(crate) struct Tools {
-    pipelines: [OnceCell<wgpu::ComputePipeline>; 10],
+    pipelines: [OnceCell<wgpu::ComputePipeline>; 11],
     copies: OnceCell<GpuMeshCopyEngine>,
     hull: OnceCell<GpuConvexHull>,
     whole_hull: OnceCell<crater::gpu_convex::GpuResidentHullBuilder>,
@@ -212,6 +215,8 @@ enum Shader {
     Place,
     #[cfg(not(target_arch = "wasm32"))]
     Largest,
+    #[cfg(not(target_arch = "wasm32"))]
+    Share,
 }
 
 /// What to read from a buffer of the engine; see `gather.wgsl`.
@@ -273,6 +278,8 @@ impl GpuMeshEngine {
                 Shader::Place => include_str!("place.wgsl"),
                 #[cfg(not(target_arch = "wasm32"))]
                 Shader::Largest => include_str!("largest.wgsl"),
+                #[cfg(not(target_arch = "wasm32"))]
+                Shader::Share => include_str!("share.wgsl"),
             };
             let device = self.wgpu_device();
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {

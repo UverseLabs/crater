@@ -83,6 +83,26 @@ The [README of the C# package](../../packages/csharp/README.md#all-operations) h
 the table of all operations and the [limits](../../packages/csharp/README.md#limits).
 They are the same here, with names such as `crater_field_boolean`.
 
+## In the buffers of a game engine
+
+`crater_gpu_new_shared` opens the graphics device of another program in the same
+process. Results then go straight into its buffers, and meshes come from there, without
+the CPU:
+
+| Function | What it does |
+| --- | --- |
+| `crater_gpu_mesh_copy_to_buffers` | Copies a mesh on the GPU into your vertex and index buffers |
+| `crater_gpu_mesh_from_buffers` | Makes a mesh on the GPU from your buffers |
+| `crater_gpu_preview_copy_to_buffers` | Copies the result of the last move |
+| `crater_gpu_result_copy_to_buffer` | Copies one array of a result |
+| `crater_vulkan_create_device` | Creates your `VkDevice` with what Crater needs |
+
+It works with Metal, DirectX 12 and Vulkan. DirectX 11 and OpenGL cannot share. With
+Vulkan, the program has to create its device with `crater_vulkan_create_device`. The
+buffers and events are yours, and have to live until the copy is done.
+[The README of the C# package](../../packages/csharp/README.md#in-the-buffers-of-a-game-engine)
+explains the events that put the work of both programs in order.
+
 ## Graphics systems
 
 The Cargo features `metal`, `vulkan`, `dx12` and `gles` are all on. Choose some of

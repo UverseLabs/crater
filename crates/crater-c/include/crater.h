@@ -896,6 +896,26 @@ typedef enum CraterGpuText {
   CRATER_GPU_TEXT_DRIVER = 3,
 } CraterGpuText;
 
+// How the numbers of an array look in a buffer of another program.
+typedef enum CraterGpuFormat {
+  // 32 bits for each number.
+  CRATER_GPU_FORMAT_DEFAULT = 0,
+  // Only for indices: 16 bits for each.
+  CRATER_GPU_FORMAT_UINT16 = 1,
+  // Only for colours: 8 bits for each part, from 0 to 1.
+  CRATER_GPU_FORMAT_UNORM8 = 2,
+} CraterGpuFormat;
+
+// The graphics system of another program.
+typedef enum CraterGpuSystem {
+  // The device is an `id<MTLDevice>`.
+  CRATER_GPU_SYSTEM_METAL = 0,
+  // The device is an `ID3D12Device*`.
+  CRATER_GPU_SYSTEM_DX12 = 1,
+  // The device is a `VkDevice` from `crater_vulkan_create_device`.
+  CRATER_GPU_SYSTEM_VULKAN = 2,
+} CraterGpuSystem;
+
 // A connection to the GPU. Several threads can use it at the same time. Free
 // it with `crater_gpu_free`.
 typedef struct CraterGpu CraterGpu;
@@ -1029,6 +1049,64 @@ typedef struct CraterNewPositions {
   // The number of the array in `result`.
   size_t index;
 } CraterNewPositions;
+
+// What a program is about to give to `vkCreateDevice`. The types are those of
+// Vulkan, but without its header.
+typedef struct CraterVulkanRequest {
+  // `vkGetInstanceProcAddr`.
+  const void *get_instance_proc_addr;
+  // The `VkInstance`.
+  void *instance;
+  // The `VkPhysicalDevice`.
+  void *physical_device;
+  // The `const VkDeviceCreateInfo*`. Its memory changes during the call, and
+  // is then as before.
+  const void *create_info;
+  // The `const VkAllocationCallbacks*`, or NULL.
+  const void *allocator;
+  // The `apiVersion` of the instance. Crater needs 1.2 or later.
+  uint32_t api_version;
+} CraterVulkanRequest;
+
+// Where another program in this process has an array on the GPU, such as the
+// vertex buffer of a game engine.
+typedef struct CraterGpuRows {
+  // An `id<MTLBuffer>`, an `ID3D12Resource*` or a `VkBuffer`. NULL when
+  // there is no such array. Vulkan needs the usage `TRANSFER_SRC` for
+  // reading and also `TRANSFER_DST` for writing.
+  void *buffer;
+  // Where the first number is, in bytes. A multiple of 4.
+  uint64_t offset;
+  // Bytes from one vertex to the next, or 0 when there is nothing between
+  // them. What is between them stays as it is.
+  uint32_t stride;
+  // A `CraterGpuFormat`.
+  int32_t format;
+} CraterGpuRows;
+
+// Where another program has the arrays of a mesh. They can share a buffer.
+typedef struct CraterGpuMeshBuffers {
+  // Three numbers for each vertex.
+  struct CraterGpuRows positions;
+  // Three corners for each triangle, without gaps.
+  struct CraterGpuRows indices;
+  struct CraterGpuRows normals;
+  // Two numbers for each vertex.
+  struct CraterGpuRows uvs;
+  // Four numbers for each vertex.
+  struct CraterGpuRows colors;
+  // Four numbers for each vertex.
+  struct CraterGpuRows tangents;
+  // A number for each triangle.
+  struct CraterGpuRows materials;
+} CraterGpuMeshBuffers;
+
+// A moment in the work of the GPU: when an event reaches a value.
+typedef struct CraterGpuEvent {
+  // An `id<MTLSharedEvent>`, an `ID3D12Fence*` or a timeline `VkSemaphore`.
+  void *event;
+  uint64_t value;
+} CraterGpuEvent;
 
 // Settings of `crater_align`. Begin with `CRATER_ALIGN_SETTINGS_INIT`, and add the bit of
 // every setting that you change to `set`. All others keep their default.
@@ -3072,6 +3150,61 @@ enum CraterStatus crater_gpu_batch_keep(struct CraterGpuBatch *batch,
                                         struct CraterGpuMesh **meshes,
                                         struct CraterGpuResult **results,
                                         size_t count);
+
+// Opens the graphics device of another program in this process, such as a game
+// engine, so that both can share buffers. `system` is a `CraterGpuSystem`. An
+// error says when that is not possible: DirectX 11 and OpenGL cannot.
+//
+// With Vulkan, only one `CraterGpu` can use a device at a time, and everything
+// of it has to be freed before the device is destroyed.
+enum CraterStatus crater_gpu_new_shared(int32_t system, void *device, struct CraterGpu **out);
+
+// Creates a `VkDevice` in the place of `vkCreateDevice`, so that Crater can
+// share buffers with it. It has all that `create_info` asks for. Crater adds a
+// queue for itself, and the extensions and features that it needs.
+//
+// `out` gets the `VkDevice`, which is yours. `queue_family` gets the family of
+// Crater's queue, and can be NULL. When you draw in another family, shared
+// buffers need `VK_SHARING_MODE_CONCURRENT` for both.
+enum CraterStatus crater_vulkan_create_device(const struct CraterVulkanRequest *request,
+                                              void **out,
+                                              uint32_t *queue_family);
+
+// Copies arrays of the mesh into buffers of another program on the same GPU.
+// Nothing goes through ordinary memory.
+//
+// Crater has a queue of its own. `wait` says when the other program no longer
+// needs what is in the buffers. NULL when that is already so. `signal` happens
+// when the copy is there. With NULL, this function waits for the copy.
+enum CraterStatus crater_gpu_mesh_copy_to_buffers(const struct CraterGpuMesh *mesh,
+                                                  const struct CraterGpuMeshBuffers *buffers,
+                                                  const struct CraterGpuEvent *wait,
+                                                  const struct CraterGpuEvent *signal);
+
+// A mesh from buffers of another program on the same GPU. It is a copy, made
+// after `wait`, or at once when that is NULL. The buffers have to live until
+// then. Every index has to be below `vertex_count`: Crater does not check it.
+enum CraterStatus crater_gpu_mesh_from_buffers(const struct CraterGpu *gpu,
+                                               const struct CraterGpuMeshBuffers *buffers,
+                                               size_t vertex_count,
+                                               size_t triangle_count,
+                                               const struct CraterGpuEvent *wait,
+                                               struct CraterGpuMesh **out);
+
+// As `crater_gpu_mesh_copy_to_buffers`, with the result of the last move.
+enum CraterStatus crater_gpu_preview_copy_to_buffers(const struct CraterGpuPreview *preview,
+                                                     const struct CraterGpuMeshBuffers *buffers,
+                                                     const struct CraterGpuEvent *wait,
+                                                     const struct CraterGpuEvent *signal);
+
+// Copies one array of a result into a buffer of another program, from this
+// offset on. `wait` and `signal` as in `crater_gpu_mesh_copy_to_buffers`.
+enum CraterStatus crater_gpu_result_copy_to_buffer(const struct CraterGpuResult *result,
+                                                   size_t index,
+                                                   void *buffer,
+                                                   uint64_t offset,
+                                                   const struct CraterGpuEvent *wait,
+                                                   const struct CraterGpuEvent *signal);
 
 // The movement that lays points, or the vertices of a mesh, onto the surface of `target` (ICP).
 //

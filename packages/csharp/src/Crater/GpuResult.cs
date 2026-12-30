@@ -108,6 +108,25 @@ namespace Crater
             }
         }
 
+        /// <summary>
+        /// Copies one of <see cref="Arrays"/> into a buffer of another program on
+        /// the same GPU, such as a game engine. Nothing goes through ordinary memory.
+        /// </summary>
+        /// <param name="array">The name of the array.</param>
+        /// <param name="buffer">The buffer of the graphics system, as in <see cref="GpuRows"/>.</param>
+        /// <param name="offset">Where the copy starts, in bytes. A multiple of 4.</param>
+        /// <param name="wait">When the other program no longer needs what is in the buffer. Null when that is already so.</param>
+        /// <param name="signal">Happens when the copy is there, and this method returns before. Null to wait for the copy.</param>
+        public void CopyTo(string array, IntPtr buffer, long offset = 0, GpuEvent? wait = null, GpuEvent? signal = null)
+        {
+            if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+            using var call = new Call();
+            CraterGpuResult* own = Use(call);
+            CraterGpuEvent before = GpuEvent.From(wait), after = GpuEvent.From(signal);
+            Call.Check(Native.crater_gpu_result_copy_to_buffer(own, (nuint)IndexOf(array), (void*)buffer, (ulong)offset,
+                wait is null ? null : &before, signal is null ? null : &after));
+        }
+
         /// <summary>Frees its memory on the GPU.</summary>
         public void Dispose()
         {
