@@ -16,7 +16,7 @@
 
   <PropertyGroup>
     <PackageId>Crater.Mesh</PackageId>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Authors>Uverse</Authors>
     <Description>Fast mesh geometry: Booleans, repair, simplify, remesh, smooth, slice and measure 3D models, on the CPU and the GPU.</Description>
     <PackageTags>mesh;geometry;boolean;csg;3d;gpu;stl;repair;simplify;remesh</PackageTags>

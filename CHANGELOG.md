@@ -2,17 +2,29 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-30
+
+The Rust library, the Python package and the C# package. Code written for 1.2.0 keeps working.
+
 ### Every package
 
 #### Fixed
 
-- A GPU now keeps the shaders it has prepared. Before, many operations prepared them again on every call. That takes milliseconds when the graphics driver remembers them, but it can take seconds when it does not, for example the first time that someone starts a program. On an RTX 4090 with a new program, every `align` took 1.3 seconds instead of 0.02, and every `level_set` took 23 seconds. The results were always right. The first `level_set` of a new program can still take that long with Vulkan on NVIDIA.
+- A GPU now keeps the shaders it has prepared. Before, many operations prepared them again on every call. That takes milliseconds when the graphics driver remembers them, but it can take seconds when it does not, for example the first time that someone starts a program. On an RTX 4090 with a new program, every `align` took 1.3 seconds instead of 0.02, and every `level_set` took 23 seconds. Now only the first call takes that long. The results were always right.
 
 ### Rust library
 
 #### Fixed
 
 - In debug builds, `scalar_isobands` no longer panics when a triangle names the same vertex twice. Release builds never did.
+
+## JavaScript package 1.3.2 - 2026-12-30
+
+No breaking changes: code written for 1.3.1 keeps working.
+
+### Fixed
+
+- A GPU keeps the shaders it has prepared, as in 1.2.1 above. Before, many operations prepared them again on every call.
 
 ## [1.2.0] - 2026-12-30
 
