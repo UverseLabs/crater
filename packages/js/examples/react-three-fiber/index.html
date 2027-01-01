@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live cut with Crater and React Three Fiber</title>
+<style>
+  html, body, #root { margin: 0; height: 100%; overflow: hidden; background: #0b0b0c; color: #e8e8ea; font: 14px system-ui, sans-serif; }
+  p { position: fixed; left: 16px; bottom: 16px; margin: 0; z-index: 1; }
+</style>
+<body>
+  <p>Move the pointer to cut, drag to turn. <output id="time"></output></p>
+  <div id="root"></div>
+  <script type="module" src="./src/main.jsx"></script>
+</body>
+</html>
