@@ -75,7 +75,8 @@ async function cut() {
 What Crater prepares for a mesh is kept, so moving a cutter is much faster than
 the first cut. [The live cut example](https://github.com/UverseLabs/crater/blob/main/packages/js/examples/live-cut/main.js) shows all of
 it: run `npm run example` in this folder. `npm run example:gpu` starts the same
-on the GPU.
+on the GPU. [The React Three Fiber example](https://github.com/UverseLabs/crater/tree/main/packages/js/examples/react-three-fiber)
+does the same cut in a React app: `npm install` and `npm run dev` in that folder.
 
 ## On the GPU
 
